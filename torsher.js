@@ -1,4 +1,3 @@
-```javascript
 (function () {
   'use strict';
 
@@ -4863,4 +4862,3 @@
     logWarn('bootstrap', e);
   }
 })();
-```
