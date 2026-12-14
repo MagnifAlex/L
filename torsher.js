@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v48';
+  var PLUGIN_VER = 'v49';
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MODAL_RESUME_COOLDOWN_MS = 30 * 60 * 1000; // 30 минут в фоне
   var REQUEST_TIMEOUT_MS = 15000; // 15 сек защита от зависания запроса
@@ -11,6 +11,7 @@
   var IMMEDIATE_ROWS = 3; // Первые 3 ряда рисуем сразу (видимый экран)
 
   var initialized = false;
+  var listsRepaired = false;
   var currentMode = 'ru'; // 'combo', 'combo_*', 'ru', 'world', 'tr', 'kr', 'standard'
   var pendingMode = null;
   var lastRenderedMode = null;
@@ -76,6 +77,10 @@
     SOAP: 10766,
     TV_WAR_POLITICS: 10768
   };
+
+  // Классификатор для разделения TMDB TV-жанра 10765 на «Научную фантастику» и «Фэнтези»
+  var SCIFI_KEYWORDS_RE = /(космос|космич|планет|галактик|звездол[её]т|орбит|астронавт|космонавт|инопланет|пришельц|марс\b|робот|киборг|андроид|искусственн\S*\s+интеллект|нейросет|кибер|хакер|виртуальн|матриц|клон|мутант|мутаци|вирус|пандеми|эпидеми|постапокалип|апокалипс|выживш|будущ|путешеств\S*\s+во\s+времен|петл\S*\s+времен|машин\S*\s+времен|параллельн\S*\s+мир|параллельн\S*\s+вселен|мультивселен|лаборатори|эксперимент|уч[её]н|научн|технолог|днк|генети|телепорт|антиутопи|дистопи|аномали|бункер|ядерн|радиац|зомби|экзоскелет|голограмм|симуляци|квант|sci-?fi|space|planet|galaxy|starship|spaceship|alien|extraterrestrial|robot|cyborg|android|artificial intelligence|cyberpunk|virtual reality|clone|mutant|virus|apocalyp|dystopi|time travel|time loop|parallel universe|multiverse|laboratory|experiment|scientist|technology|genetic|teleport|bunker|nuclear|zombie|simulation|quantum)/gi;
+  var FANTASY_KEYWORDS_RE = /(маги[яюией]|магическ|волшеб|чароде|ведьм|колдун|колдовств|дракон|эльф|гном|орк|тролл|гоблин|вампир|оборотен|демон|дьявол|ангел|богин|миф|проклят|прокляти|закляти|заклинани|сказк|сказочн|королевств|принц|принцесс|рыцар|трон|фэнтези|сверхъестествен|призрак|привиден|нечист|фе[яюий]|монстр|чудовищ|бессмерт|реинкарнац|перерожден|шаман|некромант|алхими|средневеков|царств|богатыр|домово|леший|русалк|джинн|экзорци|fantasy|magic|wizard|witch|sorcer|dragon|elf|elves|dwarf|vampire|werewolf|demon|devil|angel|goddess|myth|curse|spell|fairy|kingdom|prince|princess|knight|sword|throne|supernatural|ghost|monster|immortal|reincarnat|shaman|necromanc|alchem|medieval|exorcis|genie|mermaid)/gi;
 
   var LEGACY_ROW_ID_MAP = {
     'tr_main_romcom': 'tr_tv_romcom_best',
@@ -158,6 +163,8 @@
         'ru_m_thriller_best',
         'ru_tv_scifi',
         'ru_tv_scifi_best',
+        'ru_tv_fantasy',
+        'ru_tv_fantasy_best',
         'ru_tv_action',
         'ru_tv_action_best',
         'w_m_scifi',
@@ -170,6 +177,8 @@
         'w_m_thriller_best',
         'w_tv_scifi',
         'w_tv_scifi_best',
+        'w_tv_fantasy',
+        'w_tv_fantasy_best',
         'w_tv_action',
         'w_tv_action_best'
       ]
@@ -505,6 +514,10 @@
     }
   }
 
+  function invalidateBool(key) {
+    delete boolCache[key];
+  }
+
   function clearBoolCache() {
     boolCache = {};
   }
@@ -715,6 +728,8 @@
   }
 
   function repairStoredCardLists() {
+    if (listsRepaired) return;
+    listsRepaired = true;
     try {
       var wRes = repairCardList(getWatchingList(), false);
       if (wRes.dirty) setWatchingList(wRes.list);
@@ -888,6 +903,12 @@
 
   // --- Полноэкранный источник («Смотрю сейчас», «Просмотрено» и фильтрованное «Ещё») ---
 
+  function stripInternalEndpointParams(endpoint) {
+    return String(endpoint || '').replace(/([?&])_ru_sf=[^&]*/g, function (m, sep) {
+      return sep === '?' ? '?' : '';
+    }).replace(/\?&/, '?').replace(/\?$/, '');
+  }
+
   function isPersonalListGrid(active) {
     return !!(
       active &&
@@ -902,10 +923,12 @@
       gridPageCursor[endpoint] = 0;
     }
 
+    var cleanEndpoint = stripInternalEndpointParams(endpoint);
     var startPage = Math.max(requestedPage, (gridPageCursor[endpoint] || 0) + 1);
     var collected = [];
     var seenKeys = {};
     var attempts = 0;
+    var maxAttempts = meta.subFilter ? 4 : 3;
     var lastTotalPages = requestedPage;
     var lastFetchedPage = startPage;
     var finishedAll = false;
@@ -941,7 +964,7 @@
 
       try {
         Lampa.Api.sources.tmdb.get(
-          endpoint,
+          cleanEndpoint,
           { page: p },
           function (json) {
             finishStep(function () {
@@ -951,7 +974,8 @@
                 json.results,
                 !!meta.excludeOwn,
                 !!meta.requireRuLoc,
-                !!meta.isWorldAnimation
+                !!meta.isWorldAnimation,
+                meta.subFilter || ''
               );
               var processed = postProcessResults(cleaned, null, !!meta.isWorldAnimation);
               for (var i = 0; i < processed.length; i++) {
@@ -967,7 +991,7 @@
 
               gridPageCursor[endpoint] = p;
 
-              if (collected.length < 12 && p < lastTotalPages && attempts < 3) {
+              if (collected.length < 12 && p < lastTotalPages && attempts < maxAttempts) {
                 step(p + 1);
               } else {
                 var hasMore = lastFetchedPage < lastTotalPages;
@@ -1003,12 +1027,14 @@
   function registerCustomApiSource() {
     try {
       if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources) return;
+      if (Lampa.Api.sources[PLUGIN_ID]) return;
       var tmdb = Lampa.Api.sources.tmdb;
 
       var sourceObj = {
         list: function (params, oncomplite, onerror) {
           var url = (params && params.url) || '';
           if (url === 'watching' || url === 'watched') {
+            repairStoredCardLists();
             var list = [];
             if (url === 'watching') {
               list = getWatchingList().map(function (item) {
@@ -1558,6 +1584,7 @@
     if (opts.without) q.push('without_genres=' + opts.without);
     q.push('sort_by=' + (opts.best ? 'vote_average.desc' : (dateField + '.desc')));
     if (opts.votes) q.push('vote_count.gte=' + opts.votes);
+    if (opts.subFilter) q.push('_ru_sf=' + opts.subFilter);
     var endpoint = 'discover/' + media + '?' + q.join('&');
     var row = {
       id: id,
@@ -1566,12 +1593,14 @@
       isBest: !!opts.best,
       excludeOwn: !!opts.world,
       requireRuLoc: !!opts.requireRuLoc,
-      isWorldAnimation: !!(opts.world && opts.isAnimation)
+      isWorldAnimation: !!(opts.world && opts.isAnimation),
+      subFilter: opts.subFilter || ''
     };
     endpointMetaMap[endpoint] = {
       excludeOwn: row.excludeOwn,
       requireRuLoc: row.requireRuLoc,
-      isWorldAnimation: row.isWorldAnimation
+      isWorldAnimation: row.isWorldAnimation,
+      subFilter: row.subFilter
     };
     return row;
   }
@@ -1622,17 +1651,19 @@
       ];
     }
 
-    function tvPair(id, label, genres, votesNew, votesBest) {
+    function tvPair(id, label, genres, votesNew, votesBest, subFilter) {
       return [
         makeRow(cfg.prefix + '_tv_' + id, 'Новые сериалы: ' + label, 'tv', {
           world: cfg.world, country: cfg.country, requireRuLoc: cfg.requireRuLoc,
           genres: genres, dateGte: recent, dateLte: today,
-          without: tvJunk, votes: votesNew !== undefined ? votesNew : cfg.tvVotesNew
+          without: tvJunk, votes: votesNew !== undefined ? votesNew : cfg.tvVotesNew,
+          subFilter: subFilter || ''
         }),
         makeRow(cfg.prefix + '_tv_' + id + '_best', 'Лучшие сериалы: ' + label, 'tv', {
           world: cfg.world, country: cfg.country, requireRuLoc: cfg.requireRuLoc,
           genres: genres, dateGte: bestFrom, dateLte: today,
-          without: tvJunk, best: true, votes: votesBest !== undefined ? votesBest : cfg.tvVotesBest
+          without: tvJunk, best: true, votes: votesBest !== undefined ? votesBest : cfg.tvVotesBest,
+          subFilter: subFilter || ''
         })
       ];
     }
@@ -1652,7 +1683,8 @@
       .concat(mPair('family', 'Семейные и детские', GENRE.FAMILY));
 
     var tvRows = []
-      .concat(tvPair('scifi', 'Фантастика и фэнтези', GENRE.TV_SCIFI_FANTASY, tvNarrowVotesNew))
+      .concat(tvPair('scifi', 'Научная фантастика', GENRE.TV_SCIFI_FANTASY, tvNarrowVotesNew, undefined, 'scifi'))
+      .concat(tvPair('fantasy', 'Фэнтези', GENRE.TV_SCIFI_FANTASY, tvNarrowVotesNew, undefined, 'fantasy'))
       .concat(tvPair('detective', 'Детективы', GENRE.MYSTERY))
       .concat(tvPair('crime', 'Криминал', GENRE.CRIME))
       .concat(tvPair('action', 'Боевики и приключения', GENRE.TV_ACTION_ADV, tvNarrowVotesNew))
@@ -2110,16 +2142,22 @@
       isBest: entry.row.isBest,
       excludeOwn: entry.row.excludeOwn,
       requireRuLoc: entry.row.requireRuLoc,
-      isWorldAnimation: entry.row.isWorldAnimation
+      isWorldAnimation: entry.row.isWorldAnimation,
+      subFilter: entry.row.subFilter || ''
     };
   }
 
-  function buildPartsForCombo(presetId, includeWatching, gen) {
+  function shouldShowWatchingRow() {
+    repairStoredCardLists();
+    return getBool('show_watching_now', true) && getWatchingList().length > 0;
+  }
+
+  function buildPartsForCombo(presetId, gen) {
     var index = getAllRowsIndex();
     var batch = createScreenBatch(gen);
     var parts = [];
 
-    if (includeWatching && getBool('show_watching_now', true) && getWatchingList().length > 0) {
+    if (shouldShowWatchingRow()) {
       parts.push(makeWatchingNowPart());
     }
 
@@ -2268,7 +2306,43 @@
     return typeof str === 'string' && /[а-яё]/i.test(str);
   }
 
-  function filterCards(results, excludeOwn, requireRuLoc, isWorldAnimation) {
+  function scoreSciFiFantasy(item) {
+    var text = [
+      item.title || '',
+      item.name || '',
+      item.original_title || '',
+      item.original_name || '',
+      item.overview || ''
+    ].join(' ');
+    var sMatches = text.match(SCIFI_KEYWORDS_RE);
+    var fMatches = text.match(FANTASY_KEYWORDS_RE);
+    return {
+      scifi: sMatches ? sMatches.length : 0,
+      fantasy: fMatches ? fMatches.length : 0
+    };
+  }
+
+  function applySubFilter(items, subFilter) {
+    if (!subFilter || !items.length) return items;
+    var strict = [];
+    var soft = [];
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item) continue;
+      var sc = scoreSciFiFantasy(item);
+      if (subFilter === 'scifi') {
+        if (sc.scifi > sc.fantasy) strict.push(item);
+        else if (sc.scifi >= sc.fantasy) soft.push(item);
+      } else if (subFilter === 'fantasy') {
+        if (sc.fantasy > sc.scifi) strict.push(item);
+        else if (sc.fantasy >= sc.scifi && sc.scifi === 0) soft.push(item);
+      }
+    }
+    if (strict.length >= 4) return strict;
+    return strict.concat(soft);
+  }
+
+  function filterCards(results, excludeOwn, requireRuLoc, isWorldAnimation, subFilter) {
     if (!Array.isArray(results)) return [];
     var base = excludeOwn
       ? results.filter(function (item) {
@@ -2280,6 +2354,10 @@
       base = base.filter(function (item) {
         return item && item.original_language !== 'ja';
       });
+    }
+
+    if (subFilter) {
+      base = applySubFilter(base, subFilter);
     }
 
     if (requireRuLoc) {
@@ -2492,6 +2570,7 @@
       return;
     }
 
+    var cleanEndpoint = stripInternalEndpointParams(task.row.endpoint);
     var settled = false;
     var guardTimer = setTimeout(function () {
       if (settled) return;
@@ -2509,7 +2588,7 @@
 
     try {
       Lampa.Api.sources.tmdb.get(
-        task.row.endpoint,
+        cleanEndpoint,
         { page: page },
         function (json) {
           finishStep(function () {
@@ -2523,7 +2602,8 @@
               json.results,
               !!task.row.excludeOwn,
               !!task.row.requireRuLoc,
-              !!task.row.isWorldAnimation
+              !!task.row.isWorldAnimation,
+              task.row.subFilter || ''
             );
             for (var i = 0; i < cleaned.length; i++) {
               var item = cleaned[i];
@@ -2537,10 +2617,15 @@
             }
 
             var visibleCount = countVisibleAfterWatched(collected);
-            var needPage2 = page === 1 && visibleCount < 10 && page < totalPages;
-            var needPage3 = page === 2 && visibleCount < 5 && page < totalPages;
+            var maxPages = task.row.subFilter ? 4 : 3;
+            var needMore =
+              page < totalPages &&
+              page < maxPages &&
+              ((page === 1 && visibleCount < 10) ||
+               (page === 2 && visibleCount < (task.row.subFilter ? 8 : 5)) ||
+               (page === 3 && visibleCount < 6));
 
-            if (needPage2 || needPage3) {
+            if (needMore) {
               fetchRowPages(task, page + 1, collected, seenKeys, onComplete);
             } else {
               onComplete(collected, totalPages, false);
@@ -2607,6 +2692,8 @@
 
   function makeWatchingNowPart() {
     return function (call) {
+      registerCustomApiSource();
+      repairStoredCardLists();
       var list = getWatchingList().map(function (item) {
         var copy = compactCard(item, item._ru_torrent, false);
         if (copy) copy._ru_watching_row = true;
@@ -2647,11 +2734,11 @@
     var batch = createScreenBatch(gen);
     var parts = [];
 
-    if (subview === 'main') {
-      if (getBool('show_watching_now', true) && getWatchingList().length > 0) {
-        parts.push(makeWatchingNowPart());
-      }
+    if (shouldShowWatchingRow()) {
+      parts.push(makeWatchingNowPart());
+    }
 
+    if (subview === 'main') {
       var data = getMainRowsMap(scope);
       var order = getSavedMainOrder(scope);
       var mainRows = [];
@@ -2856,6 +2943,7 @@
 
       var originalMain = tmdb.main;
       tmdb.main = function (params, oncomplite, onerror) {
+        registerCustomApiSource();
         var active = Lampa.Activity && typeof Lampa.Activity.active === 'function'
           ? Lampa.Activity.active()
           : null;
@@ -2875,10 +2963,10 @@
         var gen = resetQueuesForNewScreen();
         lastRenderedMode = mode;
         var parts;
-        if (mode === 'combo') parts = buildPartsForCombo('default', true, gen);
+        if (mode === 'combo') parts = buildPartsForCombo('default', gen);
         else if (mode.indexOf('combo_') === 0) {
           var presetId = mode.slice('combo_'.length);
-          parts = buildPartsForCombo(presetId, startMode === mode, gen);
+          parts = buildPartsForCombo(presetId, gen);
         } else if (mode === 'ru_movies') parts = buildPartsForScope('ru', 'movies', gen);
         else if (mode === 'ru_tv') parts = buildPartsForScope('ru', 'tv', gen);
         else if (mode === 'ru_cartoons') parts = buildPartsForScope('ru', 'cartoons', gen);
@@ -3363,7 +3451,7 @@
         items: [
           { title: 'Наше кино (главная)', subtitle: 'Новые и лучшие с 1992 г., советское (13 рядов)', mode: 'ru', selected: true },
           { title: 'Наше кино: Фильмы (жанры)', subtitle: '12 жанров — новые и лучшие с 1992 г.', mode: 'ru_movies' },
-          { title: 'Наше кино: Сериалы (жанры)', subtitle: '8 жанров — новые и лучшие с 1992 г.', mode: 'ru_tv' },
+          { title: 'Наше кино: Сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 1992 г.', mode: 'ru_tv' },
           { title: 'Наше кино: Мультфильмы', subtitle: 'Новые, лучшие и советские (6 рядов)', mode: 'ru_cartoons' },
           { title: 'Советское кино (до 1991)', subtitle: 'Фильмы, сериалы, мультфильмы и детское (5 рядов)', mode: 'ru_soviet' }
         ],
@@ -3391,7 +3479,7 @@
         items: [
           { title: 'Мир (главная)', subtitle: 'Новые и лучшие с 2000 г., классика (12 рядов)', mode: 'world', selected: true },
           { title: 'Мир: Фильмы (жанры)', subtitle: '12 жанров — новые и лучшие с 2000 г.', mode: 'world_movies' },
-          { title: 'Мир: Сериалы (жанры)', subtitle: '8 жанров — новые и лучшие с 2000 г.', mode: 'world_tv' },
+          { title: 'Мир: Сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 2000 г.', mode: 'world_tv' },
           { title: 'Мир: Мультфильмы', subtitle: 'Новые, лучшие и классика 1960–1999 (6 рядов)', mode: 'world_cartoons' },
           { title: 'Мировая классика (1960–1999)', subtitle: 'Фильмы, сериалы, мультфильмы и мультсериалы (4 ряда)', mode: 'world_classic' },
           { title: 'Стандартная главная Lampa', subtitle: 'Оригинальная витрина Lampa без фильтров', mode: 'standard' }
@@ -3446,7 +3534,7 @@
         items: [
           { title: 'Корейское (главная)', subtitle: 'Новые и лучшие сериалы и фильмы (4 ряда)', mode: 'kr', selected: true },
           { title: 'Корейские фильмы (жанры)', subtitle: '12 жанров — новые и лучшие с 2000 г.', mode: 'kr_movies' },
-          { title: 'Корейские сериалы (жанры)', subtitle: '8 жанров — новые и лучшие с 2000 г.', mode: 'kr_tv' }
+          { title: 'Корейские сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 2000 г.', mode: 'kr_tv' }
         ],
         onSelect: function (item) {
           if (item && item.mode) reloadMain(item.mode, true);
@@ -4604,8 +4692,8 @@
           name: 'Скрывать дубли между рядами',
           description: 'Приоритет у верхних рядов; оставляет минимум 10 карточек в ряду'
         },
-        onChange: function (v) {
-          boolCache.hide_duplicates = (v === true || v === 'true');
+        onChange: function () {
+          invalidateBool('hide_duplicates');
           settingsDirty = true;
         }
       });
@@ -4617,8 +4705,8 @@
           name: 'Исключать аниме из мультфильмов «Мир»',
           description: 'Убирает японское аниме из мировых мультфильмов и мультсериалов'
         },
-        onChange: function (v) {
-          boolCache.exclude_anime = (v === true || v === 'true');
+        onChange: function () {
+          invalidateBool('exclude_anime');
           responseCache = {};
           gridPageCursor = {};
           settingsDirty = true;
@@ -4632,8 +4720,8 @@
           name: 'Автопереход по долгому тапу (5 сек)',
           description: 'Автоматически открывать поиск торрентов / раздачу (отменяется при движении фокуса)'
         },
-        onChange: function (v) {
-          boolCache.auto_torrent_timer = (v === true || v === 'true');
+        onChange: function () {
+          invalidateBool('auto_torrent_timer');
         }
       });
 
@@ -4648,10 +4736,10 @@
         param: { name: PLUGIN_ID + '_show_watching_now', type: 'trigger', default: true },
         field: {
           name: 'Показывать ряд «Смотрю сейчас»',
-          description: 'Начатые фильмы и сериалы вверху главной до отметки «Просмотрено»'
+          description: 'Начатые фильмы и сериалы вверху экранов «Торшера» до отметки «Просмотрено»'
         },
-        onChange: function (v) {
-          boolCache.show_watching_now = (v === true || v === 'true');
+        onChange: function () {
+          invalidateBool('show_watching_now');
           settingsDirty = true;
         }
       });
@@ -4663,8 +4751,8 @@
           name: 'Скрывать просмотренное с главной',
           description: 'Убирать отмеченные кнопкой «Просмотрено» фильмы и сериалы (включая «Ещё»)'
         },
-        onChange: function (v) {
-          boolCache.hide_watched = (v === true || v === 'true');
+        onChange: function () {
+          invalidateBool('hide_watched');
           gridPageCursor = {};
           settingsDirty = true;
         }
@@ -4849,6 +4937,7 @@
   }
 
   applyInitialMode();
+  registerCustomApiSource();
   patchMainScreen();
 
   try {
