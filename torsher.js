@@ -2,8 +2,9 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v51';
+  var PLUGIN_VER = 'v52';
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
+  var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
   var MODAL_RESUME_COOLDOWN_MS = 30 * 60 * 1000; // 30 минут в фоне
   var REQUEST_TIMEOUT_MS = 15000; // 15 сек защита от зависания запроса
   var MAX_CONCURRENT = 3; // Оптимально для планшетов и Android TV без микрофризов
@@ -43,7 +44,7 @@
   var endpointMetaMap = {};
   var gridPageCursor = {};
   var requestQueue = [];
-  var activeRequests = 0;
+  var activeRequestsByGen = {};
   var renderQueue = [];
   var renderPumpScheduled = false;
 
@@ -87,7 +88,7 @@
   // Классификатор для разделения TMDB TV-жанра 10765 на «Научную фантастику» и «Фэнтези»
   var SCIFI_KEYWORDS_RE = /(космос|космич|планет|галактик|звездол[её]т|орбит|астронавт|космонавт|инопланет|пришельц|марс\b|робот|киборг|андроид|искусственн\S*\s+интеллект|нейросет|кибер|хакер|виртуальн|матриц|клон|мутант|мутаци|вирус|пандеми|эпидеми|постапокалип|апокалипс|выживш|будущ|путешеств\S*\s+во\s+времен|петл\S*\s+времен|машин\S*\s+времен|параллельн\S*\s+мир|параллельн\S*\s+вселен|мультивселен|лаборатори|эксперимент|уч[её]н|научн|технолог|днк|генети|телепорт|антиутопи|дистопи|аномали|бункер|ядерн|радиац|зомби|экзоскелет|голограмм|симуляци|квант|sci-?fi|space|planet|galaxy|starship|spaceship|alien|extraterrestrial|robot|cyborg|android|artificial intelligence|cyberpunk|virtual reality|clone|mutant|virus|apocalyp|dystopi|time travel|time loop|parallel universe|multiverse|laboratory|experiment|scientist|technology|genetic|teleport|bunker|nuclear|zombie|simulation|quantum)/gi;
   // Стоп-фильтр для раздела «Аниме (для девушек)»: отсекаем жестокость, кровь и эротику/этти
-  var ANIME_GIRLS_BLOCK_RE = /(хентай|этти|ecchi|hentai|эроти|порно|сексуальн|гарем|соблазн|обнаж|груд[ьи]\s|интим|пошл|разврат|18\+|nsfw|bdsm|фетиш|суккуб|озабочен|нижн\S*\s+бель|кров[ьи]|кровав|жесток|убийств|убийц|маньяк|расчлен|пытк|резн[яюи]|бойн[яюи]|насили|изнасил|труп|каннибал|смертельн\S*\s+игр|апокалипсис|зомби|gore|brutal|massacre|slaughter|torture|serial killer|cannibal|bloodbath|harem|nudity|erotic)/i;
+  var ANIME_GIRLS_BLOCK_RE = /(хентай|этти|ecchi|hentai|эроти|порно|сексуальн|обнаж|пошл|разврат|18\+|nsfw|bdsm|фетиш|суккуб|нижн\S*\s+бель|кровав|кровопролит|расчлен|пытк|резн[яюи]|бойн[яюи]|маньяк|каннибал|смертельн\S*\s+игр|зомби|апокалипсис|изнасил|gore|brutal|massacre|slaughter|torture|serial killer|cannibal|bloodbath|nudity|erotic)/i;
 
   // Классификаторы для раздела «ТВ-шоу» (российские ТВ- и онлайн-шоу)
   var SHOWS_HUMOR_RE = /(квн|камеди|comedy|стендап|stand[\s-]?up|пельмен|импровиз|юмор|комик|смех|шутк|розыгрыш|прожарк|чбд|что было дальше|зв[её]зды|лига смеха|однажды в россии|вечерний ургант|шоу воли|кстати|кривое зеркало|аншлаг|убойная лига|открытый микрофон|большое шоу|женский стендап|наша russia|да[её]шь молод[её]жь|6 кадров|городок|прожекторперисхилтон)/i;
@@ -1612,9 +1613,8 @@
     if (opts.dateGte) q.push(dateField + '.gte=' + opts.dateGte);
     if (opts.dateLte) q.push(dateField + '.lte=' + opts.dateLte);
     if (opts.without) q.push('without_genres=' + opts.without);
-    q.push('sort_by=' + (opts.best ? 'vote_average.desc' : (dateField + '.desc')));
+    q.push('sort_by=' + (opts.sortBy || (opts.best ? 'vote_average.desc' : (dateField + '.desc'))));
     if (opts.votes) q.push('vote_count.gte=' + opts.votes);
-    if (opts.includeAdultFalse) q.push('include_adult=false');
     if (opts.subFilter) q.push('_ru_sf=' + opts.subFilter);
     var endpoint = 'discover/' + media + '?' + q.join('&');
     var row = {
@@ -1625,15 +1625,13 @@
       excludeOwn: !!opts.world,
       requireRuLoc: !!opts.requireRuLoc,
       isWorldAnimation: !!(opts.world && opts.isAnimation),
-      subFilter: opts.subFilter || '',
-      fallbackEndpoint: opts.fallbackEndpoint || ''
+      subFilter: opts.subFilter || ''
     };
     endpointMetaMap[endpoint] = {
       excludeOwn: row.excludeOwn,
       requireRuLoc: row.requireRuLoc,
       isWorldAnimation: row.isWorldAnimation,
-      subFilter: row.subFilter,
-      fallbackEndpoint: row.fallbackEndpoint
+      subFilter: row.subFilter
     };
     return row;
   }
@@ -2057,14 +2055,13 @@
     var y2000 = '2000-01-01';
     var y1985 = '1985-01-01';
     var jpCountry = 'with_origin_country=JP&with_original_language=ja';
-    // Жёсткое исключение боевиков, криминала, ужасов, войны и ток-шоу
+    // Исключаем боевики, криминал, ужасы, войну и ток-шоу
     var animeTvWithout = '10759,80,27,10768,99,10763,10764,10767';
     var animeMovieWithout = '28,53,80,27,10752,99';
 
     function animeRow(id, title, media, opts) {
       opts.country = jpCountry;
       opts.requireRuLoc = true;
-      opts.includeAdultFalse = true;
       if (!opts.subFilter) opts.subFilter = 'anime_girls';
       return makeRow(id, title, media, opts);
     }
@@ -2073,11 +2070,11 @@
       return [
         animeRow('anime_tv_' + id, 'Новые аниме-сериалы: ' + label, 'tv', {
           genres: genres, dateGte: recentFrom3Y, dateLte: today,
-          without: animeTvWithout, votes: votesNew || 2, subFilter: subFilter || 'anime_girls'
+          without: animeTvWithout, votes: votesNew !== undefined ? votesNew : 1, subFilter: subFilter || 'anime_girls'
         }),
         animeRow('anime_tv_' + id + '_best', 'Лучшие аниме-сериалы: ' + label, 'tv', {
           genres: genres, dateGte: y2000, dateLte: today,
-          without: animeTvWithout, best: true, votes: votesBest || 15, subFilter: subFilter || 'anime_girls'
+          without: animeTvWithout, best: true, votes: votesBest !== undefined ? votesBest : 10, subFilter: subFilter || 'anime_girls'
         })
       ];
     }
@@ -2086,28 +2083,28 @@
       return [
         animeRow('anime_m_' + id, 'Новые аниме-фильмы: ' + label, 'movie', {
           genres: genres, dateGte: recentFrom3Y, dateLte: today,
-          without: animeMovieWithout, votes: votesNew || 3
+          without: animeMovieWithout, votes: votesNew !== undefined ? votesNew : 1
         }),
         animeRow('anime_m_' + id + '_best', 'Лучшие аниме-фильмы: ' + label, 'movie', {
           genres: genres, dateGte: y1985, dateLte: today,
-          without: animeMovieWithout, best: true, votes: votesBest || 20
+          without: animeMovieWithout, best: true, votes: votesBest !== undefined ? votesBest : 15
         })
       ];
     }
 
     var animeTvGenreRows = []
-      .concat(animeTvPair('romcom', 'Романтические комедии', GENRE.ANIMATION + ',' + GENRE.COMEDY + ',' + GENRE.DRAMA, 1, 10))
-      .concat(animeTvPair('drama', 'Мелодрамы и драмы', GENRE.ANIMATION + ',' + GENRE.DRAMA, 2, 15))
-      .concat(animeTvPair('fantasy', 'Фэнтези и магия', GENRE.ANIMATION + ',' + GENRE.TV_SCIFI_FANTASY, 2, 15, 'anime_girls_fantasy'))
-      .concat(animeTvPair('comedy', 'Комедии и повседневность', GENRE.ANIMATION + ',' + GENRE.COMEDY, 2, 15))
-      .concat(animeTvPair('family', 'Семейные и добрые', GENRE.ANIMATION + ',' + GENRE.FAMILY, 1, 8));
+      .concat(animeTvPair('romcom', 'Романтические комедии', GENRE.ANIMATION + ',' + GENRE.COMEDY + ',' + GENRE.DRAMA, 1, 8))
+      .concat(animeTvPair('drama', 'Мелодрамы и драмы', GENRE.ANIMATION + ',' + GENRE.DRAMA, 1, 10))
+      .concat(animeTvPair('fantasy', 'Фэнтези и магия', GENRE.ANIMATION + ',' + GENRE.TV_SCIFI_FANTASY, 1, 10, 'anime_girls_fantasy'))
+      .concat(animeTvPair('comedy', 'Комедии и повседневность', GENRE.ANIMATION + ',' + GENRE.COMEDY, 1, 10))
+      .concat(animeTvPair('family', 'Семейные и добрые', GENRE.ANIMATION + ',' + GENRE.FAMILY, 1, 5));
 
     var animeMovieGenreRows = []
-      .concat(animeMoviePair('melo', 'Романтика и мелодрамы', GENRE.ANIMATION + ',' + GENRE.MELODRAMA, 2, 15))
-      .concat(animeMoviePair('fantasy', 'Фэнтези и сказки', GENRE.ANIMATION + ',' + GENRE.FANTASY, 3, 25))
-      .concat(animeMoviePair('drama', 'Трогательные драмы', GENRE.ANIMATION + ',' + GENRE.DRAMA, 3, 20))
-      .concat(animeMoviePair('comedy', 'Лёгкие комедии', GENRE.ANIMATION + ',' + GENRE.COMEDY, 2, 15))
-      .concat(animeMoviePair('family', 'Семейные и добрые', GENRE.ANIMATION + ',' + GENRE.FAMILY, 2, 15));
+      .concat(animeMoviePair('melo', 'Романтика и мелодрамы', GENRE.ANIMATION + ',' + GENRE.MELODRAMA, 1, 10))
+      .concat(animeMoviePair('fantasy', 'Фэнтези и сказки', GENRE.ANIMATION + ',' + GENRE.FANTASY, 1, 15))
+      .concat(animeMoviePair('drama', 'Трогательные драмы', GENRE.ANIMATION + ',' + GENRE.DRAMA, 1, 15))
+      .concat(animeMoviePair('comedy', 'Лёгкие комедии', GENRE.ANIMATION + ',' + GENRE.COMEDY, 1, 10))
+      .concat(animeMoviePair('family', 'Семейные и добрые', GENRE.ANIMATION + ',' + GENRE.FAMILY, 1, 10));
 
     cachedAnimeBlocks = [
       {
@@ -2116,10 +2113,10 @@
         title: 'Романтические аниме-сериалы',
         rows: [
           animeRow('anime_new_rom_series', 'Новые романтические аниме-сериалы', 'tv', {
-            genres: GENRE.ANIMATION + ',' + GENRE.DRAMA, dateGte: recentFrom3Y, dateLte: today, without: animeTvWithout, votes: 2
+            genres: GENRE.ANIMATION + ',' + GENRE.DRAMA, dateGte: recentFrom3Y, dateLte: today, without: animeTvWithout, votes: 1
           }),
           animeRow('anime_best_rom_series', 'Лучшие романтические аниме-сериалы', 'tv', {
-            genres: GENRE.ANIMATION + ',' + GENRE.DRAMA, dateGte: y2000, dateLte: today, without: animeTvWithout, best: true, votes: 20
+            genres: GENRE.ANIMATION + ',' + GENRE.DRAMA, dateGte: y2000, dateLte: today, without: animeTvWithout, best: true, votes: 15
           })
         ]
       },
@@ -2129,10 +2126,10 @@
         title: 'Добрые и повседневные аниме-сериалы',
         rows: [
           animeRow('anime_new_cozy_series', 'Новые добрые и повседневные аниме-сериалы', 'tv', {
-            genres: GENRE.ANIMATION + ',' + GENRE.COMEDY, dateGte: recentFrom3Y, dateLte: today, without: animeTvWithout, votes: 2
+            genres: GENRE.ANIMATION + ',' + GENRE.COMEDY, dateGte: recentFrom3Y, dateLte: today, without: animeTvWithout, votes: 1
           }),
           animeRow('anime_best_cozy_series', 'Лучшие добрые и повседневные аниме-сериалы', 'tv', {
-            genres: GENRE.ANIMATION + ',' + GENRE.COMEDY, dateGte: y2000, dateLte: today, without: animeTvWithout, best: true, votes: 20
+            genres: GENRE.ANIMATION + ',' + GENRE.COMEDY, dateGte: y2000, dateLte: today, without: animeTvWithout, best: true, votes: 15
           })
         ]
       },
@@ -2142,10 +2139,10 @@
         title: 'Аниме-фильмы (романтика, сказки, классика)',
         rows: [
           animeRow('anime_new_movies', 'Новые аниме-фильмы', 'movie', {
-            genres: GENRE.ANIMATION, dateGte: recentFrom3Y, dateLte: today, without: animeMovieWithout, votes: 3
+            genres: GENRE.ANIMATION, dateGte: recentFrom3Y, dateLte: today, without: animeMovieWithout, votes: 1
           }),
           animeRow('anime_best_movies', 'Лучшие аниме-фильмы', 'movie', {
-            genres: GENRE.ANIMATION, dateGte: y1985, dateLte: today, without: animeMovieWithout, best: true, votes: 30
+            genres: GENRE.ANIMATION, dateGte: y1985, dateLte: today, without: animeMovieWithout, best: true, votes: 20
           })
         ]
       },
@@ -2177,148 +2174,77 @@
     var ruCountry = 'with_origin_country=RU&with_original_language=ru';
     var showsWithout = '16,10763';
     var showsAllGenres = '10764%7C10767';
+    var humorWithout = '16,10763,18,10766,80,27,10759,10765';
 
-    // Гибридный добор для полок, где в TMDB часть программ может не иметь тега 10764/10767
-    var humorFallbackNew = 'discover/tv?' + ruCountry + '&with_genres=35&without_genres=16,10763,18,10766&first_air_date.gte=' + recentFrom3Y + '&first_air_date.lte=' + today + '&sort_by=popularity.desc';
-    var humorFallbackBest = 'discover/tv?' + ruCountry + '&with_genres=35&without_genres=16,10763,18,10766&first_air_date.lte=' + today + '&sort_by=popularity.desc';
-    var entFallbackNew = 'discover/tv?' + ruCountry + '&without_genres=16,10763,18,10766,80,27,10759,10765&first_air_date.gte=' + recentFrom3Y + '&first_air_date.lte=' + today + '&sort_by=popularity.desc';
-    var entFallbackBest = 'discover/tv?' + ruCountry + '&without_genres=16,10763,18,10766,80,27,10759,10765&first_air_date.lte=' + today + '&sort_by=popularity.desc';
-    var quizFallbackNew = 'discover/tv?' + ruCountry + '&without_genres=16,10763,18,10766,80,27,10759,10765&first_air_date.gte=' + recentFrom3Y + '&first_air_date.lte=' + today + '&sort_by=popularity.desc';
-    var quizFallbackBest = 'discover/tv?' + ruCountry + '&without_genres=16,10763,18,10766,80,27,10759,10765&first_air_date.lte=' + today + '&sort_by=popularity.desc';
-
+    // Для российских шоу в TMDB vote_count часто равен 0, поэтому не ставим vote_count.gte,
+    // а для «Лучших» сортируем по popularity.desc — так ряды быстро и надёжно наполняются.
     function showRow(id, title, opts) {
       opts.country = ruCountry;
       if (!opts.without) opts.without = showsWithout;
+      if (opts.best && !opts.sortBy) opts.sortBy = 'popularity.desc';
       return makeRow(id, title, 'tv', opts);
     }
 
+    var rNewAll = showRow('shows_new_all', 'Новые ТВ- и онлайн-шоу', {
+      genres: showsAllGenres, dateGte: recentFrom3Y, dateLte: today
+    });
+    var rBestAll = showRow('shows_best_all', 'Лучшие ТВ- и онлайн-шоу', {
+      genres: showsAllGenres, dateGte: y2005, dateLte: today, best: true
+    });
+    var rNewHumor = showRow('shows_new_humor', 'Новые юмористические шоу и стендап', {
+      genres: String(GENRE.COMEDY), without: humorWithout, dateGte: recentFrom3Y, dateLte: today, subFilter: 'shows_humor'
+    });
+    var rBestHumor = showRow('shows_best_humor', 'Лучшие юмористические шоу и стендап', {
+      genres: String(GENRE.COMEDY), without: humorWithout, dateGte: y2005, dateLte: today, best: true, subFilter: 'shows_humor'
+    });
+    var rNewEnt = showRow('shows_new_ent', 'Новые развлекательные, танцевальные и музыкальные шоу', {
+      genres: showsAllGenres, dateGte: recentFrom3Y, dateLte: today, subFilter: 'shows_entertainment'
+    });
+    var rBestEnt = showRow('shows_best_ent', 'Лучшие развлекательные, танцевальные и музыкальные шоу', {
+      genres: showsAllGenres, dateGte: y2005, dateLte: today, best: true, subFilter: 'shows_entertainment'
+    });
+    var rNewQuiz = showRow('shows_new_quiz', 'Новые интеллектуальные шоу и телеигры', {
+      genres: showsAllGenres, dateGte: recentFrom3Y, dateLte: today, subFilter: 'shows_quiz'
+    });
+    var rBestQuiz = showRow('shows_best_quiz', 'Лучшие интеллектуальные шоу и телеигры', {
+      genres: showsAllGenres, dateGte: '1990-01-01', dateLte: today, best: true, subFilter: 'shows_quiz'
+    });
+    var rNewReality = showRow('shows_new_reality', 'Новые реалити-шоу', {
+      genres: '10764', dateGte: recentFrom3Y, dateLte: today
+    });
+    var rBestReality = showRow('shows_best_reality', 'Лучшие реалити-шоу', {
+      genres: '10764', dateGte: y2005, dateLte: today, best: true
+    });
+
     var genreRows = [
-      showRow('shows_g_humor', 'Новые шоу: Юмор, КВН и стендап', {
-        genres: showsAllGenres, dateGte: recentFrom3Y, dateLte: today, votes: 1,
-        subFilter: 'shows_humor', fallbackEndpoint: humorFallbackNew
-      }),
-      showRow('shows_g_humor_best', 'Лучшие шоу: Юмор, КВН и стендап', {
-        genres: showsAllGenres, dateGte: y2005, dateLte: today, best: true, votes: 2,
-        subFilter: 'shows_humor', fallbackEndpoint: humorFallbackBest
-      }),
-      showRow('shows_g_ent', 'Новые шоу: Развлекательные, танцевальные и музыкальные', {
-        genres: showsAllGenres, dateGte: recentFrom3Y, dateLte: today, votes: 1,
-        subFilter: 'shows_entertainment', fallbackEndpoint: entFallbackNew
-      }),
-      showRow('shows_g_ent_best', 'Лучшие шоу: Развлекательные, танцевальные и музыкальные', {
-        genres: showsAllGenres, dateGte: y2005, dateLte: today, best: true, votes: 2,
-        subFilter: 'shows_entertainment', fallbackEndpoint: entFallbackBest
-      }),
-      showRow('shows_g_quiz', 'Новые шоу: Интеллектуальные и телеигры', {
-        genres: showsAllGenres, dateGte: recentFrom3Y, dateLte: today, votes: 1,
-        subFilter: 'shows_quiz', fallbackEndpoint: quizFallbackNew
-      }),
-      showRow('shows_g_quiz_best', 'Лучшие шоу: Интеллектуальные и телеигры', {
-        genres: showsAllGenres, dateGte: '1990-01-01', dateLte: today, best: true, votes: 1,
-        subFilter: 'shows_quiz', fallbackEndpoint: quizFallbackBest
-      }),
-      showRow('shows_g_reality', 'Новые шоу: Реалити и испытания', {
-        genres: '10764', dateGte: recentFrom3Y, dateLte: today, votes: 1
-      }),
-      showRow('shows_g_reality_best', 'Лучшие шоу: Реалити и испытания', {
-        genres: '10764', dateGte: y2005, dateLte: today, best: true, votes: 3
-      }),
+      rNewHumor, rBestHumor,
+      rNewEnt, rBestEnt,
+      rNewQuiz, rBestQuiz,
+      rNewReality, rBestReality,
       showRow('shows_g_talk', 'Новые шоу: Ток-шоу, интервью и онлайн-проекты', {
-        genres: '10767', dateGte: recentFrom3Y, dateLte: today, votes: 1
+        genres: '10767', dateGte: recentFrom3Y, dateLte: today
       }),
       showRow('shows_g_talk_best', 'Лучшие шоу: Ток-шоу, интервью и онлайн-проекты', {
-        genres: '10767', dateGte: y2005, dateLte: today, best: true, votes: 3
+        genres: '10767', dateGte: y2005, dateLte: today, best: true
       }),
       showRow('shows_g_doc', 'Новые шоу: Документальные, тревел и расследования', {
-        genres: '99', dateGte: recentFrom3Y, dateLte: today, votes: 1
+        genres: '99', dateGte: recentFrom3Y, dateLte: today
       }),
       showRow('shows_g_doc_best', 'Лучшие шоу: Документальные, тревел и расследования', {
-        genres: '99', dateGte: y2005, dateLte: today, best: true, votes: 3
+        genres: '99', dateGte: y2005, dateLte: today, best: true
       }),
       showRow('shows_g_classic', 'Культовые и классические шоу (до 2015)', {
-        genres: showsAllGenres, dateLte: '2015-12-31', best: true, votes: 3
+        genres: showsAllGenres, dateLte: '2015-12-31', best: true
       })
     ];
 
     cachedShowsBlocks = [
-      {
-        id: 'shows_main_all',
-        group: 'main',
-        title: 'ТВ- и онлайн-шоу (Новые и лучшие)',
-        rows: [
-          showRow('shows_new_all', 'Новые ТВ- и онлайн-шоу', {
-            genres: showsAllGenres, dateGte: recentFrom3Y, dateLte: today, votes: 1
-          }),
-          showRow('shows_best_all', 'Лучшие ТВ- и онлайн-шоу', {
-            genres: showsAllGenres, dateGte: y2005, dateLte: today, best: true, votes: 4
-          })
-        ]
-      },
-      {
-        id: 'shows_main_humor',
-        group: 'main',
-        title: 'Юмористические шоу и стендап',
-        rows: [
-          showRow('shows_new_humor', 'Новые юмористические шоу и стендап', {
-            genres: showsAllGenres, dateGte: recentFrom3Y, dateLte: today, votes: 1,
-            subFilter: 'shows_humor', fallbackEndpoint: humorFallbackNew
-          }),
-          showRow('shows_best_humor', 'Лучшие юмористические шоу и стендап', {
-            genres: showsAllGenres, dateGte: y2005, dateLte: today, best: true, votes: 2,
-            subFilter: 'shows_humor', fallbackEndpoint: humorFallbackBest
-          })
-        ]
-      },
-      {
-        id: 'shows_main_ent',
-        group: 'main',
-        title: 'Развлекательные, танцевальные и музыкальные',
-        rows: [
-          showRow('shows_new_ent', 'Новые развлекательные, танцевальные и музыкальные шоу', {
-            genres: showsAllGenres, dateGte: recentFrom3Y, dateLte: today, votes: 1,
-            subFilter: 'shows_entertainment', fallbackEndpoint: entFallbackNew
-          }),
-          showRow('shows_best_ent', 'Лучшие развлекательные, танцевальные и музыкальные шоу', {
-            genres: showsAllGenres, dateGte: y2005, dateLte: today, best: true, votes: 2,
-            subFilter: 'shows_entertainment', fallbackEndpoint: entFallbackBest
-          })
-        ]
-      },
-      {
-        id: 'shows_main_quiz',
-        group: 'main',
-        title: 'Интеллектуальные шоу и телеигры',
-        rows: [
-          showRow('shows_new_quiz', 'Новые интеллектуальные шоу и телеигры', {
-            genres: showsAllGenres, dateGte: recentFrom3Y, dateLte: today, votes: 1,
-            subFilter: 'shows_quiz', fallbackEndpoint: quizFallbackNew
-          }),
-          showRow('shows_best_quiz', 'Лучшие интеллектуальные шоу и телеигры', {
-            genres: showsAllGenres, dateGte: '1990-01-01', dateLte: today, best: true, votes: 1,
-            subFilter: 'shows_quiz', fallbackEndpoint: quizFallbackBest
-          })
-        ]
-      },
-      {
-        id: 'shows_main_reality',
-        group: 'main',
-        title: 'Реалити-шоу',
-        rows: [
-          showRow('shows_new_reality', 'Новые реалити-шоу', {
-            genres: '10764', dateGte: recentFrom3Y, dateLte: today, votes: 1
-          }),
-          showRow('shows_best_reality', 'Лучшие реалити-шоу', {
-            genres: '10764', dateGte: y2005, dateLte: today, best: true, votes: 3
-          })
-        ]
-      },
-      {
-        id: 'shows_genres_block',
-        group: 'genres',
-        isGenreBlock: true,
-        title: 'ТВ-шоу по направлениям',
-        rows: genreRows
-      }
+      { id: 'shows_main_all', group: 'main', title: 'ТВ- и онлайн-шоу (Новые и лучшие)', rows: [rNewAll, rBestAll] },
+      { id: 'shows_main_humor', group: 'main', title: 'Юмористические шоу и стендап', rows: [rNewHumor, rBestHumor] },
+      { id: 'shows_main_ent', group: 'main', title: 'Развлекательные, танцевальные и музыкальные', rows: [rNewEnt, rBestEnt] },
+      { id: 'shows_main_quiz', group: 'main', title: 'Интеллектуальные шоу и телеигры', rows: [rNewQuiz, rBestQuiz] },
+      { id: 'shows_main_reality', group: 'main', title: 'Реалити-шоу', rows: [rNewReality, rBestReality] },
+      { id: 'shows_genres_block', group: 'genres', isGenreBlock: true, title: 'ТВ-шоу по направлениям', rows: genreRows }
     ];
 
     return cachedShowsBlocks;
@@ -2463,8 +2389,7 @@
       excludeOwn: entry.row.excludeOwn,
       requireRuLoc: entry.row.requireRuLoc,
       isWorldAnimation: entry.row.isWorldAnimation,
-      subFilter: entry.row.subFilter || '',
-      fallbackEndpoint: entry.row.fallbackEndpoint || ''
+      subFilter: entry.row.subFilter || ''
     };
   }
 
@@ -2863,7 +2788,10 @@
         var title = item.title || item.name || '';
         return hasCyrillic(title) || hasCyrillic(item.overview);
       });
-      return softRu;
+      if (softRu.length >= 3) return softRu;
+
+      var posterFallback = base.filter(function (item) { return !!(item && item.poster_path); });
+      return softRu.length ? softRu : posterFallback;
     }
 
     var strict = base.filter(function (item) {
@@ -3046,22 +2974,23 @@
   }
 
   function pumpQueue() {
-    while (activeRequests < MAX_CONCURRENT && requestQueue.length > 0) {
+    var activeForGen = activeRequestsByGen[screenGen] || 0;
+    while (activeForGen < MAX_CONCURRENT && requestQueue.length > 0) {
       var task = requestQueue.shift();
       if (task.gen !== screenGen) continue;
-      activeRequests += 1;
+      activeForGen += 1;
+      activeRequestsByGen[screenGen] = activeForGen;
       executeTask(task);
     }
   }
 
-  function fetchRowPages(task, page, collected, seenKeys, onComplete, useFallback) {
+  function fetchRowPages(task, page, collected, seenKeys, onComplete) {
     if (task.gen !== screenGen) {
       onComplete(collected, 1, true);
       return;
     }
 
-    var rawEndpoint = (useFallback && task.row.fallbackEndpoint) ? task.row.fallbackEndpoint : task.row.endpoint;
-    var cleanEndpoint = stripInternalEndpointParams(rawEndpoint);
+    var cleanEndpoint = stripInternalEndpointParams(task.row.endpoint);
     var settled = false;
     var guardTimer = setTimeout(function () {
       if (settled) return;
@@ -3108,19 +3037,15 @@
             }
 
             var visibleCount = countVisibleAfterWatched(collected);
-            var isShowFilter = task.row.subFilter && task.row.subFilter.indexOf('shows_') === 0;
-            var maxPages = useFallback ? 3 : (isShowFilter ? 5 : (task.row.subFilter ? 4 : 3));
+            var maxPages = task.row.subFilter ? 3 : 2;
             var needMore =
               page < totalPages &&
               page < maxPages &&
-              ((page === 1 && visibleCount < 10) ||
-               (page === 2 && visibleCount < (task.row.subFilter ? 8 : 5)) ||
-               (page >= 3 && visibleCount < (isShowFilter ? 8 : 6)));
+              ((page === 1 && visibleCount < 8) ||
+               (page === 2 && visibleCount < 5));
 
             if (needMore) {
-              fetchRowPages(task, page + 1, collected, seenKeys, onComplete, useFallback);
-            } else if (!useFallback && task.row.fallbackEndpoint && visibleCount < 8) {
-              fetchRowPages(task, 1, collected, seenKeys, onComplete, true);
+              fetchRowPages(task, page + 1, collected, seenKeys, onComplete);
             } else {
               onComplete(collected, totalPages, false);
             }
@@ -3145,10 +3070,16 @@
     function done(cleaned, totalPages, cancelled) {
       if (finished) return;
       finished = true;
-      activeRequests = Math.max(0, activeRequests - 1);
-      if (!cancelled && cleaned.length > 0) {
+      if (activeRequestsByGen[task.gen]) {
+        activeRequestsByGen[task.gen] = Math.max(0, activeRequestsByGen[task.gen] - 1);
+        if (activeRequestsByGen[task.gen] === 0 && task.gen !== screenGen) {
+          delete activeRequestsByGen[task.gen];
+        }
+      }
+      if (!cancelled) {
         responseCache[task.row.endpoint] = {
           ts: Date.now(),
+          ttl: cleaned.length > 0 ? CACHE_TTL_MS : EMPTY_CACHE_TTL_MS,
           results: cleaned,
           total_pages: totalPages || 1
         };
@@ -3168,7 +3099,8 @@
     return function (call) {
       if (gen !== screenGen) return;
       var cached = responseCache[row.endpoint];
-      if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+      var ttl = (cached && cached.ttl) || CACHE_TTL_MS;
+      if (cached && Date.now() - cached.ts < ttl) {
         deliverRowPayload(row, cached.results, cached.total_pages, batch, slotIndex, call);
         return;
       }
@@ -3335,11 +3267,11 @@
       'kr': 'Корейское',
       'kr_movies': 'Корейские фильмы (жанры)',
       'kr_tv': 'Корейские сериалы (жанры)',
-      'anime': 'Аниме',
-      'anime_tv': 'Аниме-сериалы (жанры)',
-      'anime_movies': 'Аниме-фильмы (жанры)',
-      'shows': 'ТВ-шоу',
-      'shows_genres': 'ТВ-шоу по направлениям',
+      'anime': 'Японское аниме',
+      'anime_tv': 'Японское аниме: Сериалы (жанры)',
+      'anime_movies': 'Японское аниме: Фильмы (жанры)',
+      'shows': 'ТВ-шоу (РФ)',
+      'shows_genres': 'ТВ-шоу (РФ): По направлениям',
       'standard': 'Главная'
     };
     return titles[mode] || 'Главная';
@@ -3539,7 +3471,7 @@
       if (getStartMode() !== 'ask') return;
       var now = Date.now();
       if (isModalOpen || now - lastModalAt < 1500) return;
-      if (!window.Lampa || !Lampa.Modal || typeof window.$ !== 'function') return;
+      if (!window.Lampa || !Lampa.Select) return;
 
       isModalOpen = true;
       sessionModalShown = true;
@@ -3549,17 +3481,10 @@
       var openedAt = now;
       var autoMode = getLastModalMode();
       var autoTitle = getTitleForMode(autoMode);
+      var baseTitle = 'Торшер ' + PLUGIN_VER + ' — выбор главной';
       var closed = false;
       var countdown = null;
       var detachCancel = function () {};
-
-      var $html = $(
-        '<div class="about">' +
-          'Выберите режим главной страницы.<br>' +
-          '<span class="ru-mode-countdown" style="opacity:0.75;">Автовыбор «' + autoTitle + '» через 5 сек...</span>' +
-          '<div style="opacity:0.4;font-size:0.8em;margin-top:0.5em;">Торшер • ' + PLUGIN_VER + '</div>' +
-        '</div>'
-      );
 
       function applyMode(newMode) {
         if (closed) return;
@@ -3570,33 +3495,38 @@
         setLastModalMode(newMode);
         var needReload = lastRenderedMode !== newMode;
         currentMode = newMode;
-        try { Lampa.Modal.close(); } catch (e) {}
+        closeSelectOnly();
         if (needReload) reloadMain(newMode, false);
-        setTimeout(addLeftMenuButtons, 250);
+        setTimeout(addLeftMenuButtons, 200);
       }
 
-      Lampa.Modal.open({
-        title: 'Торшер — главная страница',
-        html: $html,
-        size: 'medium',
-        buttons_position: 'outside',
-        buttons: [
-          { name: 'Комбинация', onSelect: function () { applyMode('combo'); } },
-          { name: 'Все фильмы', onSelect: function () { applyMode('all_movies'); } },
-          { name: 'Все сериалы', onSelect: function () { applyMode('all_tv'); } },
-          { name: 'Наше кино', onSelect: function () { applyMode('ru'); } },
-          { name: 'Мир', onSelect: function () { applyMode('world'); } },
-          { name: 'Турецкое', onSelect: function () { applyMode('tr'); } },
-          { name: 'Корейское', onSelect: function () { applyMode('kr'); } },
-          { name: 'Аниме', onSelect: function () { applyMode('anime'); } },
-          { name: 'ТВ-шоу', onSelect: function () { applyMode('shows'); } },
-          { name: 'Стандарт', onSelect: function () { applyMode('standard'); } }
-        ],
+      var items = [
+        { title: 'Комбинация', subtitle: 'Моя комбинация и тематические пресеты', mode: 'combo' },
+        { title: 'Все фильмы', subtitle: 'Наше + Мир', mode: 'all_movies' },
+        { title: 'Все сериалы', subtitle: 'Наше + Мир', mode: 'all_tv' },
+        { title: 'Наше кино', subtitle: 'Новинки, лучшее с 1992 г. и советское', mode: 'ru' },
+        { title: 'Мир', subtitle: 'Зарубежное кино, сериалы и классика', mode: 'world' },
+        { title: 'Турецкое', subtitle: 'Турецкие сериалы и фильмы', mode: 'tr' },
+        { title: 'Корейское', subtitle: 'Корейские фильмы и дорамы', mode: 'kr' },
+        { title: 'Японское аниме', subtitle: 'Для девушек: романтика, сказки и повседневность', mode: 'anime' },
+        { title: 'ТВ-шоу (РФ)', subtitle: 'Юмор, танцы, телеигры, реалити и онлайн-шоу', mode: 'shows' },
+        { title: 'Стандарт', subtitle: 'Оригинальная главная Lampa', mode: 'standard' }
+      ];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].mode === autoMode) items[i].selected = true;
+      }
+
+      Lampa.Select.show({
+        title: baseTitle + ' (' + autoTitle + ' через 5с)',
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (item) {
+          applyMode((item && item.mode) || autoMode);
+        },
         onBack: function () {
-          // Защита от случайного стартового перехвата контроллера при загрузке главной
           if (Date.now() - openedAt < 500) {
             setTimeout(function () {
-              if (isModalOpen && !closed) backToController('modal');
+              if (isModalOpen && !closed) backToController('select');
             }, 60);
             return;
           }
@@ -3607,11 +3537,13 @@
       countdown = createCountdown(
         5,
         function (left) {
-          $html.find('.ru-mode-countdown').text('Автовыбор «' + autoTitle + '» через ' + left + ' сек...');
+          if (typeof window.$ === 'function') {
+            $('.selectbox__title').text(baseTitle + ' (' + autoTitle + ' через ' + left + 'с)');
+          }
         },
         function () { applyMode(autoMode); },
         function () {
-          var alive = $('.modal').length > 0;
+          var alive = typeof window.$ !== 'function' || $('.selectbox').length > 0;
           if (!alive) isModalOpen = false;
           return alive;
         },
@@ -3619,11 +3551,13 @@
       );
 
       setTimeout(function () {
-        var $modal = $('.modal').last();
-        detachCancel = attachCountdownCancel($modal, function () {
-          if (countdown) countdown.stop();
-          $html.find('.ru-mode-countdown').text('Автовыбор отменён — выберите раздел.');
-        });
+        if (typeof window.$ === 'function') {
+          var $box = $('.selectbox').last();
+          detachCancel = attachCountdownCancel($box, function () {
+            if (countdown) countdown.stop();
+            $('.selectbox__title').text(baseTitle);
+          });
+        }
       }, 30);
     } catch (e) {
       logWarn('showModeModal', e);
@@ -3890,13 +3824,13 @@
       if (window.Lampa && Lampa.Controller && Lampa.Controller.listener) {
         Lampa.Controller.listener.follow('toggle', function (e) {
           try {
-            // Если стартовая загрузка главной увела фокус с модального окна — вернём фокус модалке
-            if (isModalOpen && e && e.name && e.name !== 'modal' && modalFocusRestores < 3) {
-              var hasModalDom = typeof window.$ === 'function' ? $('.modal').length > 0 : true;
-              if (hasModalDom) {
+            // Если стартовая загрузка главной увела фокус со стартового меню — вернём фокус
+            if (isModalOpen && e && e.name && e.name !== 'select' && modalFocusRestores < 3) {
+              var hasSelectDom = typeof window.$ === 'function' ? $('.selectbox').length > 0 : true;
+              if (hasSelectDom) {
                 modalFocusRestores += 1;
                 setTimeout(function () {
-                  if (isModalOpen) backToController('modal');
+                  if (isModalOpen) backToController('select');
                 }, 40);
                 return;
               } else {
@@ -3979,216 +3913,93 @@
     }
   }
 
-  function openAllMoviesMenuSelect() {
+  function openSectionMenu(title, items, fallbackMode) {
     try {
       if (!window.Lampa || !Lampa.Select) {
-        reloadMain('all_movies', true);
+        reloadMain(fallbackMode, true);
         return;
       }
-
-      var orderLabel = getBool('world_first', false) ? 'Мир → Наше' : 'Наше → Мир';
       Lampa.Select.show({
-        title: 'Все фильмы (Наше + Мир)',
+        title: title,
         _ru_custom_select: true,
-        items: [
-          { title: 'Фильмы: Новые, лучшие и классика', subtitle: orderLabel + ' (7 рядов)', mode: 'all_movies', selected: true },
-          { title: 'Фильмы по жанрам', subtitle: '12 жанров — ' + orderLabel + ' (48 рядов)', mode: 'all_movies_genres' }
-        ],
+        items: items,
         onSelect: function (item) {
           if (item && item.mode) reloadMain(item.mode, true);
         },
         onBack: function () { backToController('menu'); }
       });
     } catch (e) {
-      logWarn('openAllMoviesMenuSelect', e);
-      reloadMain('all_movies', true);
+      logWarn('openSectionMenu:' + fallbackMode, e);
+      reloadMain(fallbackMode, true);
     }
+  }
+
+  function openAllMoviesMenuSelect() {
+    var orderLabel = getBool('world_first', false) ? 'Мир → Наше' : 'Наше → Мир';
+    openSectionMenu('Все фильмы (Наше + Мир)', [
+      { title: 'Фильмы: Новые, лучшие и классика', subtitle: orderLabel + ' (7 рядов)', mode: 'all_movies', selected: true },
+      { title: 'Фильмы по жанрам', subtitle: '12 жанров — ' + orderLabel + ' (48 рядов)', mode: 'all_movies_genres' }
+    ], 'all_movies');
   }
 
   function openAllTvMenuSelect() {
-    try {
-      if (!window.Lampa || !Lampa.Select) {
-        reloadMain('all_tv', true);
-        return;
-      }
-
-      var orderLabel = getBool('world_first', false) ? 'Мир → Наше' : 'Наше → Мир';
-      Lampa.Select.show({
-        title: 'Все сериалы (Наше + Мир)',
-        _ru_custom_select: true,
-        items: [
-          { title: 'Сериалы: Новые, лучшие и классика', subtitle: orderLabel + ' (6 рядов)', mode: 'all_tv', selected: true },
-          { title: 'Сериалы по жанрам', subtitle: '9 жанров — ' + orderLabel + ' (36 рядов)', mode: 'all_tv_genres' }
-        ],
-        onSelect: function (item) {
-          if (item && item.mode) reloadMain(item.mode, true);
-        },
-        onBack: function () { backToController('menu'); }
-      });
-    } catch (e) {
-      logWarn('openAllTvMenuSelect', e);
-      reloadMain('all_tv', true);
-    }
+    var orderLabel = getBool('world_first', false) ? 'Мир → Наше' : 'Наше → Мир';
+    openSectionMenu('Все сериалы (Наше + Мир)', [
+      { title: 'Сериалы: Новые, лучшие и классика', subtitle: orderLabel + ' (6 рядов)', mode: 'all_tv', selected: true },
+      { title: 'Сериалы по жанрам', subtitle: '9 жанров — ' + orderLabel + ' (36 рядов)', mode: 'all_tv_genres' }
+    ], 'all_tv');
   }
 
   function openRuMenuSelect() {
-    try {
-      if (!window.Lampa || !Lampa.Select) {
-        reloadMain('ru', true);
-        return;
-      }
-
-      Lampa.Select.show({
-        title: 'Наше кино — выберите раздел',
-        _ru_custom_select: true,
-        items: [
-          { title: 'Наше кино (главная)', subtitle: 'Новые и лучшие с 1992 г., советское (13 рядов)', mode: 'ru', selected: true },
-          { title: 'Наше кино: Фильмы (жанры)', subtitle: '12 жанров — новые и лучшие с 1992 г.', mode: 'ru_movies' },
-          { title: 'Наше кино: Сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 1992 г.', mode: 'ru_tv' },
-          { title: 'Наше кино: Мультфильмы', subtitle: 'Новые, лучшие и советские (6 рядов)', mode: 'ru_cartoons' },
-          { title: 'Советское кино (до 1991)', subtitle: 'Фильмы, сериалы, мультфильмы и детское (5 рядов)', mode: 'ru_soviet' }
-        ],
-        onSelect: function (item) {
-          if (item && item.mode) reloadMain(item.mode, true);
-        },
-        onBack: function () { backToController('menu'); }
-      });
-    } catch (e) {
-      logWarn('openRuMenuSelect', e);
-      reloadMain('ru', true);
-    }
+    openSectionMenu('Наше кино — выберите раздел', [
+      { title: 'Наше кино (главная)', subtitle: 'Новые и лучшие с 1992 г., советское (13 рядов)', mode: 'ru', selected: true },
+      { title: 'Наше кино: Фильмы (жанры)', subtitle: '12 жанров — новые и лучшие с 1992 г.', mode: 'ru_movies' },
+      { title: 'Наше кино: Сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 1992 г.', mode: 'ru_tv' },
+      { title: 'Наше кино: Мультфильмы', subtitle: 'Новые, лучшие и советские (6 рядов)', mode: 'ru_cartoons' },
+      { title: 'Советское кино (до 1991)', subtitle: 'Фильмы, сериалы, мультфильмы и детское (5 рядов)', mode: 'ru_soviet' }
+    ], 'ru');
   }
 
   function openWorldMenuSelect() {
-    try {
-      if (!window.Lampa || !Lampa.Select) {
-        reloadMain('world', true);
-        return;
-      }
-
-      Lampa.Select.show({
-        title: 'Мир — выберите раздел',
-        _ru_custom_select: true,
-        items: [
-          { title: 'Мир (главная)', subtitle: 'Новые и лучшие с 2000 г., классика (12 рядов)', mode: 'world', selected: true },
-          { title: 'Мир: Фильмы (жанры)', subtitle: '12 жанров — новые и лучшие с 2000 г.', mode: 'world_movies' },
-          { title: 'Мир: Сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 2000 г.', mode: 'world_tv' },
-          { title: 'Мир: Мультфильмы', subtitle: 'Новые, лучшие и классика 1960–1999 (6 рядов)', mode: 'world_cartoons' },
-          { title: 'Мировая классика (1960–1999)', subtitle: 'Фильмы, сериалы, мультфильмы и мультсериалы (4 ряда)', mode: 'world_classic' },
-          { title: 'Стандартная главная Lampa', subtitle: 'Оригинальная витрина Lampa без фильтров', mode: 'standard' }
-        ],
-        onSelect: function (item) {
-          if (item && item.mode) reloadMain(item.mode, true);
-        },
-        onBack: function () { backToController('menu'); }
-      });
-    } catch (e) {
-      logWarn('openWorldMenuSelect', e);
-      reloadMain('world', true);
-    }
+    openSectionMenu('Мир — выберите раздел', [
+      { title: 'Мир (главная)', subtitle: 'Новые и лучшие с 2000 г., классика (12 рядов)', mode: 'world', selected: true },
+      { title: 'Мир: Фильмы (жанры)', subtitle: '12 жанров — новые и лучшие с 2000 г.', mode: 'world_movies' },
+      { title: 'Мир: Сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 2000 г.', mode: 'world_tv' },
+      { title: 'Мир: Мультфильмы', subtitle: 'Новые, лучшие и классика 1960–1999 (6 рядов)', mode: 'world_cartoons' },
+      { title: 'Мировая классика (1960–1999)', subtitle: 'Фильмы, сериалы, мультфильмы и мультсериалы (4 ряда)', mode: 'world_classic' },
+      { title: 'Стандартная главная Lampa', subtitle: 'Оригинальная витрина Lampa без фильтров', mode: 'standard' }
+    ], 'world');
   }
 
   function openTrMenuSelect() {
-    try {
-      if (!window.Lampa || !Lampa.Select) {
-        reloadMain('tr', true);
-        return;
-      }
-
-      Lampa.Select.show({
-        title: 'Турецкое — выберите раздел',
-        _ru_custom_select: true,
-        items: [
-          { title: 'Турецкое (главная)', subtitle: 'Новые и лучшие сериалы и фильмы (4 ряда)', mode: 'tr', selected: true },
-          { title: 'Турецкие сериалы (жанры)', subtitle: '5 жанров — новые и лучшие с 2005 г.', mode: 'tr_tv' },
-          { title: 'Турецкие фильмы (жанры)', subtitle: '5 жанров — новые и лучшие с 2005 г.', mode: 'tr_movies' }
-        ],
-        onSelect: function (item) {
-          if (item && item.mode) reloadMain(item.mode, true);
-        },
-        onBack: function () { backToController('menu'); }
-      });
-    } catch (e) {
-      logWarn('openTrMenuSelect', e);
-      reloadMain('tr', true);
-    }
+    openSectionMenu('Турецкое — выберите раздел', [
+      { title: 'Турецкое (главная)', subtitle: 'Новые и лучшие сериалы и фильмы (4 ряда)', mode: 'tr', selected: true },
+      { title: 'Турецкие сериалы (жанры)', subtitle: '5 жанров — новые и лучшие с 2005 г.', mode: 'tr_tv' },
+      { title: 'Турецкие фильмы (жанры)', subtitle: '5 жанров — новые и лучшие с 2005 г.', mode: 'tr_movies' }
+    ], 'tr');
   }
 
   function openKrMenuSelect() {
-    try {
-      if (!window.Lampa || !Lampa.Select) {
-        reloadMain('kr', true);
-        return;
-      }
-
-      Lampa.Select.show({
-        title: 'Корейское — выберите раздел',
-        _ru_custom_select: true,
-        items: [
-          { title: 'Корейское (главная)', subtitle: 'Новые и лучшие сериалы и фильмы (4 ряда)', mode: 'kr', selected: true },
-          { title: 'Корейские фильмы (жанры)', subtitle: '12 жанров — новые и лучшие с 2000 г.', mode: 'kr_movies' },
-          { title: 'Корейские сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 2000 г.', mode: 'kr_tv' }
-        ],
-        onSelect: function (item) {
-          if (item && item.mode) reloadMain(item.mode, true);
-        },
-        onBack: function () { backToController('menu'); }
-      });
-    } catch (e) {
-      logWarn('openKrMenuSelect', e);
-      reloadMain('kr', true);
-    }
+    openSectionMenu('Корейское — выберите раздел', [
+      { title: 'Корейское (главная)', subtitle: 'Новые и лучшие сериалы и фильмы (4 ряда)', mode: 'kr', selected: true },
+      { title: 'Корейские фильмы (жанры)', subtitle: '12 жанров — новые и лучшие с 2000 г.', mode: 'kr_movies' },
+      { title: 'Корейские сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 2000 г.', mode: 'kr_tv' }
+    ], 'kr');
   }
 
   function openAnimeMenuSelect() {
-    try {
-      if (!window.Lampa || !Lampa.Select) {
-        reloadMain('anime', true);
-        return;
-      }
-
-      Lampa.Select.show({
-        title: 'Аниме (для девушек) — выберите раздел',
-        _ru_custom_select: true,
-        items: [
-          { title: 'Аниме (главная)', subtitle: 'Романтика, добрые сериалы и фильмы без 18+ (6 рядов)', mode: 'anime', selected: true },
-          { title: 'Аниме-сериалы (жанры)', subtitle: '5 жанров — романтика, фэнтези, повседневность (10 рядов)', mode: 'anime_tv' },
-          { title: 'Аниме-фильмы (жанры)', subtitle: '5 жанров — мелодрамы, сказки, драмы (10 рядов)', mode: 'anime_movies' }
-        ],
-        onSelect: function (item) {
-          if (item && item.mode) reloadMain(item.mode, true);
-        },
-        onBack: function () { backToController('menu'); }
-      });
-    } catch (e) {
-      logWarn('openAnimeMenuSelect', e);
-      reloadMain('anime', true);
-    }
+    openSectionMenu('Японское аниме — выберите раздел', [
+      { title: 'Японское аниме (главная)', subtitle: 'Романтика, добрые сериалы и фильмы без 18+ (6 рядов)', mode: 'anime', selected: true },
+      { title: 'Японское аниме: Сериалы (жанры)', subtitle: '5 жанров — романтика, фэнтези, повседневность (10 рядов)', mode: 'anime_tv' },
+      { title: 'Японское аниме: Фильмы (жанры)', subtitle: '5 жанров — мелодрамы, сказки, драмы (10 рядов)', mode: 'anime_movies' }
+    ], 'anime');
   }
 
   function openShowsMenuSelect() {
-    try {
-      if (!window.Lampa || !Lampa.Select) {
-        reloadMain('shows', true);
-        return;
-      }
-
-      Lampa.Select.show({
-        title: 'ТВ-шоу (российские) — выберите раздел',
-        _ru_custom_select: true,
-        items: [
-          { title: 'ТВ-шоу (главная)', subtitle: 'Новинки, юмор, танцы/музыка, телеигры, реалити (10 рядов)', mode: 'shows', selected: true },
-          { title: 'ТВ-шоу по направлениям', subtitle: 'Юмор, музыка, викторины, реалити, ток-шоу, док и классика (13 рядов)', mode: 'shows_genres' }
-        ],
-        onSelect: function (item) {
-          if (item && item.mode) reloadMain(item.mode, true);
-        },
-        onBack: function () { backToController('menu'); }
-      });
-    } catch (e) {
-      logWarn('openShowsMenuSelect', e);
-      reloadMain('shows', true);
-    }
+    openSectionMenu('ТВ-шоу (РФ) — выберите раздел', [
+      { title: 'ТВ-шоу (РФ) — главная', subtitle: 'Новинки, юмор, танцы/музыка, телеигры, реалити (10 рядов)', mode: 'shows', selected: true },
+      { title: 'ТВ-шоу (РФ) по направлениям', subtitle: 'Юмор, музыка, викторины, реалити, ток-шоу, док и классика (13 рядов)', mode: 'shows_genres' }
+    ], 'shows');
   }
 
   function findMainMenuAnchor($menuList) {
@@ -4300,70 +4111,26 @@
       },
       {
         id: PLUGIN_ID + '_menu_anime',
-        title: 'Аниме',
+        title: 'Японское аниме',
         ico: makeTorsherIcon(innerSakura),
         onEnter: openAnimeMenuSelect
       },
       {
         id: PLUGIN_ID + '_menu_shows',
-        title: 'ТВ-шоу',
+        title: 'ТВ-шоу (РФ)',
         ico: makeTorsherIcon(innerMic),
         onEnter: openShowsMenuSelect
       }
     ];
   }
 
-  function syncLampaMenuSort(defs) {
-    try {
-      if (menuSortSynced || isModalOpen) return;
-      if (!window.Lampa || !Lampa.Storage || typeof Lampa.Storage.get !== 'function') return;
-      var saved = Lampa.Storage.get('menu_sort', null);
-      if (!Array.isArray(saved) || !saved.length) {
-        menuSortSynced = true;
-        return;
-      }
-
-      var ourTitles = defs.map(function (d) { return d.title; });
-      var allPresent = true;
-      for (var t = 0; t < ourTitles.length; t++) {
-        if (saved.indexOf(ourTitles[t]) === -1) {
-          allPresent = false;
-          break;
-        }
-      }
-      menuSortSynced = true;
-      if (allPresent) return;
-
-      var cleaned = saved.filter(function (label) {
-        return ourTitles.indexOf(label) === -1;
-      });
-
-      var mainIdx = -1;
-      for (var i = 0; i < cleaned.length; i++) {
-        var low = String(cleaned[i] || '').trim().toLowerCase();
-        if (low === 'главная' || low === 'home' || low === 'main') {
-          mainIdx = i;
-          break;
-        }
-      }
-
-      var insertPos = mainIdx !== -1 ? mainIdx + 1 : 0;
-      var next = cleaned.slice(0, insertPos).concat(ourTitles, cleaned.slice(insertPos));
-      if (!arraysEqual(saved, next)) {
-        Lampa.Storage.set('menu_sort', next);
-      }
-    } catch (e) {
-      logWarn('syncLampaMenuSort', e);
-    }
-  }
-
   function scheduleMenuCheck() {
-    if (menuLoopStopped || isModalOpen) return;
+    if (menuLoopStopped) return;
     if (menuDebounceTimer) clearTimeout(menuDebounceTimer);
     menuDebounceTimer = setTimeout(function () {
       menuDebounceTimer = null;
       addLeftMenuButtons();
-    }, 180);
+    }, 200);
   }
 
   function ensureMenuObserver(menuListEl) {
@@ -4371,7 +4138,7 @@
       if (menuLoopStopped || !menuListEl || typeof MutationObserver !== 'function') return;
       if (!menuObserver) {
         menuObserver = new MutationObserver(function () {
-          if (isReorderingMenu || menuLoopStopped || isModalOpen) return;
+          if (isReorderingMenu || menuLoopStopped) return;
           scheduleMenuCheck();
         });
       }
@@ -4386,7 +4153,7 @@
   }
 
   function addLeftMenuButtons() {
-    if (isReorderingMenu || isModalOpen) return;
+    if (isReorderingMenu) return;
     isReorderingMenu = true;
     var menuListEl = null;
     try {
@@ -4406,8 +4173,16 @@
       var inOrder = true;
       var missingAny = false;
       for (var c = 0; c < defs.length; c++) {
-        if (!$menuList.children('.menu__item[data-action="' + defs[c].id + '"]').length) {
+        var $found = $menuList.children('.menu__item[data-action="' + defs[c].id + '"]').first();
+        if (!$found.length) {
           missingAny = true;
+        } else {
+          // Гарантируем видимость наших пунктов и актуальный текст
+          $found.removeClass('hide').css('display', '');
+          var $txt = $found.find('.menu__text');
+          if ($txt.length && $txt.text().trim() !== defs[c].title) {
+            $txt.text(defs[c].title);
+          }
         }
         if (!$check.length || $check.attr('data-action') !== defs[c].id) {
           inOrder = false;
@@ -4415,9 +4190,8 @@
         if ($check.length) $check = $check.next();
       }
 
-      if (!menuSortSynced) {
-        syncLampaMenuSort(defs);
-      }
+      // Если открыто стартовое меню, вставляем только недостающие пункты, без перестановки
+      if (isModalOpen && !missingAny) return;
 
       if (!inOrder && (!menuLoopStopped || missingAny)) {
         var now = Date.now();
@@ -4426,7 +4200,6 @@
           menuReorderCount = 0;
         }
         menuReorderCount += 1;
-        // Защита от бесконечного мигания при конфликте с сортировщиком Lampa
         if (!missingAny && menuReorderCount > 2) {
           menuLoopStopped = true;
           return;
@@ -4436,19 +4209,8 @@
         for (var i = 0; i < defs.length; i++) {
           var def = defs[i];
           var $existing = $menuList.children('.menu__item[data-action="' + def.id + '"]').first();
-          if (!$existing.length) {
-            $menuList.children('.menu__item').each(function () {
-              if ($existing.length) return;
-              var act = $(this).attr('data-action') || '';
-              if (act && act.indexOf(PLUGIN_ID) !== 0) return;
-              var t = ($(this).find('.menu__text').text() || '').trim();
-              if (t === def.title) {
-                $existing = $(this);
-                $existing.attr('data-action', def.id);
-              }
-            });
-          }
           if ($existing.length) {
+            $existing.removeClass('hide').css('display', '');
             els.push($existing);
           } else {
             var $item = $(
@@ -4462,7 +4224,6 @@
           }
         }
 
-        // Переставляем точечно без массового detach, чтобы исключить мерцание
         if ($anchor && $anchor.length) {
           var $cursor = $anchor;
           for (var j = 0; j < els.length; j++) {
@@ -4473,9 +4234,7 @@
           }
         } else {
           var $first = $menuList.children('.menu__item').first();
-          if ($first.length && $first[0] !== els[0][0]) {
-            $menuList.prepend(els[0]);
-          } else if (!$first.length) {
+          if (!$first.length || $first[0] !== els[0][0]) {
             $menuList.prepend(els[0]);
           }
           var $cur = els[0];
@@ -5371,8 +5130,8 @@
         'world': 'Всегда «Мир»',
         'tr': 'Всегда «Турецкое»',
         'kr': 'Всегда «Корейское»',
-        'anime': 'Всегда «Аниме»',
-        'shows': 'Всегда «ТВ-шоу»',
+        'anime': 'Всегда «Японское аниме»',
+        'shows': 'Всегда «ТВ-шоу (РФ)»',
         'standard': 'Всегда «Стандарт»'
       };
       for (var p = 0; p < COMBO_PRESETS.length; p++) {
@@ -5592,8 +5351,8 @@
       addScopeSettingsGroup('world', 'Мир', 'Включить или скрыть Кино и сериалы, Мультфильмы или Классику', 'Включить или скрыть отдельные жанры фильмов, сериалов, мультфильмов и классики');
       addScopeSettingsGroup('tr', 'Турецкое', 'Включить или скрыть Турецкие сериалы или Турецкие фильмы', 'Включить или скрыть отдельные подборки сериалов и фильмов');
       addScopeSettingsGroup('kr', 'Корейское', 'Включить или скрыть Корейские сериалы или Корейские фильмы', 'Включить или скрыть отдельные жанры корейских фильмов и сериалов');
-      addScopeSettingsGroup('anime', 'Аниме', 'Включить или скрыть Романтические сериалы, Повседневность или Аниме-фильмы', 'Включить или скрыть отдельные жанры аниме-сериалов и аниме-фильмов');
-      addScopeSettingsGroup('shows', 'ТВ-шоу', 'Включить или скрыть Общие шоу, Юмор, Танцы/Музыку, Телеигры или Реалити', 'Включить или скрыть отдельные направления ТВ- и онлайн-шоу');
+      addScopeSettingsGroup('anime', 'Японское аниме', 'Включить или скрыть Романтические сериалы, Повседневность или Аниме-фильмы', 'Включить или скрыть отдельные жанры аниме-сериалов и аниме-фильмов');
+      addScopeSettingsGroup('shows', 'ТВ-шоу (РФ)', 'Включить или скрыть Общие шоу, Юмор, Танцы/Музыку, Телеигры или Реалити', 'Включить или скрыть отдельные направления ТВ- и онлайн-шоу');
 
       Lampa.SettingsApi.addParam({
         component: PLUGIN_ID,
