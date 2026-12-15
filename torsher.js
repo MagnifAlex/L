@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v53';
-  var PLUGIN_VER_NUM = 53;
+  var PLUGIN_VER = 'v54';
+  var PLUGIN_VER_NUM = 54;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
   var MODAL_RESUME_COOLDOWN_MS = 30 * 60 * 1000; // 30 минут в фоне
@@ -55,6 +55,8 @@
   var memWatchingMap = null;
   var memWatchedList = null;
   var memWatchedMap = null;
+  var memFavoritesList = null;
+  var memFavoritesMap = null;
   var cachedDay = '';
   var cachedRuBlocks = null;
   var cachedWorldBlocks = null;
@@ -141,8 +143,8 @@
       id: 'romance',
       mode: 'combo_romance',
       title: '1. Романтика',
-      subtitlePrefix: 'Наше → Мир → Турция',
-      subtitlePrefixWorldFirst: 'Мир → Наше → Турция',
+      subtitlePrefix: 'Наше → Мир → Турция → Корея → Аниме',
+      subtitlePrefixWorldFirst: 'Мир → Наше → Турция → Корея → Аниме',
       rows: [
         'ru_tv_romcom',
         'ru_tv_romcom_best',
@@ -161,7 +163,19 @@
         'tr_tv_drama',
         'tr_tv_drama_best',
         'tr_m_melo',
-        'tr_m_melo_best'
+        'tr_m_melo_best',
+        'kr_tv_romcom',
+        'kr_tv_romcom_best',
+        'kr_tv_drama',
+        'kr_tv_drama_best',
+        'kr_m_melo',
+        'kr_m_melo_best',
+        'anime_tv_romcom',
+        'anime_tv_romcom_best',
+        'anime_tv_drama',
+        'anime_tv_drama_best',
+        'anime_m_melo',
+        'anime_m_melo_best'
       ]
     },
     {
@@ -336,10 +350,18 @@
   function injectStyles() {
     try {
       var styleId = PLUGIN_ID + '_styles';
-      if (document.getElementById(styleId)) return;
-      var style = document.createElement('style');
+      var existing = document.getElementById(styleId);
+      if (existing && existing.getAttribute('data-ru-ver') === PLUGIN_VER) return;
+      var style = existing || document.createElement('style');
       style.id = styleId;
+      style.setAttribute('data-ru-ver', PLUGIN_VER);
       style.textContent =
+        '.full-start__button.button--book, .full-start-new__buttons .button--book, .full-start__buttons .button--book {' +
+          'display: none !important; pointer-events: none !important;' +
+        '}' +
+        '.menu__item[data-action="favorite"], .menu__item[data-action="bookmarks"] {' +
+          'display: none !important;' +
+        '}' +
         '.button--ru-watching.ru-is-active, .button--ru-watched.ru-is-active {' +
           'background-color: rgba(70, 211, 105, 0.22) !important;' +
           'box-shadow: inset 0 0 0 1.5px rgba(70, 211, 105, 0.75) !important;' +
@@ -358,12 +380,58 @@
           'color: #24a148 !important;' +
           'stroke: #24a148 !important;' +
         '}' +
+        '.button--ru-favorite.ru-is-active {' +
+          'background-color: rgba(245, 197, 24, 0.2) !important;' +
+          'box-shadow: inset 0 0 0 1.5px rgba(245, 197, 24, 0.85) !important;' +
+          'color: #f5c518 !important;' +
+        '}' +
+        '.button--ru-favorite.ru-is-active svg {' +
+          'color: #f5c518 !important;' +
+          'fill: #f5c518 !important;' +
+          'stroke: #f5c518 !important;' +
+        '}' +
+        '.button--ru-favorite.ru-is-active.focus {' +
+          'background-color: #ffffff !important;' +
+          'box-shadow: inset 0 0 0 2px #d4a017 !important;' +
+          'color: #7c5800 !important;' +
+        '}' +
+        '.button--ru-favorite.ru-is-active.focus svg {' +
+          'color: #e5b100 !important;' +
+          'fill: #e5b100 !important;' +
+          'stroke: #e5b100 !important;' +
+        '}' +
+        '.ru-start-overlay {' +
+          'position: fixed; inset: 0; z-index: 99999; background: rgba(0, 0, 0, 0.78);' +
+          'display: flex; align-items: center; justify-content: center; padding: 1.2em; box-sizing: border-box;' +
+        '}' +
+        '.ru-start-box {' +
+          'width: 100%; max-width: 34em; max-height: 86vh; display: flex; flex-direction: column;' +
+          'background: #1f2229; color: #ffffff; border-radius: 0.85em;' +
+          'box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65); overflow: hidden;' +
+          'border: 1px solid rgba(255, 255, 255, 0.12);' +
+        '}' +
+        '.ru-start-head {' +
+          'padding: 1em 1.25em; font-size: 1.15em; font-weight: 600;' +
+          'border-bottom: 1px solid rgba(255, 255, 255, 0.1); flex-shrink: 0;' +
+        '}' +
+        '.ru-start-list {' +
+          'overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0.45em 0.65em 0.75em;' +
+        '}' +
+        '.ru-start-item {' +
+          'padding: 0.72em 0.9em; margin: 0.25em 0; border-radius: 0.55em; cursor: pointer;' +
+          'background: rgba(255, 255, 255, 0.04); transition: background 0.12s ease;' +
+        '}' +
+        '.ru-start-item.focus, .ru-start-item:hover {' +
+          'background: #ffffff; color: #111111;' +
+        '}' +
+        '.ru-start-item__title { font-size: 1.02em; font-weight: 600; }' +
+        '.ru-start-item__sub { font-size: 0.82em; opacity: 0.72; margin-top: 0.18em; }' +
         '.ru-backup-textarea {' +
           'width: 100%; height: 14em; box-sizing: border-box; margin-top: 0.6em; padding: 0.6em;' +
           'background: rgba(0,0,0,0.35); color: #ffffff; border: 1px solid rgba(255,255,255,0.22);' +
           'border-radius: 0.4em; font-family: monospace; font-size: 0.85em; resize: none;' +
         '}';
-      (document.head || document.documentElement).appendChild(style);
+      if (!existing) (document.head || document.documentElement).appendChild(style);
     } catch (e) {
       logWarn('injectStyles', e);
     }
@@ -714,6 +782,38 @@
     return !!(key && getWatchingMap()[key]);
   }
 
+  function rebuildFavoritesMap() {
+    var map = {};
+    var list = getFavoritesList();
+    for (var i = 0; i < list.length; i++) {
+      var k = getCardKey(list[i]);
+      if (k) map[k] = true;
+    }
+    memFavoritesMap = map;
+    return map;
+  }
+
+  function getFavoritesList() {
+    if (!memFavoritesList) memFavoritesList = readStorageArray('favorites_list');
+    return memFavoritesList;
+  }
+
+  function setFavoritesList(arr) {
+    memFavoritesList = arr;
+    rebuildFavoritesMap();
+    writeStorageArray('favorites_list', arr);
+  }
+
+  function getFavoritesMap() {
+    if (!memFavoritesMap) return rebuildFavoritesMap();
+    return memFavoritesMap;
+  }
+
+  function isCardFavorite(card) {
+    var key = getCardKey(card);
+    return !!(key && getFavoritesMap()[key]);
+  }
+
   function repairCardList(list, slim) {
     var dirty = false;
     var seen = {};
@@ -768,6 +868,9 @@
 
       var dRes = repairCardList(getWatchedList(), true);
       if (dRes.dirty) setWatchedList(dRes.list);
+
+      var fRes = repairCardList(getFavoritesList(), false);
+      if (fRes.dirty) setFavoritesList(fRes.list);
     } catch (e) {
       logWarn('repairStoredCardLists', e);
     }
@@ -871,6 +974,36 @@
     }
   }
 
+  function removeFromFavorites(card) {
+    if (!card || !card.id) return false;
+    var list = getFavoritesList();
+    var filtered = filterOutCard(list, card);
+    if (filtered.length !== list.length) {
+      setFavoritesList(filtered);
+      return true;
+    }
+    return false;
+  }
+
+  function toggleFavorite(card) {
+    var clean = compactCard(card, null, false);
+    if (!clean) return false;
+    var key = getCardKey(clean);
+    if (!key) return false;
+
+    if (isCardFavorite(clean)) {
+      removeFromFavorites(clean);
+      if (Lampa.Noty) Lampa.Noty.show('Убрано из избранного: ' + getCardTitle(clean));
+      return false;
+    } else {
+      var list = filterOutCard(getFavoritesList(), clean);
+      list.unshift(clean);
+      setFavoritesList(list);
+      if (Lampa.Noty) Lampa.Noty.show('Добавлено в избранное: ' + getCardTitle(clean));
+      return true;
+    }
+  }
+
   function openSavedTorrent(torrent, card) {
     try {
       if (!torrent) return false;
@@ -946,7 +1079,7 @@
       active &&
       active.component === 'category_full' &&
       active.source === PLUGIN_ID &&
-      (active.url === 'watching' || active.url === 'watched')
+      (active.url === 'watching' || active.url === 'watched' || active.url === 'favorites')
     );
   }
 
@@ -1065,13 +1198,19 @@
       var sourceObj = {
         list: function (params, oncomplite, onerror) {
           var url = (params && params.url) || '';
-          if (url === 'watching' || url === 'watched') {
+          if (url === 'watching' || url === 'watched' || url === 'favorites') {
             repairStoredCardLists();
             var list = [];
             if (url === 'watching') {
               list = getWatchingList().map(function (item) {
                 var copy = compactCard(item, item._ru_torrent, false);
                 if (copy) copy._ru_watching_row = true;
+                return copy;
+              }).filter(Boolean);
+            } else if (url === 'favorites') {
+              list = getFavoritesList().map(function (item) {
+                var copy = compactCard(item, null, false);
+                if (copy) copy._ru_favorite_row = true;
                 return copy;
               }).filter(Boolean);
             } else {
@@ -1141,7 +1280,7 @@
   function refreshCurrentGrid(active) {
     try {
       if (!active || active.source !== PLUGIN_ID) return;
-      if (active.url && active.url !== 'watching' && active.url !== 'watched') {
+      if (active.url && active.url !== 'watching' && active.url !== 'watched' && active.url !== 'favorites') {
         gridPageCursor[active.url] = 0;
       }
       Lampa.Activity.replace({
@@ -1414,7 +1553,9 @@
             if (directData && directData.id) return directData;
             var $cards = $render.find('.card');
             var idx = $cards.index($target);
-            var list = active.url === 'watching' ? getWatchingList() : getWatchedList();
+            var list = active.url === 'watching'
+              ? getWatchingList()
+              : (active.url === 'favorites' ? getFavoritesList() : getWatchedList());
             if (idx >= 0 && idx < list.length) return list[idx];
           }
         }
@@ -1475,8 +1616,14 @@
               ];
 
               if (card.id) {
+                var favorite = isCardFavorite(card);
                 var watched = isCardWatched(card);
                 var watching = isCardWatching(card);
+                extraItems.push({
+                  title: favorite ? 'Убрать из «Избранного»' : 'Добавить в «Избранное»',
+                  _ru_grid_action: 'toggle_favorite',
+                  _ru_card: card
+                });
                 extraItems.push({
                   title: watched ? 'Убрать из «Просмотрено»' : 'Отметить «Просмотрено»',
                   _ru_grid_action: 'toggle_watched',
@@ -1516,6 +1663,11 @@
                       openTorrentSearchForCard(item._ru_card);
                     } else if (item._ru_grid_action === 'toggle_watched') {
                       toggleWatched(item._ru_card);
+                      settingsDirty = true;
+                      closeSelectOnly();
+                      setTimeout(refreshActiveWatchingView, 60);
+                    } else if (item._ru_grid_action === 'toggle_favorite') {
+                      toggleFavorite(item._ru_card);
                       settingsDirty = true;
                       closeSelectOnly();
                       setTimeout(refreshActiveWatchingView, 60);
@@ -2402,6 +2554,11 @@
     return getBool('show_watching_now', true) && getWatchingList().length > 0;
   }
 
+  function shouldShowFavoritesRow() {
+    repairStoredCardLists();
+    return getBool('show_favorites_now', true) && getFavoritesList().length > 0;
+  }
+
   function getRowOriginBucket(rowId) {
     if (typeof rowId !== 'string') return 'other';
     if (rowId.indexOf('ru_') === 0 || rowId.indexOf('soviet_') === 0) return 'ru';
@@ -2441,6 +2598,9 @@
 
     if (shouldShowWatchingRow()) {
       parts.push(makeWatchingNowPart());
+    }
+    if (shouldShowFavoritesRow()) {
+      parts.push(makeFavoritesPart());
     }
 
     var rowIds;
@@ -2522,6 +2682,9 @@
 
     if (shouldShowWatchingRow()) {
       parts.push(makeWatchingNowPart());
+    }
+    if (shouldShowFavoritesRow()) {
+      parts.push(makeFavoritesPart());
     }
 
     var ruRows = [];
@@ -3141,6 +3304,27 @@
     };
   }
 
+  function makeFavoritesPart() {
+    return function (call) {
+      registerCustomApiSource();
+      repairStoredCardLists();
+      var list = getFavoritesList().map(function (item) {
+        var copy = compactCard(item, null, false);
+        if (copy) copy._ru_favorite_row = true;
+        return copy;
+      }).filter(Boolean);
+
+      call({
+        title: 'Избранное',
+        url: 'favorites',
+        source: PLUGIN_ID,
+        results: list,
+        page: 1,
+        total_pages: 1
+      });
+    };
+  }
+
   function applyBestPositionToRows(rows, bestPos) {
     if (bestPos === 'default') return rows;
     var reg = rows.filter(function (r) { return !r.isBest; });
@@ -3166,6 +3350,9 @@
 
     if (shouldShowWatchingRow()) {
       parts.push(makeWatchingNowPart());
+    }
+    if (shouldShowFavoritesRow()) {
+      parts.push(makeFavoritesPart());
     }
 
     if (subview === 'main') {
@@ -3489,7 +3676,10 @@
       if (getStartMode() !== 'ask') return;
       var now = Date.now();
       if (isModalOpen || now - lastModalAt < 1500) return;
-      if (!window.Lampa || !Lampa.Select) return;
+      if (typeof window.$ !== 'function') return;
+
+      injectStyles();
+      $('#ru-start-modal').remove();
 
       isModalOpen = true;
       sessionModalShown = true;
@@ -3502,21 +3692,7 @@
       var baseTitle = 'Торшер ' + PLUGIN_VER + ' — выбор главной';
       var closed = false;
       var countdown = null;
-      var detachCancel = function () {};
-
-      function applyMode(newMode) {
-        if (closed) return;
-        closed = true;
-        isModalOpen = false;
-        if (countdown) countdown.stop();
-        detachCancel();
-        setLastModalMode(newMode);
-        var needReload = lastRenderedMode !== newMode;
-        currentMode = newMode;
-        closeSelectOnly();
-        if (needReload) reloadMain(newMode, false);
-        setTimeout(addLeftMenuButtons, 200);
-      }
+      var timerCancelled = false;
 
       var items = [
         { title: 'Комбинация', subtitle: 'Моя комбинация и тематические пресеты', mode: 'combo' },
@@ -3530,53 +3706,152 @@
         { title: 'ТВ-шоу (РФ)', subtitle: 'Юмор, танцы, телеигры, реалити и онлайн-шоу', mode: 'shows' },
         { title: 'Стандарт', subtitle: 'Оригинальная главная Lampa', mode: 'standard' }
       ];
+
+      var focusIdx = 0;
       for (var i = 0; i < items.length; i++) {
-        if (items[i].mode === autoMode) items[i].selected = true;
+        if (items[i].mode === autoMode) {
+          focusIdx = i;
+          break;
+        }
       }
 
-      Lampa.Select.show({
-        title: baseTitle + ' (' + autoTitle + ' через 5с)',
-        _ru_custom_select: true,
-        items: items,
-        onSelect: function (item) {
-          applyMode((item && item.mode) || autoMode);
-        },
-        onBack: function () {
-          if (Date.now() - openedAt < 500) {
-            setTimeout(function () {
-              if (isModalOpen && !closed) backToController('select');
-            }, 60);
-            return;
+      var $overlay = $('<div id="ru-start-modal" class="ru-start-overlay"></div>');
+      var $box = $('<div class="ru-start-box"></div>');
+      var $head = $('<div class="ru-start-head"></div>').text(baseTitle + ' (' + autoTitle + ' через 5с)');
+      var $list = $('<div class="ru-start-list"></div>');
+      var itemEls = [];
+
+      function cancelTimer() {
+        if (timerCancelled) return;
+        timerCancelled = true;
+        if (countdown) countdown.stop();
+        $head.text(baseTitle);
+      }
+
+      function setFocus(idx) {
+        if (!itemEls.length) return;
+        focusIdx = Math.max(0, Math.min(itemEls.length - 1, idx));
+        for (var j = 0; j < itemEls.length; j++) {
+          itemEls[j].toggleClass('focus', j === focusIdx);
+        }
+        try {
+          var el = itemEls[focusIdx][0];
+          if (el && typeof el.scrollIntoView === 'function') {
+            el.scrollIntoView({ block: 'nearest' });
           }
+        } catch (e) {}
+      }
+
+      var keyNs = '.ruStartModal' + now;
+
+      function applyMode(newMode) {
+        if (closed) return;
+        closed = true;
+        isModalOpen = false;
+        if (countdown) countdown.stop();
+        try { $(document).off(keyNs); } catch (e) {}
+        $overlay.remove();
+        setLastModalMode(newMode);
+        var needReload = lastRenderedMode !== newMode;
+        currentMode = newMode;
+        backToController('content');
+        if (needReload) reloadMain(newMode, false);
+        setTimeout(addLeftMenuButtons, 200);
+      }
+
+      for (var k = 0; k < items.length; k++) {
+        (function (it, idx) {
+          var $row = $(
+            '<div class="ru-start-item selector">' +
+              '<div class="ru-start-item__title"></div>' +
+              '<div class="ru-start-item__sub"></div>' +
+            '</div>'
+          );
+          $row.find('.ru-start-item__title').text(it.title);
+          $row.find('.ru-start-item__sub').text(it.subtitle);
+          $row.on('hover:enter click', function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            applyMode(it.mode);
+          });
+          $row.on('hover:focus', function () {
+            if (Date.now() - openedAt > 250) cancelTimer();
+            setFocus(idx);
+          });
+          itemEls.push($row);
+          $list.append($row);
+        })(items[k], k);
+      }
+
+      $list.on('touchstart pointerdown wheel', function () {
+        if (Date.now() - openedAt > 200) cancelTimer();
+      });
+
+      $overlay.on('click', function (ev) {
+        if (ev && ev.target === $overlay[0] && Date.now() - openedAt > 500) {
           applyMode(autoMode);
         }
       });
 
+      $box.append($head, $list);
+      $overlay.append($box);
+      $('body').append($overlay);
+      setFocus(focusIdx);
+
+      $(document).on('keydown' + keyNs, function (e) {
+        if (closed || !isModalOpen) return;
+        var code = e && e.keyCode;
+        if (code === 38 || code === 19) {
+          cancelTimer();
+          setFocus(focusIdx - 1);
+        } else if (code === 40 || code === 20) {
+          cancelTimer();
+          setFocus(focusIdx + 1);
+        } else if (code === 13 || code === 23) {
+          applyMode(items[focusIdx].mode);
+        } else if (code === 27 || code === 8 || code === 461 || code === 10009) {
+          if (Date.now() - openedAt > 600) applyMode(autoMode);
+        }
+      });
+
+      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
+        Lampa.Controller.add('ru_start_modal', {
+          toggle: function () {
+            if (!closed && isModalOpen) setFocus(focusIdx);
+          },
+          up: function () {
+            cancelTimer();
+            setFocus(focusIdx - 1);
+          },
+          down: function () {
+            cancelTimer();
+            setFocus(focusIdx + 1);
+          },
+          enter: function () {
+            applyMode(items[focusIdx].mode);
+          },
+          back: function () {
+            if (Date.now() - openedAt < 600) return;
+            applyMode(autoMode);
+          }
+        });
+        Lampa.Controller.toggle('ru_start_modal');
+      }
+
       countdown = createCountdown(
         5,
         function (left) {
-          if (typeof window.$ === 'function') {
-            $('.selectbox__title').text(baseTitle + ' (' + autoTitle + ' через ' + left + 'с)');
+          if (!closed && !timerCancelled) {
+            $head.text(baseTitle + ' (' + autoTitle + ' через ' + left + 'с)');
           }
         },
         function () { applyMode(autoMode); },
         function () {
-          var alive = typeof window.$ !== 'function' || $('.selectbox').length > 0;
+          var alive = $('#ru-start-modal').length > 0;
           if (!alive) isModalOpen = false;
           return alive;
         },
-        function () { detachCancel(); }
+        null
       );
-
-      setTimeout(function () {
-        if (typeof window.$ === 'function') {
-          var $box = $('.selectbox').last();
-          detachCancel = attachCountdownCancel($box, function () {
-            if (countdown) countdown.stop();
-            $('.selectbox__title').text(baseTitle);
-          });
-        }
-      }, 30);
     } catch (e) {
       logWarn('showModeModal', e);
       isModalOpen = false;
@@ -3623,6 +3898,15 @@
       var $buttons = $render.find('.full-start-new__buttons, .full-start__buttons').first();
       if (!$buttons.length) return;
 
+      // Отключаем и скрываем встроенную кнопку «Избранное» Lampa
+      var $book = $buttons.find('.button--book');
+      if ($book.length) {
+        $book.removeClass('selector').addClass('hide').css('display', 'none').off();
+      }
+
+      var starIcon =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
       var eyeIcon =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
         '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
@@ -3634,12 +3918,20 @@
         '<line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line>' +
         '<line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>';
 
+      var $btnFavorite = $('<div class="full-start__button selector button--ru-favorite">' + starIcon + '<span></span></div>');
       var $btnWatching = $('<div class="full-start__button selector button--ru-watching">' + eyeIcon + '<span></span></div>');
       var $btnWatched = $('<div class="full-start__button selector button--ru-watched">' + checkIcon + '<span></span></div>');
       var $btnWatchedList = $('<div class="full-start__button selector button--ru-watched-list">' + listIcon + '<span>Список просмотренного</span></div>');
 
+      updateToggleBtn($btnFavorite, isCardFavorite(card), 'Избранное ✓', 'Избранное');
       updateToggleBtn($btnWatching, isCardWatching(card), 'Смотрю ✓', 'Смотрю');
       updateToggleBtn($btnWatched, isCardWatched(card), 'Просмотрено ✓', 'Просмотрено');
+
+      $btnFavorite.on('hover:enter', function () {
+        var nowFav = toggleFavorite(card);
+        updateToggleBtn($btnFavorite, nowFav, 'Избранное ✓', 'Избранное');
+        settingsDirty = true;
+      });
 
       $btnWatching.on('hover:enter', function () {
         var nowWatching = toggleWatching(card);
@@ -3659,12 +3951,13 @@
         openFullScreenList('watched', 'Просмотрено');
       });
 
-      var $book = $buttons.find('.button--book').first();
-      if ($book.length) {
-        $book.after($btnWatching);
+      var $firstBook = $book.first();
+      if ($firstBook.length) {
+        $firstBook.after($btnFavorite);
+        $btnFavorite.after($btnWatching);
         $btnWatching.after($btnWatched);
       } else {
-        $buttons.append($btnWatching, $btnWatched);
+        $buttons.append($btnFavorite, $btnWatching, $btnWatched);
       }
       $buttons.append($btnWatchedList);
     } catch (err) {
@@ -3842,13 +4135,13 @@
       if (window.Lampa && Lampa.Controller && Lampa.Controller.listener) {
         Lampa.Controller.listener.follow('toggle', function (e) {
           try {
-            // Если стартовая загрузка главной увела фокус со стартового меню — вернём фокус
-            if (isModalOpen && e && e.name && e.name !== 'select' && modalFocusRestores < 3) {
-              var hasSelectDom = typeof window.$ === 'function' ? $('.selectbox').length > 0 : true;
-              if (hasSelectDom) {
+            // Если стартовая загрузка главной увела фокус со стартового окна — вернём фокус
+            if (isModalOpen && e && e.name && e.name !== 'ru_start_modal' && modalFocusRestores < 6) {
+              var hasModalDom = typeof window.$ === 'function' ? $('#ru-start-modal').length > 0 : false;
+              if (hasModalDom) {
                 modalFocusRestores += 1;
                 setTimeout(function () {
-                  if (isModalOpen) backToController('select');
+                  if (isModalOpen && $('#ru-start-modal').length > 0) backToController('ru_start_modal');
                 }, 40);
                 return;
               } else {
@@ -4080,6 +4373,12 @@
         onEnter: function () { openFullScreenList('watching', 'Смотрю сейчас'); }
       },
       {
+        id: PLUGIN_ID + '_menu_favorites',
+        title: 'Избранное',
+        ico: makeTorsherIcon(innerStar),
+        onEnter: function () { openFullScreenList('favorites', 'Избранное'); }
+      },
+      {
         id: PLUGIN_ID + '_menu_watched',
         title: 'Просмотрено',
         ico: makeTorsherIcon(innerCheck),
@@ -4170,6 +4469,45 @@
     }
   }
 
+  function syncMenuSortOnce(defs) {
+    if (menuSortSynced) return;
+    menuSortSynced = true;
+    try {
+      if (!window.Lampa || !Lampa.Storage || typeof Lampa.Storage.get !== 'function') return;
+      var saved = Lampa.Storage.get('menu_sort', null);
+      if (!Array.isArray(saved) || !saved.length) return;
+
+      var ourTitles = defs.map(function (d) { return d.title; });
+      var removeSet = { 'Аниме': true, 'ТВ-шоу': true };
+      for (var i = 0; i < ourTitles.length; i++) removeSet[ourTitles[i]] = true;
+
+      var cleaned = [];
+      for (var j = 0; j < saved.length; j++) {
+        var t = saved[j];
+        if (!removeSet[t]) cleaned.push(t);
+      }
+
+      var anchorIdx = -1;
+      for (var k = 0; k < cleaned.length; k++) {
+        var low = String(cleaned[k] || '').trim().toLowerCase();
+        if (low === 'главная' || low === 'home' || low === 'main') {
+          anchorIdx = k;
+          break;
+        }
+      }
+
+      var nextSort = anchorIdx >= 0
+        ? cleaned.slice(0, anchorIdx + 1).concat(ourTitles, cleaned.slice(anchorIdx + 1))
+        : ourTitles.concat(cleaned);
+
+      if (!arraysEqual(saved, nextSort)) {
+        Lampa.Storage.set('menu_sort', nextSort);
+      }
+    } catch (e) {
+      logWarn('syncMenuSortOnce', e);
+    }
+  }
+
   function addLeftMenuButtons() {
     if (isReorderingMenu) return;
     isReorderingMenu = true;
@@ -4182,7 +4520,14 @@
 
       if (menuObserver) menuObserver.disconnect();
 
+      // Скрываем встроенное «Избранное» Lampa из левого меню
+      $menuList.children('.menu__item[data-action="favorite"], .menu__item[data-action="bookmarks"]')
+        .removeClass('selector')
+        .addClass('hide')
+        .css('display', 'none');
+
       var defs = buildTorsherMenuDefs();
+      syncMenuSortOnce(defs);
       var $anchor = findMainMenuAnchor($menuList);
       var $check = ($anchor && $anchor.length)
         ? $anchor.next()
@@ -4304,6 +4649,7 @@
         hide_duplicates: getBool('hide_duplicates', false),
         exclude_anime: getBool('exclude_anime', true),
         show_watching_now: getBool('show_watching_now', true),
+        show_favorites_now: getBool('show_favorites_now', true),
         hide_watched: getBool('hide_watched', true),
         auto_torrent_timer: getBool('auto_torrent_timer', true),
         combo_rows: getCustomComboRowIds(),
@@ -4317,6 +4663,7 @@
         disabled_rows: disabledRows
       },
       watching_list: getWatchingList(),
+      favorites_list: getFavoritesList(),
       watched_list: getWatchedList()
     };
   }
@@ -4345,6 +4692,7 @@
     if (typeof s.hide_duplicates === 'boolean') setBool('hide_duplicates', s.hide_duplicates);
     if (typeof s.exclude_anime === 'boolean') setBool('exclude_anime', s.exclude_anime);
     if (typeof s.show_watching_now === 'boolean') setBool('show_watching_now', s.show_watching_now);
+    if (typeof s.show_favorites_now === 'boolean') setBool('show_favorites_now', s.show_favorites_now);
     if (typeof s.hide_watched === 'boolean') setBool('hide_watched', s.hide_watched);
     if (typeof s.auto_torrent_timer === 'boolean') setBool('auto_torrent_timer', s.auto_torrent_timer);
 
@@ -4381,6 +4729,11 @@
       var wRep = repairCardList(data.watching_list, false).list.slice(0, 30);
       setWatchingList(wRep);
       watchingCount = wRep.length;
+    }
+
+    if (Array.isArray(data.favorites_list)) {
+      var fRep = repairCardList(data.favorites_list, false).list;
+      setFavoritesList(fRep);
     }
 
     if (Array.isArray(data.watched_list)) {
@@ -4573,6 +4926,36 @@
       }
     } catch (e) {
       logWarn('closeSettingsCompletely', e);
+    }
+  }
+
+  function confirmClearFavorites() {
+    try {
+      var list = getFavoritesList();
+      if (!list.length) {
+        if (Lampa.Noty) Lampa.Noty.show('Список избранного уже пуст');
+        return;
+      }
+      Lampa.Select.show({
+        title: 'Очистить «Избранное» (' + list.length + ')?',
+        _ru_custom_select: true,
+        items: [
+          { title: 'Да, очистить весь список', confirm: true },
+          { title: 'Отмена', confirm: false, selected: true }
+        ],
+        onSelect: function (item) {
+          if (item.confirm) {
+            setFavoritesList([]);
+            settingsDirty = true;
+            if (Lampa.Noty) Lampa.Noty.show('Список избранного очищен');
+          }
+          backToSettings();
+        },
+        onBack: backToSettings
+      });
+    } catch (e) {
+      logWarn('confirmClearFavorites', e);
+      backToSettings();
     }
   }
 
@@ -5049,6 +5432,7 @@
       Lampa.Storage.set(PLUGIN_ID + '_best_position', 'default');
       setBool('world_first', false);
       setBool('show_watching_now', true);
+      setBool('show_favorites_now', true);
       setBool('hide_watched', true);
       setBool('hide_duplicates', false);
       setBool('exclude_anime', true);
@@ -5132,6 +5516,9 @@
     try {
       if (!window.Lampa || !Lampa.SettingsApi) return;
 
+      if (typeof Lampa.SettingsApi.removeParams === 'function') {
+        try { Lampa.SettingsApi.removeParams(PLUGIN_ID); } catch (e) {}
+      }
       Lampa.SettingsApi.addComponent({
         component: PLUGIN_ID,
         name: 'Торшер',
@@ -5170,6 +5557,11 @@
           description: 'Какую главную открывать при старте (Торшер ' + PLUGIN_VER + ')'
         },
         onChange: function (value) {
+          try {
+            if (value === 'ask' || isValidConcreteMode(value)) {
+              Lampa.Storage.set(PLUGIN_ID + '_start_mode', value);
+            }
+          } catch (e) {}
           if (value !== 'ask') {
             currentMode = value;
             startModeDirty = true;
@@ -5281,6 +5673,42 @@
 
       Lampa.SettingsApi.addParam({
         component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_show_favorites_now', type: 'trigger', default: true },
+        field: {
+          name: 'Показывать ряд «Избранное»',
+          description: 'Избранные фильмы и сериалы Торшера сразу под «Смотрю сейчас»'
+        },
+        onChange: function () {
+          invalidateBool('show_favorites_now');
+          settingsDirty = true;
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_favorites_list_btn', type: 'button' },
+        field: {
+          name: 'Список избранного',
+          description: 'Открыть полноэкранную сетку избранных фильмов и сериалов'
+        },
+        onChange: function () {
+          closeSettingsCompletely();
+          setTimeout(function () { openFullScreenList('favorites', 'Избранное'); }, 150);
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_favorites_clear_btn', type: 'button' },
+        field: {
+          name: 'Очистить список избранного',
+          description: 'Удалить все фильмы и сериалы из «Избранного» Торшера'
+        },
+        onChange: confirmClearFavorites
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
         param: { name: PLUGIN_ID + '_hide_watched', type: 'trigger', default: true },
         field: {
           name: 'Скрывать просмотренное с главной',
@@ -5337,7 +5765,7 @@
         param: { name: PLUGIN_ID + '_combo_rows_btn', type: 'button' },
         field: {
           name: 'Выбрать ряды для «Моей комбинации»',
-          description: 'Добавить или убрать ряды из «Нашего кино», «Мира», «Турецкого» и «Корейского»'
+          description: 'Добавить или убрать ряды из всех разделов Торшера (включая Аниме и ТВ-шоу)'
         },
         onChange: openComboSourcePicker
       });
@@ -5455,6 +5883,8 @@
       applyInitialMode();
       getWatchingList();
       getWatchingMap();
+      getFavoritesList();
+      getFavoritesMap();
       getWatchedMap();
       ensureBlocksLoadedForMeta();
       registerCustomApiSource();
