@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v49';
+  var PLUGIN_VER = 'v50';
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MODAL_RESUME_COOLDOWN_MS = 30 * 60 * 1000; // 30 минут в фоне
   var REQUEST_TIMEOUT_MS = 15000; // 15 сек защита от зависания запроса
@@ -12,7 +12,7 @@
 
   var initialized = false;
   var listsRepaired = false;
-  var currentMode = 'ru'; // 'combo', 'combo_*', 'ru', 'world', 'tr', 'kr', 'standard'
+  var currentMode = 'ru'; // 'combo', 'combo_*', 'all_movies*', 'all_tv*', 'ru', 'world', 'tr', 'kr', 'standard'
   var pendingMode = null;
   var lastRenderedMode = null;
   var isModalOpen = false;
@@ -126,6 +126,7 @@
       mode: 'combo_romance',
       title: '1. Романтика',
       subtitlePrefix: 'Наше → Мир → Турция',
+      subtitlePrefixWorldFirst: 'Мир → Наше → Турция',
       rows: [
         'ru_tv_romcom',
         'ru_tv_romcom_best',
@@ -152,6 +153,7 @@
       mode: 'combo_scifi_action',
       title: '2. Фантастика, триллеры и приключения',
       subtitlePrefix: 'Наше → Мир',
+      subtitlePrefixWorldFirst: 'Мир → Наше',
       rows: [
         'ru_m_scifi',
         'ru_m_scifi_best',
@@ -188,6 +190,7 @@
       mode: 'combo_thriller_drama',
       title: '3. Триллеры, детективы и драмы',
       subtitlePrefix: 'Наше → Мир',
+      subtitlePrefixWorldFirst: 'Мир → Наше',
       rows: [
         'ru_m_thriller',
         'ru_m_thriller_best',
@@ -220,6 +223,7 @@
       mode: 'combo_comedy',
       title: '4. Комедии и лёгкое кино',
       subtitlePrefix: 'Наше → Мир',
+      subtitlePrefixWorldFirst: 'Мир → Наше',
       rows: [
         'ru_m_comedy',
         'ru_m_comedy_best',
@@ -236,6 +240,7 @@
       mode: 'combo_family',
       title: '5. Семейное и детское',
       subtitlePrefix: 'Мультфильмы → Фильмы (Наше → СССР → Мир)',
+      subtitlePrefixWorldFirst: 'Мультфильмы → Фильмы (Мир → Наше → СССР)',
       rows: [
         'ru_new_cartoons_m',
         'ru_best_cartoons_m',
@@ -259,6 +264,7 @@
       mode: 'combo_golden',
       title: '6. Золотой фонд',
       subtitlePrefix: 'СССР → Мировая классика',
+      subtitlePrefixWorldFirst: 'Мировая классика → СССР',
       rows: [
         'soviet_movies',
         'soviet_series',
@@ -274,7 +280,10 @@
   ];
 
   function getPresetSubtitle(preset) {
-    return preset.subtitlePrefix + ' (' + formatRowsCount(preset.rows.length) + ')';
+    var prefix = (getBool('world_first', false) && preset.subtitlePrefixWorldFirst)
+      ? preset.subtitlePrefixWorldFirst
+      : preset.subtitlePrefix;
+    return prefix + ' (' + formatRowsCount(preset.rows.length) + ')';
   }
 
   function logWarn(ctx, err) {
@@ -444,7 +453,12 @@
   }
 
   function isValidConcreteMode(val) {
-    if (val === 'combo' || val === 'ru' || val === 'world' || val === 'tr' || val === 'kr' || val === 'standard') return true;
+    if (
+      val === 'combo' ||
+      val === 'all_movies' || val === 'all_movies_genres' ||
+      val === 'all_tv' || val === 'all_tv_genres' ||
+      val === 'ru' || val === 'world' || val === 'tr' || val === 'kr' || val === 'standard'
+    ) return true;
     if (typeof val === 'string' && val.indexOf('combo_') === 0) {
       return !!findComboPreset(val.slice('combo_'.length));
     }
@@ -2152,6 +2166,38 @@
     return getBool('show_watching_now', true) && getWatchingList().length > 0;
   }
 
+  function getRowOriginBucket(rowId) {
+    if (typeof rowId !== 'string') return 'other';
+    if (rowId.indexOf('ru_') === 0 || rowId.indexOf('soviet_') === 0) return 'ru';
+    if (rowId.indexOf('w_') === 0) return 'world';
+    return 'other';
+  }
+
+  function reorderRuWorldBlocks(rowIds) {
+    if (!Array.isArray(rowIds) || rowIds.length < 2) return rowIds;
+    var runs = [];
+    for (var i = 0; i < rowIds.length; i++) {
+      var id = rowIds[i];
+      var bucket = getRowOriginBucket(id);
+      if (runs.length && runs[runs.length - 1].bucket === bucket) {
+        runs[runs.length - 1].ids.push(id);
+      } else {
+        runs.push({ bucket: bucket, ids: [id] });
+      }
+    }
+
+    var out = [];
+    for (var r = 0; r < runs.length; r++) {
+      if (r + 1 < runs.length && runs[r].bucket === 'ru' && runs[r + 1].bucket === 'world') {
+        out = out.concat(runs[r + 1].ids, runs[r].ids);
+        r += 1;
+      } else {
+        out = out.concat(runs[r].ids);
+      }
+    }
+    return out;
+  }
+
   function buildPartsForCombo(presetId, gen) {
     var index = getAllRowsIndex();
     var batch = createScreenBatch(gen);
@@ -2176,6 +2222,10 @@
       }
     }
 
+    if (getBool('world_first', false)) {
+      rowIds = reorderRuWorldBlocks(rowIds);
+    }
+
     for (var i = 0; i < rowIds.length; i++) {
       var entry = index[rowIds[i]];
       if (!entry) continue;
@@ -2183,10 +2233,93 @@
     }
 
     if (!parts.length) {
-      for (var k = 0; k < DEFAULT_COMBO_ROWS.length; k++) {
-        var defEntry = index[DEFAULT_COMBO_ROWS[k]];
+      var fallbackIds = getBool('world_first', false)
+        ? reorderRuWorldBlocks(DEFAULT_COMBO_ROWS.slice())
+        : DEFAULT_COMBO_ROWS.slice();
+      for (var k = 0; k < fallbackIds.length; k++) {
+        var defEntry = index[fallbackIds[k]];
         if (defEntry) parts.push(makeTmdbPart(cloneLabeledRow(defEntry), batch));
       }
+    }
+    return parts;
+  }
+
+  function collectLabeledRowsByIds(ids, index, respectEnabled) {
+    var out = [];
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      var entry = index[id];
+      if (!entry) continue;
+      if (respectEnabled && !getBool('row_' + id, true)) continue;
+      out.push(cloneLabeledRow(entry));
+    }
+    return out;
+  }
+
+  function collectLabeledGenreRows(scope, groupName, index, bestPos) {
+    var blocks = getBlocksForScope(scope);
+    var out = [];
+    for (var i = 0; i < blocks.length; i++) {
+      var block = blocks[i];
+      if (block.group !== groupName) continue;
+      var rows = [];
+      for (var j = 0; j < block.rows.length; j++) {
+        var row = block.rows[j];
+        if (!getBool('row_' + row.id, true)) continue;
+        var entry = index[row.id];
+        if (entry) rows.push(cloneLabeledRow(entry));
+      }
+      if (block.isGenreBlock && bestPos !== 'default') {
+        rows = applyBestPositionToRows(rows, bestPos);
+      }
+      out = out.concat(rows);
+    }
+    return out;
+  }
+
+  function buildPartsForCombinedMedia(mediaType, subview, gen) {
+    var index = getAllRowsIndex();
+    var bestPos = getBestPosition();
+    var worldFirst = getBool('world_first', false);
+    var batch = createScreenBatch(gen);
+    var parts = [];
+
+    if (shouldShowWatchingRow()) {
+      parts.push(makeWatchingNowPart());
+    }
+
+    var ruRows = [];
+    var worldRows = [];
+
+    if (subview === 'main') {
+      var ruModernIds = mediaType === 'tv' ? ['ru_new_series', 'ru_best_series'] : ['ru_new_movies', 'ru_best_movies'];
+      var ruExtraIds = mediaType === 'tv' ? ['soviet_series'] : ['soviet_movies', 'soviet_kids'];
+      var wModernIds = mediaType === 'tv' ? ['w_new_series', 'w_best_series'] : ['w_new_movies', 'w_best_movies'];
+      var wExtraIds = mediaType === 'tv' ? ['w_classic_series'] : ['w_classic_movies'];
+
+      var ruModern = collectLabeledRowsByIds(ruModernIds, index, true);
+      if (bestPos !== 'default') ruModern = applyBestPositionToRows(ruModern, bestPos);
+      ruRows = ruModern.concat(collectLabeledRowsByIds(ruExtraIds, index, true));
+
+      var wModern = collectLabeledRowsByIds(wModernIds, index, true);
+      if (bestPos !== 'default') wModern = applyBestPositionToRows(wModern, bestPos);
+      worldRows = wModern.concat(collectLabeledRowsByIds(wExtraIds, index, true));
+    } else {
+      var groupName = mediaType === 'tv' ? 'tv' : 'movies';
+      ruRows = collectLabeledGenreRows('ru', groupName, index, bestPos);
+      worldRows = collectLabeledGenreRows('world', groupName, index, bestPos);
+    }
+
+    var ordered = worldFirst ? worldRows.concat(ruRows) : ruRows.concat(worldRows);
+    for (var i = 0; i < ordered.length; i++) {
+      parts.push(makeTmdbPart(ordered[i], batch));
+    }
+
+    if (!parts.length) {
+      var fallbackId = mediaType === 'tv'
+        ? (worldFirst ? 'w_new_series' : 'ru_new_series')
+        : (worldFirst ? 'w_new_movies' : 'ru_new_movies');
+      if (index[fallbackId]) parts.push(makeTmdbPart(cloneLabeledRow(index[fallbackId]), batch));
     }
     return parts;
   }
@@ -2821,6 +2954,10 @@
       'combo_comedy': 'Комбинация: Комедии и лёгкое кино',
       'combo_family': 'Комбинация: Семейное и детское',
       'combo_golden': 'Комбинация: Золотой фонд',
+      'all_movies': 'Фильмы (Наше + Мир)',
+      'all_movies_genres': 'Фильмы: Жанры (Наше + Мир)',
+      'all_tv': 'Сериалы (Наше + Мир)',
+      'all_tv_genres': 'Сериалы: Жанры (Наше + Мир)',
       'ru': 'Наше кино',
       'ru_movies': 'Наше кино: Фильмы (жанры)',
       'ru_tv': 'Наше кино: Сериалы (жанры)',
@@ -2967,7 +3104,11 @@
         else if (mode.indexOf('combo_') === 0) {
           var presetId = mode.slice('combo_'.length);
           parts = buildPartsForCombo(presetId, gen);
-        } else if (mode === 'ru_movies') parts = buildPartsForScope('ru', 'movies', gen);
+        } else if (mode === 'all_movies') parts = buildPartsForCombinedMedia('movies', 'main', gen);
+        else if (mode === 'all_movies_genres') parts = buildPartsForCombinedMedia('movies', 'genres', gen);
+        else if (mode === 'all_tv') parts = buildPartsForCombinedMedia('tv', 'main', gen);
+        else if (mode === 'all_tv_genres') parts = buildPartsForCombinedMedia('tv', 'genres', gen);
+        else if (mode === 'ru_movies') parts = buildPartsForScope('ru', 'movies', gen);
         else if (mode === 'ru_tv') parts = buildPartsForScope('ru', 'tv', gen);
         else if (mode === 'ru_cartoons') parts = buildPartsForScope('ru', 'cartoons', gen);
         else if (mode === 'ru_soviet') parts = buildPartsForScope('ru', 'soviet', gen);
@@ -3438,6 +3579,58 @@
     }
   }
 
+  function openAllMoviesMenuSelect() {
+    try {
+      if (!window.Lampa || !Lampa.Select) {
+        reloadMain('all_movies', true);
+        return;
+      }
+
+      var orderLabel = getBool('world_first', false) ? 'Мир → Наше' : 'Наше → Мир';
+      Lampa.Select.show({
+        title: 'Все фильмы (Наше + Мир)',
+        _ru_custom_select: true,
+        items: [
+          { title: 'Фильмы: Новые, лучшие и классика', subtitle: orderLabel + ' (7 рядов)', mode: 'all_movies', selected: true },
+          { title: 'Фильмы по жанрам', subtitle: '12 жанров — ' + orderLabel + ' (48 рядов)', mode: 'all_movies_genres' }
+        ],
+        onSelect: function (item) {
+          if (item && item.mode) reloadMain(item.mode, true);
+        },
+        onBack: function () { backToController('menu'); }
+      });
+    } catch (e) {
+      logWarn('openAllMoviesMenuSelect', e);
+      reloadMain('all_movies', true);
+    }
+  }
+
+  function openAllTvMenuSelect() {
+    try {
+      if (!window.Lampa || !Lampa.Select) {
+        reloadMain('all_tv', true);
+        return;
+      }
+
+      var orderLabel = getBool('world_first', false) ? 'Мир → Наше' : 'Наше → Мир';
+      Lampa.Select.show({
+        title: 'Все сериалы (Наше + Мир)',
+        _ru_custom_select: true,
+        items: [
+          { title: 'Сериалы: Новые, лучшие и классика', subtitle: orderLabel + ' (6 рядов)', mode: 'all_tv', selected: true },
+          { title: 'Сериалы по жанрам', subtitle: '9 жанров — ' + orderLabel + ' (36 рядов)', mode: 'all_tv_genres' }
+        ],
+        onSelect: function (item) {
+          if (item && item.mode) reloadMain(item.mode, true);
+        },
+        onBack: function () { backToController('menu'); }
+      });
+    } catch (e) {
+      logWarn('openAllTvMenuSelect', e);
+      reloadMain('all_tv', true);
+    }
+  }
+
   function openRuMenuSelect() {
     try {
       if (!window.Lampa || !Lampa.Select) {
@@ -3570,6 +3763,13 @@
       '<polyline points="8.3,8.3 10.9,10.9 15.8,5.7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>';
     var innerPlay =
       '<polygon points="10.1,5.2 15.7,8.2 10.1,11.2" fill="currentColor" stroke="none"/>';
+    var innerFilm =
+      '<rect x="8.1" y="5.5" width="7.8" height="5.4" rx="0.9" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+      '<line x1="10.1" y1="5.5" x2="10.1" y2="10.9" stroke="currentColor" stroke-width="1.1"/>' +
+      '<line x1="13.9" y1="5.5" x2="13.9" y2="10.9" stroke="currentColor" stroke-width="1.1"/>';
+    var innerTv =
+      '<rect x="8.2" y="6.1" width="7.6" height="4.9" rx="0.9" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+      '<polyline points="10.2,4.4 12,6.1 13.8,4.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>';
     var innerStar =
       '<polygon points="12,4.6 13.05,7.15 15.8,7.35 13.7,9.15 14.35,11.8 12,10.35 9.65,11.8 10.3,9.15 8.2,7.35 10.95,7.15" fill="currentColor" stroke="none"/>';
     var innerGlobe =
@@ -3600,6 +3800,18 @@
         title: 'Комбинация',
         ico: makeTorsherIcon(innerPlay),
         onEnter: openComboMenuSelect
+      },
+      {
+        id: PLUGIN_ID + '_menu_all_movies',
+        title: 'Все фильмы',
+        ico: makeTorsherIcon(innerFilm),
+        onEnter: openAllMoviesMenuSelect
+      },
+      {
+        id: PLUGIN_ID + '_menu_all_tv',
+        title: 'Все сериалы',
+        ico: makeTorsherIcon(innerTv),
+        onEnter: openAllTvMenuSelect
       },
       {
         id: PLUGIN_ID,
@@ -3725,6 +3937,8 @@
           if (!$existing.length) {
             $menuList.children('.menu__item').each(function () {
               if ($existing.length) return;
+              var act = $(this).attr('data-action') || '';
+              if (act && act.indexOf(PLUGIN_ID) !== 0) return;
               var t = ($(this).find('.menu__text').text() || '').trim();
               if (t === def.title) {
                 $existing = $(this);
@@ -3794,6 +4008,7 @@
       settings: {
         start_mode: getStartMode(),
         best_position: getBestPosition(),
+        world_first: getBool('world_first', false),
         hide_duplicates: getBool('hide_duplicates', false),
         exclude_anime: getBool('exclude_anime', true),
         show_watching_now: getBool('show_watching_now', true),
@@ -3832,6 +4047,7 @@
         Lampa.Storage.set(PLUGIN_ID + '_best_position', bp);
       }
     }
+    if (typeof s.world_first === 'boolean') setBool('world_first', s.world_first);
     if (typeof s.hide_duplicates === 'boolean') setBool('hide_duplicates', s.hide_duplicates);
     if (typeof s.exclude_anime === 'boolean') setBool('exclude_anime', s.exclude_anime);
     if (typeof s.show_watching_now === 'boolean') setBool('show_watching_now', s.show_watching_now);
@@ -4101,12 +4317,13 @@
   function openComboPresetLoader() {
     try {
       if (!window.Lampa || !Lampa.Select) return;
+      var baseOrderLabel = getBool('world_first', false) ? 'Мир → Наше' : 'Наше → Мир';
       var items = [
         {
-          title: 'Базовая: Наше → Мир (' + formatRowsCount(DEFAULT_COMBO_ROWS.length) + ')',
+          title: 'Базовая: ' + baseOrderLabel + ' (' + formatRowsCount(DEFAULT_COMBO_ROWS.length) + ')',
           subtitle: 'Новинки: кино, сериалы и мультфильмы',
           rows: DEFAULT_COMBO_ROWS.slice(),
-          label: 'Наше → Мир (новинки)'
+          label: baseOrderLabel + ' (новинки)'
         }
       ];
 
@@ -4534,6 +4751,7 @@
       clearBoolCache();
       Lampa.Storage.set(PLUGIN_ID + '_start_mode', 'ask');
       Lampa.Storage.set(PLUGIN_ID + '_best_position', 'default');
+      setBool('world_first', false);
       setBool('show_watching_now', true);
       setBool('hide_watched', true);
       setBool('hide_duplicates', false);
@@ -4625,6 +4843,10 @@
       var startValues = {
         'ask': 'Спрашивать при запуске (5 сек)',
         'combo': 'Всегда «Моя комбинация»',
+        'all_movies': 'Всегда «Фильмы (Наше + Мир)»',
+        'all_movies_genres': 'Всегда «Фильмы: Жанры (Наше + Мир)»',
+        'all_tv': 'Всегда «Сериалы (Наше + Мир)»',
+        'all_tv_genres': 'Всегда «Сериалы: Жанры (Наше + Мир)»',
         'ru': 'Всегда «Наше кино»',
         'world': 'Всегда «Мир»',
         'tr': 'Всегда «Турецкое»',
@@ -4683,6 +4905,19 @@
           description: 'Порядок «Лучших» относительно новинок в жанрах и на главных без ручной сортировки'
         },
         onChange: function () { settingsDirty = true; }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_world_first', type: 'trigger', default: false },
+        field: {
+          name: 'Сначала Мир, потом Наше',
+          description: 'Меняет местами «Наше» и «Мир» в комбинациях, «Всех фильмах» и «Всех сериалах»'
+        },
+        onChange: function () {
+          invalidateBool('world_first');
+          settingsDirty = true;
+        }
       });
 
       Lampa.SettingsApi.addParam({
