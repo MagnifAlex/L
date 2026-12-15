@@ -2,7 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v52';
+  var PLUGIN_VER = 'v53';
+  var PLUGIN_VER_NUM = 53;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
   var MODAL_RESUME_COOLDOWN_MS = 30 * 60 * 1000; // 30 минут в фоне
@@ -1058,7 +1059,7 @@
   function registerCustomApiSource() {
     try {
       if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources) return;
-      if (Lampa.Api.sources[PLUGIN_ID]) return;
+      if (Lampa.Api.sources[PLUGIN_ID] && Lampa.Api.sources[PLUGIN_ID]._ruSourceVer >= PLUGIN_VER_NUM) return;
       var tmdb = Lampa.Api.sources.tmdb;
 
       var sourceObj = {
@@ -1114,6 +1115,7 @@
         };
       });
 
+      sourceObj._ruSourceVer = PLUGIN_VER_NUM;
       Lampa.Api.sources[PLUGIN_ID] = sourceObj;
     } catch (e) {
       logWarn('registerCustomApiSource', e);
@@ -1436,9 +1438,9 @@
   function patchSelectForGridContextMenu() {
     try {
       if (!window.Lampa || !Lampa.Select || typeof Lampa.Select.show !== 'function') return;
-      if (Lampa.Select.show._ruGridMenuPatched) return;
+      if (Lampa.Select.show._ruGridMenuPatchedVer && Lampa.Select.show._ruGridMenuPatchedVer >= PLUGIN_VER_NUM) return;
 
-      var origShow = Lampa.Select.show;
+      var origShow = Lampa.Select.show._ruGridMenuOriginal || Lampa.Select.show;
       var wrappedShow = function (params) {
         var countdown = null;
         var detachCancel = function () {};
@@ -1596,6 +1598,8 @@
       };
 
       wrappedShow._ruGridMenuPatched = true;
+      wrappedShow._ruGridMenuPatchedVer = PLUGIN_VER_NUM;
+      wrappedShow._ruGridMenuOriginal = origShow;
       Lampa.Select.show = wrappedShow;
     } catch (e) {
       logWarn('patchSelectForGridContextMenu', e);
@@ -3373,21 +3377,29 @@
     try {
       if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb) return;
       var tmdb = Lampa.Api.sources.tmdb;
-      if (tmdb._ruMainPatched) return;
+      if (tmdb._ruMainPatchedVer && tmdb._ruMainPatchedVer >= PLUGIN_VER_NUM) return;
+      if (!tmdb._ruMainOriginal) tmdb._ruMainOriginal = tmdb.main;
       tmdb._ruMainPatched = true;
+      tmdb._ruMainPatchedVer = PLUGIN_VER_NUM;
 
-      var originalMain = tmdb.main;
+      var originalMain = tmdb._ruMainOriginal;
       tmdb.main = function (params, oncomplite, onerror) {
         registerCustomApiSource();
         var active = Lampa.Activity && typeof Lampa.Activity.active === 'function'
           ? Lampa.Activity.active()
           : null;
 
-        var explicitMode = (params && params.ru_mode) || pendingMode || (active && active.ru_mode);
+        var explicitMode = pendingMode || (params && params.ru_mode) || (active && active.ru_mode);
         pendingMode = null;
 
         var startMode = getStartMode();
         var mode = explicitMode || (startMode === 'ask' ? currentMode : startMode);
+        if (params && typeof params === 'object' && !params.ru_mode) {
+          params.ru_mode = mode;
+        }
+        if (active && active.component === 'main' && !active.ru_mode) {
+          active.ru_mode = mode;
+        }
 
         if (mode === 'standard' && typeof originalMain === 'function') {
           resetQueuesForNewScreen();
@@ -3426,7 +3438,11 @@
         else if (mode === 'anime_movies') parts = buildPartsForScope('anime', 'movies', gen);
         else if (mode === 'shows') parts = buildPartsForScope('shows', 'main', gen);
         else if (mode === 'shows_genres') parts = buildPartsForScope('shows', 'genres', gen);
-        else parts = buildPartsForScope('ru', 'main', gen);
+        else if (mode === 'ru') parts = buildPartsForScope('ru', 'main', gen);
+        else {
+          logWarn('tmdb.main.unknownMode', mode);
+          parts = buildPartsForScope('ru', 'main', gen);
+        }
 
         Lampa.Api.partNext(parts, parts.length, oncomplite, onerror);
       };
@@ -3438,9 +3454,9 @@
   function patchActivityPushForWatching() {
     try {
       if (!window.Lampa || !Lampa.Activity || typeof Lampa.Activity.push !== 'function') return;
-      if (Lampa.Activity.push._ruWatchingPatched) return;
+      if (Lampa.Activity.push._ruWatchingPatchedVer && Lampa.Activity.push._ruWatchingPatchedVer >= PLUGIN_VER_NUM) return;
 
-      var origPush = Lampa.Activity.push;
+      var origPush = Lampa.Activity.push._ruWatchingOriginal || Lampa.Activity.push;
       var wrappedPush = function (params) {
         try {
           if (
@@ -3460,6 +3476,8 @@
       };
 
       wrappedPush._ruWatchingPatched = true;
+      wrappedPush._ruWatchingPatchedVer = PLUGIN_VER_NUM;
+      wrappedPush._ruWatchingOriginal = origPush;
       Lampa.Activity.push = wrappedPush;
     } catch (e) {
       logWarn('patchActivityPushForWatching', e);
@@ -4174,7 +4192,7 @@
       var missingAny = false;
       for (var c = 0; c < defs.length; c++) {
         var $found = $menuList.children('.menu__item[data-action="' + defs[c].id + '"]').first();
-        if (!$found.length) {
+        if (!$found.length || $found.attr('data-ru-ver') !== PLUGIN_VER) {
           missingAny = true;
         } else {
           // Гарантируем видимость наших пунктов и актуальный текст
@@ -4208,13 +4226,14 @@
         var els = [];
         for (var i = 0; i < defs.length; i++) {
           var def = defs[i];
-          var $existing = $menuList.children('.menu__item[data-action="' + def.id + '"]').first();
-          if ($existing.length) {
+          var $existing = $menuList.children('.menu__item[data-action="' + def.id + '"]');
+          if ($existing.length === 1 && $existing.attr('data-ru-ver') === PLUGIN_VER) {
             $existing.removeClass('hide').css('display', '');
             els.push($existing);
           } else {
+            if ($existing.length) $existing.remove();
             var $item = $(
-              '<li class="menu__item selector" data-action="' + def.id + '">' +
+              '<li class="menu__item selector" data-action="' + def.id + '" data-ru-ver="' + PLUGIN_VER + '">' +
                 '<div class="menu__ico">' + def.ico + '</div>' +
                 '<div class="menu__text">' + def.title + '</div>' +
               '</li>'
