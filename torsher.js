@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v57';
-  var PLUGIN_VER_NUM = 57;
+  var PLUGIN_VER = 'v58';
+  var PLUGIN_VER_NUM = 58;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -337,10 +337,10 @@
 
   function getTorsherIconMap() {
     var innerEye =
-      '<path d="M7.2 8.2s2.1-2.8 4.8-2.8 4.8 2.8 4.8 2.8-2.1 2.8-4.8 2.8-4.8-2.8-4.8-2.8z" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
-      '<circle cx="12" cy="8.2" r="1.3" fill="currentColor" stroke="none"/>';
+      '<path class="ru-ico-green" d="M7.2 8.2s2.1-2.8 4.8-2.8 4.8 2.8 4.8 2.8-2.1 2.8-4.8 2.8-4.8-2.8-4.8-2.8z" fill="none" stroke="#46d369" stroke-width="1.7"/>' +
+      '<circle class="ru-ico-green-fill" cx="12" cy="8.2" r="1.35" fill="#46d369" stroke="none"/>';
     var innerFavStar =
-      '<polygon points="12,4.5 13.1,7.1 15.9,7.3 13.7,9.1 14.4,11.8 12,10.3 9.6,11.8 10.3,9.1 8.1,7.3 10.9,7.1" fill="#f5c518" stroke="#f5c518" stroke-width="0.6"/>';
+      '<polygon class="ru-ico-gold" points="12,4.5 13.1,7.1 15.9,7.3 13.7,9.1 14.4,11.8 12,10.3 9.6,11.8 10.3,9.1 8.1,7.3 10.9,7.1" fill="#f5c518" stroke="#f5c518" stroke-width="0.6"/>';
     var innerCheck =
       '<polyline points="8.3,8.3 10.9,10.9 15.8,5.7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>';
     var innerPlay =
@@ -399,7 +399,7 @@
 
   function makeTorsherIcon(innerSvg) {
     return (
-      '<svg viewBox="0 0 24 24" fill="none">' +
+      '<svg class="ru-torsher-svg" viewBox="0 0 24 24" fill="none">' +
         '<path d="M5.2 2.8h13.6L21.4 13.4H2.6L5.2 2.8z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>' +
         (innerSvg || '') +
         '<line x1="12" y1="13.4" x2="12" y2="20.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
@@ -515,6 +515,16 @@
           'background: #f5c518; border-color: #f5c518; color: #111318;' +
         '}' +
         'body.ru-hide-lampa-profile .head__action.open--profile { display: none !important; }' +
+        '.head__actions .open--notice, .head__action.open--notice, .head__action.notice--icon { display: none !important; }' +
+        '.menu__item .ru-torsher-svg [fill="none"], .menu__item.focus .ru-torsher-svg [fill="none"], .menu__item.hover .ru-torsher-svg [fill="none"] { fill: none !important; }' +
+        '.menu__item.focus .ru-torsher-svg [stroke="currentColor"] { stroke: #111111 !important; }' +
+        '.menu__item.focus .ru-torsher-svg [fill="currentColor"] { fill: #111111 !important; stroke: none !important; }' +
+        '.menu__item .ru-torsher-svg .ru-ico-green { fill: none !important; stroke: #46d369 !important; }' +
+        '.menu__item .ru-torsher-svg .ru-ico-green-fill { fill: #46d369 !important; stroke: none !important; }' +
+        '.menu__item.focus .ru-torsher-svg .ru-ico-green { fill: none !important; stroke: #15803d !important; }' +
+        '.menu__item.focus .ru-torsher-svg .ru-ico-green-fill { fill: #15803d !important; stroke: none !important; }' +
+        '.menu__item .ru-torsher-svg .ru-ico-gold { fill: #f5c518 !important; stroke: #f5c518 !important; }' +
+        '.menu__item.focus .ru-torsher-svg .ru-ico-gold { fill: #ca8a04 !important; stroke: #ca8a04 !important; }' +
         '.ru-head-account { position: relative; }' +
         '.ru-head-account svg { width: 1.45em; height: 1.45em; display: block; }' +
         '.ru-head-dot {' +
@@ -1775,6 +1785,7 @@
           // Блокируем старое стартовое окно выбора главной от предыдущих копий плагина
           if (
             params &&
+            !params._ruOwn &&
             typeof params.title === 'string' &&
             params.title.indexOf('Торшер') !== -1 &&
             (params.title.indexOf('выбор главной') !== -1 || params.title.indexOf('главная страница') !== -1)
@@ -4002,14 +4013,10 @@
       if (getStartMode() !== 'ask') return;
       var now = Date.now();
       if (isModalOpen || now - lastModalAt < 1500) return;
-      if (typeof window.$ !== 'function') return;
+      if (!window.Lampa || !Lampa.Select || typeof Lampa.Select.show !== 'function') return;
 
       injectStyles();
       closeSelectOnly();
-      try {
-        if (window.Lampa && Lampa.Modal && typeof Lampa.Modal.close === 'function') Lampa.Modal.close();
-      } catch (e) {}
-      $('#ru-start-modal').remove();
 
       isModalOpen = true;
       sessionModalShown = true;
@@ -4019,105 +4026,40 @@
       var openedAt = now;
       var autoMode = getLastModalMode();
       var autoTitle = getTitleForMode(autoMode);
-      var icons = getTorsherIconMap();
       var closed = false;
       var countdown = null;
       var timerCancelled = false;
       var rememberChoice = false;
-      var lastRememberToggleAt = 0;
+      var keyNs = '.ruStartSel' + now;
 
-      // 1-колоночный крупный список в заданном порядке:
-      // Наше кино -> Мир -> Комбинация -> Стандарт -> Другие варианты
-      var mainItems = [
-        { title: 'Наше кино', mode: 'ru', ico: icons.ru },
-        { title: 'Мир', mode: 'world', ico: icons.world },
-        { title: 'Комбинация', mode: 'combo', ico: icons.combo },
-        { title: 'Стандарт', mode: 'standard', ico: icons.standard },
-        { title: 'Другие варианты', mode: '__other__', ico: icons.more }
-      ];
-
-      // Матрица фокуса: 0..4 — пункты списка, 5 — флажок «Запомнить выбор»
-      var focusIdx = 0;
-      for (var r = 0; r < mainItems.length; r++) {
-        if (mainItems[r].mode === autoMode) { focusIdx = r; break; }
+      function stopAll() {
+        if (countdown) { countdown.stop(); countdown = null; }
+        try { if (typeof window.$ === 'function') $(document).off(keyNs); } catch (e) {}
       }
-
-      var $overlay = $('<div id="ru-start-modal" class="ru-start-overlay"></div>');
-      var $box = $('<div class="ru-start-box"></div>');
-      var $head = $(
-        '<div class="ru-start-head">' +
-          '<div class="ru-start-head__title">Торшер ' + PLUGIN_VER + '</div>' +
-          '<div class="ru-start-head__timer"></div>' +
-        '</div>'
-      );
-      var $timerBadge = $head.find('.ru-start-head__timer');
-      $timerBadge.text(autoTitle + ' · 5с');
-
-      var $body = $('<div class="ru-start-body"></div>');
-      var $list = $('<div class="ru-start-list"></div>');
-      var $foot = $('<div class="ru-start-foot"></div>');
-      var $remember = $(
-        '<div class="ru-start-remember selector">' +
-          '<span class="ru-start-check"></span>' +
-          '<span>Запомнить выбор</span>' +
-        '</div>'
-      );
-      $foot.append($remember);
-
-      var rowEls = [];
 
       function cancelTimer() {
         if (timerCancelled) return;
         timerCancelled = true;
-        if (countdown) countdown.stop();
-        $timerBadge.hide();
-      }
-
-      function syncRememberUi() {
-        $remember.toggleClass('is-checked', rememberChoice);
-        $remember.find('.ru-start-check').text(rememberChoice ? '✓' : '');
-      }
-
-      function toggleRemember(ev) {
-        if (ev) {
-          if (typeof ev.preventDefault === 'function') ev.preventDefault();
-          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        }
-        var t = Date.now();
-        if (t - lastRememberToggleAt < 320) return;
-        lastRememberToggleAt = t;
-        cancelTimer();
-        rememberChoice = !rememberChoice;
-        syncRememberUi();
-      }
-
-      function setFocus(idx) {
-        focusIdx = Math.max(0, Math.min(mainItems.length, idx));
-        for (var i = 0; i < rowEls.length; i++) {
-          rowEls[i].toggleClass('focus', focusIdx === i);
-        }
-        $remember.toggleClass('focus', focusIdx === mainItems.length);
-      }
-
-      var keyNs = '.ruStartModal' + now;
-
-      function closeModalDom() {
-        closed = true;
-        isModalOpen = false;
-        if (countdown) countdown.stop();
-        try { $(document).off(keyNs); } catch (e) {}
-        $overlay.remove();
+        if (countdown) { countdown.stop(); countdown = null; }
+        try {
+          if (typeof window.$ === 'function') {
+            $('.selectbox__title').text('Торшер ' + PLUGIN_VER + ' — выбор главной');
+          }
+        } catch (e) {}
       }
 
       function applyMode(newMode) {
         if (closed) return;
+        closed = true;
+        isModalOpen = false;
+        stopAll();
+
         if (newMode === '__other__') {
           var saveFlag = rememberChoice;
-          closeModalDom();
           openOtherStartModesPicker(saveFlag, autoMode);
           return;
         }
-        closeModalDom();
+
         setLastModalMode(newMode);
         if (rememberChoice && isValidConcreteMode(newMode)) {
           try {
@@ -4134,117 +4076,74 @@
         setTimeout(addLeftMenuButtons, 200);
       }
 
-      for (var i = 0; i < mainItems.length; i++) {
-        (function (it, rowIdx) {
-          var $tile = $(
-            '<div class="ru-start-item selector' + (it.mode === autoMode ? ' is-default' : '') + '">' +
-              '<div class="ru-start-item__ico">' + it.ico + '</div>' +
-              '<div class="ru-start-item__title"></div>' +
-            '</div>'
-          );
-          $tile.find('.ru-start-item__title').text(it.title);
-          $tile.on('hover:enter click', function (ev) {
-            if (ev) {
-              if (typeof ev.preventDefault === 'function') ev.preventDefault();
-              if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      function renderSelect(withTimer) {
+        var items = [
+          { title: 'Наше кино', mode: 'ru', selected: autoMode === 'ru' },
+          { title: 'Мир', mode: 'world', selected: autoMode === 'world' },
+          { title: 'Комбинация', mode: 'combo', selected: autoMode === 'combo' },
+          { title: 'Стандарт', mode: 'standard', selected: autoMode === 'standard' },
+          { title: 'Другие варианты', mode: '__other__' },
+          {
+            title: (rememberChoice ? '☑ ' : '☐ ') + 'Запомнить выбор',
+            mode: '__remember__',
+            subtitle: rememberChoice ? 'Включено' : ''
+          }
+        ];
+
+        Lampa.Select.show({
+          _ruOwn: true,
+          title: withTimer
+            ? ('Торшер ' + PLUGIN_VER + ' — ' + autoTitle + ' (5с)')
+            : ('Торшер ' + PLUGIN_VER + ' — выбор главной'),
+          items: items,
+          onSelect: function (a) {
+            if (!a || !a.mode) return;
+            if (a.mode === '__remember__') {
+              cancelTimer();
+              rememberChoice = !rememberChoice;
+              setTimeout(function () {
+                if (!closed) renderSelect(false);
+              }, 30);
+              return;
             }
-            applyMode(it.mode);
-          });
-          $tile.on('hover:focus', function () {
-            if (Date.now() - openedAt > 250) cancelTimer();
-            setFocus(rowIdx);
-          });
-          rowEls.push($tile);
-          $list.append($tile);
-        })(mainItems[i], i);
-      }
-
-      $remember.on('hover:enter click', function (ev) {
-        toggleRemember(ev);
-      });
-      $remember.on('hover:focus', function () {
-        if (Date.now() - openedAt > 250) cancelTimer();
-        setFocus(mainItems.length);
-      });
-
-      $body.on('touchstart pointerdown wheel', function () {
-        if (Date.now() - openedAt > 200) cancelTimer();
-      });
-
-      $overlay.on('click', function (ev) {
-        if (ev && ev.target === $overlay[0] && Date.now() - openedAt > 500) {
-          applyMode(autoMode);
-        }
-      });
-
-      $body.append($list);
-      $box.append($head, $body, $foot);
-      $overlay.append($box);
-      $('body').append($overlay);
-      syncRememberUi();
-      setFocus(focusIdx);
-
-      function activateFocused() {
-        if (focusIdx === mainItems.length) {
-          toggleRemember(null);
-        } else if (mainItems[focusIdx]) {
-          applyMode(mainItems[focusIdx].mode);
-        }
-      }
-
-      $(document).on('keydown' + keyNs, function (e) {
-        if (closed || !isModalOpen) return;
-        var kc = e && e.keyCode;
-        if (kc === 38 || kc === 19) {
-          cancelTimer();
-          setFocus(focusIdx - 1);
-        } else if (kc === 40 || kc === 20) {
-          cancelTimer();
-          setFocus(focusIdx + 1);
-        } else if (kc === 13 || kc === 23) {
-          activateFocused();
-        } else if (kc === 27 || kc === 8 || kc === 461 || kc === 10009) {
-          if (Date.now() - openedAt > 600) applyMode(autoMode);
-        }
-      });
-
-      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
-        Lampa.Controller.add('ru_start_modal', {
-          toggle: function () {
-            if (!closed && isModalOpen) setFocus(focusIdx);
+            applyMode(a.mode);
           },
-          up: function () {
-            cancelTimer();
-            setFocus(focusIdx - 1);
-          },
-          down: function () {
-            cancelTimer();
-            setFocus(focusIdx + 1);
-          },
-          left: function () {},
-          right: function () {},
-          enter: function () {
-            activateFocused();
-          },
-          back: function () {
-            if (Date.now() - openedAt < 600) return;
-            applyMode(autoMode);
+          onBack: function () {
+            if (closed) return;
+            closed = true;
+            isModalOpen = false;
+            stopAll();
+            backToController('content');
           }
         });
-        Lampa.Controller.toggle('ru_start_modal');
+      }
+
+      renderSelect(true);
+
+      if (typeof window.$ === 'function') {
+        $(document).on('keydown' + keyNs + ' touchstart' + keyNs + ' pointerdown' + keyNs, function () {
+          if (Date.now() - openedAt > 250) cancelTimer();
+        });
       }
 
       countdown = createCountdown(
         5,
         function (left) {
-          if (!closed && !timerCancelled) {
-            $timerBadge.text(autoTitle + ' · ' + left + 'с');
+          if (!closed && !timerCancelled && typeof window.$ === 'function') {
+            $('.selectbox__title').text('Торшер ' + PLUGIN_VER + ' — ' + autoTitle + ' (' + left + 'с)');
           }
         },
-        function () { applyMode(autoMode); },
         function () {
-          var alive = $('#ru-start-modal').length > 0;
-          if (!alive) isModalOpen = false;
+          closeSelectOnly();
+          applyMode(autoMode);
+        },
+        function () {
+          if (typeof window.$ !== 'function') return !closed;
+          var alive = $('.selectbox').length > 0;
+          if (!alive) {
+            isModalOpen = false;
+            stopAll();
+          }
           return alive;
         },
         null
@@ -6797,130 +6696,89 @@
   function showAccountStartupModal(onDone) {
     try {
       var list = getAccountsList();
-      if (list.length < 2 || !getBool('sync_ask_account', true) || typeof window.$ !== 'function') {
+      if (
+        list.length < 2 ||
+        !getBool('sync_ask_account', true) ||
+        !window.Lampa || !Lampa.Select || typeof Lampa.Select.show !== 'function'
+      ) {
         if (typeof onDone === 'function') onDone();
         return;
       }
-
-      injectStyles();
-      $('#ru-account-modal').remove();
 
       var active = getActiveAccount();
       var openedAt = Date.now();
       var closed = false;
       var countdown = null;
       var timerCancelled = false;
-      var focusIdx = 0;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].id === active.id) { focusIdx = i; break; }
+      var keyNs = '.ruAccSel' + openedAt;
+
+      function stopAll() {
+        if (countdown) { countdown.stop(); countdown = null; }
+        try { if (typeof window.$ === 'function') $(document).off(keyNs); } catch (e) {}
       }
-
-      var $overlay = $('<div id="ru-account-modal" class="ru-start-overlay"></div>');
-      var $box = $('<div class="ru-start-box"></div>');
-      var $head = $(
-        '<div class="ru-start-head">' +
-          '<div class="ru-start-head__title">Кто смотрит?</div>' +
-          '<div class="ru-start-head__timer"></div>' +
-        '</div>'
-      );
-      var $timerBadge = $head.find('.ru-start-head__timer');
-      $timerBadge.text(active.name + ' · 5с');
-
-      var $body = $('<div class="ru-start-body"></div>');
-      var $listEl = $('<div class="ru-start-list"></div>');
-      var rowEls = [];
 
       function cancelTimer() {
         if (timerCancelled) return;
         timerCancelled = true;
-        if (countdown) countdown.stop();
-        $timerBadge.hide();
+        if (countdown) { countdown.stop(); countdown = null; }
+        try {
+          if (typeof window.$ === 'function') $('.selectbox__title').text('Кто смотрит?');
+        } catch (e) {}
       }
-
-      function setFocus(idx) {
-        focusIdx = Math.max(0, Math.min(list.length - 1, idx));
-        for (var j = 0; j < rowEls.length; j++) {
-          rowEls[j].toggleClass('focus', j === focusIdx);
-        }
-      }
-
-      var keyNs = '.ruAccModal' + openedAt;
 
       function pickAccount(acc) {
         if (closed) return;
         closed = true;
-        if (countdown) countdown.stop();
-        try { $(document).off(keyNs); } catch (e) {}
-        $overlay.remove();
+        stopAll();
         backToController('content');
         switchAccount(acc.id, { force: acc.id !== active.id, skipReload: true, skipSync: false });
         if (typeof onDone === 'function') onDone();
       }
 
-      for (var k = 0; k < list.length; k++) {
-        (function (acc, idx) {
-          var $tile = $(
-            '<div class="ru-start-item selector' + (acc.id === active.id ? ' is-default' : '') + '">' +
-              '<div class="ru-start-item__ico">' + getTorsherAccountIconSvg(acc.color || '#f5c518') + '</div>' +
-              '<div class="ru-start-item__title"></div>' +
-              '<div class="ru-start-item__sub"></div>' +
-            '</div>'
-          );
-          $tile.find('.ru-start-item__title').text(acc.name);
-          $tile.find('.ru-start-item__sub').text(acc.key ? 'Синхр.' : 'Лок.');
-          $tile.on('hover:enter click', function (ev) {
-            if (ev) {
-              if (typeof ev.preventDefault === 'function') ev.preventDefault();
-              if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            }
-            pickAccount(acc);
-          });
-          $tile.on('hover:focus', function () {
-            if (Date.now() - openedAt > 250) cancelTimer();
-            setFocus(idx);
-          });
-          rowEls.push($tile);
-          $listEl.append($tile);
-        })(list[k], k);
-      }
+      var items = list.map(function (acc) {
+        return {
+          title: acc.name,
+          subtitle: acc.key ? 'Синхронизация' : 'Локальный',
+          selected: acc.id === active.id,
+          _acc: acc
+        };
+      });
 
-      $body.append($listEl);
-      $box.append($head, $body);
-      $overlay.append($box);
-      $('body').append($overlay);
-      setFocus(focusIdx);
-
-      $(document).on('keydown' + keyNs, function (e) {
-        if (closed) return;
-        var kc = e && e.keyCode;
-        if (kc === 38 || kc === 19) { cancelTimer(); setFocus(focusIdx - 1); }
-        else if (kc === 40 || kc === 20) { cancelTimer(); setFocus(focusIdx + 1); }
-        else if (kc === 13 || kc === 23) { if (list[focusIdx]) pickAccount(list[focusIdx]); }
-        else if (kc === 27 || kc === 8 || kc === 461 || kc === 10009) {
-          if (Date.now() - openedAt > 500) pickAccount(active);
+      Lampa.Select.show({
+        _ruOwn: true,
+        title: 'Кто смотрит? (' + active.name + ' · 5с)',
+        items: items,
+        onSelect: function (a) {
+          if (a && a._acc) pickAccount(a._acc);
+        },
+        onBack: function () {
+          pickAccount(active);
         }
       });
 
-      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
-        Lampa.Controller.add('ru_account_modal', {
-          toggle: function () { if (!closed) setFocus(focusIdx); },
-          up: function () { cancelTimer(); setFocus(focusIdx - 1); },
-          down: function () { cancelTimer(); setFocus(focusIdx + 1); },
-          left: function () {},
-          right: function () {},
-          enter: function () { if (list[focusIdx]) pickAccount(list[focusIdx]); },
-          back: function () { if (Date.now() - openedAt > 500) pickAccount(active); }
+      if (typeof window.$ === 'function') {
+        $(document).on('keydown' + keyNs + ' touchstart' + keyNs + ' pointerdown' + keyNs, function () {
+          if (Date.now() - openedAt > 250) cancelTimer();
         });
-        Lampa.Controller.toggle('ru_account_modal');
       }
 
       countdown = createCountdown(
         5,
         function (left) {
-          if (!closed && !timerCancelled) $timerBadge.text(active.name + ' · ' + left + 'с');
+          if (!closed && !timerCancelled && typeof window.$ === 'function') {
+            $('.selectbox__title').text('Кто смотрит? (' + active.name + ' · ' + left + 'с)');
+          }
         },
-        function () { pickAccount(active); },
-        function () { return $('#ru-account-modal').length > 0; },
+        function () {
+          closeSelectOnly();
+          pickAccount(active);
+        },
+        function () {
+          if (typeof window.$ !== 'function') return !closed;
+          var alive = $('.selectbox').length > 0;
+          if (!alive) stopAll();
+          return alive;
+        },
         null
       );
     } catch (e) {
@@ -6928,7 +6786,6 @@
       if (typeof onDone === 'function') onDone();
     }
   }
-
   function addSettingsSection() {
     try {
       if (!window.Lampa || !Lampa.SettingsApi) return;
