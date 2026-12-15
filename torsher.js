@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v54';
-  var PLUGIN_VER_NUM = 54;
+  var PLUGIN_VER = 'v55';
+  var PLUGIN_VER_NUM = 55;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
   var MODAL_RESUME_COOLDOWN_MS = 30 * 60 * 1000; // 30 минут в фоне
@@ -1321,54 +1321,86 @@
     } catch (e) {}
   }
 
-  function openWatchingCardMenu(card) {
+  function openWatchingCardMenu(card, listType) {
     try {
+      var isFavMode = listType === 'favorites';
       if (!window.Lampa || !Lampa.Select) {
-        if (!openSavedTorrent(card._ru_torrent, card)) openCardFullForced(card);
+        if (!isFavMode && openSavedTorrent(card._ru_torrent, card)) return;
+        openCardFullForced(card);
         return;
       }
 
-      var hasTorrent = !!card._ru_torrent;
+      var hasTorrent = !isFavMode && !!card._ru_torrent;
       var items = [];
 
-      if (hasTorrent) {
+      if (isFavMode) {
         items.push({
-          title: 'Открыть торрент',
-          subtitle: card._ru_torrent.Title || 'Перейти к сохранённой раздаче',
-          action: 'torrent',
+          title: 'Искать торренты',
+          subtitle: 'Перейти сразу к поиску раздач',
+          action: 'search_torrents',
           selected: true
         });
-      } else {
         items.push({
           title: 'Открыть карточку фильма',
           subtitle: 'Описание, сезоны и раздачи',
-          action: 'card',
-          selected: true
-        });
-      }
-
-      items.push({
-        title: 'Отметить «Просмотрено»',
-        subtitle: 'Убрать из «Смотрю сейчас» и скрыть с главной',
-        action: 'watched'
-      });
-
-      items.push({
-        title: 'Убрать из «Смотрю сейчас»',
-        subtitle: 'Просто убрать с полки',
-        action: 'remove'
-      });
-
-      if (hasTorrent) {
-        items.push({
-          title: 'Открыть карточку фильма',
-          subtitle: 'Описание, сезоны и другие раздачи',
           action: 'card'
         });
+        var watchingNow = isCardWatching(card);
+        items.push({
+          title: watchingNow ? 'Убрать из «Смотрю сейчас»' : 'Добавить в «Смотрю сейчас»',
+          subtitle: watchingNow ? 'Убрать с верхней полки' : 'Перенести на верхнюю полку',
+          action: 'toggle_watching'
+        });
+        items.push({
+          title: 'Отметить «Просмотрено»',
+          subtitle: 'Переместить в просмотренное и скрыть с главной',
+          action: 'watched'
+        });
+        items.push({
+          title: 'Убрать из «Избранного»',
+          subtitle: 'Удалить из списка избранного Торшера',
+          action: 'remove_favorite'
+        });
+      } else {
+        if (hasTorrent) {
+          items.push({
+            title: 'Открыть торрент',
+            subtitle: card._ru_torrent.Title || 'Перейти к сохранённой раздаче',
+            action: 'torrent',
+            selected: true
+          });
+        } else {
+          items.push({
+            title: 'Открыть карточку фильма',
+            subtitle: 'Описание, сезоны и раздачи',
+            action: 'card',
+            selected: true
+          });
+        }
+
+        items.push({
+          title: 'Отметить «Просмотрено»',
+          subtitle: 'Убрать из «Смотрю сейчас» и скрыть с главной',
+          action: 'watched'
+        });
+
+        items.push({
+          title: 'Убрать из «Смотрю сейчас»',
+          subtitle: 'Просто убрать с полки',
+          action: 'remove'
+        });
+
+        if (hasTorrent) {
+          items.push({
+            title: 'Открыть карточку фильма',
+            subtitle: 'Описание, сезоны и другие раздачи',
+            action: 'card'
+          });
+        }
       }
 
       var baseTitle = getCardTitle(card);
-      var autoLabel = hasTorrent ? 'торрент' : 'карточка';
+      var autoLabel = isFavMode ? 'торренты' : (hasTorrent ? 'торрент' : 'карточка');
       var useTimer = getBool('auto_torrent_timer', true);
       var countdown = null;
       var detachCancel = function () {};
@@ -1383,6 +1415,13 @@
 
           if (item.action === 'torrent') {
             if (!openSavedTorrent(card._ru_torrent, card)) openCardFullForced(card);
+          } else if (item.action === 'search_torrents') {
+            openTorrentSearchForCard(card);
+          } else if (item.action === 'toggle_watching') {
+            toggleWatching(card);
+            settingsDirty = true;
+            closeSelectOnly();
+            setTimeout(refreshActiveWatchingView, 60);
           } else if (item.action === 'watched') {
             toggleWatched(card);
             settingsDirty = true;
@@ -1392,6 +1431,12 @@
             removeFromWatching(card);
             settingsDirty = true;
             if (Lampa.Noty) Lampa.Noty.show('Убрано из «Смотрю сейчас»: ' + baseTitle);
+            closeSelectOnly();
+            setTimeout(refreshActiveWatchingView, 60);
+          } else if (item.action === 'remove_favorite') {
+            removeFromFavorites(card);
+            settingsDirty = true;
+            if (Lampa.Noty) Lampa.Noty.show('Убрано из избранного: ' + baseTitle);
             closeSelectOnly();
             setTimeout(refreshActiveWatchingView, 60);
           } else if (item.action === 'card') {
@@ -1416,7 +1461,9 @@
           function () {
             detachCancel();
             closeSelectOnly();
-            if (hasTorrent) {
+            if (isFavMode) {
+              openTorrentSearchForCard(card);
+            } else if (hasTorrent) {
               if (!openSavedTorrent(card._ru_torrent, card)) openCardFullForced(card);
             } else {
               openCardFullForced(card);
@@ -1582,10 +1629,27 @@
       if (Lampa.Select.show._ruGridMenuPatchedVer && Lampa.Select.show._ruGridMenuPatchedVer >= PLUGIN_VER_NUM) return;
 
       var origShow = Lampa.Select.show._ruGridMenuOriginal || Lampa.Select.show;
+      var LampaFavWhereSet = {
+        book: true, like: true, wath: true, watch: true,
+        look: true, viewed: true, scheduled: true, continued: true,
+        thrown: true, favorite: true
+      };
+      var LampaFavTitleRe = /(закладк|избранн|нравится|посмотреть позже|брошено|запланировано|в планах|отложено|просмотрено|смотрю)/i;
+
       var wrappedShow = function (params) {
         var countdown = null;
         var detachCancel = function () {};
         try {
+          // Блокируем старое стартовое окно выбора главной от предыдущих копий плагина
+          if (
+            params &&
+            typeof params.title === 'string' &&
+            params.title.indexOf('Торшер') !== -1 &&
+            params.title.indexOf('выбор главной') !== -1
+          ) {
+            return;
+          }
+
           var ctrl = Lampa.Controller && typeof Lampa.Controller.enabled === 'function'
             ? Lampa.Controller.enabled()
             : null;
@@ -1636,13 +1700,21 @@
                 });
               }
 
-              if (isPersonalGrid && active.url === 'watching') {
+              if (isPersonalGrid && (active.url === 'watching' || active.url === 'favorites')) {
                 extraItems.push({
                   title: 'Открыть карточку фильма',
                   _ru_grid_action: 'open_card',
                   _ru_card: card
                 });
               }
+
+              var filteredOrigItems = params.items.filter(function (it) {
+                if (!it) return false;
+                if (it.where && LampaFavWhereSet[it.where]) return false;
+                var t = typeof it.title === 'string' ? it.title : '';
+                if (t && LampaFavTitleRe.test(t)) return false;
+                return true;
+              });
 
               var baseTitle = params.title || getCardTitle(card);
               var useTimer = getBool('auto_torrent_timer', true);
@@ -1653,7 +1725,7 @@
               params = Object.assign({}, params, {
                 _ru_custom_select: true,
                 title: useTimer ? (baseTitle + ' (торренты через 5с)') : baseTitle,
-                items: extraItems.concat(params.items),
+                items: extraItems.concat(filteredOrigItems),
                 onSelect: function (item) {
                   if (countdown) countdown.stop();
                   detachCancel();
@@ -1753,6 +1825,26 @@
       wrappedShow._ruGridMenuPatchedVer = PLUGIN_VER_NUM;
       wrappedShow._ruGridMenuOriginal = origShow;
       Lampa.Select.show = wrappedShow;
+
+      if (window.Lampa && Lampa.Modal && typeof Lampa.Modal.open === 'function') {
+        if (!Lampa.Modal.open._ruStartGuardVer || Lampa.Modal.open._ruStartGuardVer < PLUGIN_VER_NUM) {
+          var origModalOpen = Lampa.Modal.open._ruStartGuardOrig || Lampa.Modal.open;
+          var wrappedModalOpen = function (mParams) {
+            if (
+              mParams &&
+              typeof mParams.title === 'string' &&
+              mParams.title.indexOf('Торшер') !== -1 &&
+              mParams.title.indexOf('выбор главной') !== -1
+            ) {
+              return;
+            }
+            return origModalOpen.apply(this, arguments);
+          };
+          wrappedModalOpen._ruStartGuardVer = PLUGIN_VER_NUM;
+          wrappedModalOpen._ruStartGuardOrig = origModalOpen;
+          Lampa.Modal.open = wrappedModalOpen;
+        }
+      }
     } catch (e) {
       logWarn('patchSelectForGridContextMenu', e);
     }
@@ -3651,9 +3743,9 @@
             params.component === 'full' &&
             !params._ru_force_full &&
             params.card &&
-            params.card._ru_watching_row
+            (params.card._ru_watching_row || params.card._ru_favorite_row)
           ) {
-            openWatchingCardMenu(params.card);
+            openWatchingCardMenu(params.card, params.card._ru_watching_row ? 'watching' : 'favorites');
             return;
           }
         } catch (err) {
@@ -3679,6 +3771,10 @@
       if (typeof window.$ !== 'function') return;
 
       injectStyles();
+      closeSelectOnly();
+      try {
+        if (window.Lampa && Lampa.Modal && typeof Lampa.Modal.close === 'function') Lampa.Modal.close();
+      } catch (e) {}
       $('#ru-start-modal').remove();
 
       isModalOpen = true;
@@ -4469,39 +4565,45 @@
     }
   }
 
+  function findBuiltInMenuItem($menuList, actions, textMatches) {
+    for (var a = 0; a < actions.length; a++) {
+      var $byAct = $menuList.children('.menu__item[data-action="' + actions[a] + '"]').first();
+      if ($byAct.length) return $byAct;
+    }
+    var $matched = null;
+    $menuList.children('.menu__item').each(function () {
+      if ($matched) return;
+      var act = $(this).attr('data-action') || '';
+      if (act.indexOf(PLUGIN_ID) === 0) return;
+      var txt = ($(this).find('.menu__text').text() || '').trim().toLowerCase();
+      if (textMatches.indexOf(txt) !== -1) {
+        $matched = $(this);
+      }
+    });
+    return $matched;
+  }
+
   function syncMenuSortOnce(defs) {
     if (menuSortSynced) return;
     menuSortSynced = true;
     try {
       if (!window.Lampa || !Lampa.Storage || typeof Lampa.Storage.get !== 'function') return;
+      var desired = ['Главная'].concat(
+        defs.map(function (d) { return d.title; }),
+        ['История', 'Торренты']
+      );
       var saved = Lampa.Storage.get('menu_sort', null);
-      if (!Array.isArray(saved) || !saved.length) return;
-
-      var ourTitles = defs.map(function (d) { return d.title; });
-      var removeSet = { 'Аниме': true, 'ТВ-шоу': true };
-      for (var i = 0; i < ourTitles.length; i++) removeSet[ourTitles[i]] = true;
-
-      var cleaned = [];
-      for (var j = 0; j < saved.length; j++) {
-        var t = saved[j];
-        if (!removeSet[t]) cleaned.push(t);
+      if (!Array.isArray(saved) || !arraysEqual(saved, desired)) {
+        Lampa.Storage.set('menu_sort', desired);
       }
-
-      var anchorIdx = -1;
-      for (var k = 0; k < cleaned.length; k++) {
-        var low = String(cleaned[k] || '').trim().toLowerCase();
-        if (low === 'главная' || low === 'home' || low === 'main') {
-          anchorIdx = k;
-          break;
+      var hidden = Lampa.Storage.get('menu_hide', null);
+      if (Array.isArray(hidden) && hidden.length) {
+        var keepVisible = {};
+        for (var i = 0; i < desired.length; i++) keepVisible[desired[i]] = true;
+        var nextHidden = hidden.filter(function (name) { return !keepVisible[name]; });
+        if (nextHidden.length !== hidden.length) {
+          Lampa.Storage.set('menu_hide', nextHidden);
         }
-      }
-
-      var nextSort = anchorIdx >= 0
-        ? cleaned.slice(0, anchorIdx + 1).concat(ourTitles, cleaned.slice(anchorIdx + 1))
-        : ourTitles.concat(cleaned);
-
-      if (!arraysEqual(saved, nextSort)) {
-        Lampa.Storage.set('menu_sort', nextSort);
       }
     } catch (e) {
       logWarn('syncMenuSortOnce', e);
@@ -4520,94 +4622,98 @@
 
       if (menuObserver) menuObserver.disconnect();
 
-      // Скрываем встроенное «Избранное» Lampa из левого меню
-      $menuList.children('.menu__item[data-action="favorite"], .menu__item[data-action="bookmarks"]')
-        .removeClass('selector')
-        .addClass('hide')
-        .css('display', 'none');
-
       var defs = buildTorsherMenuDefs();
       syncMenuSortOnce(defs);
-      var $anchor = findMainMenuAnchor($menuList);
-      var $check = ($anchor && $anchor.length)
-        ? $anchor.next()
-        : $menuList.children('.menu__item').first();
 
-      var inOrder = true;
+      var $anchor = findMainMenuAnchor($menuList);
+      var $history = findBuiltInMenuItem($menuList, ['history'], ['история', 'history']);
+      var $torrents = findBuiltInMenuItem($menuList, ['mytorrents', 'torrents'], ['торренты', 'torrents']);
+
+      var allowedNodes = [];
+      if ($anchor && $anchor.length) allowedNodes.push($anchor[0]);
+      if ($history && $history.length) allowedNodes.push($history[0]);
+      if ($torrents && $torrents.length) allowedNodes.push($torrents[0]);
+
+      var ourIdSet = {};
+      for (var d = 0; d < defs.length; d++) ourIdSet[defs[d].id] = true;
+
+      // Скрываем все лишние пункты Lampa в верхнем списке (нижний ряд Настройки/Инфо/Консоль/Редактировать не трогаем)
+      $menuList.children('.menu__item').each(function () {
+        var el = this;
+        var act = $(el).attr('data-action') || '';
+        if (ourIdSet[act]) return;
+        if (allowedNodes.indexOf(el) !== -1) {
+          $(el).addClass('selector').removeClass('hide').css('display', '');
+          return;
+        }
+        $(el).removeClass('selector').addClass('hide').css('display', 'none');
+      });
+
+      // Формируем целевой список: Главная -> все пункты Торшера -> История -> Торренты
+      var desiredEls = [];
+      if ($anchor && $anchor.length) desiredEls.push($anchor);
+
       var missingAny = false;
-      for (var c = 0; c < defs.length; c++) {
-        var $found = $menuList.children('.menu__item[data-action="' + defs[c].id + '"]').first();
-        if (!$found.length || $found.attr('data-ru-ver') !== PLUGIN_VER) {
-          missingAny = true;
-        } else {
-          // Гарантируем видимость наших пунктов и актуальный текст
-          $found.removeClass('hide').css('display', '');
-          var $txt = $found.find('.menu__text');
-          if ($txt.length && $txt.text().trim() !== defs[c].title) {
-            $txt.text(defs[c].title);
+      for (var i = 0; i < defs.length; i++) {
+        var def = defs[i];
+        var $existing = $menuList.children('.menu__item[data-action="' + def.id + '"]');
+        if ($existing.length === 1 && $existing.attr('data-ru-ver') === PLUGIN_VER) {
+          $existing.addClass('selector').removeClass('hide').css('display', '');
+          var $txt = $existing.find('.menu__text');
+          if ($txt.length && $txt.text().trim() !== def.title) {
+            $txt.text(def.title);
           }
+          desiredEls.push($existing);
+        } else {
+          missingAny = true;
+          if ($existing.length) $existing.remove();
+          var $item = $(
+            '<li class="menu__item selector" data-action="' + def.id + '" data-ru-ver="' + PLUGIN_VER + '">' +
+              '<div class="menu__ico">' + def.ico + '</div>' +
+              '<div class="menu__text">' + def.title + '</div>' +
+            '</li>'
+          );
+          $item.on('hover:enter', def.onEnter);
+          desiredEls.push($item);
         }
-        if (!$check.length || $check.attr('data-action') !== defs[c].id) {
-          inOrder = false;
-        }
-        if ($check.length) $check = $check.next();
       }
 
-      // Если открыто стартовое меню, вставляем только недостающие пункты, без перестановки
-      if (isModalOpen && !missingAny) return;
+      if ($history && $history.length) desiredEls.push($history);
+      if ($torrents && $torrents.length) desiredEls.push($torrents);
 
-      if (!inOrder && (!menuLoopStopped || missingAny)) {
+      // Проверяем, стоят ли элементы уже в точном порядке от начала списка
+      var inOrder = !missingAny;
+      if (inOrder) {
+        var $children = $menuList.children('.menu__item');
+        for (var c = 0; c < desiredEls.length; c++) {
+          if ($children[c] !== desiredEls[c][0]) {
+            inOrder = false;
+            break;
+          }
+        }
+      }
+
+      if (!inOrder && desiredEls.length) {
         var now = Date.now();
         if (now - menuReorderWindowStart > 5000) {
           menuReorderWindowStart = now;
           menuReorderCount = 0;
         }
         menuReorderCount += 1;
-        if (!missingAny && menuReorderCount > 2) {
+        if (!missingAny && menuReorderCount > 6) {
           menuLoopStopped = true;
           return;
         }
 
-        var els = [];
-        for (var i = 0; i < defs.length; i++) {
-          var def = defs[i];
-          var $existing = $menuList.children('.menu__item[data-action="' + def.id + '"]');
-          if ($existing.length === 1 && $existing.attr('data-ru-ver') === PLUGIN_VER) {
-            $existing.removeClass('hide').css('display', '');
-            els.push($existing);
-          } else {
-            if ($existing.length) $existing.remove();
-            var $item = $(
-              '<li class="menu__item selector" data-action="' + def.id + '" data-ru-ver="' + PLUGIN_VER + '">' +
-                '<div class="menu__ico">' + def.ico + '</div>' +
-                '<div class="menu__text">' + def.title + '</div>' +
-              '</li>'
-            );
-            $item.on('hover:enter', def.onEnter);
-            els.push($item);
-          }
+        if ($menuList.children('.menu__item')[0] !== desiredEls[0][0]) {
+          $menuList.prepend(desiredEls[0]);
         }
-
-        if ($anchor && $anchor.length) {
-          var $cursor = $anchor;
-          for (var j = 0; j < els.length; j++) {
-            if ($cursor.next()[0] !== els[j][0]) {
-              $cursor.after(els[j]);
-            }
-            $cursor = els[j];
+        var $cur = desiredEls[0];
+        for (var k = 1; k < desiredEls.length; k++) {
+          if ($cur.next()[0] !== desiredEls[k][0]) {
+            $cur.after(desiredEls[k]);
           }
-        } else {
-          var $first = $menuList.children('.menu__item').first();
-          if (!$first.length || $first[0] !== els[0][0]) {
-            $menuList.prepend(els[0]);
-          }
-          var $cur = els[0];
-          for (var k = 1; k < els.length; k++) {
-            if ($cur.next()[0] !== els[k][0]) {
-              $cur.after(els[k]);
-            }
-            $cur = els[k];
-          }
+          $cur = desiredEls[k];
         }
       }
     } catch (e) {
