@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v62';
-  var PLUGIN_VER_NUM = 62;
+  var PLUGIN_VER = 'v64';
+  var PLUGIN_VER_NUM = 64;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -358,6 +358,9 @@
       '<polygon class="ru-ico-gold" points="12,4.5 13.1,7.1 15.9,7.3 13.7,9.1 14.4,11.8 12,10.3 9.6,11.8 10.3,9.1 8.1,7.3 10.9,7.1" fill="#f5c518" stroke="#f5c518" stroke-width="0.6"/>';
     var innerCheck =
       '<polyline points="8.3,8.3 10.9,10.9 15.8,5.7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>';
+    var innerRedCross =
+      '<line class="ru-ico-red" x1="8.7" y1="5.7" x2="15.3" y2="11.1" fill="none" stroke="#ef4444" stroke-width="2.1" stroke-linecap="round"/>' +
+      '<line class="ru-ico-red" x1="15.3" y1="5.7" x2="8.7" y2="11.1" fill="none" stroke="#ef4444" stroke-width="2.1" stroke-linecap="round"/>';
     var innerPlay =
       '<polygon points="10.1,5.2 15.7,8.2 10.1,11.2" fill="currentColor" stroke="none"/>';
     var innerFilm =
@@ -398,6 +401,7 @@
       watching: makeTorsherIcon(innerEye),
       favorites: makeTorsherIcon(innerFavStar),
       watched: makeTorsherIcon(innerCheck),
+      hidden: makeTorsherIcon(innerRedCross),
       combo: makeTorsherIcon(innerPlay),
       all_movies: makeTorsherIcon(innerFilm),
       all_tv: makeTorsherIcon(innerTv),
@@ -541,6 +545,8 @@
         '.menu__item.focus .ru-torsher-svg .ru-ico-green-fill { fill: #15803d !important; stroke: none !important; }' +
         '.menu__item .ru-torsher-svg .ru-ico-gold { fill: #f5c518 !important; stroke: #f5c518 !important; }' +
         '.menu__item.focus .ru-torsher-svg .ru-ico-gold { fill: #ca8a04 !important; stroke: #ca8a04 !important; }' +
+        '.menu__item .ru-torsher-svg .ru-ico-red { fill: none !important; stroke: #ef4444 !important; }' +
+        '.menu__item.focus .ru-torsher-svg .ru-ico-red { fill: none !important; stroke: #dc2626 !important; }' +
         '.ru-head-account { position: relative; }' +
         '.ru-head-account svg { width: 1.45em; height: 1.45em; display: block; }' +
         '.ru-head-dot {' +
@@ -567,6 +573,18 @@
         '}' +
         '.ru-card-badge--fav { color: #f5c518; }' +
         '.ru-card-badge--watch { color: #46d369; top: 2.1em; }' +
+        '.ru-card-badge--hidden { color: #ef4444; font-weight: 800; }' +
+        '@keyframes ruThumbPulse {' +
+          '0%, 100% { color: #f5c518; opacity: 1; transform: scale(1); }' +
+          '50% { color: #fde047; opacity: 0.45; transform: scale(1.12); }' +
+        '}' +
+        '.head__action.ru-head-best12m { position: relative; }' +
+        '.head__action.ru-head-best12m svg { width: 1.25em; height: 1.25em; display: block; }' +
+        '.head__action.ru-head-best12m.is-active { color: #f5c518; animation: ruThumbPulse 2.1s ease-in-out infinite; }' +
+        '.head__action.ru-head-best12m.is-active::after {' +
+          'content: "12м"; position: absolute; bottom: -0.15em; right: -0.25em; font-size: 0.46em; font-weight: 800;' +
+          'background: #f5c518; color: #111318; padding: 0.08em 0.28em; border-radius: 999px; line-height: 1.1;' +
+        '}' +
         '.ru-card-new-ep {' +
           'position: absolute; bottom: 0.45em; left: 0.4em; z-index: 4;' +
           'display: inline-flex; align-items: center; gap: 0.32em;' +
@@ -952,11 +970,26 @@
   var watchedStore = createCardListStore('watched_list');
   var watchingStore = createCardListStore('watching_list');
   var favoritesStore = createCardListStore('favorites_list');
+  var hiddenStore = createCardListStore('hidden_list');
+
+  function isBest12mEnabled() {
+    return getBool('best_12m_mode', false);
+  }
+
+  function setBest12mEnabled(val) {
+    setBool('best_12m_mode', !!val);
+    updateHeaderBest12mIcon();
+  }
 
   function getWatchedList() { return watchedStore.getList(); }
   function setWatchedList(arr) { watchedStore.setList(arr); }
   function getWatchedMap() { return watchedStore.getMap(); }
   function isCardWatched(card) { return watchedStore.hasCard(card); }
+
+  function getHiddenList() { return hiddenStore.getList(); }
+  function setHiddenList(arr) { hiddenStore.setList(arr); }
+  function getHiddenMap() { return hiddenStore.getMap(); }
+  function isCardHidden(card) { return hiddenStore.hasCard(card); }
 
   function getWatchingList() { return watchingStore.getList(); }
   function setWatchingList(arr) { watchingStore.setList(arr); }
@@ -1025,6 +1058,9 @@
 
       var fRes = repairCardList(getFavoritesList(), false);
       if (fRes.dirty) setFavoritesList(fRes.list);
+
+      var hRes = repairCardList(getHiddenList(), true);
+      if (hRes.dirty) setHiddenList(hRes.list);
     } catch (e) {
       logWarn('repairStoredCardLists', e);
     }
@@ -1050,6 +1086,37 @@
   function removeFromWatching(card) { return watchingStore.removeCard(card); }
   function removeFromWatched(card) { return watchedStore.removeCard(card); }
   function removeFromFavorites(card) { return favoritesStore.removeCard(card); }
+  function removeFromHidden(card) { return hiddenStore.removeCard(card); }
+
+  function toggleHidden(card) {
+    var clean = compactCard(card, null, true);
+    if (!clean) return false;
+    var key = getCardKey(clean);
+    if (!key) return false;
+
+    if (isCardHidden(clean)) {
+      removeFromHidden(clean);
+      responseCache = {};
+      if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
+      if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 100);
+      if (Lampa.Noty) Lampa.Noty.show('Возвращено из скрытых: ' + getCardTitle(clean));
+      return false;
+    } else {
+      removeFromWatching(clean);
+      removeFromFavorites(clean);
+      clearTvUpdateFlag(key);
+      clean._addedAt = Date.now();
+      clean._updatedAt = clean._addedAt;
+      var list = filterOutCard(getHiddenList(), clean);
+      list.unshift(clean);
+      setHiddenList(list);
+      responseCache = {};
+      if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
+      if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 100);
+      if (Lampa.Noty) Lampa.Noty.show('Скрыто (неинтересно): ' + getCardTitle(clean));
+      return true;
+    }
+  }
 
   function addToWatching(card, torrent) {
     var key = getCardKey(card);
@@ -1323,6 +1390,7 @@
           }
           if (anyReturned) {
             responseCache = {};
+            if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
             if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 150);
           }
           return;
@@ -1336,6 +1404,14 @@
               var key = getCardKey(item);
               removeFromWatched(item);
               setTvUpdateFlag(key, res.info);
+              if (getBool('auto_watch_new_seasons', true)) {
+                var cardForWatch = Object.assign({}, item);
+                if (details && details.poster_path) cardForWatch.poster_path = details.poster_path;
+                if (details && details.backdrop_path) cardForWatch.backdrop_path = details.backdrop_path;
+                if (details && details.vote_average) cardForWatch.vote_average = details.vote_average;
+                if (details && details.name) cardForWatch.name = details.name;
+                addToWatching(cardForWatch, null);
+              }
               anyReturned = true;
             } else if (res.action === 'baseline' && res.meta) {
               var curList = getWatchedList();
@@ -1505,7 +1581,7 @@
       active &&
       active.component === 'category_full' &&
       active.source === PLUGIN_ID &&
-      (active.url === 'watching' || active.url === 'watched' || active.url === 'favorites' || active.url === 'favorites_movie' || active.url === 'favorites_tv')
+      (active.url === 'watching' || active.url === 'watched' || active.url === 'favorites' || active.url === 'favorites_movie' || active.url === 'favorites_tv' || active.url === 'hidden')
     );
   }
 
@@ -1624,7 +1700,7 @@
       var sourceObj = {
         list: function (params, oncomplite, onerror) {
           var url = (params && params.url) || '';
-          if (url === 'watching' || url === 'watched' || url === 'favorites' || url === 'favorites_movie' || url === 'favorites_tv') {
+          if (url === 'watching' || url === 'watched' || url === 'favorites' || url === 'favorites_movie' || url === 'favorites_tv' || url === 'hidden') {
             repairStoredCardLists();
             var list = [];
             if (url === 'watching') {
@@ -1638,6 +1714,12 @@
               list = getFilteredSortedFavorites(fType).map(function (item) {
                 var copy = compactCard(item, null, false);
                 if (copy) copy._ru_favorite_row = true;
+                return copy;
+              }).filter(Boolean);
+            } else if (url === 'hidden') {
+              list = getHiddenList().map(function (item) {
+                var copy = compactCard(item, null, true);
+                if (copy) copy._ru_hidden_row = true;
                 return copy;
               }).filter(Boolean);
             } else {
@@ -1707,7 +1789,7 @@
   function refreshCurrentGrid(active) {
     try {
       if (!active || active.source !== PLUGIN_ID) return;
-      if (active.url && active.url !== 'watching' && active.url !== 'watched' && active.url !== 'favorites' && active.url !== 'favorites_movie' && active.url !== 'favorites_tv') {
+      if (active.url && active.url !== 'watching' && active.url !== 'watched' && active.url !== 'favorites' && active.url !== 'favorites_movie' && active.url !== 'favorites_tv' && active.url !== 'hidden') {
         gridPageCursor[active.url] = 0;
       }
       Lampa.Activity.replace({
@@ -2115,6 +2197,7 @@
                 var favorite = isCardFavorite(card);
                 var watched = isCardWatched(card);
                 var watching = isCardWatching(card);
+                var hidden = isCardHidden(card);
                 extraItems.push({
                   title: favorite ? 'Убрать из «Избранного»' : 'Добавить в «Избранное»',
                   _ru_grid_action: 'toggle_favorite',
@@ -2128,6 +2211,11 @@
                 extraItems.push({
                   title: watching ? 'Убрать из «Смотрю сейчас»' : 'Добавить в «Смотрю сейчас»',
                   _ru_grid_action: 'toggle_watching',
+                  _ru_card: card
+                });
+                extraItems.push({
+                  title: hidden ? 'Убрать из «Скрытых»' : '✕ Скрыть (неинтересно)',
+                  _ru_grid_action: 'toggle_hidden',
                   _ru_card: card
                 });
               }
@@ -2177,6 +2265,11 @@
                       setTimeout(refreshActiveWatchingView, 60);
                     } else if (item._ru_grid_action === 'toggle_watching') {
                       toggleWatching(item._ru_card);
+                      settingsDirty = true;
+                      closeSelectOnly();
+                      setTimeout(refreshActiveWatchingView, 60);
+                    } else if (item._ru_grid_action === 'toggle_hidden') {
+                      toggleHidden(item._ru_card);
                       settingsDirty = true;
                       closeSelectOnly();
                       setTimeout(refreshActiveWatchingView, 60);
@@ -3136,10 +3229,15 @@
       rowIds = reorderRuWorldBlocks(rowIds);
     }
 
+    var comboRows = [];
     for (var i = 0; i < rowIds.length; i++) {
       var entry = index[rowIds[i]];
       if (!entry) continue;
-      parts.push(makeTmdbPart(cloneLabeledRow(entry), batch));
+      comboRows.push(cloneLabeledRow(entry));
+    }
+    comboRows = prepareRowsForScreen(comboRows);
+    for (var ci = 0; ci < comboRows.length; ci++) {
+      parts.push(makeTmdbPart(comboRows[ci], batch));
     }
 
     if (!parts.length) {
@@ -3223,7 +3321,7 @@
       worldRows = collectLabeledGenreRows('world', groupName, index, bestPos);
     }
 
-    var ordered = worldFirst ? worldRows.concat(ruRows) : ruRows.concat(worldRows);
+    var ordered = prepareRowsForScreen(worldFirst ? worldRows.concat(ruRows) : ruRows.concat(worldRows));
     for (var i = 0; i < ordered.length; i++) {
       parts.push(makeTmdbPart(ordered[i], batch));
     }
@@ -3497,6 +3595,14 @@
       });
     }
 
+    var hiddenMap = getHiddenMap();
+    if (hiddenMap) {
+      out = out.filter(function (item) {
+        var key = getCardKey(item);
+        return !key || !hiddenMap[key];
+      });
+    }
+
     if (getBool('hide_watched', true)) {
       var watchedMap = getWatchedMap();
       out = out.filter(function (item) {
@@ -3529,12 +3635,15 @@
 
   function countVisibleAfterWatched(items) {
     if (!Array.isArray(items) || !items.length) return 0;
-    if (!getBool('hide_watched', true)) return items.length;
-    var watchedMap = getWatchedMap();
+    var hideWatched = getBool('hide_watched', true);
+    var watchedMap = hideWatched ? getWatchedMap() : null;
+    var hiddenMap = getHiddenMap();
     var count = 0;
     for (var i = 0; i < items.length; i++) {
       var k = getCardKey(items[i]);
-      if (!k || !watchedMap[k]) count += 1;
+      if (k && hiddenMap && hiddenMap[k]) continue;
+      if (k && watchedMap && watchedMap[k]) continue;
+      count += 1;
     }
     return count;
   }
@@ -3805,6 +3914,7 @@
       if (typeof window.$ !== 'function') return;
       var favMap = getFavoritesMap();
       var watchMap = getWatchingMap();
+      var hiddenMap = getHiddenMap();
       var tvUpdMap = getTvUpdatesMap();
       $('.card').each(function () {
         var el = this;
@@ -3814,16 +3924,21 @@
         if (!key) return;
         var isFav = !!favMap[key];
         var isWatch = !!watchMap[key];
+        var isHidden = !!hiddenMap[key];
         var upd = tvUpdMap[key] || null;
         var updLabel = upd && upd.label ? String(upd.label) : '';
-        var sig = (isFav ? '1' : '0') + (isWatch ? '1' : '0') + '|' + updLabel;
+        var sig = (isFav ? '1' : '0') + (isWatch ? '1' : '0') + (isHidden ? '1' : '0') + '|' + updLabel;
         if (el.getAttribute('data-ru-badge-sig') === sig) return;
         el.setAttribute('data-ru-badge-sig', sig);
         var $view = $(el).find('.card__view').first();
         if (!$view.length) return;
         $view.children('.ru-card-badge, .ru-card-new-ep').remove();
-        if (isFav) $view.append('<div class="ru-card-badge ru-card-badge--fav" title="В избранном">★</div>');
-        if (isWatch) $view.append('<div class="ru-card-badge ru-card-badge--watch" title="Смотрю сейчас">●</div>');
+        if (isHidden) {
+          $view.append('<div class="ru-card-badge ru-card-badge--hidden" title="Скрыто (неинтересно)">✕</div>');
+        } else {
+          if (isFav) $view.append('<div class="ru-card-badge ru-card-badge--fav" title="В избранном">★</div>');
+          if (isWatch) $view.append('<div class="ru-card-badge ru-card-badge--watch" title="Смотрю сейчас">●</div>');
+        }
         if (updLabel) {
           var cls = upd.type === 'season' ? 'ru-card-new-ep ru-card-new-ep--season' : 'ru-card-new-ep';
           var titleAttr = upd.type === 'season' ? 'Вышел новый сезон' : 'Вышли новые серии';
@@ -3863,6 +3978,111 @@
     }
 
     fetchRowPages(task, 1, [], {}, done);
+  }
+
+  function isClassicRowId(id) {
+    if (!id) return false;
+    return id.indexOf('soviet_') === 0 || id.indexOf('w_classic_') === 0;
+  }
+
+  function getBest12mDedupeKey(id) {
+    if (!id) return '';
+    return String(id)
+      .replace(/_new_/g, '_')
+      .replace(/_best_/g, '_')
+      .replace(/_best$/g, '');
+  }
+
+  function formatBest12mTitle(title) {
+    var t = String(title || '').trim();
+    if (!t) return 'Лучшее (12 мес.)';
+    t = t.replace(/^Новые\s+/i, 'Лучшие ').replace(/^Новое\s+/i, 'Лучшее ');
+    if (t.indexOf('(12 мес.)') === -1) t = t + ' (12 мес.)';
+    return t;
+  }
+
+  function transformRowToBest12m(row) {
+    if (!row || !row.endpoint) return row;
+    var ep = String(row.endpoint);
+    var qIdx = ep.indexOf('?');
+    var pathPart = qIdx === -1 ? ep : ep.slice(0, qIdx);
+    var queryPart = qIdx === -1 ? '' : ep.slice(qIdx + 1);
+
+    var params = {};
+    if (queryPart) {
+      var pairs = queryPart.split('&');
+      for (var i = 0; i < pairs.length; i++) {
+        if (!pairs[i]) continue;
+        var eq = pairs[i].indexOf('=');
+        var k = eq === -1 ? pairs[i] : pairs[i].slice(0, eq);
+        var v = eq === -1 ? '' : pairs[i].slice(eq + 1);
+        params[k] = v;
+      }
+    }
+
+    var dropKeys = [
+      'primary_release_date.gte', 'primary_release_date.lte',
+      'release_date.gte', 'release_date.lte',
+      'first_air_date.gte', 'first_air_date.lte',
+      'air_date.gte', 'air_date.lte',
+      'sort_by', 'vote_count.gte', 'vote_average.gte'
+    ];
+    for (var d = 0; d < dropKeys.length; d++) delete params[dropKeys[d]];
+
+    var now = new Date();
+    var yearAgo = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+    var todayStr = tsToIsoDate(now.getTime());
+    var fromStr = tsToIsoDate(yearAgo.getTime());
+
+    var isTvEp = pathPart.indexOf('discover/tv') !== -1;
+    var isWorld = !!(row.excludeOwn || (row.id && row.id.indexOf('w_') === 0));
+    var isCartoonOrShow = !!(row.id && (row.id.indexOf('cartoon') !== -1 || row.id.indexOf('shows_') === 0));
+
+    if (isTvEp) {
+      params['air_date.gte'] = fromStr;
+      params['air_date.lte'] = todayStr;
+    } else {
+      params['primary_release_date.gte'] = fromStr;
+      params['primary_release_date.lte'] = todayStr;
+    }
+
+    params['sort_by'] = 'vote_average.desc';
+    if (isWorld) {
+      params['vote_average.gte'] = '6.8';
+      params['vote_count.gte'] = isTvEp ? (isCartoonOrShow ? '20' : '50') : (isCartoonOrShow ? '40' : '120');
+    } else {
+      params['vote_average.gte'] = isTvEp ? '6.4' : '6.3';
+      params['vote_count.gte'] = isCartoonOrShow ? '5' : (isTvEp ? '12' : '15');
+    }
+    params['_ru_best12m'] = '1';
+
+    var outPairs = [];
+    for (var pk in params) {
+      if (Object.prototype.hasOwnProperty.call(params, pk)) {
+        outPairs.push(pk + '=' + params[pk]);
+      }
+    }
+
+    return Object.assign({}, row, {
+      title: formatBest12mTitle(row.title),
+      endpoint: pathPart + '?' + outPairs.join('&')
+    });
+  }
+
+  function prepareRowsForScreen(rows) {
+    if (!Array.isArray(rows) || !rows.length) return [];
+    if (!isBest12mEnabled()) return rows;
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (!r || isClassicRowId(r.id)) continue;
+      var dk = getBest12mDedupeKey(r.id);
+      if (dk && seen[dk]) continue;
+      if (dk) seen[dk] = true;
+      out.push(transformRowToBest12m(r));
+    }
+    return out;
   }
 
   function makeTmdbPart(row, batch) {
@@ -3976,6 +4196,7 @@
         mainRows = applyBestPositionToRows(mainRows, bestPos);
       }
 
+      mainRows = prepareRowsForScreen(mainRows);
       for (var m = 0; m < mainRows.length; m++) {
         parts.push(makeTmdbPart(mainRows[m], batch));
       }
@@ -4002,7 +4223,7 @@
         if (er && getBool('row_' + er.id, true)) extraRows.push(er);
       }
 
-      var allCartoons = modernRows.concat(extraRows);
+      var allCartoons = prepareRowsForScreen(modernRows.concat(extraRows));
       for (var ac = 0; ac < allCartoons.length; ac++) {
         parts.push(makeTmdbPart(allCartoons[ac], batch));
       }
@@ -4022,6 +4243,7 @@
           blockRows = applyBestPositionToRows(blockRows, bestPos);
         }
 
+        blockRows = prepareRowsForScreen(blockRows);
         for (var k = 0; k < blockRows.length; k++) {
           parts.push(makeTmdbPart(blockRows[k], batch));
         }
@@ -4659,12 +4881,18 @@
 
       var $btnFavorite = $('<div class="full-start__button selector button--ru-favorite">' + starIcon + '<span></span></div>');
       var $btnWatching = $('<div class="full-start__button selector button--ru-watching">' + eyeIcon + '<span></span></div>');
+      var crossIcon =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+
       var $btnWatched = $('<div class="full-start__button selector button--ru-watched">' + checkIcon + '<span></span></div>');
+      var $btnHidden = $('<div class="full-start__button selector button--ru-hidden">' + crossIcon + '<span></span></div>');
       var $btnWatchedList = $('<div class="full-start__button selector button--ru-watched-list">' + listIcon + '<span>Список просмотренного</span></div>');
 
       updateToggleBtn($btnFavorite, isCardFavorite(card), 'Избранное ✓', 'Избранное');
       updateToggleBtn($btnWatching, isCardWatching(card), 'Смотрю ✓', 'Смотрю');
       updateToggleBtn($btnWatched, isCardWatched(card), 'Просмотрено ✓', 'Просмотрено');
+      updateToggleBtn($btnHidden, isCardHidden(card), 'Скрыто ✕', 'Скрыть');
 
       $btnFavorite.on('hover:enter', function () {
         var nowFav = toggleFavorite(card);
@@ -4686,6 +4914,14 @@
         settingsDirty = true;
       });
 
+      $btnHidden.on('hover:enter', function () {
+        var nowHidden = toggleHidden(card);
+        updateToggleBtn($btnHidden, nowHidden, 'Скрыто ✕', 'Скрыть');
+        updateToggleBtn($btnFavorite, isCardFavorite(card), 'Избранное ✓', 'Избранное');
+        updateToggleBtn($btnWatching, isCardWatching(card), 'Смотрю ✓', 'Смотрю');
+        settingsDirty = true;
+      });
+
       $btnWatchedList.on('hover:enter', function () {
         openFullScreenList('watched', 'Просмотрено');
       });
@@ -4695,8 +4931,9 @@
         $firstBook.after($btnFavorite);
         $btnFavorite.after($btnWatching);
         $btnWatching.after($btnWatched);
+        $btnWatched.after($btnHidden);
       } else {
-        $buttons.append($btnFavorite, $btnWatching, $btnWatched);
+        $buttons.append($btnFavorite, $btnWatching, $btnWatched, $btnHidden);
       }
       $buttons.append($btnWatchedList);
     } catch (err) {
@@ -5195,6 +5432,13 @@
         onEnter: function () { openFullScreenList('watched', 'Просмотрено'); }
       },
       {
+        id: PLUGIN_ID + '_menu_hidden',
+        title: 'Скрытые',
+        ico: icons.hidden,
+        countFn: function () { return getHiddenList().length; },
+        onEnter: function () { openFullScreenList('hidden', 'Скрытые'); }
+      },
+      {
         id: PLUGIN_ID + '_menu_combo',
         title: 'Комбинация',
         ico: icons.combo,
@@ -5260,6 +5504,7 @@
       counts[PLUGIN_ID + '_menu_watching'] = getWatchingList().length;
       counts[PLUGIN_ID + '_menu_favorites'] = getFavoritesList().length;
       counts[PLUGIN_ID + '_menu_watched'] = getWatchedList().length;
+      counts[PLUGIN_ID + '_menu_hidden'] = getHiddenList().length;
 
       Object.keys(counts).forEach(function (id) {
         var $it = $menuList.children('.menu__item[data-action="' + id + '"]').first();
@@ -5511,6 +5756,7 @@
         show_favorites_now: getBool('show_favorites_now', true),
         favorites_sort: getFavoritesSort(),
         auto_unfav_on_watched: getBool('auto_unfav_on_watched', false),
+        auto_watch_new_seasons: getBool('auto_watch_new_seasons', true),
         hide_watched: getBool('hide_watched', true),
         auto_torrent_timer: getBool('auto_torrent_timer', true),
         combo_rows: getCustomComboRowIds(),
@@ -5525,7 +5771,8 @@
       },
       watching_list: getWatchingList(),
       favorites_list: getFavoritesList(),
-      watched_list: getWatchedList()
+      watched_list: getWatchedList(),
+      hidden_list: getHiddenList()
     };
   }
 
@@ -5559,6 +5806,7 @@
     if (typeof s.show_favorites_now === 'boolean') setBool('show_favorites_now', s.show_favorites_now);
     if (typeof s.favorites_sort === 'string') setFavoritesSort(s.favorites_sort);
     if (typeof s.auto_unfav_on_watched === 'boolean') setBool('auto_unfav_on_watched', s.auto_unfav_on_watched);
+    if (typeof s.auto_watch_new_seasons === 'boolean') setBool('auto_watch_new_seasons', s.auto_watch_new_seasons);
     if (typeof s.hide_watched === 'boolean') setBool('hide_watched', s.hide_watched);
     if (typeof s.auto_torrent_timer === 'boolean') setBool('auto_torrent_timer', s.auto_torrent_timer);
 
@@ -5606,6 +5854,11 @@
       var dRep = repairCardList(data.watched_list, true).list;
       setWatchedList(dRep);
       watchedCount = dRep.length;
+    }
+
+    if (Array.isArray(data.hidden_list)) {
+      var hRep = repairCardList(data.hidden_list, true).list;
+      setHiddenList(hRep);
     }
 
     responseCache = {};
@@ -6301,6 +6554,7 @@
       setBool('show_favorites_now', true);
       setFavoritesSort('added');
       setBool('auto_unfav_on_watched', false);
+      setBool('auto_watch_new_seasons', true);
       setBool('hide_watched', true);
       setBool('hide_duplicates', false);
       setBool('exclude_anime', true);
@@ -6710,6 +6964,7 @@
     var mWatching = mergeCardListsWithTombstones(localSnap.watching_list, remoteSnap.watching_list, lt.watching_list, rt.watching_list);
     var mFavorites = mergeCardListsWithTombstones(localSnap.favorites_list, remoteSnap.favorites_list, lt.favorites_list, rt.favorites_list);
     var mWatched = mergeCardListsWithTombstones(localSnap.watched_list, remoteSnap.watched_list, lt.watched_list, rt.watched_list);
+    var mHidden = mergeCardListsWithTombstones(localSnap.hidden_list, remoteSnap.hidden_list, lt.hidden_list, rt.hidden_list);
 
     return {
       plugin: 'torsher',
@@ -6721,10 +6976,12 @@
       watching_list: mWatching.list,
       favorites_list: mFavorites.list,
       watched_list: mWatched.list,
+      hidden_list: mHidden.list,
       tombstones: pruneTombstones({
         watching_list: mWatching.tombstones,
         favorites_list: mFavorites.tombstones,
-        watched_list: mWatched.tombstones
+        watched_list: mWatched.tombstones,
+        hidden_list: mHidden.tombstones
       }),
       catalog: localSnap.catalog || remoteSnap.catalog || null
     };
@@ -6743,7 +7000,8 @@
         s: sCopy,
         w: (snap.watching_list || []).map(getCardKey),
         f: (snap.favorites_list || []).map(getCardKey),
-        d: (snap.watched_list || []).map(getCardKey)
+        d: (snap.watched_list || []).map(getCardKey),
+        h: (snap.hidden_list || []).map(getCardKey)
       });
     } catch (e) {
       return '';
@@ -6819,10 +7077,12 @@
         setWatchingList([]);
         setFavoritesList([]);
         setWatchedList([]);
-        saveTombstones({ watching_list: {}, favorites_list: {}, watched_list: {} });
+        setHiddenList([]);
+        saveTombstones({ watching_list: {}, favorites_list: {}, watched_list: {}, hidden_list: {} });
         watchedStore.invalidate();
         watchingStore.invalidate();
         favoritesStore.invalidate();
+        hiddenStore.invalidate();
       } finally {
         suppressSyncHooks = false;
       }
@@ -7387,6 +7647,73 @@
     } catch (e) {}
   }
 
+  function updateHeaderBest12mIcon() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var $btn = $('.head__actions .ru-head-best12m');
+      if (!$btn.length) return;
+      var on = isBest12mEnabled();
+      $btn.toggleClass('is-active', on);
+      $btn.attr('title', on ? 'Лучшее за 12 месяцев (ВКЛ — нажмите, чтобы выключить)' : 'Лучшее за 12 месяцев');
+    } catch (e) {}
+  }
+
+  function injectHeaderBest12mButton($actions) {
+    try {
+      if (typeof window.$ !== 'function') return;
+      $actions = $actions || $('.head__actions');
+      if (!$actions.length) return;
+      if ($actions.find('.ru-head-best12m').length) {
+        updateHeaderBest12mIcon();
+        return;
+      }
+
+      var thumbSvg =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"></path>' +
+          '<path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>' +
+        '</svg>';
+
+      var $btn = $('<div class="head__action selector ru-head-best12m">' + thumbSvg + '</div>');
+      var lastTap = 0;
+      $btn.on('hover:enter click', function (ev) {
+        if (ev) {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        }
+        var t = Date.now();
+        if (t - lastTap < 320) return;
+        lastTap = t;
+
+        var nextOn = !isBest12mEnabled();
+        setBest12mEnabled(nextOn);
+        if (Lampa.Noty) {
+          Lampa.Noty.show(nextOn ? 'Режим «Лучшее за 12 месяцев» включён' : 'Режим «Лучшее за 12 месяцев» выключен');
+        }
+        try {
+          var active = Lampa.Activity && typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
+          if (!active || active.component === 'main') {
+            if (currentMode === 'standard') {
+              if (nextOn && Lampa.Noty) Lampa.Noty.show('Режим «Лучшее за 12 мес.» работает в разделах Торшера');
+            } else {
+              reloadMain(currentMode, false);
+            }
+          }
+        } catch (err) {}
+      });
+
+      var $accBtn = $actions.find('.ru-head-account').first();
+      var $profile = $actions.find('.open--profile').first();
+      if ($accBtn.length) $accBtn.before($btn);
+      else if ($profile.length) $profile.before($btn);
+      else $actions.append($btn);
+
+      updateHeaderBest12mIcon();
+    } catch (e) {
+      logWarn('injectHeaderBest12mButton', e);
+    }
+  }
+
   function injectHeaderAccountButton() {
     try {
       if (typeof window.$ !== 'function') return;
@@ -7405,6 +7732,8 @@
           $el.css('display', 'none');
         }
       });
+
+      injectHeaderBest12mButton($actions);
 
       var $existing = $actions.find('.ru-head-account');
       if ($existing.length) {
@@ -7842,6 +8171,18 @@
         },
         onChange: function () {
           invalidateBool('auto_unfav_on_watched');
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_auto_watch_new_seasons', type: 'trigger', default: true },
+        field: {
+          name: 'Новые сезоны просмотренных → в «Смотрю сейчас»',
+          description: 'При выходе нового сезона или серий автоматически добавлять сериал в начало «Смотрю сейчас» с плашкой'
+        },
+        onChange: function () {
+          invalidateBool('auto_watch_new_seasons');
         }
       });
 
