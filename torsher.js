@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v64';
-  var PLUGIN_VER_NUM = 64;
+  var PLUGIN_VER = 'v66';
+  var PLUGIN_VER_NUM = 66;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -442,21 +442,39 @@
         '.menu__item[data-action="favorite"], .menu__item[data-action="bookmarks"] {' +
           'display: none !important;' +
         '}' +
-        '.button--ru-watching.ru-is-active, .button--ru-watched.ru-is-active {' +
+        '.button--ru-watching.ru-is-active {' +
+          'background-color: rgba(56, 189, 248, 0.22) !important;' +
+          'box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.8) !important;' +
+          'color: #38bdf8 !important;' +
+        '}' +
+        '.button--ru-watching.ru-is-active svg {' +
+          'color: #38bdf8 !important;' +
+          'stroke: #38bdf8 !important;' +
+        '}' +
+        '.button--ru-watching.ru-is-active.focus {' +
+          'background-color: #ffffff !important;' +
+          'box-shadow: inset 0 0 0 2px #0284c7 !important;' +
+          'color: #0369a1 !important;' +
+        '}' +
+        '.button--ru-watching.ru-is-active.focus svg {' +
+          'color: #0284c7 !important;' +
+          'stroke: #0284c7 !important;' +
+        '}' +
+        '.button--ru-watched.ru-is-active {' +
           'background-color: rgba(70, 211, 105, 0.22) !important;' +
           'box-shadow: inset 0 0 0 1.5px rgba(70, 211, 105, 0.75) !important;' +
           'color: #46d369 !important;' +
         '}' +
-        '.button--ru-watching.ru-is-active svg, .button--ru-watched.ru-is-active svg {' +
+        '.button--ru-watched.ru-is-active svg {' +
           'color: #46d369 !important;' +
           'stroke: #46d369 !important;' +
         '}' +
-        '.button--ru-watching.ru-is-active.focus, .button--ru-watched.ru-is-active.focus {' +
+        '.button--ru-watched.ru-is-active.focus {' +
           'background-color: #ffffff !important;' +
           'box-shadow: inset 0 0 0 2px #24a148 !important;' +
           'color: #166534 !important;' +
         '}' +
-        '.button--ru-watching.ru-is-active.focus svg, .button--ru-watched.ru-is-active.focus svg {' +
+        '.button--ru-watched.ru-is-active.focus svg {' +
           'color: #24a148 !important;' +
           'stroke: #24a148 !important;' +
         '}' +
@@ -479,6 +497,32 @@
           'color: #e5b100 !important;' +
           'fill: #e5b100 !important;' +
           'stroke: #e5b100 !important;' +
+        '}' +
+        '.button--ru-hidden svg {' +
+          'color: #ef4444;' +
+          'stroke: #ef4444;' +
+        '}' +
+        '.button--ru-hidden.focus:not(.ru-is-active) svg {' +
+          'color: #dc2626 !important;' +
+          'stroke: #dc2626 !important;' +
+        '}' +
+        '.button--ru-hidden.ru-is-active {' +
+          'background-color: #dc2626 !important;' +
+          'box-shadow: inset 0 0 0 1.5px #f87171 !important;' +
+          'color: #ffffff !important;' +
+        '}' +
+        '.button--ru-hidden.ru-is-active svg, .button--ru-hidden.ru-is-active svg line {' +
+          'color: #ffffff !important;' +
+          'stroke: #ffffff !important;' +
+        '}' +
+        '.button--ru-hidden.ru-is-active.focus {' +
+          'background-color: #ef4444 !important;' +
+          'box-shadow: 0 0 0 2.5px #ffffff, inset 0 0 0 1px rgba(255, 255, 255, 0.35) !important;' +
+          'color: #ffffff !important;' +
+        '}' +
+        '.button--ru-hidden.ru-is-active.focus svg, .button--ru-hidden.ru-is-active.focus svg line {' +
+          'color: #ffffff !important;' +
+          'stroke: #ffffff !important;' +
         '}' +
         '.ru-start-overlay {' +
           'position: fixed; inset: 0; z-index: 99999; background: rgba(7, 9, 14, 0.84);' +
@@ -574,6 +618,18 @@
         '.ru-card-badge--fav { color: #f5c518; }' +
         '.ru-card-badge--watch { color: #46d369; top: 2.1em; }' +
         '.ru-card-badge--hidden { color: #ef4444; font-weight: 800; }' +
+        '.ru-card-badge--watched { color: #46d369; font-weight: 800; }' +
+        '.menu__item[data-action="' + PLUGIN_ID + '_menu_watching"] {' +
+          'margin-top: 0.55em; padding-top: 0.55em; border-top: 1px solid rgba(255, 255, 255, 0.13);' +
+        '}' +
+        '.ru-best12m-banner {' +
+          'display: inline-flex; align-items: center; gap: 0.55em; margin: 0.25em 0 0.75em 1.5em;' +
+          'padding: 0.42em 0.9em; border-radius: 999px; cursor: pointer; font-size: 0.92em; font-weight: 600;' +
+          'background: rgba(245, 197, 24, 0.14); border: 1px solid rgba(245, 197, 24, 0.55); color: #fde68a;' +
+          'transition: background 0.15s ease, color 0.15s ease;' +
+        '}' +
+        '.ru-best12m-banner.focus, .ru-best12m-banner:hover { background: #f5c518; color: #111318; border-color: #f5c518; }' +
+        '.ru-best12m-banner__off { opacity: 0.8; font-weight: 700; margin-left: 0.25em; }' +
         '@keyframes ruThumbPulse {' +
           '0%, 100% { color: #f5c518; opacity: 1; transform: scale(1); }' +
           '50% { color: #fde047; opacity: 0.45; transform: scale(1.12); }' +
@@ -1088,6 +1144,8 @@
   function removeFromFavorites(card) { return favoritesStore.removeCard(card); }
   function removeFromHidden(card) { return hiddenStore.removeCard(card); }
 
+  var lastHiddenCard = null;
+
   function toggleHidden(card) {
     var clean = compactCard(card, null, true);
     if (!clean) return false;
@@ -1096,7 +1154,7 @@
 
     if (isCardHidden(clean)) {
       removeFromHidden(clean);
-      responseCache = {};
+      if (lastHiddenCard && getCardKey(lastHiddenCard) === key) lastHiddenCard = null;
       if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
       if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 100);
       if (Lampa.Noty) Lampa.Noty.show('Возвращено из скрытых: ' + getCardTitle(clean));
@@ -1107,10 +1165,10 @@
       clearTvUpdateFlag(key);
       clean._addedAt = Date.now();
       clean._updatedAt = clean._addedAt;
+      lastHiddenCard = clean;
       var list = filterOutCard(getHiddenList(), clean);
       list.unshift(clean);
       setHiddenList(list);
-      responseCache = {};
       if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
       if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 100);
       if (Lampa.Noty) Lampa.Noty.show('Скрыто (неинтересно): ' + getCardTitle(clean));
@@ -1389,7 +1447,6 @@
             setWatchedList(getWatchedList());
           }
           if (anyReturned) {
-            responseCache = {};
             if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
             if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 150);
           }
@@ -1475,6 +1532,41 @@
       list = list.filter(function (it) { return it && isCardTv(it); });
     }
     var sort = getFavoritesSort();
+    if (sort === 'rating') {
+      list.sort(function (a, b) {
+        return (parseFloat(b && b.vote_average) || 0) - (parseFloat(a && a.vote_average) || 0);
+      });
+    } else if (sort === 'year') {
+      list.sort(function (a, b) {
+        return getCardYearNum(b) - getCardYearNum(a);
+      });
+    }
+    return list;
+  }
+
+  function getListSort(listName) {
+    try {
+      var val = Lampa.Storage.get(PLUGIN_ID + '_' + listName + '_sort', 'added');
+      if (val === 'rating' || val === 'year') return val;
+    } catch (e) {}
+    return 'added';
+  }
+
+  function setListSort(listName, val) {
+    try {
+      Lampa.Storage.set(PLUGIN_ID + '_' + listName + '_sort', val);
+    } catch (e) {}
+  }
+
+  function getFilteredSortedList(listName, filterType) {
+    var raw = listName === 'hidden' ? getHiddenList() : getWatchedList();
+    var list = raw.slice();
+    if (filterType === 'movie') {
+      list = list.filter(function (it) { return it && !isCardTv(it); });
+    } else if (filterType === 'tv') {
+      list = list.filter(function (it) { return it && isCardTv(it); });
+    }
+    var sort = getListSort(listName);
     if (sort === 'rating') {
       list.sort(function (a, b) {
         return (parseFloat(b && b.vote_average) || 0) - (parseFloat(a && a.vote_average) || 0);
@@ -1581,7 +1673,7 @@
       active &&
       active.component === 'category_full' &&
       active.source === PLUGIN_ID &&
-      (active.url === 'watching' || active.url === 'watched' || active.url === 'favorites' || active.url === 'favorites_movie' || active.url === 'favorites_tv' || active.url === 'hidden')
+      (active.url === 'watching' || active.url === 'watched' || active.url === 'watched_movie' || active.url === 'watched_tv' || active.url === 'favorites' || active.url === 'favorites_movie' || active.url === 'favorites_tv' || active.url === 'hidden' || active.url === 'hidden_movie' || active.url === 'hidden_tv')
     );
   }
 
@@ -1700,7 +1792,7 @@
       var sourceObj = {
         list: function (params, oncomplite, onerror) {
           var url = (params && params.url) || '';
-          if (url === 'watching' || url === 'watched' || url === 'favorites' || url === 'favorites_movie' || url === 'favorites_tv' || url === 'hidden') {
+          if (url === 'watching' || url === 'watched' || url === 'watched_movie' || url === 'watched_tv' || url === 'favorites' || url === 'favorites_movie' || url === 'favorites_tv' || url === 'hidden' || url === 'hidden_movie' || url === 'hidden_tv') {
             repairStoredCardLists();
             var list = [];
             if (url === 'watching') {
@@ -1716,14 +1808,16 @@
                 if (copy) copy._ru_favorite_row = true;
                 return copy;
               }).filter(Boolean);
-            } else if (url === 'hidden') {
-              list = getHiddenList().map(function (item) {
+            } else if (url === 'hidden' || url === 'hidden_movie' || url === 'hidden_tv') {
+              var hType = url === 'hidden_movie' ? 'movie' : (url === 'hidden_tv' ? 'tv' : 'all');
+              list = getFilteredSortedList('hidden', hType).map(function (item) {
                 var copy = compactCard(item, null, true);
                 if (copy) copy._ru_hidden_row = true;
                 return copy;
               }).filter(Boolean);
             } else {
-              list = getWatchedList().map(function (item) {
+              var wType = url === 'watched_movie' ? 'movie' : (url === 'watched_tv' ? 'tv' : 'all');
+              list = getFilteredSortedList('watched', wType).map(function (item) {
                 var copy = compactCard(item, null, true);
                 if (copy) copy._ru_watched_row = true;
                 return copy;
@@ -1789,7 +1883,7 @@
   function refreshCurrentGrid(active) {
     try {
       if (!active || active.source !== PLUGIN_ID) return;
-      if (active.url && active.url !== 'watching' && active.url !== 'watched' && active.url !== 'favorites' && active.url !== 'favorites_movie' && active.url !== 'favorites_tv' && active.url !== 'hidden') {
+      if (active.url && active.url !== 'watching' && active.url !== 'watched' && active.url !== 'watched_movie' && active.url !== 'watched_tv' && active.url !== 'favorites' && active.url !== 'favorites_movie' && active.url !== 'favorites_tv' && active.url !== 'hidden' && active.url !== 'hidden_movie' && active.url !== 'hidden_tv') {
         gridPageCursor[active.url] = 0;
       }
       Lampa.Activity.replace({
@@ -3764,6 +3858,7 @@
           total_pages: totalPages
         });
         scheduleCardBadges();
+        syncBest12mBanner();
       });
     }
   }
@@ -3777,6 +3872,44 @@
       activeRequestsByGen[screenGen] = activeForGen;
       executeTask(task);
     }
+  }
+
+  function fetchTmdbEndpoint(cleanEndpoint, params, onOk, onErr) {
+    try {
+      if (getBool('use_server_tmdb_cache', false) && typeof window.fetch === 'function') {
+        var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+        var server = typeof getEffectiveServerUrl === 'function' ? getEffectiveServerUrl(acc) : '';
+        var apiKey = (window.Lampa && Lampa.TMDB && typeof Lampa.TMDB.key === 'function') ? Lampa.TMDB.key() : '';
+        if (server && apiKey) {
+          var sep = cleanEndpoint.indexOf('?') === -1 ? '?' : '&';
+          var pg = (params && params.page) ? parseInt(params.page, 10) || 1 : 1;
+          var proxyUrl = server + '/api/tmdb/' + cleanEndpoint.replace(/^\/+/, '') + sep + 'page=' + pg + '&language=ru-RU&api_key=' + encodeURIComponent(apiKey);
+          var headers = {};
+          if (acc && acc.key) headers['X-Torsher-Key'] = acc.key;
+          var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+          var tmr = setTimeout(function () { if (ctrl) ctrl.abort(); }, 6000);
+          window.fetch(proxyUrl, { method: 'GET', headers: headers, signal: ctrl ? ctrl.signal : undefined })
+            .then(function (res) {
+              clearTimeout(tmr);
+              if (!res || !res.ok) throw new Error('proxy_' + (res ? res.status : 0));
+              return res.json();
+            })
+            .then(function (json) {
+              if (json && Array.isArray(json.results)) {
+                onOk(json);
+              } else {
+                throw new Error('proxy_empty');
+              }
+            })
+            .catch(function () {
+              clearTimeout(tmr);
+              Lampa.Api.sources.tmdb.get(cleanEndpoint, params, onOk, onErr);
+            });
+          return;
+        }
+      }
+    } catch (e) {}
+    Lampa.Api.sources.tmdb.get(cleanEndpoint, params, onOk, onErr);
   }
 
   function fetchRowPages(task, page, collected, seenKeys, onComplete) {
@@ -3802,7 +3935,7 @@
     }
 
     try {
-      Lampa.Api.sources.tmdb.get(
+      fetchTmdbEndpoint(
         cleanEndpoint,
         { page: page },
         function (json) {
@@ -3914,9 +4047,15 @@
       if (typeof window.$ !== 'function') return;
       var favMap = getFavoritesMap();
       var watchMap = getWatchingMap();
+      var watchedMap = getWatchedMap();
       var hiddenMap = getHiddenMap();
       var tvUpdMap = getTvUpdatesMap();
-      $('.card').each(function () {
+      var activeAct = (window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function') ? Lampa.Activity.active() : null;
+      var isWatchedGrid = !!(activeAct && activeAct.source === PLUGIN_ID && (activeAct.url === 'watched' || activeAct.url === 'watched_movie' || activeAct.url === 'watched_tv'));
+      var showWatchedBadge = !isWatchedGrid && !!(activeAct && (activeAct.component === 'search' || activeAct.component === 'person' || activeAct.component === 'full' || !getBool('hide_watched', true)));
+      var $cards = $('.activity--active .card');
+      if (!$cards.length) $cards = $('.card');
+      $cards.each(function () {
         var el = this;
         var data = el.card_data || $(el).data('item');
         if (!data || !data.id) return;
@@ -3924,10 +4063,11 @@
         if (!key) return;
         var isFav = !!favMap[key];
         var isWatch = !!watchMap[key];
+        var isWatched = showWatchedBadge && !!watchedMap[key];
         var isHidden = !!hiddenMap[key];
         var upd = tvUpdMap[key] || null;
         var updLabel = upd && upd.label ? String(upd.label) : '';
-        var sig = (isFav ? '1' : '0') + (isWatch ? '1' : '0') + (isHidden ? '1' : '0') + '|' + updLabel;
+        var sig = (isFav ? '1' : '0') + (isWatch ? '1' : '0') + (isWatched ? '1' : '0') + (isHidden ? '1' : '0') + '|' + updLabel;
         if (el.getAttribute('data-ru-badge-sig') === sig) return;
         el.setAttribute('data-ru-badge-sig', sig);
         var $view = $(el).find('.card__view').first();
@@ -3938,6 +4078,7 @@
         } else {
           if (isFav) $view.append('<div class="ru-card-badge ru-card-badge--fav" title="В избранном">★</div>');
           if (isWatch) $view.append('<div class="ru-card-badge ru-card-badge--watch" title="Смотрю сейчас">●</div>');
+          else if (isWatched) $view.append('<div class="ru-card-badge ru-card-badge--watched" title="Просмотрено">✓</div>');
         }
         if (updLabel) {
           var cls = upd.type === 'season' ? 'ru-card-new-ep ru-card-new-ep--season' : 'ru-card-new-ep';
@@ -4882,7 +5023,7 @@
       var $btnFavorite = $('<div class="full-start__button selector button--ru-favorite">' + starIcon + '<span></span></div>');
       var $btnWatching = $('<div class="full-start__button selector button--ru-watching">' + eyeIcon + '<span></span></div>');
       var crossIcon =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
         '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
 
       var $btnWatched = $('<div class="full-start__button selector button--ru-watched">' + checkIcon + '<span></span></div>');
@@ -5407,37 +5548,99 @@
     }
   }
 
+  function openWatchedMenuSelect() {
+    try {
+      var all = getWatchedList();
+      if (!all.length) {
+        openFullScreenList('watched', 'Просмотрено');
+        return;
+      }
+      var movieCount = all.filter(function (it) { return it && !isCardTv(it); }).length;
+      var tvCount = all.filter(function (it) { return it && isCardTv(it); }).length;
+      var curSort = getListSort('watched');
+      var sortLabel = getFavoritesSortLabel(curSort);
+      var items = [
+        { title: 'Все просмотренные (' + all.length + ')', subtitle: 'Фильмы и сериалы', action: 'all', selected: true }
+      ];
+      if (movieCount > 0) items.push({ title: 'Только фильмы (' + movieCount + ')', subtitle: 'Фильтр по фильмам', action: 'movie' });
+      if (tvCount > 0) items.push({ title: 'Только сериалы (' + tvCount + ')', subtitle: 'Фильтр по сериалам', action: 'tv' });
+      items.push({ title: 'Сортировка: ' + sortLabel, subtitle: 'По добавлению → По рейтингу → По году', action: 'cycle_sort' });
+      Lampa.Select.show({
+        title: 'Просмотрено',
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (item) {
+          if (!item) return;
+          if (item.action === 'all') openFullScreenList('watched', 'Просмотрено');
+          else if (item.action === 'movie') openFullScreenList('watched_movie', 'Просмотрено: Фильмы');
+          else if (item.action === 'tv') openFullScreenList('watched_tv', 'Просмотрено: Сериалы');
+          else if (item.action === 'cycle_sort') {
+            var next = curSort === 'added' ? 'rating' : (curSort === 'rating' ? 'year' : 'added');
+            setListSort('watched', next);
+            if (Lampa.Noty) Lampa.Noty.show('Сортировка просмотренного: ' + getFavoritesSortLabel(next));
+            setTimeout(openWatchedMenuSelect, 40);
+          }
+        },
+        onBack: function () { backToController('menu'); }
+      });
+    } catch (e) {
+      openFullScreenList('watched', 'Просмотрено');
+    }
+  }
+
+  function openHiddenMenuSelect() {
+    try {
+      var all = getHiddenList();
+      if (!all.length) {
+        openFullScreenList('hidden', 'Скрытые');
+        return;
+      }
+      var movieCount = all.filter(function (it) { return it && !isCardTv(it); }).length;
+      var tvCount = all.filter(function (it) { return it && isCardTv(it); }).length;
+      var curSort = getListSort('hidden');
+      var sortLabel = getFavoritesSortLabel(curSort);
+      var items = [];
+      if (lastHiddenCard && isCardHidden(lastHiddenCard)) {
+        items.push({
+          title: '↩ Вернуть последнее скрытое: ' + getCardTitle(lastHiddenCard),
+          subtitle: 'Быстрый откат последнего скрытия',
+          action: 'undo_last'
+        });
+      }
+      items.push({ title: 'Все скрытые (' + all.length + ')', subtitle: 'Фильмы и сериалы', action: 'all', selected: true });
+      if (movieCount > 0) items.push({ title: 'Только фильмы (' + movieCount + ')', subtitle: 'Фильтр по фильмам', action: 'movie' });
+      if (tvCount > 0) items.push({ title: 'Только сериалы (' + tvCount + ')', subtitle: 'Фильтр по сериалам', action: 'tv' });
+      items.push({ title: 'Сортировка: ' + sortLabel, subtitle: 'По добавлению → По рейтингу → По году', action: 'cycle_sort' });
+      Lampa.Select.show({
+        title: 'Скрытые',
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (item) {
+          if (!item) return;
+          if (item.action === 'undo_last' && lastHiddenCard) {
+            toggleHidden(lastHiddenCard);
+            settingsDirty = true;
+            setTimeout(openHiddenMenuSelect, 60);
+          } else if (item.action === 'all') openFullScreenList('hidden', 'Скрытые');
+          else if (item.action === 'movie') openFullScreenList('hidden_movie', 'Скрытые: Фильмы');
+          else if (item.action === 'tv') openFullScreenList('hidden_tv', 'Скрытые: Сериалы');
+          else if (item.action === 'cycle_sort') {
+            var next = curSort === 'added' ? 'rating' : (curSort === 'rating' ? 'year' : 'added');
+            setListSort('hidden', next);
+            if (Lampa.Noty) Lampa.Noty.show('Сортировка скрытых: ' + getFavoritesSortLabel(next));
+            setTimeout(openHiddenMenuSelect, 40);
+          }
+        },
+        onBack: function () { backToController('menu'); }
+      });
+    } catch (e) {
+      openFullScreenList('hidden', 'Скрытые');
+    }
+  }
+
   function buildTorsherMenuDefs() {
     var icons = getTorsherIconMap();
     return [
-      {
-        id: PLUGIN_ID + '_menu_watching',
-        title: 'Смотрю сейчас',
-        ico: icons.watching,
-        countFn: function () { return getWatchingList().length; },
-        onEnter: function () { openFullScreenList('watching', 'Смотрю сейчас'); }
-      },
-      {
-        id: PLUGIN_ID + '_menu_favorites',
-        title: 'Избранное',
-        ico: icons.favorites,
-        countFn: function () { return getFavoritesList().length; },
-        onEnter: openFavoritesMenuSelect
-      },
-      {
-        id: PLUGIN_ID + '_menu_watched',
-        title: 'Просмотрено',
-        ico: icons.watched,
-        countFn: function () { return getWatchedList().length; },
-        onEnter: function () { openFullScreenList('watched', 'Просмотрено'); }
-      },
-      {
-        id: PLUGIN_ID + '_menu_hidden',
-        title: 'Скрытые',
-        ico: icons.hidden,
-        countFn: function () { return getHiddenList().length; },
-        onEnter: function () { openFullScreenList('hidden', 'Скрытые'); }
-      },
       {
         id: PLUGIN_ID + '_menu_combo',
         title: 'Комбинация',
@@ -5491,6 +5694,34 @@
         title: 'ТВ-шоу (РФ)',
         ico: icons.shows,
         onEnter: openShowsMenuSelect
+      },
+      {
+        id: PLUGIN_ID + '_menu_watching',
+        title: 'Смотрю сейчас',
+        ico: icons.watching,
+        countFn: function () { return getWatchingList().length; },
+        onEnter: function () { openFullScreenList('watching', 'Смотрю сейчас'); }
+      },
+      {
+        id: PLUGIN_ID + '_menu_favorites',
+        title: 'Избранное',
+        ico: icons.favorites,
+        countFn: function () { return getFavoritesList().length; },
+        onEnter: openFavoritesMenuSelect
+      },
+      {
+        id: PLUGIN_ID + '_menu_watched',
+        title: 'Просмотрено',
+        ico: icons.watched,
+        countFn: function () { return getWatchedList().length; },
+        onEnter: openWatchedMenuSelect
+      },
+      {
+        id: PLUGIN_ID + '_menu_hidden',
+        title: 'Скрытые',
+        ico: icons.hidden,
+        countFn: function () { return getHiddenList().length; },
+        onEnter: openHiddenMenuSelect
       }
     ];
   }
@@ -5757,6 +5988,7 @@
         favorites_sort: getFavoritesSort(),
         auto_unfav_on_watched: getBool('auto_unfav_on_watched', false),
         auto_watch_new_seasons: getBool('auto_watch_new_seasons', true),
+        use_server_tmdb_cache: getBool('use_server_tmdb_cache', false),
         hide_watched: getBool('hide_watched', true),
         auto_torrent_timer: getBool('auto_torrent_timer', true),
         combo_rows: getCustomComboRowIds(),
@@ -5807,6 +6039,7 @@
     if (typeof s.favorites_sort === 'string') setFavoritesSort(s.favorites_sort);
     if (typeof s.auto_unfav_on_watched === 'boolean') setBool('auto_unfav_on_watched', s.auto_unfav_on_watched);
     if (typeof s.auto_watch_new_seasons === 'boolean') setBool('auto_watch_new_seasons', s.auto_watch_new_seasons);
+    if (typeof s.use_server_tmdb_cache === 'boolean') setBool('use_server_tmdb_cache', s.use_server_tmdb_cache);
     if (typeof s.hide_watched === 'boolean') setBool('hide_watched', s.hide_watched);
     if (typeof s.auto_torrent_timer === 'boolean') setBool('auto_torrent_timer', s.auto_torrent_timer);
 
@@ -7647,14 +7880,53 @@
     } catch (e) {}
   }
 
+  function syncBest12mBanner() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var $active = $('.activity--active').first();
+      if (!$active.length) return;
+      var $body = $active.find('.scroll__body').first();
+      if (!$body.length) return;
+      var on = isBest12mEnabled();
+      var activeAct = (window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function') ? Lampa.Activity.active() : null;
+      var isTorsherScreen = !!(
+        (!activeAct || activeAct.component === 'main') && currentMode !== 'standard'
+      ) || !!(
+        activeAct && activeAct.source === PLUGIN_ID && !isPersonalListGrid(activeAct)
+      );
+      var $existing = $body.children('.ru-best12m-banner');
+      if (!on || !isTorsherScreen) {
+        if ($existing.length) $existing.remove();
+        return;
+      }
+      if ($existing.length) return;
+      var $banner = $(
+        '<div class="ru-best12m-banner selector">' +
+          '<span>👍 Режим: Лучшее за 12 месяцев</span>' +
+          '<span class="ru-best12m-banner__off">· Выключить ✕</span>' +
+        '</div>'
+      );
+      $banner.on('hover:enter click', function () {
+        setBest12mEnabled(false);
+        if (Lampa.Noty) Lampa.Noty.show('Режим «Лучшее за 12 месяцев» выключен');
+        if (!activeAct || activeAct.component === 'main') {
+          if (currentMode !== 'standard') reloadMain(currentMode, false);
+        }
+      });
+      $body.prepend($banner);
+    } catch (e) {}
+  }
+
   function updateHeaderBest12mIcon() {
     try {
       if (typeof window.$ !== 'function') return;
       var $btn = $('.head__actions .ru-head-best12m');
-      if (!$btn.length) return;
-      var on = isBest12mEnabled();
-      $btn.toggleClass('is-active', on);
-      $btn.attr('title', on ? 'Лучшее за 12 месяцев (ВКЛ — нажмите, чтобы выключить)' : 'Лучшее за 12 месяцев');
+      if ($btn.length) {
+        var on = isBest12mEnabled();
+        $btn.toggleClass('is-active', on);
+        $btn.attr('title', on ? 'Лучшее за 12 месяцев (ВКЛ — нажмите, чтобы выключить)' : 'Лучшее за 12 месяцев');
+      }
+      syncBest12mBanner();
     } catch (e) {}
   }
 
@@ -8183,6 +8455,18 @@
         },
         onChange: function () {
           invalidateBool('auto_watch_new_seasons');
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_use_server_tmdb_cache', type: 'trigger', default: false },
+        field: {
+          name: 'Кэш TMDB через Sync Server',
+          description: 'Кэшировать подборки TMDB на вашем Synology (Sync Server v4) с автооткатом при недоступности'
+        },
+        onChange: function () {
+          invalidateBool('use_server_tmdb_cache');
         }
       });
 
