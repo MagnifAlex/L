@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v59';
-  var PLUGIN_VER_NUM = 59;
+  var PLUGIN_VER = 'v60';
+  var PLUGIN_VER_NUM = 60;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -4102,6 +4102,10 @@
         backToController('content');
         if (needReload) reloadMain(newMode, false);
         setTimeout(addLeftMenuButtons, 200);
+        if (startupSyncPending) {
+          startupSyncPending = false;
+          setTimeout(function () { syncAllAccounts({ reason: 'startup', manual: false }); }, 600);
+        }
       }
 
       function renderSelect(withTimer) {
@@ -4142,6 +4146,10 @@
             isModalOpen = false;
             stopAll();
             backToController('content');
+            if (startupSyncPending) {
+              startupSyncPending = false;
+              setTimeout(function () { syncAllAccounts({ reason: 'startup', manual: false }); }, 600);
+            }
           }
         });
       }
@@ -5157,14 +5165,17 @@
     };
   }
 
-  function applyBackupObject(data) {
+  function applyBackupObject(data, opts) {
     if (!data || typeof data !== 'object') {
       throw new Error('Неверный формат JSON');
     }
+    var isSilentSync = !!(opts && opts.silentSync);
 
     clearBoolCache();
     var s = data.settings || {};
-    if (s.start_mode && (s.start_mode === 'ask' || isValidConcreteMode(s.start_mode))) {
+    // Вариант А: при фоновой синхронизации start_mode остаётся локальным для каждого устройства
+    // и никогда не выставляет startModeDirty (не сносит стартовое окно и главную).
+    if (!isSilentSync && s.start_mode && (s.start_mode === 'ask' || isValidConcreteMode(s.start_mode))) {
       Lampa.Storage.set(PLUGIN_ID + '_start_mode', s.start_mode);
       if (s.start_mode !== 'ask') currentMode = s.start_mode;
       startModeDirty = s.start_mode !== 'ask';
@@ -6020,6 +6031,7 @@
   var TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
   var syncPushTimer = null;
   var syncInProgress = false;
+  var startupSyncPending = false;
   var syncLastStatus = 'local'; // 'local' | 'ok' | 'syncing' | 'offline' | 'auth_error'
 
   function getTorsherAccountIconSvg(accentColor) {
@@ -6181,6 +6193,10 @@
 
   function buildSyncSnapshot() {
     var base = buildBackupObject();
+    // Вариант А: start_mode локален для каждого устройства — не отправляем и не перетираем через сервер
+    if (base.settings && Object.prototype.hasOwnProperty.call(base.settings, 'start_mode')) {
+      delete base.settings.start_mode;
+    }
     base.updatedAt = Date.now();
     base.settingsUpdatedAt = getSettingsUpdatedAt() || base.updatedAt;
     base.tombstones = pruneTombstones(getTombstones());
@@ -6281,8 +6297,15 @@
 
   function snapshotDigest(snap) {
     try {
+      var sCopy = {};
+      var src = snap.settings || {};
+      for (var k in src) {
+        if (Object.prototype.hasOwnProperty.call(src, k) && k !== 'start_mode') {
+          sCopy[k] = src[k];
+        }
+      }
       return JSON.stringify({
-        s: snap.settings || {},
+        s: sCopy,
         w: (snap.watching_list || []).map(getCardKey),
         f: (snap.favorites_list || []).map(getCardKey),
         d: (snap.watched_list || []).map(getCardKey)
@@ -6296,7 +6319,7 @@
     if (!snap || typeof snap !== 'object') return;
     suppressSyncHooks = true;
     try {
-      applyBackupObject(snap);
+      applyBackupObject(snap, { silentSync: true });
       if (snap.tombstones) saveTombstones(snap.tombstones);
       if (snap.settingsUpdatedAt) {
         try { Lampa.Storage.set(PLUGIN_ID + '_settings_updated_at', String(snap.settingsUpdatedAt)); } catch (e) {}
@@ -6855,11 +6878,24 @@
             switchAccount(a.accId, { force: true });
           } else if (a.action === 'open_settings') {
             try {
-              if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
-                Lampa.Settings.create(PLUGIN_ID);
-              } else if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.main === 'function') {
-                Lampa.Settings.main();
-              }
+              closeSelectOnly();
+              setTimeout(function () {
+                try {
+                  if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
+                    Lampa.Controller.toggle('settings');
+                  }
+                  setTimeout(function () {
+                    try {
+                      if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+                        Lampa.Settings.create(PLUGIN_ID);
+                      } else if (typeof window.$ === 'function') {
+                        var $folder = $('.settings-folder[data-component="' + PLUGIN_ID + '"]').first();
+                        if ($folder.length) $folder.trigger('hover:enter');
+                      }
+                    } catch (e2) { logWarn('openTorsherSettings.create', e2); }
+                  }, 90);
+                } catch (e1) { logWarn('openTorsherSettings.toggle', e1); }
+              }, 60);
             } catch (err) { logWarn('openTorsherSettings', err); }
           } else if (a.action === 'sync_now') {
             syncAllAccounts({ reason: 'manual', manual: true });
@@ -7576,12 +7612,18 @@
           showAccountStartupModal(continueAfterAccountPick);
         }, 1100);
       } else {
-        setTimeout(function () {
-          syncAllAccounts({ reason: 'startup', manual: false });
-        }, 1500);
         var sm = getStartMode();
-        if (sm === 'ask') setTimeout(showModeModal, 1200);
-        else if (sm !== 'standard') setTimeout(ensureCustomMainIfNeeded, 800);
+        if (sm === 'ask') {
+          // Защита 1: не запускаем фоновую синхронизацию, пока открыто стартовое окно —
+          // она стартует тихо сразу ПОСЛЕ выбора режима или истечения таймера.
+          startupSyncPending = true;
+          setTimeout(showModeModal, 1200);
+        } else {
+          if (sm !== 'standard') setTimeout(ensureCustomMainIfNeeded, 800);
+          setTimeout(function () {
+            syncAllAccounts({ reason: 'startup', manual: false });
+          }, 1500);
+        }
       }
     } catch (e) {
       logWarn('init', e);
