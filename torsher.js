@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v58';
-  var PLUGIN_VER_NUM = 58;
+  var PLUGIN_VER = 'v59';
+  var PLUGIN_VER_NUM = 59;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -119,13 +119,26 @@
     'ru_new_cartoons_m'
   ];
 
-  var DEFAULT_COMBO_ROWS = [
+  var OLD_6_DEFAULT_COMBO_ROWS = [
     'ru_new_movies',
     'ru_new_series',
     'ru_new_cartoons_m',
     'w_new_movies',
     'w_new_series',
     'w_new_cartoons_m'
+  ];
+
+  var DEFAULT_COMBO_ROWS = [
+    'ru_new_movies',
+    'ru_new_series',
+    'ru_new_cartoons_m',
+    'ru_new_cartoons_tv',
+    'ru_best_cartoons_tv',
+    'w_new_movies',
+    'w_new_series',
+    'w_new_cartoons_m',
+    'w_new_cartoons_tv',
+    'w_best_cartoons_tv'
   ];
 
   function formatRowsCount(n) {
@@ -2738,7 +2751,17 @@
         out.push(id);
       }
     }
-    return out.length ? out : DEFAULT_COMBO_ROWS.slice();
+      if (out.length === OLD_6_DEFAULT_COMBO_ROWS.length) {
+        var sameAsOld6 = true;
+        for (var oi = 0; oi < OLD_6_DEFAULT_COMBO_ROWS.length; oi++) {
+          if (out[oi] !== OLD_6_DEFAULT_COMBO_ROWS[oi]) { sameAsOld6 = false; break; }
+        }
+        if (sameAsOld6) {
+          saveCustomComboRowIds(DEFAULT_COMBO_ROWS.slice());
+          return DEFAULT_COMBO_ROWS.slice();
+        }
+      }
+      return out.length ? out : DEFAULT_COMBO_ROWS.slice();
   }
 
   function saveCustomComboRowIds(ids) {
@@ -3053,6 +3076,18 @@
     return typeof str === 'string' && /[а-яё]/i.test(str);
   }
 
+  function hasValidRuTitle(item) {
+    if (!item || typeof item !== 'object') return false;
+    var title = String(item.title || item.name || '').trim();
+    if (!title) return false;
+    if (hasCyrillic(title)) return true;
+    // Исключение (Вариант А): чисто цифровые/знаковые названия («1899», «9-1-1») допускаются только при русском описании
+    if (/^[\d\s:\-–—.,!?№+/#()]+$/.test(title) && hasCyrillic(item.overview || '')) {
+      return true;
+    }
+    return false;
+  }
+
   function scoreSciFiFantasy(item) {
     var text = [
       item.title || '',
@@ -3157,32 +3192,23 @@
       base = applySubFilter(base, subFilter);
     }
 
-    if (requireRuLoc) {
-      var strictRu = base.filter(function (item) {
-        if (!item || !item.poster_path) return false;
-        var title = item.title || item.name || '';
-        return hasCyrillic(title) && hasCyrillic(item.overview);
-      });
-      if (strictRu.length >= 3) return strictRu;
-
-      var softRu = base.filter(function (item) {
-        if (!item || !item.poster_path) return false;
-        var title = item.title || item.name || '';
-        return hasCyrillic(title) || hasCyrillic(item.overview);
-      });
-      if (softRu.length >= 3) return softRu;
-
-      var posterFallback = base.filter(function (item) { return !!(item && item.poster_path); });
-      return softRu.length ? softRu : posterFallback;
-    }
-
-    var strict = base.filter(function (item) {
-      return !!(item && item.poster_path && typeof item.overview === 'string' && item.overview.trim().length > 0);
+    // Строгая проверка русского названия для ВСЕХ разделов (Вариант А):
+    // без кириллицы в названии карточка не допускается (кроме чисто цифровых вроде «1899» с русским описанием).
+    var ruTitled = base.filter(function (item) {
+      return !!(item && item.poster_path && hasValidRuTitle(item));
     });
-    if (strict.length >= 5) return strict;
 
-    var withPoster = base.filter(function (item) { return !!(item && item.poster_path); });
-    return withPoster.length ? withPoster : base;
+    var withRuOverview = ruTitled.filter(function (item) {
+      return hasCyrillic(item.overview || '');
+    });
+    if (withRuOverview.length >= (requireRuLoc ? 3 : 5)) return withRuOverview;
+
+    var withAnyOverview = ruTitled.filter(function (item) {
+      return typeof item.overview === 'string' && item.overview.trim().length > 0;
+    });
+    if (withAnyOverview.length >= 3) return withAnyOverview;
+
+    return ruTitled;
   }
 
   function postProcessResults(results, screenSeen, isWorldAnimation) {
@@ -3421,12 +3447,14 @@
             }
 
             var visibleCount = countVisibleAfterWatched(collected);
-            var maxPages = task.row.subFilter ? 3 : 2;
+            var maxPages = task.row.subFilter ? 5 : 4;
             var needMore =
               page < totalPages &&
               page < maxPages &&
-              ((page === 1 && visibleCount < 8) ||
-               (page === 2 && visibleCount < 5));
+              ((page === 1 && visibleCount < 10) ||
+               (page === 2 && visibleCount < 8) ||
+               (page === 3 && visibleCount < 6) ||
+               (page === 4 && visibleCount < 4));
 
             if (needMore) {
               fetchRowPages(task, page + 1, collected, seenKeys, onComplete);
@@ -4118,7 +4146,42 @@
         });
       }
 
-      renderSelect(true);
+      var timerSec = (function () {
+        try {
+          var v = parseInt(Lampa.Storage.get(PLUGIN_ID + '_start_timer_sec', '5'), 10);
+          return isNaN(v) ? 5 : Math.max(0, Math.min(30, v));
+        } catch (e) { return 5; }
+      })();
+
+      function attachBackdropGuard() {
+        try {
+          if (typeof window.$ !== 'function') return;
+          var $layer = $('.selectbox__layer');
+          if (!$layer.length) return;
+          // Перехватываем клик по пустому фону, пока идёт таймер (или первые 2.5с):
+          // первый тап «в пустоту» просто останавливает таймер, а не закрывает меню!
+          var layerEl = $layer[0];
+          if (layerEl && !layerEl._ruGuardAttached) {
+            layerEl._ruGuardAttached = true;
+            var guardFn = function (ev) {
+              if (closed) return;
+              if (!timerCancelled || (Date.now() - openedAt < 2500)) {
+                if (ev) {
+                  if (typeof ev.preventDefault === 'function') ev.preventDefault();
+                  if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+                  else if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+                }
+                cancelTimer();
+              }
+            };
+            layerEl.addEventListener('click', guardFn, true);
+            layerEl.addEventListener('touchend', guardFn, true);
+          }
+        } catch (e) {}
+      }
+
+      renderSelect(timerSec > 0);
+      setTimeout(attachBackdropGuard, 30);
 
       if (typeof window.$ === 'function') {
         $(document).on('keydown' + keyNs + ' touchstart' + keyNs + ' pointerdown' + keyNs, function () {
@@ -4126,28 +4189,32 @@
         });
       }
 
-      countdown = createCountdown(
-        5,
-        function (left) {
-          if (!closed && !timerCancelled && typeof window.$ === 'function') {
-            $('.selectbox__title').text('Торшер ' + PLUGIN_VER + ' — ' + autoTitle + ' (' + left + 'с)');
-          }
-        },
-        function () {
-          closeSelectOnly();
-          applyMode(autoMode);
-        },
-        function () {
-          if (typeof window.$ !== 'function') return !closed;
-          var alive = $('.selectbox').length > 0;
-          if (!alive) {
-            isModalOpen = false;
-            stopAll();
-          }
-          return alive;
-        },
-        null
-      );
+      if (timerSec > 0) {
+        countdown = createCountdown(
+          timerSec,
+          function (left) {
+            if (!closed && !timerCancelled && typeof window.$ === 'function') {
+              $('.selectbox__title').text('Торшер ' + PLUGIN_VER + ' — ' + autoTitle + ' (' + left + 'с)');
+            }
+          },
+          function () {
+            closeSelectOnly();
+            applyMode(autoMode);
+          },
+          function () {
+            if (typeof window.$ !== 'function') return !closed;
+            var alive = $('.selectbox').length > 0;
+            if (!alive && Date.now() - openedAt > 600) {
+              isModalOpen = false;
+              stopAll();
+            }
+            return alive || (Date.now() - openedAt <= 600);
+          },
+          null
+        );
+      } else {
+        timerCancelled = true;
+      }
     } catch (e) {
       logWarn('showModeModal', e);
       isModalOpen = false;
@@ -4160,6 +4227,11 @@
         ? Lampa.Activity.active()
         : null;
 
+      if (lastHiddenAt > 0 && (Date.now() - lastHiddenAt >= 5 * 60 * 1000)) {
+        if (typeof syncAllAccounts === 'function') {
+          setTimeout(function () { syncAllAccounts({ reason: 'resume', manual: false }); }, 600);
+        }
+      }
       if (active && active.component !== 'main') return;
       if (sm === 'ask') {
         var awayLongEnough = lastHiddenAt > 0 && (Date.now() - lastHiddenAt >= MODAL_RESUME_COOLDOWN_MS);
@@ -4394,11 +4466,20 @@
     try {
       document.addEventListener('pause', function () {
         lastHiddenAt = Date.now();
+        if (typeof flushDirtyAccountsKeepalive === 'function') flushDirtyAccountsKeepalive();
       }, false);
       document.addEventListener('resume', handleAppResume, false);
       document.addEventListener('visibilitychange', function () {
-        if (document.hidden) lastHiddenAt = Date.now();
-        else handleAppResume();
+        if (document.hidden) {
+          lastHiddenAt = Date.now();
+          if (typeof flushDirtyAccountsKeepalive === 'function') flushDirtyAccountsKeepalive();
+        } else {
+          handleAppResume();
+        }
+      });
+      window.addEventListener('pagehide', function () {
+        lastHiddenAt = Date.now();
+        if (typeof flushDirtyAccountsKeepalive === 'function') flushDirtyAccountsKeepalive();
       });
       window.addEventListener('pageshow', function (e) {
         if (e && e.persisted) handleAppResume();
@@ -4430,16 +4511,18 @@
       if (window.Lampa && Lampa.Controller && Lampa.Controller.listener) {
         Lampa.Controller.listener.follow('toggle', function (e) {
           try {
-            // Если стартовая загрузка главной увела фокус со стартового окна — вернём фокус
-            if (isModalOpen && e && e.name && e.name !== 'ru_start_modal' && modalFocusRestores < 6) {
-              var hasModalDom = typeof window.$ === 'function' ? $('#ru-start-modal').length > 0 : false;
-              if (hasModalDom) {
+            // Если фоновая загрузка главной пытается увести фокус со стартового Lampa.Select на 'content' — возвращаем в 'select'
+            if (isModalOpen && e && e.name && e.name !== 'select' && modalFocusRestores < 12) {
+              var hasSelectDom = typeof window.$ === 'function' ? $('.selectbox').length > 0 : false;
+              if (hasSelectDom) {
                 modalFocusRestores += 1;
                 setTimeout(function () {
-                  if (isModalOpen && $('#ru-start-modal').length > 0) backToController('ru_start_modal');
+                  if (isModalOpen && typeof window.$ === 'function' && $('.selectbox').length > 0) {
+                    backToController('select');
+                  }
                 }, 40);
                 return;
-              } else {
+              } else if (Date.now() - lastModalAt > 700) {
                 isModalOpen = false;
               }
             }
@@ -6292,7 +6375,7 @@
     if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
 
     if (!opts.skipSync) {
-      syncActiveAccount({ reason: 'switch', manual: false });
+      syncAllAccounts({ reason: 'switch', manual: false });
     }
     if (!opts.skipReload) {
       var m = getTargetStartMode();
@@ -6353,10 +6436,11 @@
       if (opts.manual && Lampa.Noty) {
         Lampa.Noty.show('Торшер: укажите сервер и ключ в настройках синхронизации');
       }
+      if (typeof opts._onDone === 'function') opts._onDone('local');
       return;
     }
 
-    if (syncInProgress) return;
+    if (syncInProgress) { if (typeof opts._onDone === 'function') opts._onDone('busy'); return; }
     syncInProgress = true;
     setSyncVisualStatus('syncing');
 
@@ -6371,6 +6455,7 @@
         if (opts.manual && Lampa.Noty) {
           Lampa.Noty.show('Торшер: нет связи с сервером (работает локальная копия)');
         }
+        if (typeof opts._onDone === 'function') opts._onDone('offline');
         return;
       }
 
@@ -6380,6 +6465,7 @@
         if (opts.manual && Lampa.Noty) {
           Lampa.Noty.show('Торшер: неверный ключ синхронизации');
         }
+        if (typeof opts._onDone === 'function') opts._onDone('auth_error');
         return;
       }
 
@@ -6401,20 +6487,181 @@
           if (!putErr && putStatus >= 200 && putStatus < 300) {
             setSyncVisualStatus('ok');
             if (opts.manual && Lampa.Noty) Lampa.Noty.show('Торшер: синхронизация выполнена');
+            if (typeof opts._onDone === 'function') opts._onDone('ok');
           } else if (putStatus === 401 || putStatus === 403) {
             setSyncVisualStatus('auth_error');
             if (opts.manual && Lampa.Noty) Lampa.Noty.show('Торшер: неверный ключ синхронизации');
+            if (typeof opts._onDone === 'function') opts._onDone('auth_error');
           } else {
             setSyncVisualStatus('offline');
             if (opts.manual && Lampa.Noty) Lampa.Noty.show('Торшер: сервер недоступен');
+            if (typeof opts._onDone === 'function') opts._onDone('offline');
           }
         });
       } else {
         syncInProgress = false;
         setSyncVisualStatus('ok');
         if (opts.manual && Lampa.Noty) Lampa.Noty.show('Торшер: данные актуальны');
+        if (typeof opts._onDone === 'function') opts._onDone('ok');
       }
     });
+  }
+
+  function syncSingleAccountById(accId, opts, done) {
+    opts = opts || {};
+    var list = getAccountsList();
+    var acc = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === accId) { acc = list[i]; break; }
+    }
+    if (!acc) { if (done) done('skip'); return; }
+
+    var active = getActiveAccount();
+    var isActive = !!(active && active.id === acc.id);
+    if (isActive) {
+      syncActiveAccount(Object.assign({}, opts, { _onDone: done }));
+      return;
+    }
+
+    var server = getEffectiveServerUrl(acc);
+    var key = String(acc.key || '').trim();
+    if (!server || !key) { if (done) done('local'); return; }
+
+    var endpoint = server + '/api/sync';
+    var localSnap = loadProfileLocalSnapshot(acc.id);
+    var localDig = localSnap ? snapshotDigest(localSnap) : '';
+
+    httpJsonRequest('GET', endpoint, key, null, 4000, function (err, status, remoteData) {
+      if (err || status === 0 || status >= 500) {
+        updateAccountRecord(acc.id, { lastSyncStatus: 'offline' });
+        if (done) done('offline');
+        return;
+      }
+      if (status === 401 || status === 403) {
+        updateAccountRecord(acc.id, { lastSyncStatus: 'auth_error' });
+        if (done) done('auth_error');
+        return;
+      }
+
+      var hasRemote = status === 200 && remoteData && typeof remoteData === 'object' && remoteData.plugin === 'torsher';
+      var merged = null;
+      if (localSnap && hasRemote) merged = mergeProfileSnapshots(localSnap, remoteData);
+      else if (hasRemote) merged = remoteData;
+      else if (localSnap) merged = localSnap;
+
+      if (!merged) {
+        updateAccountRecord(acc.id, { lastSyncStatus: 'ok', lastSyncAt: Date.now(), dirty: false });
+        if (done) done('ok');
+        return;
+      }
+
+      var mergedDig = snapshotDigest(merged);
+      var remoteDig = hasRemote ? snapshotDigest(remoteData) : '';
+      if (mergedDig !== localDig) {
+        try { Lampa.Storage.set(PLUGIN_ID + '_snap_' + acc.id, merged); } catch (e) {}
+      }
+
+      if (!hasRemote || mergedDig !== remoteDig || acc.dirty) {
+        httpJsonRequest('PUT', endpoint, key, merged, 4000, function (putErr, putStatus) {
+          if (!putErr && putStatus >= 200 && putStatus < 300) {
+            updateAccountRecord(acc.id, { lastSyncStatus: 'ok', lastSyncAt: Date.now(), dirty: false });
+            if (done) done('ok');
+          } else if (putStatus === 401 || putStatus === 403) {
+            updateAccountRecord(acc.id, { lastSyncStatus: 'auth_error' });
+            if (done) done('auth_error');
+          } else {
+            updateAccountRecord(acc.id, { lastSyncStatus: 'offline' });
+            if (done) done('offline');
+          }
+        });
+      } else {
+        updateAccountRecord(acc.id, { lastSyncStatus: 'ok', lastSyncAt: Date.now(), dirty: false });
+        if (done) done('ok');
+      }
+    });
+  }
+
+  var allAccountsSyncRunning = false;
+
+  function syncAllAccounts(opts) {
+    opts = opts || {};
+    if (allAccountsSyncRunning) return;
+    var list = getAccountsList();
+    var eligible = list.filter(function (a) {
+      return !!(getEffectiveServerUrl(a) && String(a.key || '').trim());
+    });
+    if (!eligible.length) {
+      if (opts.manual && Lampa.Noty) {
+        Lampa.Noty.show('Торшер: укажите сервер и ключ в настройках синхронизации');
+      }
+      return;
+    }
+
+    allAccountsSyncRunning = true;
+    var idx = 0;
+    var okCount = 0;
+    var errCount = 0;
+
+    function next() {
+      if (idx >= eligible.length) {
+        allAccountsSyncRunning = false;
+        updateHeaderAccountIcon();
+        if (opts.manual && Lampa.Noty) {
+          if (errCount === 0) Lampa.Noty.show('Торшер: синхронизировано аккаунтов: ' + okCount + '/' + eligible.length);
+          else Lampa.Noty.show('Торшер: синхронизировано ' + okCount + '/' + eligible.length + ' (ошибок: ' + errCount + ')');
+        }
+        return;
+      }
+      var target = eligible[idx++];
+      syncSingleAccountById(target.id, { reason: opts.reason || 'all', manual: false }, function (st) {
+        if (st === 'ok') okCount += 1;
+        else if (st === 'offline' || st === 'auth_error') errCount += 1;
+        setTimeout(next, 150);
+      });
+    }
+
+    next();
+  }
+
+  function flushDirtyAccountsKeepalive() {
+    try {
+      if (syncPushTimer) {
+        clearTimeout(syncPushTimer);
+        syncPushTimer = null;
+      }
+      var active = getActiveAccount();
+      if (active && active.dirty) saveActiveProfileLocalSnapshot();
+
+      var list = getAccountsList();
+      for (var i = 0; i < list.length; i++) {
+        var acc = list[i];
+        if (!acc || !acc.dirty) continue;
+        var server = getEffectiveServerUrl(acc);
+        var key = String(acc.key || '').trim();
+        if (!server || !key) continue;
+
+        var snap = (active && active.id === acc.id)
+          ? buildSyncSnapshot()
+          : loadProfileLocalSnapshot(acc.id);
+        if (!snap) continue;
+
+        var url = server + '/api/sync';
+        var bodyStr = JSON.stringify(snap);
+
+        if (typeof window.fetch === 'function') {
+          try {
+            window.fetch(url, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json', 'X-Torsher-Key': key },
+              body: bodyStr,
+              keepalive: true
+            }).catch(function () {});
+          } catch (e) {}
+        } else {
+          httpJsonRequest('PUT', url, key, snap, 2500, function () {});
+        }
+      }
+    } catch (e) {}
   }
 
   function scheduleSyncPush(reason) {
@@ -6589,7 +6836,8 @@
         });
       }
 
-      items.push({ title: 'Синхронизировать сейчас', action: 'sync_now' });
+      items.push({ title: 'Настройки Торшера', subtitle: 'Быстрый переход в настройки плагина', action: 'open_settings' });
+      items.push({ title: 'Синхронизировать все аккаунты', action: 'sync_now' });
       items.push({ title: 'Добавить аккаунт', action: 'add' });
       items.push({ title: 'Настроить текущий аккаунт', action: 'edit_active' });
       items.push({
@@ -6605,8 +6853,16 @@
           if (!a) return;
           if (a.action === 'switch' && a.accId) {
             switchAccount(a.accId, { force: true });
+          } else if (a.action === 'open_settings') {
+            try {
+              if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+                Lampa.Settings.create(PLUGIN_ID);
+              } else if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.main === 'function') {
+                Lampa.Settings.main();
+              }
+            } catch (err) { logWarn('openTorsherSettings', err); }
           } else if (a.action === 'sync_now') {
-            syncActiveAccount({ manual: true });
+            syncAllAccounts({ reason: 'manual', manual: true });
           } else if (a.action === 'add') {
             openAddAccountFlow();
           } else if (a.action === 'edit_active') {
@@ -6943,7 +7199,25 @@
           description: 'Принудительный обмен настройками и списками с сервером'
         },
         onChange: function () {
-          syncActiveAccount({ manual: true });
+          syncAllAccounts({ reason: 'manual', manual: true });
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: {
+          name: PLUGIN_ID + '_start_timer_sec',
+          type: 'select',
+          values: { '5': '5 секунд', '10': '10 секунд', '0': 'Без таймера (ждать выбора)' },
+          default: '5'
+        },
+        field: {
+          name: 'Таймер стартового окна',
+          description: 'Через сколько секунд автоматически выбирать прошлый режим'
+        },
+        onChange: function () {
+          markSettingsUpdated();
+          scheduleSyncPush('settings');
         }
       });
 
@@ -7303,7 +7577,7 @@
         }, 1100);
       } else {
         setTimeout(function () {
-          syncActiveAccount({ reason: 'startup', manual: false });
+          syncAllAccounts({ reason: 'startup', manual: false });
         }, 1500);
         var sm = getStartMode();
         if (sm === 'ask') setTimeout(showModeModal, 1200);
