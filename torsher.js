@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v61';
-  var PLUGIN_VER_NUM = 61;
+  var PLUGIN_VER = 'v62';
+  var PLUGIN_VER_NUM = 62;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -567,6 +567,17 @@
         '}' +
         '.ru-card-badge--fav { color: #f5c518; }' +
         '.ru-card-badge--watch { color: #46d369; top: 2.1em; }' +
+        '.ru-card-new-ep {' +
+          'position: absolute; bottom: 0.45em; left: 0.4em; z-index: 4;' +
+          'display: inline-flex; align-items: center; gap: 0.32em;' +
+          'padding: 0.2em 0.52em; border-radius: 999px;' +
+          'background: rgba(14, 18, 26, 0.88); border: 1px solid rgba(70, 211, 105, 0.78);' +
+          'color: #eafff0; font-size: 0.66em; font-weight: 700; letter-spacing: 0.03em; line-height: 1.1;' +
+          'box-shadow: 0 2px 7px rgba(0, 0, 0, 0.55); pointer-events: none; max-width: 78%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;' +
+        '}' +
+        '.ru-card-new-ep__dot { width: 0.45em; height: 0.45em; border-radius: 50%; background: #46d369; flex: 0 0 auto; }' +
+        '.ru-card-new-ep--season { border-color: rgba(245, 197, 24, 0.85); color: #fff7d6; }' +
+        '.ru-card-new-ep--season .ru-card-new-ep__dot { background: #f5c518; }' +
         '.ru-backup-textarea {' +
           'width: 100%; height: 14em; box-sizing: border-box; margin-top: 0.6em; padding: 0.6em;' +
           'background: rgba(0,0,0,0.35); color: #ffffff; border: 1px solid rgba(255,255,255,0.22);' +
@@ -830,6 +841,16 @@
       res.name = card.name || card.title || '';
       res.original_name = card.original_name || card.original_title || '';
       res.first_air_date = card.first_air_date || card.release_date || '';
+      var wSeas = Number(card.watched_seasons || (card.last_episode_to_air && card.last_episode_to_air.season_number) || card.number_of_seasons || 0) || 0;
+      var wEps = Number(card.watched_episodes || card.number_of_episodes || 0) || 0;
+      var wAir = String(card.watched_last_air || (card.last_episode_to_air && card.last_episode_to_air.air_date) || card.last_air_date || '');
+      var tvSt = String(card.tv_status || card.status || '');
+      if (wSeas > 0) res.watched_seasons = wSeas;
+      if (wEps > 0) res.watched_episodes = wEps;
+      if (wAir) res.watched_last_air = wAir;
+      if (tvSt) res.tv_status = tvSt;
+      if (card._watchedAt) res._watchedAt = Number(card._watchedAt) || 0;
+      if (card._tvCheckedAt) res._tvCheckedAt = Number(card._tvCheckedAt) || 0;
     } else {
       res.title = card.title || card.name || '';
       res.original_title = card.original_title || card.original_name || '';
@@ -1081,14 +1102,266 @@
       return false;
     } else {
       removeFromWatching(clean);
+      clearTvUpdateFlag(key);
       if (getBool('auto_unfav_on_watched', false)) {
         removeFromFavorites(clean);
       }
+      clean._watchedAt = Date.now();
       var list = filterOutCard(getWatchedList(), clean);
       list.unshift(clean);
       setWatchedList(list);
+      if (clean.media_type === 'tv' && !clean.watched_seasons) {
+        hydrateWatchedTvMeta(clean.id);
+      }
+      if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 120);
       if (Lampa.Noty) Lampa.Noty.show('Отмечено как просмотренное: ' + getCardTitle(clean));
       return true;
+    }
+  }
+
+  // --- Отслеживание новых сезонов и серий у просмотренных сериалов (Вариант А) ---
+
+  var tvUpdatesMem = null;
+  var tvCheckRunning = false;
+
+  function getTvUpdatesMap() {
+    if (tvUpdatesMem) return tvUpdatesMem;
+    try {
+      var raw = Lampa.Storage.get(PLUGIN_ID + '_tv_updates', {});
+      if (typeof raw === 'string') raw = JSON.parse(raw);
+      tvUpdatesMem = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    } catch (e) {
+      tvUpdatesMem = {};
+    }
+    return tvUpdatesMem;
+  }
+
+  function saveTvUpdatesMap(map) {
+    tvUpdatesMem = map || {};
+    try {
+      Lampa.Storage.set(PLUGIN_ID + '_tv_updates', tvUpdatesMem);
+    } catch (e) {}
+  }
+
+  function setTvUpdateFlag(key, info) {
+    if (!key) return;
+    var map = getTvUpdatesMap();
+    map[key] = info;
+    saveTvUpdatesMap(map);
+  }
+
+  function clearTvUpdateFlag(key) {
+    if (!key) return;
+    var map = getTvUpdatesMap();
+    if (Object.prototype.hasOwnProperty.call(map, key)) {
+      delete map[key];
+      saveTvUpdatesMap(map);
+    }
+  }
+
+  function getTodayIsoDate() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1);
+    var day = String(d.getDate());
+    return d.getFullYear() + '-' + (m.length < 2 ? '0' + m : m) + '-' + (day.length < 2 ? '0' + day : day);
+  }
+
+  function tsToIsoDate(ts) {
+    if (!ts) return '';
+    try {
+      var d = new Date(Number(ts));
+      if (isNaN(d.getTime())) return '';
+      var m = String(d.getMonth() + 1);
+      var day = String(d.getDate());
+      return d.getFullYear() + '-' + (m.length < 2 ? '0' + m : m) + '-' + (day.length < 2 ? '0' + day : day);
+    } catch (e) { return ''; }
+  }
+
+  function hydrateWatchedTvMeta(tvId) {
+    try {
+      if (!tvId || !window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb || typeof Lampa.Api.sources.tmdb.get !== 'function') return;
+      Lampa.Api.sources.tmdb.get('tv/' + tvId, {}, function (details) {
+        try {
+          if (!details || typeof details !== 'object') return;
+          var list = getWatchedList();
+          var changed = false;
+          for (var i = 0; i < list.length; i++) {
+            var it = list[i];
+            if (it && it.media_type === 'tv' && String(it.id) === String(tvId)) {
+              var lastEp = details.last_episode_to_air || null;
+              var seas = (lastEp && Number(lastEp.season_number) > 0) ? Number(lastEp.season_number) : (Number(details.number_of_seasons) || 1);
+              it.watched_seasons = seas;
+              it.watched_episodes = Number(details.number_of_episodes) || 0;
+              it.watched_last_air = String((lastEp && lastEp.air_date) || details.last_air_date || '');
+              it.tv_status = String(details.status || '');
+              it._tvCheckedAt = Date.now();
+              changed = true;
+              break;
+            }
+          }
+          if (changed) setWatchedList(list);
+        } catch (err) {}
+      }, function () {});
+    } catch (e) {}
+  }
+
+  function evaluateTvUpdate(item, details, todayStr) {
+    if (!item || !details || typeof details !== 'object') return { action: 'none' };
+    var lastEp = details.last_episode_to_air || null;
+    var airedSeason = (lastEp && Number(lastEp.season_number) > 0)
+      ? Number(lastEp.season_number)
+      : (Number(details.number_of_seasons) || 1);
+    var airedEpisodes = Number(details.number_of_episodes) || 0;
+    var airedDate = String((lastEp && lastEp.air_date) || details.last_air_date || '');
+    var status = String(details.status || '');
+    var hasAired = !!(airedDate && airedDate <= todayStr);
+
+    var baseSeasons = Number(item.watched_seasons || 0) || 0;
+    var baseEpisodes = Number(item.watched_episodes || 0) || 0;
+    var baseAir = String(item.watched_last_air || '');
+
+    if (baseSeasons > 0) {
+      if (hasAired) {
+        if (airedSeason > baseSeasons) {
+          return {
+            action: 'update',
+            info: {
+              type: 'season',
+              season: airedSeason,
+              episodes: airedEpisodes,
+              label: airedSeason + ' СЕЗОН',
+              detectedAt: Date.now()
+            }
+          };
+        }
+        if ((baseEpisodes > 0 && airedEpisodes > baseEpisodes) || (baseAir && airedDate > baseAir)) {
+          return {
+            action: 'update',
+            info: {
+              type: 'episode',
+              season: airedSeason,
+              episodes: airedEpisodes,
+              label: '+ СЕРИЯ',
+              detectedAt: Date.now()
+            }
+          };
+        }
+      }
+      return {
+        action: 'baseline',
+        meta: {
+          watched_seasons: baseSeasons,
+          watched_episodes: baseEpisodes || airedEpisodes,
+          watched_last_air: baseAir || airedDate,
+          tv_status: status
+        }
+      };
+    }
+
+    // Для старых записей (отмеченных до v62): сравниваем дату последней вышедшей серии с датой отметки
+    var watchedDateStr = tsToIsoDate(item._watchedAt || item._addedAt || item._updatedAt);
+    if (hasAired && watchedDateStr && airedDate > watchedDateStr) {
+      var isNewSeason = airedSeason > 1 && (!lastEp || Number(lastEp.episode_number || 1) <= 3);
+      return {
+        action: 'update',
+        info: {
+          type: isNewSeason ? 'season' : 'episode',
+          season: airedSeason,
+          episodes: airedEpisodes,
+          label: isNewSeason ? (airedSeason + ' СЕЗОН') : '+ СЕРИЯ',
+          detectedAt: Date.now()
+        }
+      };
+    }
+
+    return {
+      action: 'baseline',
+      meta: {
+        watched_seasons: airedSeason,
+        watched_episodes: airedEpisodes,
+        watched_last_air: airedDate,
+        tv_status: status
+      }
+    };
+  }
+
+  function checkWatchedSeriesForUpdates(force) {
+    try {
+      if (tvCheckRunning) return;
+      if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb || typeof Lampa.Api.sources.tmdb.get !== 'function') return;
+
+      var now = Date.now();
+      var COOLDOWN_MS = 12 * 60 * 60 * 1000; // 12 часов
+      var lastRun = Number(Lampa.Storage.get(PLUGIN_ID + '_tv_check_last_at', 0)) || 0;
+      if (!force && lastRun && (now - lastRun < COOLDOWN_MS)) return;
+
+      var list = getWatchedList();
+      var candidates = [];
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (!it || it.media_type !== 'tv' || !it.id) continue;
+        if (it.tv_status === 'Ended' || it.tv_status === 'Canceled') continue;
+        if (!force && it._tvCheckedAt && (now - Number(it._tvCheckedAt) < COOLDOWN_MS)) continue;
+        candidates.push(it);
+        if (candidates.length >= 25) break;
+      }
+
+      try { Lampa.Storage.set(PLUGIN_ID + '_tv_check_last_at', now); } catch (e) {}
+      if (!candidates.length) return;
+
+      tvCheckRunning = true;
+      var todayStr = getTodayIsoDate();
+      var idx = 0;
+      var anyReturned = false;
+      var anyMetaChanged = false;
+
+      function next() {
+        if (idx >= candidates.length) {
+          tvCheckRunning = false;
+          if (anyMetaChanged) {
+            setWatchedList(getWatchedList());
+          }
+          if (anyReturned) {
+            responseCache = {};
+            if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 150);
+          }
+          return;
+        }
+
+        var item = candidates[idx++];
+        Lampa.Api.sources.tmdb.get('tv/' + item.id, {}, function (details) {
+          try {
+            var res = evaluateTvUpdate(item, details, todayStr);
+            if (res.action === 'update') {
+              var key = getCardKey(item);
+              removeFromWatched(item);
+              setTvUpdateFlag(key, res.info);
+              anyReturned = true;
+            } else if (res.action === 'baseline' && res.meta) {
+              var curList = getWatchedList();
+              for (var j = 0; j < curList.length; j++) {
+                if (curList[j] && curList[j].media_type === 'tv' && String(curList[j].id) === String(item.id)) {
+                  curList[j].watched_seasons = res.meta.watched_seasons;
+                  curList[j].watched_episodes = res.meta.watched_episodes;
+                  curList[j].watched_last_air = res.meta.watched_last_air;
+                  curList[j].tv_status = res.meta.tv_status;
+                  curList[j]._tvCheckedAt = Date.now();
+                  anyMetaChanged = true;
+                  break;
+                }
+              }
+            }
+          } catch (err) {}
+          setTimeout(next, 450);
+        }, function () {
+          setTimeout(next, 450);
+        });
+      }
+
+      next();
+    } catch (e) {
+      tvCheckRunning = false;
+      logWarn('checkWatchedSeriesForUpdates', e);
     }
   }
 
@@ -3532,6 +3805,7 @@
       if (typeof window.$ !== 'function') return;
       var favMap = getFavoritesMap();
       var watchMap = getWatchingMap();
+      var tvUpdMap = getTvUpdatesMap();
       $('.card').each(function () {
         var el = this;
         var data = el.card_data || $(el).data('item');
@@ -3540,14 +3814,24 @@
         if (!key) return;
         var isFav = !!favMap[key];
         var isWatch = !!watchMap[key];
-        var sig = (isFav ? '1' : '0') + (isWatch ? '1' : '0');
+        var upd = tvUpdMap[key] || null;
+        var updLabel = upd && upd.label ? String(upd.label) : '';
+        var sig = (isFav ? '1' : '0') + (isWatch ? '1' : '0') + '|' + updLabel;
         if (el.getAttribute('data-ru-badge-sig') === sig) return;
         el.setAttribute('data-ru-badge-sig', sig);
         var $view = $(el).find('.card__view').first();
         if (!$view.length) return;
-        $view.children('.ru-card-badge').remove();
+        $view.children('.ru-card-badge, .ru-card-new-ep').remove();
         if (isFav) $view.append('<div class="ru-card-badge ru-card-badge--fav" title="В избранном">★</div>');
         if (isWatch) $view.append('<div class="ru-card-badge ru-card-badge--watch" title="Смотрю сейчас">●</div>');
+        if (updLabel) {
+          var cls = upd.type === 'season' ? 'ru-card-new-ep ru-card-new-ep--season' : 'ru-card-new-ep';
+          var titleAttr = upd.type === 'season' ? 'Вышел новый сезон' : 'Вышли новые серии';
+          var $pill = $('<div class="' + cls + '"><span class="ru-card-new-ep__dot"></span><span class="ru-card-new-ep__txt"></span></div>');
+          $pill.attr('title', titleAttr);
+          $pill.find('.ru-card-new-ep__txt').text(updLabel);
+          $view.append($pill);
+        }
       });
     } catch (e) {}
   }
@@ -7771,6 +8055,7 @@
       setTimeout(injectHeaderAccountButton, 1800);
       hookAppEvents();
       hookPlaybackAndCardEvents();
+      setTimeout(function () { checkWatchedSeriesForUpdates(false); }, 12000);
 
       function continueAfterAccountPick() {
         var sm = getStartMode();
