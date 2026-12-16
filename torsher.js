@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v60';
-  var PLUGIN_VER_NUM = 60;
+  var PLUGIN_VER = 'v61';
+  var PLUGIN_VER_NUM = 61;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -34,6 +34,8 @@
   var menuReorderWindowStart = 0;
   var menuLoopStopped = false;
   var modalFocusRestores = 0;
+  var mainFirstReadyAt = 0;
+  var startupModeTimer = null;
 
   var lastOpenedCard = null;
   var lastTouchedCardEl = null;
@@ -529,6 +531,7 @@
         '}' +
         'body.ru-hide-lampa-profile .head__action.open--profile { display: none !important; }' +
         '.head__actions .open--notice, .head__action.open--notice, .head__action.notice--icon { display: none !important; }' +
+        '.head__actions .open--broadcast, .head__action.open--broadcast, .head__actions .open--friends, .head__action.open--friends, .head__actions .open--friend, .head__action.open--friend, .head__actions .open--invite, .head__action.open--invite, .head__actions .head__action--friends { display: none !important; }' +
         '.menu__item .ru-torsher-svg [fill="none"], .menu__item.focus .ru-torsher-svg [fill="none"], .menu__item.hover .ru-torsher-svg [fill="none"] { fill: none !important; }' +
         '.menu__item.focus .ru-torsher-svg [stroke="currentColor"] { stroke: #111111 !important; }' +
         '.menu__item.focus .ru-torsher-svg [fill="currentColor"] { fill: #111111 !important; stroke: none !important; }' +
@@ -3906,10 +3909,15 @@
           active.ru_mode = mode;
         }
 
+        var wrappedComplite = function () {
+          if (!mainFirstReadyAt) mainFirstReadyAt = Date.now();
+          if (typeof oncomplite === 'function') return oncomplite.apply(this, arguments);
+        };
+
         if (mode === 'standard' && typeof originalMain === 'function') {
           resetQueuesForNewScreen();
           lastRenderedMode = 'standard';
-          return originalMain.call(this, params, oncomplite, onerror);
+          return originalMain.call(this, params, wrappedComplite, onerror);
         }
 
         var gen = resetQueuesForNewScreen();
@@ -3949,7 +3957,7 @@
           parts = buildPartsForScope('ru', 'main', gen);
         }
 
-        Lampa.Api.partNext(parts, parts.length, oncomplite, onerror);
+        Lampa.Api.partNext(parts, parts.length, wrappedComplite, onerror);
       };
     } catch (e) {
       logWarn('patchMainScreen', e);
@@ -4036,6 +4044,33 @@
     }
   }
 
+  function scheduleStartupModeModal(minDelayMs) {
+    try {
+      if (getStartMode() !== 'ask') return;
+      if (isModalOpen || sessionModalShown) return;
+      if (startupModeTimer) { clearTimeout(startupModeTimer); startupModeTimer = null; }
+      var startedWaitAt = Date.now();
+      var minWait = typeof minDelayMs === 'number' ? minDelayMs : 500;
+      var maxWait = Math.max(2600, minWait + 1600);
+
+      function tryOpen() {
+        startupModeTimer = null;
+        if (getStartMode() !== 'ask' || isModalOpen || sessionModalShown) return;
+        var elapsed = Date.now() - startedWaitAt;
+        var mainSettled = mainFirstReadyAt > 0 && (Date.now() - mainFirstReadyAt >= 450);
+        if ((mainSettled && elapsed >= minWait) || elapsed >= maxWait) {
+          showModeModal();
+        } else {
+          startupModeTimer = setTimeout(tryOpen, 150);
+        }
+      }
+
+      startupModeTimer = setTimeout(tryOpen, Math.min(minWait, 250));
+    } catch (e) {
+      logWarn('scheduleStartupModeModal', e);
+    }
+  }
+
   function showModeModal() {
     try {
       if (getStartMode() !== 'ask') return;
@@ -4056,12 +4091,25 @@
       var autoTitle = getTitleForMode(autoMode);
       var closed = false;
       var countdown = null;
+      var watchdog = null;
       var timerCancelled = false;
       var rememberChoice = false;
+      var reopenAttempts = 0;
+      var MAX_REOPEN = 4;
+      var lastRenderAt = 0;
       var keyNs = '.ruStartSel' + now;
+
+      var timerSec = (function () {
+        try {
+          var v = parseInt(Lampa.Storage.get(PLUGIN_ID + '_start_timer_sec', '5'), 10);
+          return isNaN(v) ? 5 : Math.max(0, Math.min(30, v));
+        } catch (e) { return 5; }
+      })();
+      var remainingSec = timerSec;
 
       function stopAll() {
         if (countdown) { countdown.stop(); countdown = null; }
+        if (watchdog) { clearInterval(watchdog); watchdog = null; }
         try { if (typeof window.$ === 'function') $(document).off(keyNs); } catch (e) {}
       }
 
@@ -4074,6 +4122,13 @@
             $('.selectbox__title').text('Торшер ' + PLUGIN_VER + ' — выбор главной');
           }
         } catch (e) {}
+      }
+
+      function runPendingStartupSync() {
+        if (startupSyncPending) {
+          startupSyncPending = false;
+          setTimeout(function () { syncAllAccounts({ reason: 'startup', manual: false }); }, 600);
+        }
       }
 
       function applyMode(newMode) {
@@ -4092,23 +4147,48 @@
         if (rememberChoice && isValidConcreteMode(newMode)) {
           try {
             Lampa.Storage.set(PLUGIN_ID + '_start_mode', newMode);
-            markSettingsUpdated();
-            scheduleSyncPush('settings');
-            if (Lampa.Noty) Lampa.Noty.show('Запомнено: ' + getTitleForMode(newMode));
           } catch (e) {}
         }
+
         var needReload = lastRenderedMode !== newMode;
         currentMode = newMode;
         backToController('content');
         if (needReload) reloadMain(newMode, false);
         setTimeout(addLeftMenuButtons, 200);
-        if (startupSyncPending) {
-          startupSyncPending = false;
-          setTimeout(function () { syncAllAccounts({ reason: 'startup', manual: false }); }, 600);
-        }
+        runPendingStartupSync();
+      }
+
+      function attachBackdropGuard() {
+        try {
+          if (typeof window.$ !== 'function') return;
+          var $layer = $('.selectbox__layer');
+          if (!$layer.length) return;
+          var layerEl = $layer[0];
+          if (layerEl && !layerEl._ruGuardAttached) {
+            layerEl._ruGuardAttached = true;
+            var guardFn = function (ev) {
+              if (closed) return;
+              if (!timerCancelled || (Date.now() - openedAt < 2500)) {
+                if (ev) {
+                  if (typeof ev.preventDefault === 'function') ev.preventDefault();
+                  if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+                  else if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+                }
+                cancelTimer();
+              }
+            };
+            layerEl.addEventListener('mousedown', guardFn, true);
+            layerEl.addEventListener('pointerdown', guardFn, true);
+            layerEl.addEventListener('touchstart', guardFn, true);
+            layerEl.addEventListener('click', guardFn, true);
+            layerEl.addEventListener('touchend', guardFn, true);
+          }
+        } catch (e) {}
       }
 
       function renderSelect(withTimer) {
+        if (closed) return;
+        lastRenderAt = Date.now();
         var items = [
           { title: 'Наше кино', mode: 'ru', selected: autoMode === 'ru' },
           { title: 'Мир', mode: 'world', selected: autoMode === 'world' },
@@ -4125,7 +4205,7 @@
         Lampa.Select.show({
           _ruOwn: true,
           title: withTimer
-            ? ('Торшер ' + PLUGIN_VER + ' — ' + autoTitle + ' (5с)')
+            ? ('Торшер ' + PLUGIN_VER + ' — ' + autoTitle + ' (' + remainingSec + 'с)')
             : ('Торшер ' + PLUGIN_VER + ' — выбор главной'),
           items: items,
           onSelect: function (a) {
@@ -4135,61 +4215,33 @@
               rememberChoice = !rememberChoice;
               setTimeout(function () {
                 if (!closed) renderSelect(false);
-              }, 30);
+              }, 40);
               return;
             }
             applyMode(a.mode);
           },
           onBack: function () {
             if (closed) return;
+            if (Date.now() - lastRenderAt < 350) {
+              setTimeout(function () {
+                if (!closed && typeof window.$ === 'function' && $('.selectbox').length === 0 && reopenAttempts < MAX_REOPEN) {
+                  reopenAttempts += 1;
+                  renderSelect(!timerCancelled && timerSec > 0);
+                }
+              }, 80);
+              return;
+            }
             closed = true;
             isModalOpen = false;
             stopAll();
             backToController('content');
-            if (startupSyncPending) {
-              startupSyncPending = false;
-              setTimeout(function () { syncAllAccounts({ reason: 'startup', manual: false }); }, 600);
-            }
+            runPendingStartupSync();
           }
         });
-      }
-
-      var timerSec = (function () {
-        try {
-          var v = parseInt(Lampa.Storage.get(PLUGIN_ID + '_start_timer_sec', '5'), 10);
-          return isNaN(v) ? 5 : Math.max(0, Math.min(30, v));
-        } catch (e) { return 5; }
-      })();
-
-      function attachBackdropGuard() {
-        try {
-          if (typeof window.$ !== 'function') return;
-          var $layer = $('.selectbox__layer');
-          if (!$layer.length) return;
-          // Перехватываем клик по пустому фону, пока идёт таймер (или первые 2.5с):
-          // первый тап «в пустоту» просто останавливает таймер, а не закрывает меню!
-          var layerEl = $layer[0];
-          if (layerEl && !layerEl._ruGuardAttached) {
-            layerEl._ruGuardAttached = true;
-            var guardFn = function (ev) {
-              if (closed) return;
-              if (!timerCancelled || (Date.now() - openedAt < 2500)) {
-                if (ev) {
-                  if (typeof ev.preventDefault === 'function') ev.preventDefault();
-                  if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
-                  else if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
-                }
-                cancelTimer();
-              }
-            };
-            layerEl.addEventListener('click', guardFn, true);
-            layerEl.addEventListener('touchend', guardFn, true);
-          }
-        } catch (e) {}
+        setTimeout(attachBackdropGuard, 30);
       }
 
       renderSelect(timerSec > 0);
-      setTimeout(attachBackdropGuard, 30);
 
       if (typeof window.$ === 'function') {
         $(document).on('keydown' + keyNs + ' touchstart' + keyNs + ' pointerdown' + keyNs, function () {
@@ -4197,10 +4249,44 @@
         });
       }
 
+      // Сторож (Вариант Б): если фоновая загрузка main или другой плагин Lampa
+      // закрыли .selectbox или увели контроллер со 'select' без действия пользователя — восстанавливаем окно.
+      watchdog = setInterval(function () {
+        if (closed) {
+          if (watchdog) { clearInterval(watchdog); watchdog = null; }
+          return;
+        }
+        try {
+          if (typeof window.$ !== 'function') return;
+          var hasBox = $('.selectbox').length > 0;
+          if (!hasBox) {
+            if (Date.now() - lastRenderAt > 220 && reopenAttempts < MAX_REOPEN) {
+              reopenAttempts += 1;
+              renderSelect(!timerCancelled && timerSec > 0);
+            } else if (reopenAttempts >= MAX_REOPEN && Date.now() - lastRenderAt > 1200) {
+              closed = true;
+              isModalOpen = false;
+              stopAll();
+              runPendingStartupSync();
+            }
+          } else {
+            attachBackdropGuard();
+            if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') {
+              var en = Lampa.Controller.enabled();
+              if (en && en.name && en.name !== 'select' && modalFocusRestores < 16) {
+                modalFocusRestores += 1;
+                backToController('select');
+              }
+            }
+          }
+        } catch (e) {}
+      }, 250);
+
       if (timerSec > 0) {
         countdown = createCountdown(
           timerSec,
           function (left) {
+            remainingSec = left;
             if (!closed && !timerCancelled && typeof window.$ === 'function') {
               $('.selectbox__title').text('Торшер ' + PLUGIN_VER + ' — ' + autoTitle + ' (' + left + 'с)');
             }
@@ -4210,13 +4296,7 @@
             applyMode(autoMode);
           },
           function () {
-            if (typeof window.$ !== 'function') return !closed;
-            var alive = $('.selectbox').length > 0;
-            if (!alive && Date.now() - openedAt > 600) {
-              isModalOpen = false;
-              stopAll();
-            }
-            return alive || (Date.now() - openedAt <= 600);
+            return !closed;
           },
           null
         );
@@ -6191,6 +6271,74 @@
     saveTombstones(ts);
   }
 
+  function buildCatalogObject() {
+    try {
+      var scopeTitles = {
+        ru: 'Наше кино',
+        world: 'Мир',
+        tr: 'Турецкое',
+        kr: 'Корейское',
+        anime: 'Аниме',
+        shows: 'ТВ-шоу'
+      };
+      var scopes = {};
+      ['ru', 'world', 'tr', 'kr', 'anime', 'shows'].forEach(function (sc) {
+        var blocks = getBlocksForScope(sc) || [];
+        var mainMap = getMainRowsMap(sc);
+        scopes[sc] = {
+          title: scopeTitles[sc] || sc,
+          default_order: (mainMap && Array.isArray(mainMap.defaultOrder)) ? mainMap.defaultOrder.slice() : [],
+          blocks: blocks.map(function (b) {
+            var tag = getTagForBlock(sc, b);
+            return {
+              id: b.id,
+              title: b.title,
+              rows: (b.rows || []).map(function (r) {
+                return {
+                  id: r.id,
+                  title: r.title,
+                  labeledTitle: buildLabeledTitle(r.title, tag)
+                };
+              })
+            };
+          })
+        };
+      });
+      var presets = (COMBO_PRESETS || []).map(function (p) {
+        return {
+          id: p.id,
+          mode: p.mode,
+          title: p.title,
+          subtitle: p.subtitlePrefix || '',
+          rows: Array.isArray(p.rows) ? p.rows.slice() : []
+        };
+      });
+      return {
+        ver: PLUGIN_VER,
+        default_combo_rows: DEFAULT_COMBO_ROWS.slice(),
+        combo_presets: presets,
+        scopes: scopes
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function settingsDigest(s) {
+    try {
+      var copy = {};
+      var srcObj = s || {};
+      var keys = Object.keys(srcObj).sort();
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (k !== 'start_mode') copy[k] = srcObj[k];
+      }
+      return JSON.stringify(copy);
+    } catch (e) {
+      return '';
+    }
+  }
+
   function buildSyncSnapshot() {
     var base = buildBackupObject();
     // Вариант А: start_mode локален для каждого устройства — не отправляем и не перетираем через сервер
@@ -6200,6 +6348,8 @@
     base.updatedAt = Date.now();
     base.settingsUpdatedAt = getSettingsUpdatedAt() || base.updatedAt;
     base.tombstones = pruneTombstones(getTombstones());
+    var cat = buildCatalogObject();
+    if (cat) base.catalog = cat;
     return base;
   }
 
@@ -6291,7 +6441,8 @@
         watching_list: mWatching.tombstones,
         favorites_list: mFavorites.tombstones,
         watched_list: mWatched.tombstones
-      })
+      }),
+      catalog: localSnap.catalog || remoteSnap.catalog || null
     };
   }
 
@@ -6497,11 +6648,22 @@
       var mergedDig = snapshotDigest(merged);
       var remoteDig = hasRemote ? snapshotDigest(remoteData) : '';
 
+      var settingsChangedRemotely = settingsDigest(merged.settings) !== settingsDigest(localSnap.settings);
       if (mergedDig !== localDig) {
         applySnapshotToLive(merged);
         saveActiveProfileLocalSnapshot();
         if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
         if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 300);
+        if (settingsChangedRemotely && !isModalOpen) {
+          try {
+            var activeAct = Lampa.Activity && typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
+            if (!activeAct || activeAct.component === 'main') {
+              settingsDirty = false;
+              reloadMain(currentMode, false);
+              setTimeout(addLeftMenuButtons, 250);
+            }
+          } catch (re) {}
+        }
       }
 
       if (!hasRemote || mergedDig !== remoteDig || acc.dirty) {
@@ -6950,6 +7112,16 @@
       var hideStd = getBool('sync_hide_lampa_profile', true);
       $('body').toggleClass('ru-hide-lampa-profile', hideStd);
 
+      // Скрываем кнопку «Добавить друга» / «Совместный просмотр» независимо от сборки Lampa
+      $actions.find('.head__action').each(function () {
+        var $el = $(this);
+        if ($el.hasClass('ru-head-account') || $el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('full--screen')) return;
+        var meta = (($el.attr('class') || '') + ' ' + ($el.attr('data-action') || '') + ' ' + ($el.attr('title') || '') + ' ' + ($el.attr('aria-label') || '')).toLowerCase();
+        if (/friend|invite|broadcast|друг/.test(meta)) {
+          $el.css('display', 'none');
+        }
+      });
+
       var $existing = $actions.find('.ru-head-account');
       if ($existing.length) {
         updateHeaderAccountIcon();
@@ -7023,7 +7195,7 @@
         closed = true;
         stopAll();
         backToController('content');
-        switchAccount(acc.id, { force: acc.id !== active.id, skipReload: true, skipSync: false });
+        switchAccount(acc.id, { force: acc.id !== active.id, skipReload: true, skipSync: getStartMode() === 'ask' });
         if (typeof onDone === 'function') onDone();
       }
 
@@ -7602,12 +7774,17 @@
 
       function continueAfterAccountPick() {
         var sm = getStartMode();
-        if (sm === 'ask') setTimeout(showModeModal, 350);
-        else if (sm !== 'standard') setTimeout(ensureCustomMainIfNeeded, 350);
+        if (sm === 'ask') {
+          startupSyncPending = true;
+          scheduleStartupModeModal(550);
+        } else if (sm !== 'standard') {
+          setTimeout(ensureCustomMainIfNeeded, 350);
+        }
       }
 
       var accs = getAccountsList();
       if (accs.length >= 2 && getBool('sync_ask_account', true)) {
+        if (getStartMode() === 'ask') startupSyncPending = true;
         setTimeout(function () {
           showAccountStartupModal(continueAfterAccountPick);
         }, 1100);
@@ -7617,7 +7794,7 @@
           // Защита 1: не запускаем фоновую синхронизацию, пока открыто стартовое окно —
           // она стартует тихо сразу ПОСЛЕ выбора режима или истечения таймера.
           startupSyncPending = true;
-          setTimeout(showModeModal, 1200);
+          scheduleStartupModeModal(900);
         } else {
           if (sm !== 'standard') setTimeout(ensureCustomMainIfNeeded, 800);
           setTimeout(function () {
