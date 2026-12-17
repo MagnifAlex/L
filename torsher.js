@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v66';
-  var PLUGIN_VER_NUM = 66;
+  var PLUGIN_VER = 'v67';
+  var PLUGIN_VER_NUM = 67;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -622,6 +622,11 @@
         '.menu__item[data-action="' + PLUGIN_ID + '_menu_watching"] {' +
           'margin-top: 0.55em; padding-top: 0.55em; border-top: 1px solid rgba(255, 255, 255, 0.13);' +
         '}' +
+        '.menu__item[data-action="' + PLUGIN_ID + '_menu_hidden"] {' +
+          'margin-bottom: 0.55em; padding-bottom: 0.55em; border-bottom: 1px solid rgba(255, 255, 255, 0.13);' +
+        '}' +
+        '.ru-card-new-ep--next { border-color: rgba(56, 189, 248, 0.85); color: #e0f2fe; }' +
+        '.ru-card-new-ep--next .ru-card-new-ep__dot { background: #38bdf8; }' +
         '.ru-best12m-banner {' +
           'display: inline-flex; align-items: center; gap: 0.55em; margin: 0.25em 0 0.75em 1.5em;' +
           'padding: 0.42em 0.9em; border-radius: 999px; cursor: pointer; font-size: 0.92em; font-weight: 600;' +
@@ -665,6 +670,13 @@
 
   function formatToday() {
     var d = new Date();
+    var m = ('0' + (d.getMonth() + 1)).slice(-2);
+    var day = ('0' + d.getDate()).slice(-2);
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  function formatDateOffset(days) {
+    var d = new Date(Date.now() + (days || 0) * 86400000);
     var m = ('0' + (d.getMonth() + 1)).slice(-2);
     var day = ('0' + d.getDate()).slice(-2);
     return d.getFullYear() + '-' + m + '-' + day;
@@ -1248,6 +1260,62 @@
 
   var tvUpdatesMem = null;
   var tvCheckRunning = false;
+
+  function getNextEpMap() {
+    try {
+      var raw = Lampa.Storage.get(PLUGIN_ID + '_tv_next_ep', {});
+      return (raw && typeof raw === 'object') ? raw : {};
+    } catch (e) { return {}; }
+  }
+
+  function setNextEpMap(map) {
+    try { Lampa.Storage.set(PLUGIN_ID + '_tv_next_ep', map || {}); } catch (e) {}
+  }
+
+  function formatShortRuDate(dateStr) {
+    if (!dateStr || dateStr.length < 10) return '';
+    var today = formatToday();
+    if (dateStr === today) return 'СЕГОДНЯ';
+    if (dateStr === formatDateOffset(1)) return 'ЗАВТРА';
+    var months = ['ЯНВ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ИЮН', 'ИЮЛ', 'АВГ', 'СЕН', 'ОКТ', 'НОЯ', 'ДЕК'];
+    var m = parseInt(dateStr.slice(5, 7), 10) - 1;
+    var d = parseInt(dateStr.slice(8, 10), 10);
+    if (isNaN(m) || isNaN(d) || !months[m]) return '';
+    return 'СЕРИЯ ' + d + ' ' + months[m];
+  }
+
+  function checkWatchingNextEpisodes() {
+    try {
+      var lastTs = Number(Lampa.Storage.get(PLUGIN_ID + '_tv_next_ep_ts', 0)) || 0;
+      if (Date.now() - lastTs < 12 * 60 * 60 * 1000) return;
+      var watching = getWatchingList().filter(function (c) { return c && isCardTv(c) && c.id; }).slice(0, 15);
+      if (!watching.length) return;
+      Lampa.Storage.set(PLUGIN_ID + '_tv_next_ep_ts', Date.now());
+      var map = getNextEpMap();
+      var today = formatToday();
+      var idx = 0;
+      function step() {
+        if (idx >= watching.length) {
+          setNextEpMap(map);
+          if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 120);
+          return;
+        }
+        var c = watching[idx++];
+        var key = getCardKey(c);
+        fetchTmdbEndpoint('tv/' + c.id, {}, function (info) {
+          var ne = info && info.next_episode_to_air;
+          if (ne && ne.air_date && ne.air_date >= today) {
+            var lbl = formatShortRuDate(ne.air_date);
+            if (lbl) map[key] = { date: ne.air_date, label: lbl };
+          } else if (map[key]) {
+            delete map[key];
+          }
+          setTimeout(step, 350);
+        }, function () { setTimeout(step, 350); });
+      }
+      step();
+    } catch (e) {}
+  }
 
   function getTvUpdatesMap() {
     if (tvUpdatesMem) return tvUpdatesMem;
@@ -2482,6 +2550,7 @@
     if (opts.without) q.push('without_genres=' + opts.without);
     q.push('sort_by=' + (opts.sortBy || (opts.best ? 'vote_average.desc' : (dateField + '.desc'))));
     if (opts.votes) q.push('vote_count.gte=' + opts.votes);
+    if (opts.extra) q.push(opts.extra);
     if (opts.subFilter) q.push('_ru_sf=' + opts.subFilter);
     var endpoint = 'discover/' + media + '?' + q.join('&');
     var row = {
@@ -2584,7 +2653,17 @@
       .concat(mPair('drama', 'Драмы и мелодрамы', GENRE.DRAMA + '%7C' + GENRE.MELODRAMA))
       .concat(mPair('horror', 'Ужасы', GENRE.HORROR))
       .concat(mPair('history', 'Исторические и военные', GENRE.HISTORY + '%7C' + GENRE.WAR))
-      .concat(mPair('family', 'Семейные и детские', GENRE.FAMILY));
+      .concat(mPair('family', 'Семейные и детские', GENRE.FAMILY))
+      .concat([
+        makeRow(prefix + '_m_doc', 'Новые фильмы: Документальное', 'movie', {
+          world: isWorld, country: opts.country, genres: '99', dateGte: recent, dateLte: today,
+          without: GENRE.ANIMATION, votes: mNarrowVotesNew
+        }),
+        makeRow(prefix + '_m_doc_best', 'Лучшие фильмы: Документальное', 'movie', {
+          world: isWorld, country: opts.country, genres: '99', dateGte: bestFrom, dateLte: today,
+          without: GENRE.ANIMATION, best: true, votes: Math.max(5, Math.round(mVotesBest / 2))
+        })
+      ]);
 
     var tvRows = []
       .concat(tvPair('scifi', 'Научная фантастика', GENRE.TV_SCIFI_FANTASY, tvNarrowVotesNew, undefined, 'scifi'))
@@ -2595,7 +2674,17 @@
       .concat(tvPair('comedy', 'Комедии', GENRE.COMEDY))
       .concat(tvPair('romcom', 'Романтические комедии', GENRE.COMEDY + ',' + GENRE.DRAMA, tvNarrowVotesNew))
       .concat(tvPair('drama', 'Мелодрамы и драмы', GENRE.DRAMA + '%7C' + GENRE.SOAP))
-      .concat(tvPair('history', 'Исторические и военные', GENRE.TV_WAR_POLITICS, tvNarrowVotesNew));
+      .concat(tvPair('history', 'Исторические и военные', GENRE.TV_WAR_POLITICS, tvNarrowVotesNew))
+      .concat([
+        makeRow(prefix + '_tv_doc', 'Новые сериалы: Документальное', 'tv', {
+          world: isWorld, country: opts.country, genres: '99', dateGte: recent, dateLte: today,
+          without: '10763,10764,10767,' + GENRE.ANIMATION, votes: tvNarrowVotesNew
+        }),
+        makeRow(prefix + '_tv_doc_best', 'Лучшие сериалы: Документальное', 'tv', {
+          world: isWorld, country: opts.country, genres: '99', dateGte: bestFrom, dateLte: today,
+          without: '10763,10764,10767,' + GENRE.ANIMATION, best: true, votes: Math.max(4, Math.round(tvVotesBest / 2))
+        })
+      ]);
 
     return { movieRows: movieRows, tvRows: tvRows };
   }
@@ -2633,7 +2722,9 @@
           makeRow('ru_new_movies', 'Новое кино', 'movie', { dateGte: recentFrom3Y, dateLte: today, without: movieJunk, votes: 3 }),
           makeRow('ru_best_movies', 'Лучшее кино', 'movie', { dateGte: y1992, dateLte: today, without: movieJunk, best: true, votes: 20 }),
           makeRow('ru_new_series', 'Новые сериалы', 'tv', { dateGte: recentFrom3Y, dateLte: today, without: tvJunk, votes: 3 }),
-          makeRow('ru_best_series', 'Лучшие сериалы', 'tv', { dateGte: y1992, dateLte: today, without: tvJunk, best: true, votes: 15 })
+          makeRow('ru_best_series', 'Лучшие сериалы', 'tv', { dateGte: y1992, dateLte: today, without: tvJunk, best: true, votes: 15 }),
+          makeRow('ru_miniseries', 'Мини-сериалы (завершённые)', 'tv', { dateGte: y1992, dateLte: today, without: tvJunk, extra: 'with_type=2&with_status=3', best: true, votes: 5 }),
+          makeRow('ru_upcoming_movies', 'Скоро выйдет (наше кино)', 'movie', { dateGte: formatDateOffset(1), dateLte: formatDateOffset(90), without: movieJunk, sortBy: 'popularity.desc' })
         ]
       },
       {
@@ -2711,7 +2802,9 @@
           makeRow('w_new_movies', 'Новое кино', 'movie', { world: true, dateGte: recentFrom3Y, dateLte: today, without: movieJunk, votes: 50 }),
           makeRow('w_best_movies', 'Лучшее кино', 'movie', { world: true, dateGte: y2000, dateLte: today, without: movieJunk, best: true, votes: 400 }),
           makeRow('w_new_series', 'Новые сериалы', 'tv', { world: true, dateGte: recentFrom3Y, dateLte: today, without: tvJunk, votes: 25 }),
-          makeRow('w_best_series', 'Лучшие сериалы', 'tv', { world: true, dateGte: y2000, dateLte: today, without: tvJunk, best: true, votes: 150 })
+          makeRow('w_best_series', 'Лучшие сериалы', 'tv', { world: true, dateGte: y2000, dateLte: today, without: tvJunk, best: true, votes: 150 }),
+          makeRow('w_miniseries', 'Мини-сериалы (завершённые)', 'tv', { world: true, dateGte: y2000, dateLte: today, without: tvJunk, extra: 'with_type=2&with_status=3', best: true, votes: 40 }),
+          makeRow('w_upcoming_movies', 'Скоро выйдет (мировое кино)', 'movie', { world: true, dateGte: formatDateOffset(1), dateLte: formatDateOffset(90), without: movieJunk, sortBy: 'popularity.desc' })
         ]
       },
       {
@@ -3310,7 +3403,9 @@
     } else {
       var preset = findComboPreset(presetId);
       if (preset) {
+        var forceSoviet = (presetId === 'family' || presetId === 'golden');
         var enabledPresetRows = preset.rows.filter(function (id) {
+          if (forceSoviet && id.indexOf('soviet_') === 0) return true;
           return getBool('row_' + id, true);
         });
         rowIds = enabledPresetRows.length ? enabledPresetRows : preset.rows.slice();
@@ -3342,6 +3437,64 @@
         var defEntry = index[fallbackIds[k]];
         if (defEntry) parts.push(makeTmdbPart(cloneLabeledRow(defEntry), batch));
       }
+    }
+    return parts;
+  }
+
+  function buildPartsForCartoons(subMode, gen) {
+    var index = getAllRowsIndex();
+    var batch = createScreenBatch(gen);
+    var parts = [];
+    if (shouldShowWatchingRow()) parts.push(makeWatchingNowPart());
+    if (shouldShowFavoritesRow()) parts.push(makeFavoritesPart());
+
+    var ids;
+    if (subMode === 'movie') {
+      ids = ['ru_new_cartoons_m', 'ru_best_cartoons_m', 'soviet_cartoons_movie', 'w_new_cartoons_m', 'w_best_cartoons_m', 'w_classic_cartoons'];
+    } else if (subMode === 'tv') {
+      ids = ['ru_new_cartoons_tv', 'ru_best_cartoons_tv', 'soviet_cartoons_tv', 'w_new_cartoons_tv', 'w_best_cartoons_tv', 'w_classic_cartoons_tv'];
+    } else if (subMode === 'soviet_kids') {
+      ids = ['soviet_cartoons_movie', 'soviet_cartoons_tv', 'soviet_kids'];
+    } else {
+      ids = [
+        'ru_new_cartoons_m', 'ru_best_cartoons_m',
+        'ru_new_cartoons_tv', 'ru_best_cartoons_tv',
+        'soviet_cartoons_movie', 'soviet_cartoons_tv', 'soviet_kids',
+        'w_new_cartoons_m', 'w_best_cartoons_m',
+        'w_new_cartoons_tv', 'w_best_cartoons_tv',
+        'w_classic_cartoons', 'w_classic_cartoons_tv'
+      ];
+    }
+    if (getBool('world_first', false) && subMode !== 'soviet_kids') {
+      ids = reorderRuWorldBlocks(ids);
+    }
+    var rows = collectLabeledRowsByIds(ids, index, false);
+    if (subMode !== 'soviet_kids') rows = prepareRowsForScreen(rows);
+    for (var i = 0; i < rows.length; i++) {
+      parts.push(makeTmdbPart(rows[i], batch));
+    }
+    return parts;
+  }
+
+  function buildPartsForAnimeAction(gen) {
+    var today = ensureDayCache();
+    var recentFrom3Y = (new Date().getFullYear() - 3) + '-01-01';
+    var y2000 = '2000-01-01';
+    var jp = 'with_origin_country=JP&with_original_language=ja';
+    var batch = createScreenBatch(gen);
+    var parts = [];
+    if (shouldShowWatchingRow()) parts.push(makeWatchingNowPart());
+    if (shouldShowFavoritesRow()) parts.push(makeFavoritesPart());
+    var rows = [
+      makeRow('anime_act_new_tv', 'Новые экшен-аниме сериалы', 'tv', { country: jp, genres: '16,10759', dateGte: recentFrom3Y, dateLte: today, votes: 5, requireRuLoc: true }),
+      makeRow('anime_act_best_tv', 'Лучшие экшен-аниме сериалы', 'tv', { country: jp, genres: '16,10759', dateGte: y2000, dateLte: today, best: true, votes: 40, requireRuLoc: true }),
+      makeRow('anime_act_scifi_tv', 'Аниме: Фантастика и киберпанк', 'tv', { country: jp, genres: '16,10765', dateGte: y2000, dateLte: today, best: true, votes: 30, requireRuLoc: true }),
+      makeRow('anime_act_mystery_tv', 'Аниме: Триллеры и детективы', 'tv', { country: jp, genres: '16,9648', dateGte: y2000, dateLte: today, best: true, votes: 25, requireRuLoc: true }),
+      makeRow('anime_act_movies', 'Аниме-фильмы: Экшен и фантастика', 'movie', { country: jp, genres: '16,28', dateGte: y2000, dateLte: today, best: true, votes: 30, requireRuLoc: true })
+    ];
+    rows = prepareRowsForScreen(rows);
+    for (var i = 0; i < rows.length; i++) {
+      parts.push(makeTmdbPart(rows[i], batch));
     }
     return parts;
   }
@@ -3653,6 +3806,15 @@
     if (isWorldAnimation && getBool('exclude_anime', true)) {
       base = base.filter(function (item) {
         return item && item.original_language !== 'ja';
+      });
+    }
+
+    if (getBool('kids_mode', false)) {
+      base = base.filter(function (item) {
+        if (!item || item.adult) return false;
+        var g = Array.isArray(item.genre_ids) ? item.genre_ids : [];
+        if (g.indexOf(27) !== -1 || g.indexOf(80) !== -1 || g.indexOf(53) !== -1 || g.indexOf(10752) !== -1) return false;
+        return true;
       });
     }
 
@@ -4067,6 +4229,14 @@
         var isHidden = !!hiddenMap[key];
         var upd = tvUpdMap[key] || null;
         var updLabel = upd && upd.label ? String(upd.label) : '';
+        if (!updLabel && isWatch) {
+          var nextEpMap = getNextEpMap();
+          var nep = nextEpMap[key];
+          if (nep && nep.label) {
+            upd = { type: 'next', label: nep.label };
+            updLabel = nep.label;
+          }
+        }
         var sig = (isFav ? '1' : '0') + (isWatch ? '1' : '0') + (isWatched ? '1' : '0') + (isHidden ? '1' : '0') + '|' + updLabel;
         if (el.getAttribute('data-ru-badge-sig') === sig) return;
         el.setAttribute('data-ru-badge-sig', sig);
@@ -4081,7 +4251,7 @@
           else if (isWatched) $view.append('<div class="ru-card-badge ru-card-badge--watched" title="Просмотрено">✓</div>');
         }
         if (updLabel) {
-          var cls = upd.type === 'season' ? 'ru-card-new-ep ru-card-new-ep--season' : 'ru-card-new-ep';
+          var cls = upd.type === 'season' ? 'ru-card-new-ep ru-card-new-ep--season' : (upd.type === 'next' ? 'ru-card-new-ep ru-card-new-ep--next' : 'ru-card-new-ep');
           var titleAttr = upd.type === 'season' ? 'Вышел новый сезон' : 'Вышли новые серии';
           var $pill = $('<div class="' + cls + '"><span class="ru-card-new-ep__dot"></span><span class="ru-card-new-ep__txt"></span></div>');
           $pill.attr('title', titleAttr);
@@ -4578,6 +4748,11 @@
         else if (mode === 'all_movies_genres') parts = buildPartsForCombinedMedia('movies', 'genres', gen);
         else if (mode === 'all_tv') parts = buildPartsForCombinedMedia('tv', 'main', gen);
         else if (mode === 'all_tv_genres') parts = buildPartsForCombinedMedia('tv', 'genres', gen);
+        else if (mode === 'all_cartoons') parts = buildPartsForCartoons('all', gen);
+        else if (mode === 'all_cartoons_movie') parts = buildPartsForCartoons('movie', gen);
+        else if (mode === 'all_cartoons_tv') parts = buildPartsForCartoons('tv', gen);
+        else if (mode === 'ru_soviet_kids') parts = buildPartsForCartoons('soviet_kids', gen);
+        else if (mode === 'anime_action') parts = buildPartsForAnimeAction(gen);
         else if (mode === 'ru_movies') parts = buildPartsForScope('ru', 'movies', gen);
         else if (mode === 'ru_tv') parts = buildPartsForScope('ru', 'tv', gen);
         else if (mode === 'ru_cartoons') parts = buildPartsForScope('ru', 'cartoons', gen);
@@ -5077,6 +5252,48 @@
         $buttons.append($btnFavorite, $btnWatching, $btnWatched, $btnHidden);
       }
       $buttons.append($btnWatchedList);
+
+      if (!isCardTv(card) && card.belongs_to_collection && card.belongs_to_collection.id) {
+        var colId = card.belongs_to_collection.id;
+        var colName = card.belongs_to_collection.name || 'Вся серия';
+        var colIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>';
+        var $btnCol = $('<div class="full-start__button selector button--ru-collection">' + colIcon + '<span>Вся серия</span></div>');
+        $btnCol.on('hover:enter', function () {
+          fetchTmdbEndpoint('collection/' + colId, {}, function (colData) {
+            var parts = (colData && Array.isArray(colData.parts)) ? colData.parts.slice() : [];
+            if (!parts.length) {
+              if (Lampa.Noty) Lampa.Noty.show('Коллекция пуста');
+              return;
+            }
+            parts.sort(function (a, b) {
+              return String(a.release_date || '9999').localeCompare(String(b.release_date || '9999'));
+            });
+            var wMap = getWatchedMap();
+            var items = parts.map(function (p) {
+              var k = getCardKey(p);
+              var yr = String(p.release_date || '').slice(0, 4);
+              var rt = p.vote_average ? Number(p.vote_average).toFixed(1) : '';
+              var done = !!(k && wMap[k]);
+              return {
+                title: (done ? '✓ ' : '') + getCardTitle(p) + (yr ? ' (' + yr + ')' : ''),
+                subtitle: (done ? 'Просмотрено · ' : '') + (rt ? '★ ' + rt : 'Открыть карточку'),
+                card: p,
+                selected: String(p.id) === String(card.id)
+              };
+            });
+            Lampa.Select.show({
+              title: colName + ' (' + parts.length + ')',
+              _ru_custom_select: true,
+              items: items,
+              onSelect: function (it) { if (it && it.card) openCardFullForced(it.card); },
+              onBack: function () { backToController('full_start'); }
+            });
+          }, function () {
+            if (Lampa.Noty) Lampa.Noty.show('Не удалось загрузить коллекцию');
+          });
+        });
+        $buttons.append($btnCol);
+      }
     } catch (err) {
       logWarn('injectCardButtons', err);
     }
@@ -5326,6 +5543,11 @@
           subtitle: 'Настраиваемая витрина (' + formatRowsCount(customCount) + ')',
           mode: 'combo',
           selected: true
+        },
+        {
+          title: '🎲 Что посмотреть на вечер?',
+          subtitle: 'Быстрый подборщик по типу и настроению (рейтинг 7+)',
+          action: 'evening_picker'
         }
       ];
 
@@ -5342,6 +5564,7 @@
         _ru_custom_select: true,
         items: items,
         onSelect: function (item) {
+          if (item && item.action === 'evening_picker') { openEveningPickerSelect(); return; }
           if (item && item.mode) reloadMain(item.mode, true);
         },
         onBack: function () { backToController('menu'); }
@@ -5379,6 +5602,106 @@
       { title: 'Фильмы: Новые, лучшие и классика', subtitle: orderLabel + ' (7 рядов)', mode: 'all_movies', selected: true },
       { title: 'Фильмы по жанрам', subtitle: '12 жанров — ' + orderLabel + ' (48 рядов)', mode: 'all_movies_genres' }
     ], 'all_movies');
+  }
+
+  function openAllCartoonsMenuSelect() {
+    var orderLabel = getBool('world_first', false) ? 'Мир → Наше → СССР' : 'Наше → СССР → Мир';
+    openSectionMenu('Мультфильмы и детское', [
+      { title: 'Все мультфильмы (Наше + СССР + Мир)', subtitle: orderLabel + ' (13 рядов)', mode: 'all_cartoons', selected: true },
+      { title: 'Полнометражные мультфильмы', subtitle: 'Новые, лучшие и советские', mode: 'all_cartoons_movie' },
+      { title: 'Мультсериалы', subtitle: 'Новые, лучшие и классика', mode: 'all_cartoons_tv' },
+      { title: 'Советские мультфильмы и детское (СССР)', subtitle: 'Мультфильмы, мультсериалы и детские фильмы', mode: 'ru_soviet_kids' },
+      { title: 'Аниме-сказки и фильмы', subtitle: 'Полнометражное японское аниме', mode: 'anime_movies' }
+    ], 'all_cartoons');
+  }
+
+  function openEveningPickerSelect(stepMedia, stepMood) {
+    try {
+      if (!stepMedia) {
+        Lampa.Select.show({
+          title: '🎲 Что посмотреть на вечер? — Шаг 1/2',
+          _ru_custom_select: true,
+          items: [
+            { title: 'Фильм', subtitle: 'Полнометражное кино (рейтинг 7+)', media: 'movie', selected: true },
+            { title: 'Сериал', subtitle: 'Увлекательные сериалы (рейтинг 7+)', media: 'tv' },
+            { title: 'Мультфильм', subtitle: 'Для всей семьи (рейтинг 7+)', media: 'cartoon' }
+          ],
+          onSelect: function (it) { if (it && it.media) openEveningPickerSelect(it.media, null); },
+          onBack: function () { backToController('menu'); }
+        });
+        return;
+      }
+      if (!stepMood) {
+        var moods = [
+          { title: 'Любое (Топ 7+)', subtitle: 'Лучшее из непросмотренного', mood: 'any', selected: true },
+          { title: 'Лёгкое и смешное', subtitle: 'Комедии', mood: 'comedy' },
+          { title: 'Держит в напряжении', subtitle: 'Триллеры и детективы', mood: 'thriller' },
+          { title: 'Фантастика и фэнтези', subtitle: 'Другие миры и приключения', mood: 'scifi' },
+          { title: 'Драма и мелодрама', subtitle: 'Сильные истории', mood: 'drama' },
+          { title: 'Семейное и доброе', subtitle: 'Для уютного просмотра', mood: 'family' }
+        ];
+        Lampa.Select.show({
+          title: '🎲 Настроение — Шаг 2/2',
+          _ru_custom_select: true,
+          items: moods,
+          onSelect: function (it) { if (it && it.mood) openEveningPickerSelect(stepMedia, it.mood); },
+          onBack: function () { openEveningPickerSelect(null, null); }
+        });
+        return;
+      }
+      var isTv = stepMedia === 'tv';
+      var isCart = stepMedia === 'cartoon';
+      var genreMapMovie = { comedy: '35', thriller: '53%7C9648', scifi: '878%7C14', drama: '18%7C10749', family: '10751' };
+      var genreMapTv = { comedy: '35', thriller: '9648%7C80', scifi: '10765', drama: '18', family: '10751' };
+      var g = isCart ? '16' : (isTv ? (genreMapTv[stepMood] || '') : (genreMapMovie[stepMood] || ''));
+      var ep = 'discover/' + (isTv ? 'tv' : 'movie') + '?sort_by=vote_average.desc&vote_average.gte=7.0&vote_count.gte=' + (isTv ? 60 : 150) + (g ? '&with_genres=' + g : '');
+      var rndPage = Math.floor(Math.random() * 4) + 1;
+      if (Lampa.Noty) Lampa.Noty.show('Подбираю варианты на вечер...');
+      fetchTmdbEndpoint(ep, { page: rndPage }, function (json) {
+        var raw = (json && Array.isArray(json.results)) ? json.results : [];
+        var watchedMap = getWatchedMap();
+        var hiddenMap = getHiddenMap();
+        var filtered = filterCards(raw, false, false, false, '').filter(function (c) {
+          var k = getCardKey(c);
+          return k && !watchedMap[k] && !hiddenMap[k];
+        });
+        for (var i = filtered.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = filtered[i]; filtered[i] = filtered[j]; filtered[j] = tmp;
+        }
+        var picks = filtered.slice(0, 8);
+        if (!picks.length) {
+          if (Lampa.Noty) Lampa.Noty.show('Не нашлось новых вариантов — попробуйте другое настроение');
+          return;
+        }
+        var items = picks.map(function (c, idx) {
+          var yr = String(c.release_date || c.first_air_date || '').slice(0, 4);
+          var rt = c.vote_average ? Number(c.vote_average).toFixed(1) : '';
+          return {
+            title: getCardTitle(c) + (yr ? ' (' + yr + ')' : ''),
+            subtitle: (rt ? '★ ' + rt + ' · ' : '') + (c.overview ? String(c.overview).slice(0, 85) + '…' : 'Открыть карточку'),
+            card: c,
+            selected: idx === 0
+          };
+        });
+        items.push({ title: '🔄 Другие варианты', subtitle: 'Подобрать ещё 8 вариантов', action: 'reroll' });
+        Lampa.Select.show({
+          title: '🎲 Подборка на вечер',
+          _ru_custom_select: true,
+          items: items,
+          onSelect: function (it) {
+            if (!it) return;
+            if (it.action === 'reroll') { openEveningPickerSelect(stepMedia, stepMood); return; }
+            if (it.card) openCardFullForced(it.card);
+          },
+          onBack: function () { openEveningPickerSelect(stepMedia, null); }
+        });
+      }, function () {
+        if (Lampa.Noty) Lampa.Noty.show('Не удалось загрузить подборку TMDB');
+      });
+    } catch (e) {
+      logWarn('openEveningPickerSelect', e);
+    }
   }
 
   function openAllTvMenuSelect() {
@@ -5430,7 +5753,8 @@
     openSectionMenu('Японское аниме — выберите раздел', [
       { title: 'Японское аниме (главная)', subtitle: 'Романтика, добрые сериалы и фильмы без 18+ (6 рядов)', mode: 'anime', selected: true },
       { title: 'Японское аниме: Сериалы (жанры)', subtitle: '5 жанров — романтика, фэнтези, повседневность (10 рядов)', mode: 'anime_tv' },
-      { title: 'Японское аниме: Фильмы (жанры)', subtitle: '5 жанров — мелодрамы, сказки, драмы (10 рядов)', mode: 'anime_movies' }
+      { title: 'Японское аниме: Фильмы (жанры)', subtitle: '5 жанров — мелодрамы, сказки, драмы (10 рядов)', mode: 'anime_movies' },
+      { title: 'Японское аниме: Экшен, фантастика и триллеры', subtitle: 'Сёнэн, киберпанк, детективы и фильмы (5 рядов)', mode: 'anime_action' }
     ], 'anime');
   }
 
@@ -5658,6 +5982,12 @@
         title: 'Все сериалы',
         ico: icons.all_tv,
         onEnter: openAllTvMenuSelect
+      },
+      {
+        id: PLUGIN_ID + '_menu_all_cartoons',
+        title: 'Мультфильмы',
+        ico: icons.anime || icons.all_movies,
+        onEnter: openAllCartoonsMenuSelect
       },
       {
         id: PLUGIN_ID,
@@ -5989,6 +6319,7 @@
         auto_unfav_on_watched: getBool('auto_unfav_on_watched', false),
         auto_watch_new_seasons: getBool('auto_watch_new_seasons', true),
         use_server_tmdb_cache: getBool('use_server_tmdb_cache', false),
+        kids_mode: getBool('kids_mode', false),
         hide_watched: getBool('hide_watched', true),
         auto_torrent_timer: getBool('auto_torrent_timer', true),
         combo_rows: getCustomComboRowIds(),
@@ -6040,6 +6371,7 @@
     if (typeof s.auto_unfav_on_watched === 'boolean') setBool('auto_unfav_on_watched', s.auto_unfav_on_watched);
     if (typeof s.auto_watch_new_seasons === 'boolean') setBool('auto_watch_new_seasons', s.auto_watch_new_seasons);
     if (typeof s.use_server_tmdb_cache === 'boolean') setBool('use_server_tmdb_cache', s.use_server_tmdb_cache);
+    if (typeof s.kids_mode === 'boolean') setBool('kids_mode', s.kids_mode);
     if (typeof s.hide_watched === 'boolean') setBool('hide_watched', s.hide_watched);
     if (typeof s.auto_torrent_timer === 'boolean') setBool('auto_torrent_timer', s.auto_torrent_timer);
 
@@ -8472,6 +8804,20 @@
 
       Lampa.SettingsApi.addParam({
         component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_kids_mode', type: 'trigger', default: false },
+        field: {
+          name: 'Детский / Семейный режим профиля',
+          description: 'Скрывать 18+, ужасы, криминал, триллеры и военные фильмы во всех подборках'
+        },
+        onChange: function () {
+          invalidateBool('kids_mode');
+          responseCache = {};
+          responseCacheOrder = [];
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
         param: { name: PLUGIN_ID + '_watching_clear_btn', type: 'button' },
         field: {
           name: 'Очистить список «Смотрю сейчас»',
@@ -8681,6 +9027,7 @@
       hookAppEvents();
       hookPlaybackAndCardEvents();
       setTimeout(function () { checkWatchedSeriesForUpdates(false); }, 12000);
+      setTimeout(checkWatchingNextEpisodes, 22000);
 
       function continueAfterAccountPick() {
         var sm = getStartMode();
