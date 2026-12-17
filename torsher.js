@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v72';
-  var PLUGIN_VER_NUM = 72;
+  var PLUGIN_VER = 'v73';
+  var PLUGIN_VER_NUM = 73;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -25,6 +25,7 @@
   var lastAutoReloadAt = 0;
   var settingsDirty = false;
   var startModeDirty = false;
+  var watchingRowDirty = false;
   var isReorderingMenu = false;
   var menuObserver = null;
   var menuObserverTarget = null;
@@ -2433,7 +2434,16 @@
           var ctrl = Lampa.Controller && typeof Lampa.Controller.enabled === 'function'
             ? Lampa.Controller.enabled()
             : null;
-          var inSettings = ctrl && (ctrl.name === 'settings' || ctrl.name === 'settings_component');
+          var ctrlName = ctrl && ctrl.name ? String(ctrl.name).toLowerCase() : '';
+          var inNonCardOverlay =
+            ctrlName === 'settings' ||
+            ctrlName === 'settings_component' ||
+            ctrlName === 'player' ||
+            ctrlName.indexOf('player') === 0 ||
+            ctrlName === 'torrent' ||
+            ctrlName === 'torrents' ||
+            ctrlName === 'files' ||
+            ctrlName === 'modal';
 
           var active = Lampa.Activity && typeof Lampa.Activity.active === 'function'
             ? Lampa.Activity.active()
@@ -2443,7 +2453,7 @@
           var isCardMenu = isCardContextMenu(params);
 
           if (
-            !inSettings &&
+            !inNonCardOverlay &&
             params &&
             Array.isArray(params.items) &&
             !params._ru_custom_select &&
@@ -4752,21 +4762,80 @@
     return getLastModalMode();
   }
 
-  function applyDirtySettings() {
-    if (!settingsDirty && !startModeDirty) return;
+  function isBlockingOverlayActive() {
     try {
+      if (isModalOpen) return true;
+      if (window.Lampa && Lampa.Player && typeof Lampa.Player.opened === 'function' && Lampa.Player.opened()) {
+        return true;
+      }
+      var ctrl = window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function'
+        ? Lampa.Controller.enabled()
+        : null;
+      var cname = ctrl && ctrl.name ? String(ctrl.name).toLowerCase() : '';
+      if (cname && (
+        cname === 'player' ||
+        cname.indexOf('player') === 0 ||
+        cname === 'modal' ||
+        cname === 'select' ||
+        cname === 'torrent' ||
+        cname === 'torrents' ||
+        cname === 'files' ||
+        cname === 'loading' ||
+        cname === 'settings' ||
+        cname === 'settings_component' ||
+        cname === 'input' ||
+        cname === 'search' ||
+        cname === 'console'
+      )) {
+        return true;
+      }
+      if (typeof window.$ === 'function') {
+        if ($('.player:visible').length > 0 || $('.modal:visible').length > 0 || $('.selectbox:visible').length > 0) {
+          return true;
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function applyDirtySettings(includeWatchingRow) {
+    var needReload = settingsDirty || startModeDirty || (!!includeWatchingRow && watchingRowDirty);
+    if (!needReload) return;
+    try {
+      if (isBlockingOverlayActive()) return;
       var active = Lampa.Activity && typeof Lampa.Activity.active === 'function'
         ? Lampa.Activity.active()
         : null;
 
       if (!active || active.component === 'main') {
         var useStartMode = startModeDirty && getStartMode() !== 'ask';
+        var hadSettings = settingsDirty;
+        var hadStartMode = startModeDirty;
+        var hadWatching = watchingRowDirty;
         settingsDirty = false;
         startModeDirty = false;
+        if (includeWatchingRow) watchingRowDirty = false;
         var targetMode = useStartMode
           ? getStartMode()
           : ((active && active.ru_mode) ? active.ru_mode : currentMode);
-        setTimeout(function () { reloadMain(targetMode, false); }, 150);
+        setTimeout(function () {
+          if (isBlockingOverlayActive()) {
+            if (hadSettings) settingsDirty = true;
+            if (hadStartMode) startModeDirty = true;
+            if (includeWatchingRow && hadWatching) watchingRowDirty = true;
+            return;
+          }
+          var curAct = Lampa.Activity && typeof Lampa.Activity.active === 'function'
+            ? Lampa.Activity.active()
+            : null;
+          if (curAct && curAct.component !== 'main') {
+            if (hadSettings) settingsDirty = true;
+            if (hadStartMode) startModeDirty = true;
+            if (includeWatchingRow && hadWatching) watchingRowDirty = true;
+            return;
+          }
+          reloadMain(targetMode, false);
+        }, 150);
       }
     } catch (e) {
       logWarn('applyDirtySettings', e);
@@ -4789,7 +4858,7 @@
       var now = Date.now();
       if (now - lastAutoReloadAt < 1500) return;
 
-      if (!active || active.component === 'main') {
+      if (!isBlockingOverlayActive() && (!active || active.component === 'main')) {
         lastAutoReloadAt = now;
         reloadMain(sm, false);
       }
@@ -5243,6 +5312,7 @@
         }
       }
       if (active && active.component !== 'main') return;
+      if (isBlockingOverlayActive()) return;
       if (sm === 'ask') {
         var awayLongEnough = lastHiddenAt > 0 && (Date.now() - lastHiddenAt >= MODAL_RESUME_COOLDOWN_MS);
         if (!sessionModalShown || awayLongEnough) {
@@ -5414,7 +5484,7 @@
       var card = resolveCurrentCard(candidate);
       if (card && card.id) {
         addToWatching(card, torrent);
-        settingsDirty = true;
+        watchingRowDirty = true;
       }
     } catch (err) {
       logWarn('markCardAsWatching', err);
@@ -5426,8 +5496,12 @@
       if (!obj || typeof obj[methodName] !== 'function' || obj[methodName]._ruWrapped) return;
       var orig = obj[methodName];
       var wrapped = function () {
-        try { onCall(arguments); } catch (err) { logWarn('wrap:' + methodName, err); }
-        return orig.apply(this, arguments);
+        var capturedArgs = Array.prototype.slice.call(arguments);
+        var result = orig.apply(this, arguments);
+        setTimeout(function () {
+          try { onCall(capturedArgs); } catch (err) { logWarn('wrap:' + methodName, err); }
+        }, 0);
+        return result;
       };
       wrapped._ruWrapped = true;
       obj[methodName] = wrapped;
@@ -5509,27 +5583,37 @@
       if (window.Lampa && Lampa.Player && Lampa.Player.listener) {
         var timelineCheckTimer = null;
         Lampa.Player.listener.follow('start', function (e) {
-          var pCard = e && (e.card || e.movie || (e.data && e.data.card));
-          var pTor = e && (e.torrent || e.element || (e.data && e.data.torrent));
-          if (!pTor && e && typeof e.url === 'string') {
-            var urlHash = extractTorrentInfoHash(e.url);
-            if (urlHash) pTor = { Hash: urlHash, MagnetUri: buildPortableMagnet(urlHash, pCard ? getCardTitle(pCard) : '') };
+          try {
+            var pCard = e && (e.card || e.movie || (e.data && e.data.card));
+            var pTor = e && (e.torrent || e.element || (e.data && e.data.torrent));
+            if (!pTor && e && typeof e.url === 'string') {
+              var urlHash = extractTorrentInfoHash(e.url);
+              if (urlHash) pTor = { Hash: urlHash, MagnetUri: buildPortableMagnet(urlHash, pCard ? getCardTitle(pCard) : '') };
+            }
+            setTimeout(function () {
+              markCardAsWatching(pCard, pTor || null);
+            }, 0);
+            if (timelineCheckTimer) clearInterval(timelineCheckTimer);
+            var periodMs = isLiteMode() ? 120000 : 60000;
+            timelineCheckTimer = setInterval(function () {
+              if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_progress');
+            }, periodMs);
+          } catch (err) {
+            logWarn('playerStart', err);
           }
-          markCardAsWatching(pCard, pTor || null);
-          if (timelineCheckTimer) clearInterval(timelineCheckTimer);
-          var periodMs = isLiteMode() ? 120000 : 60000;
-          timelineCheckTimer = setInterval(function () {
-            if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_progress');
-          }, periodMs);
         });
         Lampa.Player.listener.follow('destroy', function () {
-          if (timelineCheckTimer) {
-            clearInterval(timelineCheckTimer);
-            timelineCheckTimer = null;
+          try {
+            if (timelineCheckTimer) {
+              clearInterval(timelineCheckTimer);
+              timelineCheckTimer = null;
+            }
+            setTimeout(function () {
+              if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop');
+            }, 400);
+          } catch (err) {
+            logWarn('playerDestroy', err);
           }
-          setTimeout(function () {
-            if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop');
-          }, 400);
         });
       }
       if (window.Lampa && Lampa.Favorite && Lampa.Favorite.listener) {
@@ -5578,7 +5662,7 @@
           try {
             if (e && (e.type === 'start' || e.type === 'back') && e.component === 'main') {
               var sm = getStartMode();
-              if (settingsDirty || startModeDirty) applyDirtySettings();
+              if (settingsDirty || startModeDirty || watchingRowDirty) applyDirtySettings(true);
               else if (sm !== 'ask' && sm !== 'standard') {
                 setTimeout(ensureCustomMainIfNeeded, 200);
               }
@@ -5618,12 +5702,21 @@
               scheduleMenuCheck();
             }
             if ((!settingsDirty && !startModeDirty) || !e || !e.name) return;
-            var stayInSettings =
-              e.name === 'settings' ||
-              e.name === 'settings_component' ||
-              e.name === 'select' ||
-              e.name === 'modal';
-            if (!stayInSettings) applyDirtySettings();
+            var cn = String(e.name).toLowerCase();
+            var stayInOverlay =
+              cn === 'settings' ||
+              cn === 'settings_component' ||
+              cn === 'select' ||
+              cn === 'modal' ||
+              cn === 'player' ||
+              cn.indexOf('player') === 0 ||
+              cn === 'torrent' ||
+              cn === 'torrents' ||
+              cn === 'files' ||
+              cn === 'loading' ||
+              cn === 'input' ||
+              cn === 'search';
+            if (!stayInOverlay && !isBlockingOverlayActive()) applyDirtySettings(false);
           } catch (err) {
             logWarn('controllerToggle', err);
           }
@@ -8105,7 +8198,7 @@
         saveActiveProfileLocalSnapshot();
         if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
         if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 300);
-        if (settingsChangedRemotely && !isModalOpen) {
+        if (settingsChangedRemotely && !isBlockingOverlayActive()) {
           try {
             var activeAct = Lampa.Activity && typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
             if (!activeAct || activeAct.component === 'main') {
