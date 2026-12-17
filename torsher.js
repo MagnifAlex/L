@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v67';
-  var PLUGIN_VER_NUM = 67;
+  var PLUGIN_VER = 'v68';
+  var PLUGIN_VER_NUM = 68;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
