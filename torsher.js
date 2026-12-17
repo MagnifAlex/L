@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v69';
-  var PLUGIN_VER_NUM = 69;
+  var PLUGIN_VER = 'v70';
+  var PLUGIN_VER_NUM = 70;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -935,13 +935,15 @@
       if (wEps > 0) res.watched_episodes = wEps;
       if (wAir) res.watched_last_air = wAir;
       if (tvSt) res.tv_status = tvSt;
-      if (card._watchedAt) res._watchedAt = Number(card._watchedAt) || 0;
       if (card._tvCheckedAt) res._tvCheckedAt = Number(card._tvCheckedAt) || 0;
     } else {
       res.title = card.title || card.name || '';
       res.original_title = card.original_title || card.original_name || '';
       res.release_date = card.release_date || card.first_air_date || '';
     }
+    if (card._addedAt) res._addedAt = Number(card._addedAt) || 0;
+    if (card._updatedAt) res._updatedAt = Number(card._updatedAt) || 0;
+    if (card._watchedAt) res._watchedAt = Number(card._watchedAt) || 0;
     var cleanTorrent = compactTorrent(torrent || card._ru_torrent);
     if (cleanTorrent) res._ru_torrent = cleanTorrent;
     return res;
@@ -960,7 +962,7 @@
 
   function writeStorageArray(key, arr) {
     try {
-      Lampa.Storage.set(PLUGIN_ID + '_' + key, arr);
+      Lampa.Storage.set(PLUGIN_ID + '_' + key, Array.isArray(arr) ? arr.slice() : []);
     } catch (e) {
       logWarn('writeStorageArray:' + key, e);
     }
@@ -992,9 +994,10 @@
     }
 
     function setList(arr) {
-      listMem = arr;
+      var copy = Array.isArray(arr) ? arr.slice() : [];
+      listMem = copy;
       rebuildMap();
-      writeStorageArray(storageKey, arr);
+      writeStorageArray(storageKey, copy);
       if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
       if (!suppressSyncHooks && typeof scheduleSyncPush === 'function') scheduleSyncPush('list');
     }
@@ -1177,6 +1180,7 @@
       clearTvUpdateFlag(key);
       clean._addedAt = Date.now();
       clean._updatedAt = clean._addedAt;
+      if (typeof clearCardTombstone === 'function') clearCardTombstone('hidden_list', key);
       lastHiddenCard = clean;
       var list = filterOutCard(getHiddenList(), clean);
       list.unshift(clean);
@@ -1205,6 +1209,11 @@
     if (!clean) return;
 
     removeFromWatched(clean);
+    removeFromHidden(clean);
+    var nowTs = Date.now();
+    clean._addedAt = nowTs;
+    clean._updatedAt = nowTs;
+    if (typeof clearCardTombstone === 'function') clearCardTombstone('watching_list', key);
 
     var list = filterOutCard(existingList, clean);
     list.unshift(clean);
@@ -1216,7 +1225,7 @@
     var clean = compactCard(card, null, false);
     if (!clean) return false;
 
-    if (isCardWatching(clean) || removeFromWatching(clean)) {
+    if (isCardWatching(clean)) {
       removeFromWatching(clean);
       if (Lampa.Noty) Lampa.Noty.show('Убрано из «Смотрю сейчас»: ' + getCardTitle(clean));
       return false;
@@ -1239,11 +1248,16 @@
       return false;
     } else {
       removeFromWatching(clean);
+      removeFromHidden(clean);
       clearTvUpdateFlag(key);
       if (getBool('auto_unfav_on_watched', false)) {
         removeFromFavorites(clean);
       }
-      clean._watchedAt = Date.now();
+      var nowTs = Date.now();
+      clean._watchedAt = nowTs;
+      clean._addedAt = nowTs;
+      clean._updatedAt = nowTs;
+      if (typeof clearCardTombstone === 'function') clearCardTombstone('watched_list', key);
       var list = filterOutCard(getWatchedList(), clean);
       list.unshift(clean);
       setWatchedList(list);
@@ -1658,6 +1672,11 @@
       if (Lampa.Noty) Lampa.Noty.show('Убрано из избранного: ' + getCardTitle(clean));
       return false;
     } else {
+      removeFromHidden(clean);
+      var nowTs = Date.now();
+      clean._addedAt = nowTs;
+      clean._updatedAt = nowTs;
+      if (typeof clearCardTombstone === 'function') clearCardTombstone('favorites_list', key);
       var list = filterOutCard(getFavoritesList(), clean);
       list.unshift(clean);
       setFavoritesList(list);
@@ -5226,36 +5245,36 @@
       var $btnHidden = $('<div class="full-start__button selector button--ru-hidden">' + crossIcon + '<span></span></div>');
       var $btnWatchedList = $('<div class="full-start__button selector button--ru-watched-list">' + listIcon + '<span>Список просмотренного</span></div>');
 
-      updateToggleBtn($btnFavorite, isCardFavorite(card), 'Избранное ✓', 'Избранное');
-      updateToggleBtn($btnWatching, isCardWatching(card), 'Смотрю ✓', 'Смотрю');
-      updateToggleBtn($btnWatched, isCardWatched(card), 'Просмотрено ✓', 'Просмотрено');
-      updateToggleBtn($btnHidden, isCardHidden(card), 'Скрыто ✕', 'Скрыть');
+      function syncCardStateButtons() {
+        updateToggleBtn($btnFavorite, isCardFavorite(card), 'Избранное ✓', 'Избранное');
+        updateToggleBtn($btnWatching, isCardWatching(card), 'Смотрю ✓', 'Смотрю');
+        updateToggleBtn($btnWatched, isCardWatched(card), 'Просмотрено ✓', 'Просмотрено');
+        updateToggleBtn($btnHidden, isCardHidden(card), 'Скрыто ✕', 'Скрыть');
+      }
+
+      syncCardStateButtons();
 
       $btnFavorite.on('hover:enter', function () {
-        var nowFav = toggleFavorite(card);
-        updateToggleBtn($btnFavorite, nowFav, 'Избранное ✓', 'Избранное');
+        toggleFavorite(card);
+        syncCardStateButtons();
         settingsDirty = true;
       });
 
       $btnWatching.on('hover:enter', function () {
-        var nowWatching = toggleWatching(card);
-        updateToggleBtn($btnWatching, nowWatching, 'Смотрю ✓', 'Смотрю');
-        updateToggleBtn($btnWatched, isCardWatched(card), 'Просмотрено ✓', 'Просмотрено');
+        toggleWatching(card);
+        syncCardStateButtons();
         settingsDirty = true;
       });
 
       $btnWatched.on('hover:enter', function () {
-        var nowWatched = toggleWatched(card);
-        updateToggleBtn($btnWatched, nowWatched, 'Просмотрено ✓', 'Просмотрено');
-        updateToggleBtn($btnWatching, isCardWatching(card), 'Смотрю ✓', 'Смотрю');
+        toggleWatched(card);
+        syncCardStateButtons();
         settingsDirty = true;
       });
 
       $btnHidden.on('hover:enter', function () {
-        var nowHidden = toggleHidden(card);
-        updateToggleBtn($btnHidden, nowHidden, 'Скрыто ✕', 'Скрыть');
-        updateToggleBtn($btnFavorite, isCardFavorite(card), 'Избранное ✓', 'Избранное');
-        updateToggleBtn($btnWatching, isCardWatching(card), 'Смотрю ✓', 'Смотрю');
+        toggleHidden(card);
+        syncCardStateButtons();
         settingsDirty = true;
       });
 
@@ -7353,7 +7372,7 @@
   }
 
   function getTombstones() {
-    var empty = { watching_list: {}, favorites_list: {}, watched_list: {} };
+    var empty = { watching_list: {}, favorites_list: {}, watched_list: {}, hidden_list: {} };
     try {
       var raw = Lampa.Storage.get(PLUGIN_ID + '_tombstones', null);
       if (typeof raw === 'string') raw = JSON.parse(raw);
@@ -7361,7 +7380,8 @@
         return {
           watching_list: raw.watching_list && typeof raw.watching_list === 'object' ? raw.watching_list : {},
           favorites_list: raw.favorites_list && typeof raw.favorites_list === 'object' ? raw.favorites_list : {},
-          watched_list: raw.watched_list && typeof raw.watched_list === 'object' ? raw.watched_list : {}
+          watched_list: raw.watched_list && typeof raw.watched_list === 'object' ? raw.watched_list : {},
+          hidden_list: raw.hidden_list && typeof raw.hidden_list === 'object' ? raw.hidden_list : {}
         };
       }
     } catch (e) {}
@@ -7376,8 +7396,8 @@
 
   function pruneTombstones(ts) {
     var cutoff = Date.now() - TOMBSTONE_TTL_MS;
-    var out = { watching_list: {}, favorites_list: {}, watched_list: {} };
-    ['watching_list', 'favorites_list', 'watched_list'].forEach(function (lk) {
+    var out = { watching_list: {}, favorites_list: {}, watched_list: {}, hidden_list: {} };
+    ['watching_list', 'favorites_list', 'watched_list', 'hidden_list'].forEach(function (lk) {
       var src = ts && ts[lk] && typeof ts[lk] === 'object' ? ts[lk] : {};
       for (var k in src) {
         if (Object.prototype.hasOwnProperty.call(src, k)) {
@@ -7391,10 +7411,20 @@
 
   function recordCardTombstone(listKey, cardKey) {
     if (!cardKey) return;
-    if (listKey !== 'watching_list' && listKey !== 'favorites_list' && listKey !== 'watched_list') return;
+    if (listKey !== 'watching_list' && listKey !== 'favorites_list' && listKey !== 'watched_list' && listKey !== 'hidden_list') return;
     var ts = getTombstones();
     ts[listKey][cardKey] = Date.now();
     saveTombstones(ts);
+  }
+
+  function clearCardTombstone(listKey, cardKey) {
+    if (!cardKey) return;
+    if (listKey !== 'watching_list' && listKey !== 'favorites_list' && listKey !== 'watched_list' && listKey !== 'hidden_list') return;
+    var ts = getTombstones();
+    if (ts[listKey] && Object.prototype.hasOwnProperty.call(ts[listKey], cardKey)) {
+      delete ts[listKey][cardKey];
+      saveTombstones(ts);
+    }
   }
 
   function buildCatalogObject() {
@@ -7608,6 +7638,7 @@
       watchedStore.invalidate();
       watchingStore.invalidate();
       favoritesStore.invalidate();
+      hiddenStore.invalidate();
       clearBoolCache();
     } catch (e) {
       logWarn('applySnapshotToLive', e);
