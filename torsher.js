@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v70';
-  var PLUGIN_VER_NUM = 70;
+  var PLUGIN_VER = 'v71';
+  var PLUGIN_VER_NUM = 71;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -662,7 +662,9 @@
           'background: rgba(0,0,0,0.35); color: #ffffff; border: 1px solid rgba(255,255,255,0.22);' +
           'border-radius: 0.4em; font-family: monospace; font-size: 0.85em; resize: none;' +
         '}';
+      style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
+      applyLiteModeClass();
     } catch (e) {
       logWarn('injectStyles', e);
     }
@@ -779,8 +781,12 @@
       val === 'combo' ||
       val === 'all_movies' || val === 'all_movies_genres' ||
       val === 'all_tv' || val === 'all_tv_genres' ||
-      val === 'ru' || val === 'world' || val === 'tr' || val === 'kr' ||
-      val === 'anime' || val === 'anime_tv' || val === 'anime_movies' ||
+      val === 'all_cartoons' || val === 'all_cartoons_movie' || val === 'all_cartoons_tv' ||
+      val === 'ru' || val === 'ru_movies' || val === 'ru_tv' || val === 'ru_cartoons' || val === 'ru_soviet' || val === 'ru_soviet_kids' ||
+      val === 'world' || val === 'world_movies' || val === 'world_tv' || val === 'world_cartoons' || val === 'world_classic' ||
+      val === 'tr' || val === 'tr_tv' || val === 'tr_movies' ||
+      val === 'kr' || val === 'kr_movies' || val === 'kr_tv' ||
+      val === 'anime' || val === 'anime_tv' || val === 'anime_movies' || val === 'anime_action' ||
       val === 'shows' || val === 'shows_genres' || val === 'standard'
     ) return true;
     if (typeof val === 'string' && val.indexOf('combo_') === 0) {
@@ -842,6 +848,27 @@
     return res;
   }
 
+  function isLiteMode() {
+    return getBool('lite_mode', false);
+  }
+
+  function applyLiteModeClass() {
+    try {
+      if (document && document.body && document.body.classList) {
+        if (isLiteMode()) document.body.classList.add('torsher-lite-mode');
+        else document.body.classList.remove('torsher-lite-mode');
+      }
+    } catch (e) {}
+  }
+
+  function notifySettingChanged(reason) {
+    if (typeof suppressSyncHooks !== 'undefined' && suppressSyncHooks) return;
+    try {
+      if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+      if (typeof scheduleSyncPush === 'function') scheduleSyncPush(reason || 'settings');
+    } catch (e) {}
+  }
+
   function setBool(key, val) {
     var b = !!val;
     boolCache[key] = b;
@@ -849,6 +876,9 @@
       Lampa.Storage.set(PLUGIN_ID + '_' + key, b);
     } catch (e) {
       logWarn('setBool:' + key, e);
+    }
+    if (key !== 'lite_mode' && key !== 'sync_ask_account') {
+      notifySettingChanged('settings');
     }
   }
 
@@ -1591,6 +1621,7 @@
   function setFavoritesSort(val) {
     try {
       Lampa.Storage.set(PLUGIN_ID + '_favorites_sort', val);
+    notifySettingChanged('settings');
     } catch (e) {}
   }
 
@@ -2296,7 +2327,19 @@
                 ? getFilteredSortedFavorites('all')
                 : (active.url === 'favorites_movie'
                   ? getFilteredSortedFavorites('movie')
-                  : (active.url === 'favorites_tv' ? getFilteredSortedFavorites('tv') : getWatchedList())));
+                  : (active.url === 'favorites_tv'
+                    ? getFilteredSortedFavorites('tv')
+                    : (active.url === 'hidden'
+                      ? getFilteredSortedList('hidden', 'all')
+                      : (active.url === 'hidden_movie'
+                        ? getFilteredSortedList('hidden', 'movie')
+                        : (active.url === 'hidden_tv'
+                          ? getFilteredSortedList('hidden', 'tv')
+                          : (active.url === 'watched_movie'
+                            ? getFilteredSortedList('watched', 'movie')
+                            : (active.url === 'watched_tv'
+                              ? getFilteredSortedList('watched', 'tv')
+                              : getFilteredSortedList('watched', 'all')))))))));
             if (idx >= 0 && idx < list.length) return list[idx];
           }
         }
@@ -3342,6 +3385,7 @@
   function saveCustomComboRowIds(ids) {
     try {
       Lampa.Storage.set(PLUGIN_ID + '_combo_rows', ids);
+    notifySettingChanged('settings');
     } catch (e) {
       logWarn('saveCustomComboRowIds', e);
     }
@@ -3678,6 +3722,7 @@
   function saveMainOrder(scope, order) {
     try {
       Lampa.Storage.set(getOrderStorageKey(scope), order);
+    notifySettingChanged('settings');
     } catch (e) {
       logWarn('saveMainOrder', e);
     }
@@ -3965,7 +4010,7 @@
           } else {
             tick();
           }
-        }, RENDER_PACE_MS);
+        }, isLiteMode() ? 85 : RENDER_PACE_MS);
       }
     }
 
@@ -3981,7 +4026,7 @@
     if (gen !== screenGen) return;
 
     var count = batch ? batch.deliveredCount++ : 0;
-    if (count < IMMEDIATE_ROWS) {
+    if (count < (isLiteMode() ? 2 : IMMEDIATE_ROWS)) {
       try { fn(); } catch (e) { logWarn('deliverImmediate', e); }
       return;
     }
@@ -4046,7 +4091,8 @@
 
   function pumpQueue() {
     var activeForGen = activeRequestsByGen[screenGen] || 0;
-    while (activeForGen < MAX_CONCURRENT && requestQueue.length > 0) {
+    var maxConc = isLiteMode() ? 2 : MAX_CONCURRENT;
+    while (activeForGen < maxConc && requestQueue.length > 0) {
       var task = requestQueue.shift();
       if (task.gen !== screenGen) continue;
       activeForGen += 1;
@@ -4056,40 +4102,6 @@
   }
 
   function fetchTmdbEndpoint(cleanEndpoint, params, onOk, onErr) {
-    try {
-      if (getBool('use_server_tmdb_cache', false) && typeof window.fetch === 'function') {
-        var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
-        var server = typeof getEffectiveServerUrl === 'function' ? getEffectiveServerUrl(acc) : '';
-        var apiKey = (window.Lampa && Lampa.TMDB && typeof Lampa.TMDB.key === 'function') ? Lampa.TMDB.key() : '';
-        if (server && apiKey) {
-          var sep = cleanEndpoint.indexOf('?') === -1 ? '?' : '&';
-          var pg = (params && params.page) ? parseInt(params.page, 10) || 1 : 1;
-          var proxyUrl = server + '/api/tmdb/' + cleanEndpoint.replace(/^\/+/, '') + sep + 'page=' + pg + '&language=ru-RU&api_key=' + encodeURIComponent(apiKey);
-          var headers = {};
-          if (acc && acc.key) headers['X-Torsher-Key'] = acc.key;
-          var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-          var tmr = setTimeout(function () { if (ctrl) ctrl.abort(); }, 6000);
-          window.fetch(proxyUrl, { method: 'GET', headers: headers, signal: ctrl ? ctrl.signal : undefined })
-            .then(function (res) {
-              clearTimeout(tmr);
-              if (!res || !res.ok) throw new Error('proxy_' + (res ? res.status : 0));
-              return res.json();
-            })
-            .then(function (json) {
-              if (json && Array.isArray(json.results)) {
-                onOk(json);
-              } else {
-                throw new Error('proxy_empty');
-              }
-            })
-            .catch(function () {
-              clearTimeout(tmr);
-              Lampa.Api.sources.tmdb.get(cleanEndpoint, params, onOk, onErr);
-            });
-          return;
-        }
-      }
-    } catch (e) {}
     Lampa.Api.sources.tmdb.get(cleanEndpoint, params, onOk, onErr);
   }
 
@@ -4205,7 +4217,8 @@
     if (idx !== -1) responseCacheOrder.splice(idx, 1);
     responseCacheOrder.push(key);
     responseCache[key] = entry;
-    while (responseCacheOrder.length > MAX_CACHE_ENTRIES) {
+    var maxCache = isLiteMode() ? 15 : MAX_CACHE_ENTRIES;
+    while (responseCacheOrder.length > maxCache) {
       var oldest = responseCacheOrder.shift();
       if (oldest) delete responseCache[oldest];
     }
@@ -4620,11 +4633,15 @@
       'all_movies_genres': 'Фильмы: Жанры (Наше + Мир)',
       'all_tv': 'Сериалы (Наше + Мир)',
       'all_tv_genres': 'Сериалы: Жанры (Наше + Мир)',
+      'all_cartoons': 'Мультфильмы (Наше + Мир)',
+      'all_cartoons_movie': 'Полнометражные мультфильмы',
+      'all_cartoons_tv': 'Мультсериалы (Наше + Мир)',
       'ru': 'Наше кино',
       'ru_movies': 'Наше кино: Фильмы (жанры)',
       'ru_tv': 'Наше кино: Сериалы (жанры)',
       'ru_cartoons': 'Наше кино: Мультфильмы',
       'ru_soviet': 'Советское кино',
+      'ru_soviet_kids': 'Советские детские фильмы',
       'world': 'Мир',
       'world_movies': 'Мир: Фильмы (жанры)',
       'world_tv': 'Мир: Сериалы (жанры)',
@@ -4639,6 +4656,7 @@
       'anime': 'Японское аниме',
       'anime_tv': 'Японское аниме: Сериалы (жанры)',
       'anime_movies': 'Японское аниме: Фильмы (жанры)',
+      'anime_action': 'Японское аниме: Экшен и приключения',
       'shows': 'ТВ-шоу (РФ)',
       'shows_genres': 'ТВ-шоу (РФ): По направлениям',
       'standard': 'Главная'
@@ -6146,7 +6164,7 @@
 
   function ensureMenuObserver(menuListEl) {
     try {
-      if (menuLoopStopped || !menuListEl || typeof MutationObserver !== 'function') return;
+      if (menuLoopStopped || isLiteMode() || !menuListEl || typeof MutationObserver !== 'function') return;
       if (!menuObserver) {
         menuObserver = new MutationObserver(function () {
           if (isReorderingMenu || menuLoopStopped) return;
@@ -6349,7 +6367,9 @@
       ts: Date.now(),
       settings: {
         start_mode: getStartMode(),
+        start_timer_sec: String(Lampa.Storage.get(PLUGIN_ID + '_start_timer_sec', '5')),
         best_position: getBestPosition(),
+        best_12m_mode: isBest12mEnabled(),
         world_first: getBool('world_first', false),
         series_first: getBool('series_first', false),
         hide_duplicates: getBool('hide_duplicates', false),
@@ -6359,7 +6379,6 @@
         favorites_sort: getFavoritesSort(),
         auto_unfav_on_watched: getBool('auto_unfav_on_watched', false),
         auto_watch_new_seasons: getBool('auto_watch_new_seasons', true),
-        use_server_tmdb_cache: getBool('use_server_tmdb_cache', false),
         kids_mode: getBool('kids_mode', false),
         hide_watched: getBool('hide_watched', true),
         auto_torrent_timer: getBool('auto_torrent_timer', true),
@@ -6395,6 +6414,9 @@
       if (s.start_mode !== 'ask') currentMode = s.start_mode;
       startModeDirty = s.start_mode !== 'ask';
     }
+    if (s.start_timer_sec !== undefined && (String(s.start_timer_sec) === '0' || String(s.start_timer_sec) === '5' || String(s.start_timer_sec) === '10')) {
+      Lampa.Storage.set(PLUGIN_ID + '_start_timer_sec', String(s.start_timer_sec));
+    }
     if (typeof s.best_position === 'string') {
       var bp = s.best_position;
       if (bp === 'section_end' || bp === 'global_end') bp = 'best_end';
@@ -6403,6 +6425,7 @@
         Lampa.Storage.set(PLUGIN_ID + '_best_position', bp);
       }
     }
+    if (typeof s.best_12m_mode === 'boolean') setBest12mEnabled(s.best_12m_mode);
     if (typeof s.world_first === 'boolean') setBool('world_first', s.world_first);
     if (typeof s.series_first === 'boolean') setBool('series_first', s.series_first);
     if (typeof s.hide_duplicates === 'boolean') setBool('hide_duplicates', s.hide_duplicates);
@@ -6412,7 +6435,6 @@
     if (typeof s.favorites_sort === 'string') setFavoritesSort(s.favorites_sort);
     if (typeof s.auto_unfav_on_watched === 'boolean') setBool('auto_unfav_on_watched', s.auto_unfav_on_watched);
     if (typeof s.auto_watch_new_seasons === 'boolean') setBool('auto_watch_new_seasons', s.auto_watch_new_seasons);
-    if (typeof s.use_server_tmdb_cache === 'boolean') setBool('use_server_tmdb_cache', s.use_server_tmdb_cache);
     if (typeof s.kids_mode === 'boolean') setBool('kids_mode', s.kids_mode);
     if (typeof s.hide_watched === 'boolean') setBool('hide_watched', s.hide_watched);
     if (typeof s.auto_torrent_timer === 'boolean') setBool('auto_torrent_timer', s.auto_torrent_timer);
@@ -6685,10 +6707,25 @@
     }
   }
 
+  function clearListWithTombstones(listKey, getter, setter) {
+    var items = getter();
+    if (items && items.length) {
+      var ts = getTombstones();
+      var now = Date.now();
+      for (var i = 0; i < items.length; i++) {
+        var ck = getCardKey(items[i]);
+        if (ck) ts[listKey][ck] = now;
+      }
+      saveTombstones(ts);
+    }
+    setter([]);
+    scheduleSyncPush('clear_' + listKey);
+  }
+
   function confirmClearWatching() {
     confirmClearList({
       getList: getWatchingList,
-      clear: function () { setWatchingList([]); },
+      clear: function () { clearListWithTombstones('watching_list', getWatchingList, setWatchingList); },
       title: 'Очистить «Смотрю сейчас»',
       emptyMsg: 'Список «Смотрю сейчас» уже пуст',
       doneMsg: 'Список «Смотрю сейчас» очищен'
@@ -6698,7 +6735,7 @@
   function confirmClearFavorites() {
     confirmClearList({
       getList: getFavoritesList,
-      clear: function () { setFavoritesList([]); },
+      clear: function () { clearListWithTombstones('favorites_list', getFavoritesList, setFavoritesList); },
       title: 'Очистить «Избранное»',
       emptyMsg: 'Список избранного уже пуст',
       doneMsg: 'Список избранного очищен'
@@ -6708,7 +6745,7 @@
   function confirmClearWatched() {
     confirmClearList({
       getList: getWatchedList,
-      clear: function () { setWatchedList([]); },
+      clear: function () { clearListWithTombstones('watched_list', getWatchedList, setWatchedList); },
       title: 'Очистить «Просмотрено»',
       emptyMsg: 'Список просмотренного уже пуст',
       doneMsg: 'Список просмотренного очищен'
@@ -7153,42 +7190,52 @@
 
   function resetAllSettings() {
     try {
-      clearBoolCache();
-      Lampa.Storage.set(PLUGIN_ID + '_start_mode', 'ask');
-      Lampa.Storage.set(PLUGIN_ID + '_best_position', 'default');
-      setBool('world_first', false);
-      setBool('show_watching_now', true);
-      setBool('show_favorites_now', true);
-      setFavoritesSort('added');
-      setBool('auto_unfav_on_watched', false);
-      setBool('auto_watch_new_seasons', true);
-      setBool('hide_watched', true);
-      setBool('hide_duplicates', false);
-      setBool('exclude_anime', true);
-      setBool('auto_torrent_timer', true);
-      saveCustomComboRowIds(DEFAULT_COMBO_ROWS.slice());
-      setLastModalMode('ru');
-      currentMode = 'ru';
+      suppressSyncHooks = true;
+      try {
+        clearBoolCache();
+        Lampa.Storage.set(PLUGIN_ID + '_start_mode', 'ask');
+        Lampa.Storage.set(PLUGIN_ID + '_start_timer_sec', '5');
+        Lampa.Storage.set(PLUGIN_ID + '_best_position', 'default');
+        setBest12mEnabled(false);
+        setBool('world_first', false);
+        setBool('series_first', false);
+        setBool('kids_mode', false);
+        setBool('show_watching_now', true);
+        setBool('show_favorites_now', true);
+        setFavoritesSort('added');
+        setBool('auto_unfav_on_watched', false);
+        setBool('auto_watch_new_seasons', true);
+        setBool('hide_watched', true);
+        setBool('hide_duplicates', false);
+        setBool('exclude_anime', true);
+        setBool('auto_torrent_timer', true);
+        saveCustomComboRowIds(DEFAULT_COMBO_ROWS.slice());
+        setLastModalMode('ru');
+        currentMode = 'ru';
 
-      var allBlocks = getAllBlocksFlat();
-      for (var i = 0; i < allBlocks.length; i++) {
-        var b = allBlocks[i];
-        setBool('block_' + b.id, true);
-        for (var j = 0; j < b.rows.length; j++) {
-          setBool('row_' + b.rows[j].id, true);
+        var allBlocks = getAllBlocksFlat();
+        for (var i = 0; i < allBlocks.length; i++) {
+          var b = allBlocks[i];
+          setBool('block_' + b.id, true);
+          for (var j = 0; j < b.rows.length; j++) {
+            setBool('row_' + b.rows[j].id, true);
+          }
         }
+        saveMainOrder('ru', null);
+        saveMainOrder('world', null);
+        saveMainOrder('tr', null);
+        saveMainOrder('kr', null);
+        saveMainOrder('anime', null);
+        saveMainOrder('shows', null);
+      } finally {
+        suppressSyncHooks = false;
       }
-      saveMainOrder('ru', null);
-      saveMainOrder('world', null);
-      saveMainOrder('tr', null);
-      saveMainOrder('kr', null);
-      saveMainOrder('anime', null);
-      saveMainOrder('shows', null);
       responseCache = {};
       responseCacheOrder = [];
       gridPageCursor = {};
       startModeDirty = false;
       settingsDirty = true;
+      notifySettingChanged('reset');
 
       if (Lampa.Noty) Lampa.Noty.show('Настройки и порядок рядов сброшены');
       if (Lampa.Settings && typeof Lampa.Settings.update === 'function') Lampa.Settings.update();
@@ -7495,17 +7542,21 @@
     }
   }
 
-  function buildSyncSnapshot() {
+  function buildSyncSnapshot(opts) {
     var base = buildBackupObject();
-    // Вариант А: start_mode локален для каждого устройства — не отправляем и не перетираем через сервер
-    if (base.settings && Object.prototype.hasOwnProperty.call(base.settings, 'start_mode')) {
+    // start_mode и lite_mode локальны для каждого устройства
+    if (base.settings) {
       delete base.settings.start_mode;
+      delete base.settings.lite_mode;
     }
     base.updatedAt = Date.now();
     base.settingsUpdatedAt = getSettingsUpdatedAt() || base.updatedAt;
     base.tombstones = pruneTombstones(getTombstones());
-    var cat = buildCatalogObject();
-    if (cat) base.catalog = cat;
+    base.tv_updates = getTvUpdatesMap();
+    if (!opts || opts.includeCatalog !== false) {
+      var cat = buildCatalogObject();
+      if (cat) base.catalog = cat;
+    }
     return base;
   }
 
@@ -7830,7 +7881,15 @@
       }
 
       if (!hasRemote || mergedDig !== remoteDig || acc.dirty) {
-        httpJsonRequest('PUT', endpoint, key, merged, 4000, function (putErr, putStatus) {
+        var payloadToSend = Object.assign({}, merged);
+        var remoteCatVer = hasRemote && remoteData && remoteData.catalog ? remoteData.catalog.ver : '';
+        if (hasRemote && remoteCatVer === PLUGIN_VER) {
+          delete payloadToSend.catalog;
+        } else if (!payloadToSend.catalog) {
+          var freshCat = buildCatalogObject();
+          if (freshCat) payloadToSend.catalog = freshCat;
+        }
+        httpJsonRequest('PUT', endpoint, key, payloadToSend, 4000, function (putErr, putStatus) {
           syncInProgress = false;
           if (!putErr && putStatus >= 200 && putStatus < 300) {
             setSyncVisualStatus('ok');
@@ -7910,7 +7969,15 @@
       }
 
       if (!hasRemote || mergedDig !== remoteDig || acc.dirty) {
-        httpJsonRequest('PUT', endpoint, key, merged, 4000, function (putErr, putStatus) {
+        var payloadToSend = Object.assign({}, merged);
+        var remoteCatVer = hasRemote && remoteData && remoteData.catalog ? remoteData.catalog.ver : '';
+        if (hasRemote && remoteCatVer === PLUGIN_VER) {
+          delete payloadToSend.catalog;
+        } else if (!payloadToSend.catalog) {
+          var freshCat = buildCatalogObject();
+          if (freshCat) payloadToSend.catalog = freshCat;
+        }
+        httpJsonRequest('PUT', endpoint, key, payloadToSend, 4000, function (putErr, putStatus) {
           if (!putErr && putStatus >= 200 && putStatus < 300) {
             updateAccountRecord(acc.id, { lastSyncStatus: 'ok', lastSyncAt: Date.now(), dirty: false });
             if (done) done('ok');
@@ -7989,24 +8056,28 @@
         if (!server || !key) continue;
 
         var snap = (active && active.id === acc.id)
-          ? buildSyncSnapshot()
+          ? buildSyncSnapshot({ includeCatalog: false })
           : loadProfileLocalSnapshot(acc.id);
         if (!snap) continue;
+        if (snap.catalog) {
+          snap = Object.assign({}, snap);
+          delete snap.catalog;
+        }
 
-        var url = server + '/api/sync';
+        var url = server + '/api/sync/merge';
         var bodyStr = JSON.stringify(snap);
 
-        if (typeof window.fetch === 'function') {
+        if (typeof window.fetch === 'function' && bodyStr.length < 60000) {
           try {
             window.fetch(url, {
-              method: 'PUT',
+              method: 'POST',
               headers: { 'Content-Type': 'application/json', 'X-Torsher-Key': key },
               body: bodyStr,
               keepalive: true
             }).catch(function () {});
           } catch (e) {}
         } else {
-          httpJsonRequest('PUT', url, key, snap, 2500, function () {});
+          httpJsonRequest('POST', url, key, snap, 2500, function () {});
         }
       }
     } catch (e) {}
@@ -8723,7 +8794,10 @@
           name: 'Расположение «Лучших»',
           description: 'Порядок «Лучших» относительно новинок в жанрах и на главных без ручной сортировки'
         },
-        onChange: function () { settingsDirty = true; }
+        onChange: function () {
+          settingsDirty = true;
+          notifySettingChanged('settings');
+        }
       });
 
       Lampa.SettingsApi.addParam({
@@ -8736,6 +8810,7 @@
         onChange: function () {
           invalidateBool('world_first');
           settingsDirty = true;
+          notifySettingChanged('settings');
           if (Lampa.Noty) {
             Lampa.Noty.show(getBool('world_first', false) ? 'Порядок: Мир → Наше' : 'Порядок: Наше → Мир');
           }
@@ -8752,6 +8827,7 @@
         onChange: function () {
           invalidateBool('series_first');
           settingsDirty = true;
+          notifySettingChanged('settings');
           if (Lampa.Noty) {
             Lampa.Noty.show(getBool('series_first', false) ? 'Порядок: Сериалы → Фильмы' : 'Порядок: Фильмы → Сериалы');
           }
@@ -8768,6 +8844,7 @@
         onChange: function () {
           invalidateBool('hide_duplicates');
           settingsDirty = true;
+          notifySettingChanged('settings');
         }
       });
 
@@ -8783,6 +8860,7 @@
           responseCache = {};
           gridPageCursor = {};
           settingsDirty = true;
+          notifySettingChanged('settings');
         }
       });
 
@@ -8795,6 +8873,26 @@
         },
         onChange: function () {
           invalidateBool('auto_torrent_timer');
+          notifySettingChanged('settings');
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_lite_mode', type: 'trigger', default: false },
+        field: {
+          name: 'Режим слабого устройства (Android TV)',
+          description: 'Локально: меньше RAM-кэша, плавнее отрисовка рядов, без фоновых проверок сериалов и теней'
+        },
+        onChange: function () {
+          invalidateBool('lite_mode');
+          applyLiteModeClass();
+          if (isLiteMode() && menuObserver) {
+            try { menuObserver.disconnect(); } catch (e) {}
+          }
+          if (Lampa.Noty) {
+            Lampa.Noty.show(isLiteMode() ? 'Включён режим слабого устройства' : 'Режим слабого устройства отключён');
+          }
         }
       });
 
@@ -8814,6 +8912,7 @@
         onChange: function () {
           invalidateBool('show_watching_now');
           settingsDirty = true;
+          notifySettingChanged('settings');
         }
       });
 
@@ -8827,6 +8926,7 @@
         onChange: function () {
           invalidateBool('show_favorites_now');
           settingsDirty = true;
+          notifySettingChanged('settings');
         }
       });
 
@@ -8852,6 +8952,7 @@
         },
         onChange: function () {
           invalidateBool('auto_unfav_on_watched');
+          notifySettingChanged('settings');
         }
       });
 
@@ -8864,18 +8965,7 @@
         },
         onChange: function () {
           invalidateBool('auto_watch_new_seasons');
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_use_server_tmdb_cache', type: 'trigger', default: false },
-        field: {
-          name: 'Кэш TMDB через Sync Server',
-          description: 'Кэшировать подборки TMDB на вашем Synology (Sync Server v4) с автооткатом при недоступности'
-        },
-        onChange: function () {
-          invalidateBool('use_server_tmdb_cache');
+          notifySettingChanged('settings');
         }
       });
 
@@ -8890,6 +8980,8 @@
           invalidateBool('kids_mode');
           responseCache = {};
           responseCacheOrder = [];
+          settingsDirty = true;
+          notifySettingChanged('settings');
         }
       });
 
@@ -8924,6 +9016,7 @@
           invalidateBool('hide_watched');
           gridPageCursor = {};
           settingsDirty = true;
+          notifySettingChanged('settings');
         }
       });
 
@@ -8991,7 +9084,7 @@
         param: { name: PLUGIN_ID + '_combo_reset_btn', type: 'button' },
         field: {
           name: 'Сбросить «Мою комбинацию»',
-          description: 'Вернуть базовый набор: новинки Наше → Мир (6 рядов)'
+          description: 'Вернуть базовый набор: новинки Наше → Мир (' + formatRowsCount(DEFAULT_COMBO_ROWS.length) + ')'
         },
         onChange: function () {
           saveCustomComboRowIds(DEFAULT_COMBO_ROWS.slice());
@@ -9103,8 +9196,10 @@
       setTimeout(injectHeaderAccountButton, 1800);
       hookAppEvents();
       hookPlaybackAndCardEvents();
-      setTimeout(function () { checkWatchedSeriesForUpdates(false); }, 12000);
-      setTimeout(checkWatchingNextEpisodes, 22000);
+      if (!isLiteMode()) {
+        setTimeout(function () { checkWatchedSeriesForUpdates(false); }, 12000);
+        setTimeout(checkWatchingNextEpisodes, 22000);
+      }
 
       function continueAfterAccountPick() {
         var sm = getStartMode();
