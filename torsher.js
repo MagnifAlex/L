@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v73';
-  var PLUGIN_VER_NUM = 73;
+  var PLUGIN_VER = 'v74';
+  var PLUGIN_VER_NUM = 74;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -994,6 +994,9 @@
       var wEps = Number(card.watched_episodes || card.number_of_episodes || 0) || 0;
       var wAir = String(card.watched_last_air || (card.last_episode_to_air && card.last_episode_to_air.air_date) || card.last_air_date || '');
       var tvSt = String(card.tv_status || card.status || '');
+      // Обязательно сохраняем number_of_seasons для сериалов, иначе Lampa считает торрент фильмом и ставит один хэш таймлайна на все серии
+      res.number_of_seasons = wSeas > 0 ? wSeas : 1;
+      if (wEps > 0) res.number_of_episodes = wEps;
       if (wSeas > 0) res.watched_seasons = wSeas;
       if (wEps > 0) res.watched_episodes = wEps;
       if (wAir) res.watched_last_air = wAir;
@@ -1160,7 +1163,7 @@
         delete fixed.first_air_date;
         normalized = compactCard(fixed, it._ru_torrent, slim);
         dirty = true;
-      } else if (hasMixedFields || needsSlim || !it.media_type) {
+      } else if (hasMixedFields || needsSlim || !it.media_type || (it.media_type === 'tv' && !it.number_of_seasons)) {
         normalized = compactCard(it, it._ru_torrent, slim);
         dirty = true;
       }
@@ -1768,13 +1771,21 @@
         Lampa.Android.openTorrent(tObj.MagnetUri || tObj.Link);
         return true;
       }
+      var safeCard = card ? Object.assign({}, card) : card;
+      if (safeCard && isCardTv(safeCard)) {
+        safeCard.number_of_seasons = Number(safeCard.number_of_seasons || safeCard.watched_seasons || 1) || 1;
+        safeCard.name = safeCard.name || safeCard.title || safeCard.original_name || '';
+        safeCard.original_name = safeCard.original_name || safeCard.original_title || safeCard.name || '';
+        delete safeCard.title;
+        delete safeCard.original_title;
+      }
       if (window.Lampa && Lampa.Torrent) {
         if (typeof Lampa.Torrent.start === 'function') {
-          Lampa.Torrent.start(tObj, card);
+          Lampa.Torrent.start(tObj, safeCard);
           return true;
         }
         if (typeof Lampa.Torrent.open === 'function') {
-          Lampa.Torrent.open(tObj, card);
+          Lampa.Torrent.open(tObj, safeCard);
           return true;
         }
       }
@@ -5541,7 +5552,35 @@
   function patchTorrentDownloadHooks() {
     try {
       if (window.Lampa && Lampa.Torrent) {
-        ['start', 'open', 'download', 'add'].forEach(function (fn) {
+        ['start', 'open'].forEach(function (fn) {
+          try {
+            if (typeof Lampa.Torrent[fn] !== 'function' || Lampa.Torrent[fn]._ruWrapped) return;
+            var origFn = Lampa.Torrent[fn];
+            var wrappedFn = function () {
+              try {
+                var movieArg = arguments && arguments.length > 1 ? arguments[1] : null;
+                if (movieArg && typeof movieArg === 'object' && isCardTv(movieArg) && !movieArg.number_of_seasons) {
+                  movieArg.number_of_seasons = Number(movieArg.watched_seasons || 1) || 1;
+                }
+              } catch (e) {}
+              var capturedArgs = Array.prototype.slice.call(arguments);
+              var res = origFn.apply(this, arguments);
+              setTimeout(function () {
+                try {
+                  markCardAsWatching(extractCardFromArgs(capturedArgs), extractTorrentFromArgs(capturedArgs, false));
+                } catch (err) {
+                  logWarn('wrap:' + fn, err);
+                }
+              }, 0);
+              return res;
+            };
+            wrappedFn._ruWrapped = true;
+            Lampa.Torrent[fn] = wrappedFn;
+          } catch (e) {
+            logWarn('patchTorrent:' + fn, e);
+          }
+        });
+        ['download', 'add'].forEach(function (fn) {
           wrapMethod(Lampa.Torrent, fn, function (args) {
             markCardAsWatching(extractCardFromArgs(args), extractTorrentFromArgs(args, false));
           });
