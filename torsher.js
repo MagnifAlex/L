@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v68';
-  var PLUGIN_VER_NUM = 68;
+  var PLUGIN_VER = 'v69';
+  var PLUGIN_VER_NUM = 69;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -4380,20 +4380,41 @@
     });
   }
 
-  function prepareRowsForScreen(rows) {
-    if (!Array.isArray(rows) || !rows.length) return [];
-    if (!isBest12mEnabled()) return rows;
-    var seen = {};
-    var out = [];
+  function isSeriesRow(r) {
+    if (!r || !r.endpoint) return false;
+    return String(r.endpoint).indexOf('discover/tv') === 0;
+  }
+
+  function applySeriesFirstToRows(rows) {
+    if (!Array.isArray(rows) || rows.length < 2) return rows;
+    if (!getBool('series_first', false)) return rows;
+    var tvRows = [];
+    var otherRows = [];
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
-      if (!r || isClassicRowId(r.id)) continue;
-      var dk = getBest12mDedupeKey(r.id);
-      if (dk && seen[dk]) continue;
-      if (dk) seen[dk] = true;
-      out.push(transformRowToBest12m(r));
+      if (isSeriesRow(r)) tvRows.push(r);
+      else otherRows.push(r);
     }
-    return out;
+    return tvRows.concat(otherRows);
+  }
+
+  function prepareRowsForScreen(rows) {
+    if (!Array.isArray(rows) || !rows.length) return [];
+    var out = rows;
+    if (isBest12mEnabled()) {
+      var seen = {};
+      var bestOut = [];
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        if (!r || isClassicRowId(r.id)) continue;
+        var dk = getBest12mDedupeKey(r.id);
+        if (dk && seen[dk]) continue;
+        if (dk) seen[dk] = true;
+        bestOut.push(transformRowToBest12m(r));
+      }
+      out = bestOut;
+    }
+    return applySeriesFirstToRows(out);
   }
 
   function makeTmdbPart(row, batch) {
@@ -6311,6 +6332,7 @@
         start_mode: getStartMode(),
         best_position: getBestPosition(),
         world_first: getBool('world_first', false),
+        series_first: getBool('series_first', false),
         hide_duplicates: getBool('hide_duplicates', false),
         exclude_anime: getBool('exclude_anime', true),
         show_watching_now: getBool('show_watching_now', true),
@@ -6363,6 +6385,7 @@
       }
     }
     if (typeof s.world_first === 'boolean') setBool('world_first', s.world_first);
+    if (typeof s.series_first === 'boolean') setBool('series_first', s.series_first);
     if (typeof s.hide_duplicates === 'boolean') setBool('hide_duplicates', s.hide_duplicates);
     if (typeof s.exclude_anime === 'boolean') setBool('exclude_anime', s.exclude_anime);
     if (typeof s.show_watching_now === 'boolean') setBool('show_watching_now', s.show_watching_now);
@@ -8241,8 +8264,12 @@
       $banner.on('hover:enter click', function () {
         setBest12mEnabled(false);
         if (Lampa.Noty) Lampa.Noty.show('Режим «Лучшее за 12 месяцев» выключен');
-        if (!activeAct || activeAct.component === 'main') {
-          if (currentMode !== 'standard') reloadMain(currentMode, false);
+        var curAct = Lampa.Activity && typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : activeAct;
+        var stayMode = (curAct && curAct.ru_mode && isValidConcreteMode(curAct.ru_mode))
+          ? curAct.ru_mode
+          : (pendingMode && isValidConcreteMode(pendingMode) ? pendingMode : currentMode);
+        if (!curAct || curAct.component === 'main') {
+          if (stayMode !== 'standard') reloadMain(stayMode, false);
         }
       });
       $body.prepend($banner);
@@ -8296,11 +8323,14 @@
         }
         try {
           var active = Lampa.Activity && typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
+          var stayMode = (active && active.ru_mode && isValidConcreteMode(active.ru_mode))
+            ? active.ru_mode
+            : (pendingMode && isValidConcreteMode(pendingMode) ? pendingMode : currentMode);
           if (!active || active.component === 'main') {
-            if (currentMode === 'standard') {
+            if (stayMode === 'standard') {
               if (nextOn && Lampa.Noty) Lampa.Noty.show('Режим «Лучшее за 12 мес.» работает в разделах Торшера');
             } else {
-              reloadMain(currentMode, false);
+              reloadMain(stayMode, false);
             }
           }
         } catch (err) {}
@@ -8677,6 +8707,22 @@
           settingsDirty = true;
           if (Lampa.Noty) {
             Lampa.Noty.show(getBool('world_first', false) ? 'Порядок: Мир → Наше' : 'Порядок: Наше → Мир');
+          }
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_series_first', type: 'trigger', default: false },
+        field: {
+          name: 'Сначала сериалы, потом фильмы',
+          description: 'Ставит сериалы выше фильмов (работает и для мультсериалов / обычных мультфильмов)'
+        },
+        onChange: function () {
+          invalidateBool('series_first');
+          settingsDirty = true;
+          if (Lampa.Noty) {
+            Lampa.Noty.show(getBool('series_first', false) ? 'Порядок: Сериалы → Фильмы' : 'Порядок: Фильмы → Сериалы');
           }
         }
       });
