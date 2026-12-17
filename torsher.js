@@ -2655,13 +2655,13 @@
       .concat(mPair('history', 'Исторические и военные', GENRE.HISTORY + '%7C' + GENRE.WAR))
       .concat(mPair('family', 'Семейные и детские', GENRE.FAMILY))
       .concat([
-        makeRow(prefix + '_m_doc', 'Новые фильмы: Документальное', 'movie', {
-          world: isWorld, country: opts.country, genres: '99', dateGte: recent, dateLte: today,
+        makeRow(cfg.prefix + '_m_doc', 'Новые фильмы: Документальное', 'movie', {
+          world: cfg.world, country: cfg.country, requireRuLoc: cfg.requireRuLoc, genres: '99', dateGte: recent, dateLte: today,
           without: GENRE.ANIMATION, votes: mNarrowVotesNew
         }),
-        makeRow(prefix + '_m_doc_best', 'Лучшие фильмы: Документальное', 'movie', {
-          world: isWorld, country: opts.country, genres: '99', dateGte: bestFrom, dateLte: today,
-          without: GENRE.ANIMATION, best: true, votes: Math.max(5, Math.round(mVotesBest / 2))
+        makeRow(cfg.prefix + '_m_doc_best', 'Лучшие фильмы: Документальное', 'movie', {
+          world: cfg.world, country: cfg.country, requireRuLoc: cfg.requireRuLoc, genres: '99', dateGte: bestFrom, dateLte: today,
+          without: GENRE.ANIMATION, best: true, votes: Math.max(5, Math.round((cfg.mVotesBest || 10) / 2))
         })
       ]);
 
@@ -2676,13 +2676,13 @@
       .concat(tvPair('drama', 'Мелодрамы и драмы', GENRE.DRAMA + '%7C' + GENRE.SOAP))
       .concat(tvPair('history', 'Исторические и военные', GENRE.TV_WAR_POLITICS, tvNarrowVotesNew))
       .concat([
-        makeRow(prefix + '_tv_doc', 'Новые сериалы: Документальное', 'tv', {
-          world: isWorld, country: opts.country, genres: '99', dateGte: recent, dateLte: today,
+        makeRow(cfg.prefix + '_tv_doc', 'Новые сериалы: Документальное', 'tv', {
+          world: cfg.world, country: cfg.country, requireRuLoc: cfg.requireRuLoc, genres: '99', dateGte: recent, dateLte: today,
           without: '10763,10764,10767,' + GENRE.ANIMATION, votes: tvNarrowVotesNew
         }),
-        makeRow(prefix + '_tv_doc_best', 'Лучшие сериалы: Документальное', 'tv', {
-          world: isWorld, country: opts.country, genres: '99', dateGte: bestFrom, dateLte: today,
-          without: '10763,10764,10767,' + GENRE.ANIMATION, best: true, votes: Math.max(4, Math.round(tvVotesBest / 2))
+        makeRow(cfg.prefix + '_tv_doc_best', 'Лучшие сериалы: Документальное', 'tv', {
+          world: cfg.world, country: cfg.country, requireRuLoc: cfg.requireRuLoc, genres: '99', dateGte: bestFrom, dateLte: today,
+          without: '10763,10764,10767,' + GENRE.ANIMATION, best: true, votes: Math.max(4, Math.round((cfg.tvVotesBest || 8) / 2))
         })
       ]);
 
