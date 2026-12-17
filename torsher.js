@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v71';
-  var PLUGIN_VER_NUM = 71;
+  var PLUGIN_VER = 'v72';
+  var PLUGIN_VER_NUM = 72;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -915,20 +915,52 @@
     return String(str || '').trim().toLowerCase();
   }
 
+  function extractTorrentInfoHash(str) {
+    if (!str || typeof str !== 'string') return '';
+    var m = str.match(/btih:([a-fA-F0-9]{40}|[a-zA-Z2-7]{32})/i);
+    if (m && m[1]) return m[1].toLowerCase();
+    var m2 = str.match(/[?&]link=([a-fA-F0-9]{40})/i);
+    if (m2 && m2[1]) return m2[1].toLowerCase();
+    var m3 = str.match(/^[a-fA-F0-9]{40}$/);
+    if (m3) return str.toLowerCase();
+    return '';
+  }
+
+  function isLocalNetworkUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    return /^https?:\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/i.test(url);
+  }
+
+  function buildPortableMagnet(hash, title) {
+    if (!hash) return '';
+    var m = 'magnet:?xt=urn:btih:' + hash;
+    if (title) {
+      try { m += '&dn=' + encodeURIComponent(String(title).slice(0, 120)); } catch (e) {}
+    }
+    return m;
+  }
+
   function compactTorrent(el) {
     if (!el) return null;
     if (typeof el === 'string') {
-      return { Link: el, MagnetUri: el.indexOf('magnet:') === 0 ? el : '' };
+      var strHash = extractTorrentInfoHash(el);
+      var strMag = el.indexOf('magnet:') === 0 ? el : buildPortableMagnet(strHash, '');
+      var strLink = (isLocalNetworkUrl(el) && strMag) ? '' : el;
+      if (!strLink && !strMag && !strHash) return null;
+      return { Link: strLink, MagnetUri: strMag, Hash: strHash };
     }
     if (typeof el !== 'object') return null;
 
+    var title = el.Title || el.title || el.Name || el.name || '';
     var link = el.Link || el.link || el.url || '';
     var magnet = el.MagnetUri || el.magnet || '';
-    var hash = el.Hash || el.hash || '';
+    var hash = extractTorrentInfoHash(el.Hash || el.hash || '') || extractTorrentInfoHash(magnet) || extractTorrentInfoHash(link);
+    if (!magnet && hash) magnet = buildPortableMagnet(hash, title);
+    if (isLocalNetworkUrl(link) && magnet) link = '';
     if (!link && !magnet && !hash) return null;
 
     return {
-      Title: el.Title || el.title || el.Name || el.name || '',
+      Title: title,
       MagnetUri: magnet,
       Link: link,
       Hash: hash,
@@ -1720,18 +1752,28 @@
     try {
       if (!torrent) return false;
       lastOpenedCard = card;
+      var tObj = Object.assign({}, torrent);
+      var h = extractTorrentInfoHash(tObj.Hash || '') || extractTorrentInfoHash(tObj.MagnetUri || '') || extractTorrentInfoHash(tObj.Link || '');
+      if (h) {
+        tObj.Hash = h;
+        if (!tObj.MagnetUri) tObj.MagnetUri = buildPortableMagnet(h, tObj.Title || getCardTitle(card));
+      }
+      if (tObj.MagnetUri && (!tObj.Link || isLocalNetworkUrl(tObj.Link))) {
+        tObj.Link = tObj.MagnetUri;
+      }
 
-      if (torrent._android && window.Lampa && Lampa.Android && typeof Lampa.Android.openTorrent === 'function') {
-        Lampa.Android.openTorrent(torrent.MagnetUri || torrent.Link);
+      var isAndroidDevice = !!(window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android'));
+      if (tObj._android && isAndroidDevice && window.Lampa && Lampa.Android && typeof Lampa.Android.openTorrent === 'function') {
+        Lampa.Android.openTorrent(tObj.MagnetUri || tObj.Link);
         return true;
       }
       if (window.Lampa && Lampa.Torrent) {
         if (typeof Lampa.Torrent.start === 'function') {
-          Lampa.Torrent.start(torrent, card);
+          Lampa.Torrent.start(tObj, card);
           return true;
         }
         if (typeof Lampa.Torrent.open === 'function') {
-          Lampa.Torrent.open(torrent, card);
+          Lampa.Torrent.open(tObj, card);
           return true;
         }
       }
@@ -5465,8 +5507,29 @@
         });
       }
       if (window.Lampa && Lampa.Player && Lampa.Player.listener) {
+        var timelineCheckTimer = null;
         Lampa.Player.listener.follow('start', function (e) {
-          markCardAsWatching(e && (e.card || e.movie || (e.data && e.data.card)), null);
+          var pCard = e && (e.card || e.movie || (e.data && e.data.card));
+          var pTor = e && (e.torrent || e.element || (e.data && e.data.torrent));
+          if (!pTor && e && typeof e.url === 'string') {
+            var urlHash = extractTorrentInfoHash(e.url);
+            if (urlHash) pTor = { Hash: urlHash, MagnetUri: buildPortableMagnet(urlHash, pCard ? getCardTitle(pCard) : '') };
+          }
+          markCardAsWatching(pCard, pTor || null);
+          if (timelineCheckTimer) clearInterval(timelineCheckTimer);
+          var periodMs = isLiteMode() ? 120000 : 60000;
+          timelineCheckTimer = setInterval(function () {
+            if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_progress');
+          }, periodMs);
+        });
+        Lampa.Player.listener.follow('destroy', function () {
+          if (timelineCheckTimer) {
+            clearInterval(timelineCheckTimer);
+            timelineCheckTimer = null;
+          }
+          setTimeout(function () {
+            if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop');
+          }, 400);
         });
       }
       if (window.Lampa && Lampa.Favorite && Lampa.Favorite.listener) {
@@ -7542,6 +7605,164 @@
     }
   }
 
+  var MAX_SYNC_TIMELINE = 400;
+  var lastSeenTimelineValues = {};
+
+  function getTimelineTsMap() {
+    try {
+      var raw = Lampa.Storage.get(PLUGIN_ID + '_timeline_ts', {});
+      if (typeof raw === 'string') raw = JSON.parse(raw);
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
+    } catch (e) {}
+    return {};
+  }
+
+  function saveTimelineTsMap(map) {
+    try {
+      Lampa.Storage.set(PLUGIN_ID + '_timeline_ts', map || {});
+    } catch (e) {}
+  }
+
+  function readLampaFileView() {
+    try {
+      var raw = Lampa.Storage.get('file_view', {});
+      if (typeof raw === 'string') raw = JSON.parse(raw);
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
+    } catch (e) {}
+    return {};
+  }
+
+  function captureLocalTimeline(markNewChanges) {
+    var fv = readLampaFileView();
+    var tsMap = getTimelineTsMap();
+    var tsDirty = false;
+    var anyChanged = false;
+    var now = Date.now();
+    var entries = [];
+    var k;
+
+    for (k in fv) {
+      if (!Object.prototype.hasOwnProperty.call(fv, k)) continue;
+      var v = fv[k];
+      if (!v || typeof v !== 'object') continue;
+      var time = Math.max(0, Math.round(Number(v.time) || 0));
+      var duration = Math.max(0, Math.round(Number(v.duration) || 0));
+      var percent = Math.max(0, Math.min(100, Math.round(Number(v.percent) || 0)));
+      if (time <= 0 && percent <= 0) continue;
+
+      var sig = time + ':' + duration + ':' + percent;
+      if (lastSeenTimelineValues[k] && lastSeenTimelineValues[k] !== sig) {
+        tsMap[k] = now;
+        tsDirty = true;
+        anyChanged = true;
+      } else if (!tsMap[k]) {
+        tsMap[k] = markNewChanges ? now : 1;
+        tsDirty = true;
+        if (markNewChanges && !lastSeenTimelineValues[k]) anyChanged = true;
+      }
+      lastSeenTimelineValues[k] = sig;
+      entries.push({ k: k, time: time, duration: duration, percent: percent, _ts: Number(tsMap[k]) || 1 });
+    }
+
+    if (entries.length > MAX_SYNC_TIMELINE) {
+      entries.sort(function (a, b) { return (b._ts - a._ts) || (b.percent - a.percent); });
+      entries = entries.slice(0, MAX_SYNC_TIMELINE);
+    }
+
+    var out = {};
+    var keptTs = {};
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      out[e.k] = { time: e.time, duration: e.duration, percent: e.percent, _ts: e._ts };
+      keptTs[e.k] = e._ts;
+    }
+    if (tsDirty) saveTimelineTsMap(keptTs);
+    return { map: out, changed: anyChanged };
+  }
+
+  function syncTimelineIfChanged(reason) {
+    try {
+      var cap = captureLocalTimeline(true);
+      if (cap.changed) {
+        scheduleSyncPush(reason || 'timeline');
+      }
+    } catch (e) {}
+  }
+
+  function mergeTimelineMaps(localTl, remoteTl) {
+    var out = {};
+    function ingest(src) {
+      if (!src || typeof src !== 'object' || Array.isArray(src)) return;
+      for (var k in src) {
+        if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+        var v = src[k];
+        if (!v || typeof v !== 'object') continue;
+        var time = Math.max(0, Math.round(Number(v.time) || 0));
+        var duration = Math.max(0, Math.round(Number(v.duration) || 0));
+        var percent = Math.max(0, Math.min(100, Math.round(Number(v.percent) || 0)));
+        var ts = Math.max(0, Number(v._ts) || 0);
+        if (time <= 0 && percent <= 0) continue;
+        var prev = out[k];
+        if (!prev || ts > prev._ts || (ts === prev._ts && (percent > prev.percent || time > prev.time))) {
+          out[k] = { time: time, duration: duration, percent: percent, _ts: ts };
+        }
+      }
+    }
+    ingest(localTl);
+    ingest(remoteTl);
+    var keys = Object.keys(out);
+    if (keys.length <= MAX_SYNC_TIMELINE) return out;
+    keys.sort(function (a, b) { return (out[b]._ts - out[a]._ts) || (out[b].percent - out[a].percent); });
+    var trimmed = {};
+    for (var i = 0; i < MAX_SYNC_TIMELINE; i++) trimmed[keys[i]] = out[keys[i]];
+    return trimmed;
+  }
+
+  function applyTimelineToLampa(mergedTl) {
+    if (!mergedTl || typeof mergedTl !== 'object') return;
+    try {
+      var fv = readLampaFileView();
+      var tsMap = getTimelineTsMap();
+      var fvChanged = false;
+      var tsChanged = false;
+      for (var k in mergedTl) {
+        if (!Object.prototype.hasOwnProperty.call(mergedTl, k)) continue;
+        var inc = mergedTl[k];
+        if (!inc || typeof inc !== 'object') continue;
+        var cur = fv[k];
+        var curTs = Number(tsMap[k]) || 0;
+        var incTs = Number(inc._ts) || 0;
+        var needApply = !cur || incTs > curTs || (incTs === curTs && ((Number(inc.percent) || 0) > (Number(cur.percent) || 0) || (Number(inc.time) || 0) > (Number(cur.time) || 0)));
+        if (needApply) {
+          var nextObj = Object.assign({}, cur || {}, {
+            hash: k,
+            time: Math.max(0, Math.round(Number(inc.time) || 0)),
+            duration: Math.max(0, Math.round(Number(inc.duration) || 0)),
+            percent: Math.max(0, Math.min(100, Math.round(Number(inc.percent) || 0)))
+          });
+          if (!cur || cur.time !== nextObj.time || cur.percent !== nextObj.percent || cur.duration !== nextObj.duration) {
+            fv[k] = nextObj;
+            fvChanged = true;
+          }
+          lastSeenTimelineValues[k] = nextObj.time + ':' + nextObj.duration + ':' + nextObj.percent;
+          if (incTs > curTs) {
+            tsMap[k] = incTs;
+            tsChanged = true;
+          }
+        }
+      }
+      if (fvChanged) {
+        Lampa.Storage.set('file_view', fv);
+        if (window.Lampa && Lampa.Timeline && typeof Lampa.Timeline.read === 'function') {
+          try { Lampa.Timeline.read(); } catch (e) {}
+        }
+      }
+      if (tsChanged) saveTimelineTsMap(tsMap);
+    } catch (e) {
+      logWarn('applyTimelineToLampa', e);
+    }
+  }
+
   function buildSyncSnapshot(opts) {
     var base = buildBackupObject();
     // start_mode и lite_mode локальны для каждого устройства
@@ -7552,6 +7773,7 @@
     base.updatedAt = Date.now();
     base.settingsUpdatedAt = getSettingsUpdatedAt() || base.updatedAt;
     base.tombstones = pruneTombstones(getTombstones());
+    base.timeline = captureLocalTimeline(false).map;
     base.tv_updates = getTvUpdatesMap();
     if (!opts || opts.includeCatalog !== false) {
       var cat = buildCatalogObject();
@@ -7634,6 +7856,7 @@
     var mFavorites = mergeCardListsWithTombstones(localSnap.favorites_list, remoteSnap.favorites_list, lt.favorites_list, rt.favorites_list);
     var mWatched = mergeCardListsWithTombstones(localSnap.watched_list, remoteSnap.watched_list, lt.watched_list, rt.watched_list);
     var mHidden = mergeCardListsWithTombstones(localSnap.hidden_list, remoteSnap.hidden_list, lt.hidden_list, rt.hidden_list);
+    var mTimeline = mergeTimelineMaps(localSnap.timeline, remoteSnap.timeline);
 
     return {
       plugin: 'torsher',
@@ -7646,6 +7869,7 @@
       favorites_list: mFavorites.list,
       watched_list: mWatched.list,
       hidden_list: mHidden.list,
+      timeline: mTimeline,
       tombstones: pruneTombstones({
         watching_list: mWatching.tombstones,
         favorites_list: mFavorites.tombstones,
@@ -7665,12 +7889,24 @@
           sCopy[k] = src[k];
         }
       }
+      var tlObj = snap.timeline && typeof snap.timeline === 'object' ? snap.timeline : {};
+      var tlKeys = Object.keys(tlObj).sort();
+      var tlDig = [];
+      for (var ti = 0; ti < tlKeys.length; ti++) {
+        var tk = tlKeys[ti];
+        var tv = tlObj[tk];
+        if (tv) tlDig.push(tk + ':' + (Number(tv.time) || 0) + ':' + (Number(tv.percent) || 0));
+      }
       return JSON.stringify({
         s: sCopy,
-        w: (snap.watching_list || []).map(getCardKey),
+        w: (snap.watching_list || []).map(function (c) {
+          var th = c && c._ru_torrent ? (c._ru_torrent.Hash || c._ru_torrent.MagnetUri || '') : '';
+          return getCardKey(c) + (th ? '|' + th : '');
+        }),
         f: (snap.favorites_list || []).map(getCardKey),
         d: (snap.watched_list || []).map(getCardKey),
-        h: (snap.hidden_list || []).map(getCardKey)
+        h: (snap.hidden_list || []).map(getCardKey),
+        t: tlDig
       });
     } catch (e) {
       return '';
@@ -7683,6 +7919,7 @@
     try {
       applyBackupObject(snap, { silentSync: true });
       if (snap.tombstones) saveTombstones(snap.tombstones);
+      if (snap.timeline) applyTimelineToLampa(snap.timeline);
       if (snap.settingsUpdatedAt) {
         try { Lampa.Storage.set(PLUGIN_ID + '_settings_updated_at', String(snap.settingsUpdatedAt)); } catch (e) {}
       }
