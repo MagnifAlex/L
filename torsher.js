@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v74';
-  var PLUGIN_VER_NUM = 74;
+  var PLUGIN_VER = 'v76';
+  var PLUGIN_VER_NUM = 76;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -662,6 +662,33 @@
           'width: 100%; height: 14em; box-sizing: border-box; margin-top: 0.6em; padding: 0.6em;' +
           'background: rgba(0,0,0,0.35); color: #ffffff; border: 1px solid rgba(255,255,255,0.22);' +
           'border-radius: 0.4em; font-family: monospace; font-size: 0.85em; resize: none;' +
+        '}' +
+        '.torrent-file.ru-last-watched-ep, .torrent-serial.ru-last-watched-ep {' +
+          'background: rgba(250, 204, 21, 0.14) !important;' +
+          'box-shadow: inset 0 0 0 1.5px rgba(250, 204, 21, 0.88) !important;' +
+          'border-radius: 0.45em;' +
+        '}' +
+        '.torrent-file.ru-last-watched-ep .torrent-file__title, .torrent-serial.ru-last-watched-ep .torrent-serial__title {' +
+          'color: #fde047 !important; font-weight: 700 !important;' +
+        '}' +
+        '.torrent-file.ru-last-watched-ep .time-line > div, .torrent-serial.ru-last-watched-ep .time-line > div {' +
+          'background-color: #facc15 !important;' +
+        '}' +
+        '.torrent-file.ru-last-watched-ep.focus, .torrent-serial.ru-last-watched-ep.focus {' +
+          'background: #facc15 !important; color: #111827 !important;' +
+          'box-shadow: 0 0 0 2px #fef08a !important;' +
+        '}' +
+        '.torrent-file.ru-last-watched-ep.focus .torrent-file__title, .torrent-serial.ru-last-watched-ep.focus .torrent-serial__title,' +
+        '.torrent-file.ru-last-watched-ep.focus .torrent-file__size, .torrent-serial.ru-last-watched-ep.focus .torrent-serial__size {' +
+          'color: #111827 !important;' +
+        '}' +
+        '.ru-last-ep-badge {' +
+          'display: inline-block; margin-left: 0.5em; padding: 0.12em 0.5em; border-radius: 999px;' +
+          'background: rgba(250, 204, 21, 0.22); border: 1px solid rgba(250, 204, 21, 0.82);' +
+          'color: #fde047; font-size: 0.72em; font-weight: 700; letter-spacing: 0.02em; vertical-align: middle;' +
+        '}' +
+        '.torrent-file.ru-last-watched-ep.focus .ru-last-ep-badge, .torrent-serial.ru-last-watched-ep.focus .ru-last-ep-badge {' +
+          'background: rgba(17, 24, 39, 0.18); border-color: rgba(17, 24, 39, 0.45); color: #111827;' +
         '}';
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
@@ -5362,6 +5389,22 @@
         $book.removeClass('selector').addClass('hide').css('display', 'none').off();
       }
 
+      // Если включён режим «Play → сразу торренты», перехватываем штатную кнопку «Смотреть»
+      if (isPlayDirectTorrentsEnabled()) {
+        setTimeout(function () {
+          try {
+            var $playBtns = $buttons.find('.button--play');
+            if ($playBtns.length) {
+              $playBtns.off('hover:enter').on('hover:enter', function () {
+                openDirectTorrentSearch(card);
+              });
+            }
+          } catch (pe) {
+            logWarn('bindDirectPlayTorrent', pe);
+          }
+        }, 120);
+      }
+
       var starIcon =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
         '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
@@ -5625,6 +5668,9 @@
           try {
             var pCard = e && (e.card || e.movie || (e.data && e.data.card));
             var pTor = e && (e.torrent || e.element || (e.data && e.data.torrent));
+            if (e && e.timeline && e.timeline.hash) {
+              setLastPlayedTimelineHash(e.timeline.hash);
+            }
             if (!pTor && e && typeof e.url === 'string') {
               var urlHash = extractTorrentInfoHash(e.url);
               if (urlHash) pTor = { Hash: urlHash, MagnetUri: buildPortableMagnet(urlHash, pCard ? getCardTitle(pCard) : '') };
@@ -8968,6 +9014,830 @@
       if (typeof onDone === 'function') onDone();
     }
   }
+
+  // --- Золотая подсветка последней просмотренной серии в торренте ---
+
+  var lastPlayedTimelineHash = '';
+  var highlightTorrentEpTimer = null;
+
+  function getLastPlayedTimelineHash() {
+    if (lastPlayedTimelineHash) return lastPlayedTimelineHash;
+    try {
+      var saved = Lampa.Storage.get(PLUGIN_ID + '_last_tl_hash', '');
+      if (saved) lastPlayedTimelineHash = String(saved);
+    } catch (e) {}
+    return lastPlayedTimelineHash;
+  }
+
+  function setLastPlayedTimelineHash(hash) {
+    if (!hash) return;
+    var h = String(hash);
+    lastPlayedTimelineHash = h;
+    try { Lampa.Storage.set(PLUGIN_ID + '_last_tl_hash', h); } catch (e) {}
+    try {
+      var tsMap = getTimelineTsMap();
+      tsMap[h] = Date.now();
+      saveTimelineTsMap(tsMap);
+    } catch (e) {}
+  }
+
+  function highlightLastWatchedTorrentEpisode() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var $rows = $('.torrent-file, .torrent-serial');
+      if (!$rows.length) return;
+
+      var fv = readLampaFileView();
+      var tsMap = getTimelineTsMap();
+      var recentHash = getLastPlayedTimelineHash();
+
+      // Группируем по родительскому контейнеру списка, чтобы подсветить ровно 1 серию в текущем торренте
+      var groups = [];
+      $rows.each(function () {
+        var parent = this.parentNode;
+        var found = null;
+        for (var i = 0; i < groups.length; i++) {
+          if (groups[i].parent === parent) { found = groups[i]; break; }
+        }
+        if (!found) {
+          found = { parent: parent, items: [] };
+          groups.push(found);
+        }
+        found.items.push(this);
+      });
+
+      for (var g = 0; g < groups.length; g++) {
+        var items = groups[g].items;
+        var bestEl = null;
+        var bestTs = -1;
+        var bestRecent = false;
+        var bestPct = -1;
+
+        for (var j = 0; j < items.length; j++) {
+          var $row = $(items[j]);
+          $row.removeClass('ru-last-watched-ep');
+          $row.find('.ru-last-ep-badge').remove();
+
+          var $tl = $row.find('[data-ru-tl-hash]').first();
+          var h = $tl.length ? String($tl.attr('data-ru-tl-hash') || '') : '';
+          if (!h) continue;
+          var entry = fv[h];
+          if (!entry || typeof entry !== 'object') continue;
+          var t = Number(entry.time) || 0;
+          var p = Number(entry.percent) || 0;
+          if (t <= 0 && p <= 0) continue;
+
+          var ts = Number(tsMap[h]) || 1;
+          var isRec = !!(recentHash && h === recentHash);
+          var better = false;
+          if (!bestEl) {
+            better = true;
+          } else if (ts > bestTs) {
+            better = true;
+          } else if (ts === bestTs) {
+            if (isRec && !bestRecent) better = true;
+            else if (isRec === bestRecent && p > bestPct) better = true;
+          }
+          if (better) {
+            bestEl = $row;
+            bestTs = ts;
+            bestRecent = isRec;
+            bestPct = p;
+          }
+        }
+
+        if (bestEl) {
+          bestEl.addClass('ru-last-watched-ep');
+          var $title = bestEl.find('.torrent-file__title, .torrent-serial__title').first();
+          if ($title.length) {
+            $title.append('<span class="ru-last-ep-badge">Последняя</span>');
+          }
+        }
+      }
+    } catch (e) {
+      logWarn('highlightLastWatchedTorrentEpisode', e);
+    }
+  }
+
+  function scheduleHighlightLastTorrentEpisode() {
+    if (highlightTorrentEpTimer) clearTimeout(highlightTorrentEpTimer);
+    highlightTorrentEpTimer = setTimeout(function () {
+      highlightTorrentEpTimer = null;
+      highlightLastWatchedTorrentEpisode();
+    }, 90);
+  }
+
+  function hookTimelineGoldenHighlight() {
+    try {
+      if (window.Lampa && Lampa.Timeline && typeof Lampa.Timeline.render === 'function' && !Lampa.Timeline.render._ruGoldPatched) {
+        var origRender = Lampa.Timeline.render;
+        var wrappedRender = function (view) {
+          var res = origRender.apply(this, arguments);
+          try {
+            if (view && view.hash && res && typeof res.attr === 'function') {
+              res.attr('data-ru-tl-hash', String(view.hash));
+              scheduleHighlightLastTorrentEpisode();
+            }
+          } catch (err) {}
+          return res;
+        };
+        wrappedRender._ruGoldPatched = true;
+        Lampa.Timeline.render = wrappedRender;
+      }
+
+      if (window.Lampa && Lampa.Timeline && Lampa.Timeline.listener && !Lampa.Timeline.listener._ruGoldFollowed) {
+        Lampa.Timeline.listener._ruGoldFollowed = true;
+        Lampa.Timeline.listener.follow('update', function (e) {
+          try {
+            var d = e && e.data;
+            if (d && d.hash && ((Number(d.time) || 0) > 0 || (Number(d.percent) || 0) > 0)) {
+              setLastPlayedTimelineHash(d.hash);
+              scheduleHighlightLastTorrentEpisode();
+            }
+          } catch (err) {}
+        });
+      }
+    } catch (e) {
+      logWarn('hookTimelineGoldenHighlight', e);
+    }
+  }
+
+  // --- Публичные парсеры (без сервера): меню, проверка доступности, авто-резерв, Play → торренты ---
+
+  var PUBLIC_PARSERS = [
+    { id: 'lampa_app', name: 'Lampa.app', url: 'lampa.app', key: '', protocol: 'https' },
+    { id: 'jacred_xyz', name: 'JacRed.xyz', url: 'jacred.xyz', key: '', protocol: 'https' },
+    { id: 'jacred_ru', name: 'Jac-Red.ru', url: 'jac-red.ru', key: '', protocol: 'https' },
+    { id: 'jacred_pro', name: 'JacRed.pro', url: 'jacred.pro', key: '', protocol: 'https' },
+    { id: 'jacred_viewbox', name: 'JacRed Viewbox', url: 'jacred.viewbox.dev', key: 'viewbox', protocol: 'https' },
+    { id: 'jr_maxvol', name: 'JR Maxvol', url: 'jr.maxvol.pro', key: '', protocol: 'https' },
+    { id: 'altjacred', name: 'AltJacRed', url: 'altjacred.duckdns.org', key: '', protocol: 'https' }
+  ];
+
+  var parserHealthMap = {};
+  var PARSER_FAIL_COOLDOWN_MS = 10 * 60 * 1000;
+  var PARSER_CHECK_TIMEOUT_MS = 4000;
+  var PARSER_SEARCH_TIMEOUT_MS = 7000;
+
+  function isPlayDirectTorrentsEnabled() {
+    return getBool('play_direct_torrents', true);
+  }
+
+  function isParserAutoFallbackEnabled() {
+    return getBool('parser_auto_fallback', true);
+  }
+
+  function getParserById(id) {
+    for (var i = 0; i < PUBLIC_PARSERS.length; i++) {
+      if (PUBLIC_PARSERS[i].id === id) return PUBLIC_PARSERS[i];
+    }
+    return null;
+  }
+
+  function getPrimaryParserId() {
+    try {
+      var saved = String(Lampa.Storage.get(PLUGIN_ID + '_parser_active_id', '') || '').trim();
+      if (saved && getParserById(saved)) return saved;
+    } catch (e) {}
+    return PUBLIC_PARSERS[0].id;
+  }
+
+  function setPrimaryParserId(id) {
+    var p = getParserById(id);
+    if (!p) return;
+    try { Lampa.Storage.set(PLUGIN_ID + '_parser_active_id', p.id); } catch (e) {}
+    applyParserToLampa(p);
+  }
+
+  function getPrimaryParser() {
+    return getParserById(getPrimaryParserId()) || PUBLIC_PARSERS[0];
+  }
+
+  function getBackupParserIds() {
+    var primaryId = getPrimaryParserId();
+    try {
+      var raw = Lampa.Storage.get(PLUGIN_ID + '_parser_backup_ids', null);
+      if (typeof raw === 'string') {
+        try { raw = JSON.parse(raw); } catch (e) { raw = null; }
+      }
+      if (Array.isArray(raw)) {
+        var out = [];
+        for (var i = 0; i < raw.length; i++) {
+          var id = String(raw[i] || '');
+          if (id && id !== primaryId && getParserById(id) && out.indexOf(id) === -1) out.push(id);
+        }
+        return out;
+      }
+    } catch (e) {}
+    var def = [];
+    for (var j = 0; j < PUBLIC_PARSERS.length; j++) {
+      if (PUBLIC_PARSERS[j].id !== primaryId) def.push(PUBLIC_PARSERS[j].id);
+    }
+    return def;
+  }
+
+  function setBackupParserIds(ids) {
+    var clean = [];
+    var primaryId = getPrimaryParserId();
+    if (Array.isArray(ids)) {
+      for (var i = 0; i < ids.length; i++) {
+        var id = String(ids[i] || '');
+        if (id && id !== primaryId && getParserById(id) && clean.indexOf(id) === -1) clean.push(id);
+      }
+    }
+    try { Lampa.Storage.set(PLUGIN_ID + '_parser_backup_ids', clean); } catch (e) {}
+  }
+
+  function getFullParserUrl(parserObj) {
+    if (!parserObj || !parserObj.url) return '';
+    var u = String(parserObj.url).trim().replace(/\/+$/, '');
+    if (/^https?:\/\//i.test(u)) return u;
+    return (parserObj.protocol || 'https') + '://' + u;
+  }
+
+  function applyParserToLampa(parserObj) {
+    if (!parserObj || !window.Lampa || !Lampa.Storage) return;
+    try {
+      Lampa.Storage.set('parser_use', true);
+      Lampa.Storage.set('parser_torrent_type', 'jackett');
+      Lampa.Storage.set('jackett_url', getFullParserUrl(parserObj));
+      Lampa.Storage.set('jackett_key', parserObj.key || '');
+      if (!Lampa.Storage.get('jackett_interview', '')) {
+        Lampa.Storage.set('jackett_interview', 'healthy');
+      }
+    } catch (e) {
+      logWarn('applyParserToLampa', e);
+    }
+  }
+
+  function ensureParserConfigured() {
+    try {
+      if (!window.Lampa || !Lampa.Storage) return;
+      var parserUse = Lampa.Storage.get('parser_use', false);
+      var curUrl = String(Lampa.Storage.get('jackett_url', '') || '').trim();
+      var userPicked = String(Lampa.Storage.get(PLUGIN_ID + '_parser_active_id', '') || '').trim();
+      if (!parserUse || !curUrl || !userPicked) {
+        applyParserToLampa(getPrimaryParser());
+      }
+    } catch (e) {
+      logWarn('ensureParserConfigured', e);
+    }
+  }
+
+  function detectTrackTimecodeStorageKey() {
+    try {
+      if (window.Lampa && Lampa.Template && typeof Lampa.Template.get === 'function') {
+        var html = Lampa.Template.get('settings_server', {}, true);
+        if (typeof html === 'string' && html.length) {
+          var m = html.match(/data-name=["']([^"']*timecode[^"']*)["']/i);
+          if (m && m[1]) return m[1];
+        }
+      }
+    } catch (e) {}
+    return 'torrserver_tracktimecode';
+  }
+
+  function applyTorrserverDefaults() {
+    try {
+      if (!window.Lampa || !Lampa.Storage) return;
+      Lampa.Storage.set('internal_torrclient', true);
+      Lampa.Storage.set('torrserver_use_link', 'one');
+      Lampa.Storage.set('torrserver_url', 'http://localhost:8090');
+      Lampa.Storage.set('torrserver_savedb', true);
+      Lampa.Storage.set('torrserver_preload', true);
+      var tcKey = detectTrackTimecodeStorageKey();
+      Lampa.Storage.set(tcKey, true);
+      if (tcKey !== 'torrserver_tracktimecode') {
+        Lampa.Storage.set('torrserver_tracktimecode', true);
+      }
+    } catch (e) {
+      logWarn('applyTorrserverDefaults', e);
+    }
+  }
+
+  function ensureTorrserverConfigured() {
+    try {
+      if (!window.Lampa || !Lampa.Storage) return;
+      var applied = Lampa.Storage.get(PLUGIN_ID + '_ts_defaults_v76', false);
+      var curUrl = String(Lampa.Storage.get('torrserver_url', '') || '').trim();
+      if (!applied || !curUrl) {
+        applyTorrserverDefaults();
+        Lampa.Storage.set(PLUGIN_ID + '_ts_defaults_v76', true);
+      }
+    } catch (e) {
+      logWarn('ensureTorrserverConfigured', e);
+    }
+  }
+
+  function formatParserHealthLabel(id) {
+    var st = parserHealthMap[id];
+    if (!st) return '⚪ Не проверен';
+    if (st.status === 'checking') return '⏳ Проверка…';
+    if (st.status === 'ok') return '🟢 Онлайн (' + st.ms + ' мс)';
+    if (st.status === 'slow') return '🟡 Медленно (' + st.ms + ' мс)';
+    if (st.status === 'fail') return '🔴 Недоступен';
+    return '⚪ Не проверен';
+  }
+
+  function checkParserHealth(parserObj, cb) {
+    if (!parserObj) { if (cb) cb(null); return; }
+    var startAt = Date.now();
+    parserHealthMap[parserObj.id] = { status: 'checking', ms: 0, checkedAt: startAt, failUntil: 0 };
+    var testUrl = getFullParserUrl(parserObj) + '/api/v2.0/indexers/all/results?apikey=' + encodeURIComponent(parserObj.key || '') + '&Query=matrix';
+    var settled = false;
+
+    function finish(ok) {
+      if (settled) return;
+      settled = true;
+      var ms = Math.max(1, Date.now() - startAt);
+      var rec = {
+        status: ok ? (ms > 2500 ? 'slow' : 'ok') : 'fail',
+        ms: ms,
+        checkedAt: Date.now(),
+        failUntil: ok ? 0 : (Date.now() + PARSER_FAIL_COOLDOWN_MS)
+      };
+      parserHealthMap[parserObj.id] = rec;
+      if (cb) cb(rec);
+    }
+
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', testUrl, true);
+      xhr.timeout = PARSER_CHECK_TIMEOUT_MS;
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        var ok = xhr.status >= 200 && xhr.status < 300;
+        if (ok && xhr.responseText) {
+          try {
+            var parsed = JSON.parse(xhr.responseText);
+            ok = !!(parsed && (Array.isArray(parsed.Results) || typeof parsed === 'object'));
+          } catch (je) {
+            ok = false;
+          }
+        }
+        finish(ok);
+      };
+      xhr.ontimeout = function () { finish(false); };
+      xhr.onerror = function () { finish(false); };
+      xhr.send();
+    } catch (e) {
+      finish(false);
+    }
+  }
+
+  function checkAllParsersHealth(onDone) {
+    var total = PUBLIC_PARSERS.length;
+    var done = 0;
+    var results = {};
+    for (var i = 0; i < total; i++) {
+      (function (p) {
+        checkParserHealth(p, function (rec) {
+          results[p.id] = rec;
+          done += 1;
+          if (done >= total && typeof onDone === 'function') {
+            onDone(results);
+          }
+        });
+      })(PUBLIC_PARSERS[i]);
+    }
+  }
+
+  function pickFastestLiveParser(cb) {
+    checkAllParsersHealth(function (results) {
+      var best = null;
+      var bestMs = Infinity;
+      var liveCount = 0;
+      for (var i = 0; i < PUBLIC_PARSERS.length; i++) {
+        var p = PUBLIC_PARSERS[i];
+        var r = results[p.id];
+        if (r && (r.status === 'ok' || r.status === 'slow')) {
+          liveCount += 1;
+          if (r.ms < bestMs) {
+            bestMs = r.ms;
+            best = p;
+          }
+        }
+      }
+      if (typeof cb === 'function') cb(best, liveCount, PUBLIC_PARSERS.length);
+    });
+  }
+
+  function initPublicParsers() {
+    try {
+      ensureParserConfigured();
+      ensureTorrserverConfigured();
+      // Тихая фоновая проверка основного парсера после старта: если мёртв — автоподбор первого живого запасного
+      setTimeout(function () {
+        var primary = getPrimaryParser();
+        checkParserHealth(primary, function (rec) {
+          if (rec && (rec.status === 'ok' || rec.status === 'slow')) return;
+          if (!isParserAutoFallbackEnabled()) return;
+          var backups = getBackupParserIds();
+          function tryNextBackup(idx) {
+            if (idx >= backups.length) return;
+            var bp = getParserById(backups[idx]);
+            if (!bp) { tryNextBackup(idx + 1); return; }
+            checkParserHealth(bp, function (brec) {
+              if (brec && (brec.status === 'ok' || brec.status === 'slow')) {
+                applyParserToLampa(bp);
+              } else {
+                tryNextBackup(idx + 1);
+              }
+            });
+          }
+          tryNextBackup(0);
+        });
+      }, 2800);
+    } catch (e) {
+      logWarn('initPublicParsers', e);
+    }
+  }
+
+  function buildParserFallbackChain() {
+    var chain = [];
+    var primary = getPrimaryParser();
+    if (primary) chain.push(primary);
+    if (isParserAutoFallbackEnabled()) {
+      var bIds = getBackupParserIds();
+      var now = Date.now();
+      var healthyBackups = [];
+      var cooledBackups = [];
+      for (var i = 0; i < bIds.length; i++) {
+        var bp = getParserById(bIds[i]);
+        if (!bp || (primary && bp.id === primary.id)) continue;
+        var h = parserHealthMap[bp.id];
+        if (h && h.failUntil && h.failUntil > now) cooledBackups.push(bp);
+        else healthyBackups.push(bp);
+      }
+      chain = chain.concat(healthyBackups, cooledBackups);
+    }
+    return chain;
+  }
+
+  function patchParserFallback() {
+    try {
+      if (!window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function' || Lampa.Parser.get._ruFallbackPatched) return;
+      var origGet = Lampa.Parser.get;
+
+      var wrappedGet = function (params, oncomplite, onerror) {
+        if (!isParserAutoFallbackEnabled()) {
+          ensureParserConfigured();
+          return origGet.apply(this, arguments);
+        }
+
+        var self = this;
+        var chain = buildParserFallbackChain();
+        if (!chain.length) return origGet.apply(self, arguments);
+
+        var lastEmptyData = null;
+        var lastError = null;
+        var finished = false;
+
+        function finishSuccess(data) {
+          if (finished) return;
+          finished = true;
+          if (typeof oncomplite === 'function') oncomplite(data);
+        }
+
+        function finishFailure() {
+          if (finished) return;
+          finished = true;
+          applyParserToLampa(getPrimaryParser());
+          if (lastEmptyData && typeof oncomplite === 'function') oncomplite(lastEmptyData);
+          else if (typeof onerror === 'function') onerror(lastError || 'Парсеры не ответили');
+          else if (typeof oncomplite === 'function') oncomplite({ Results: [] });
+        }
+
+        function tryIndex(idx) {
+          if (finished) return;
+          if (idx >= chain.length) {
+            finishFailure();
+            return;
+          }
+          var candidate = chain[idx];
+          applyParserToLampa(candidate);
+          var attemptDone = false;
+          var timer = setTimeout(function () {
+            if (attemptDone || finished) return;
+            attemptDone = true;
+            parserHealthMap[candidate.id] = {
+              status: 'fail',
+              ms: PARSER_SEARCH_TIMEOUT_MS,
+              checkedAt: Date.now(),
+              failUntil: Date.now() + PARSER_FAIL_COOLDOWN_MS
+            };
+            if (idx + 1 < chain.length && Lampa.Noty) {
+              Lampa.Noty.show('Торшер: ' + candidate.name + ' не отвечает → ' + chain[idx + 1].name);
+            }
+            tryIndex(idx + 1);
+          }, PARSER_SEARCH_TIMEOUT_MS);
+
+          var startedAt = Date.now();
+          try {
+            origGet.call(
+              self,
+              params,
+              function (data) {
+                if (attemptDone || finished) return;
+                attemptDone = true;
+                clearTimeout(timer);
+                var results = data && Array.isArray(data.Results) ? data.Results : [];
+                var elapsed = Math.max(1, Date.now() - startedAt);
+                parserHealthMap[candidate.id] = {
+                  status: elapsed > 2500 ? 'slow' : 'ok',
+                  ms: elapsed,
+                  checkedAt: Date.now(),
+                  failUntil: 0
+                };
+                if (results.length > 0) {
+                  finishSuccess(data);
+                } else {
+                  lastEmptyData = data;
+                  if (idx + 1 < chain.length) {
+                    if (Lampa.Noty) Lampa.Noty.show('Торшер: ' + candidate.name + ' пуст → ' + chain[idx + 1].name);
+                    tryIndex(idx + 1);
+                  } else {
+                    finishFailure();
+                  }
+                }
+              },
+              function (err) {
+                if (attemptDone || finished) return;
+                attemptDone = true;
+                clearTimeout(timer);
+                lastError = err;
+                parserHealthMap[candidate.id] = {
+                  status: 'fail',
+                  ms: Math.max(1, Date.now() - startedAt),
+                  checkedAt: Date.now(),
+                  failUntil: Date.now() + PARSER_FAIL_COOLDOWN_MS
+                };
+                if (idx + 1 < chain.length) {
+                  if (Lampa.Noty) Lampa.Noty.show('Торшер: ошибка ' + candidate.name + ' → ' + chain[idx + 1].name);
+                  tryIndex(idx + 1);
+                } else {
+                  finishFailure();
+                }
+              }
+            );
+          } catch (callErr) {
+            if (attemptDone || finished) return;
+            attemptDone = true;
+            clearTimeout(timer);
+            lastError = callErr;
+            tryIndex(idx + 1);
+          }
+        }
+
+        tryIndex(0);
+      };
+
+      wrappedGet._ruFallbackPatched = true;
+      Lampa.Parser.get = wrappedGet;
+    } catch (e) {
+      logWarn('patchParserFallback', e);
+    }
+  }
+
+  function openDirectTorrentSearch(card) {
+    try {
+      if (!card) return;
+      ensureParserConfigured();
+      var title = card.title || card.name || card.original_title || card.original_name || '';
+      var safeCard = Object.assign({}, card);
+      if (isCardTv(safeCard) && !safeCard.number_of_seasons) {
+        safeCard.number_of_seasons = Number(safeCard.watched_seasons || 1) || 1;
+      }
+      if (window.Lampa && Lampa.Activity && typeof Lampa.Activity.push === 'function') {
+        Lampa.Activity.push({
+          url: '',
+          title: 'Торренты' + (title ? ' — ' + title : ''),
+          component: 'torrents',
+          search: title,
+          search_one: card.title || card.name || '',
+          search_two: card.original_title || card.original_name || '',
+          movie: safeCard,
+          page: 1
+        });
+      }
+    } catch (e) {
+      logWarn('openDirectTorrentSearch', e);
+    }
+  }
+
+  function openPrimaryParserPicker(onBack) {
+    if (!window.Lampa || !Lampa.Select) return;
+    var activeId = getPrimaryParserId();
+    var items = PUBLIC_PARSERS.map(function (p) {
+      var isCurrent = p.id === activeId;
+      return {
+        title: (isCurrent ? '✓ ' : '') + p.name,
+        subtitle: p.url + ' · ' + formatParserHealthLabel(p.id),
+        selected: isCurrent,
+        parser: p
+      };
+    });
+
+    Lampa.Select.show({
+      title: 'Основной парсер',
+      items: items,
+      onSelect: function (a) {
+        if (a && a.parser) {
+          setPrimaryParserId(a.parser.id);
+          if (Lampa.Noty) Lampa.Noty.show('Основной парсер: ' + a.parser.name);
+        }
+        if (typeof onBack === 'function') setTimeout(onBack, 60);
+      },
+      onBack: function () {
+        if (typeof onBack === 'function') onBack();
+        else backToController('settings_component');
+      }
+    });
+  }
+
+  function openBackupParsersMenu(onBack) {
+    if (!window.Lampa || !Lampa.Select) return;
+    var primaryId = getPrimaryParserId();
+    var backupIds = getBackupParserIds();
+    var items = [];
+
+    // Сначала активные запасные в порядке приоритета
+    for (var i = 0; i < backupIds.length; i++) {
+      var bp = getParserById(backupIds[i]);
+      if (!bp) continue;
+      items.push({
+        title: '[✓ #' + (i + 1) + '] ' + bp.name,
+        subtitle: bp.url + ' · ' + formatParserHealthLabel(bp.id),
+        parserId: bp.id,
+        enabled: true,
+        orderIdx: i
+      });
+    }
+    // Затем выключенные запасные
+    for (var j = 0; j < PUBLIC_PARSERS.length; j++) {
+      var p = PUBLIC_PARSERS[j];
+      if (p.id === primaryId || backupIds.indexOf(p.id) !== -1) continue;
+      items.push({
+        title: '[ ] ' + p.name,
+        subtitle: p.url + ' · ' + formatParserHealthLabel(p.id) + ' · отключён',
+        parserId: p.id,
+        enabled: false,
+        orderIdx: -1
+      });
+    }
+
+    Lampa.Select.show({
+      title: 'Запасные парсеры (порядок резерва)',
+      items: items,
+      onSelect: function (a) {
+        if (!a || !a.parserId) return;
+        var cur = getBackupParserIds();
+        var subItems = [];
+        if (a.enabled) {
+          if (a.orderIdx > 0) subItems.push({ title: '⬆ Поднять выше в очереди', action: 'up' });
+          if (a.orderIdx < cur.length - 1) subItems.push({ title: '⬇ Опустить ниже в очереди', action: 'down' });
+          subItems.push({ title: '⭐ Сделать основным парсером', action: 'primary' });
+          subItems.push({ title: '✕ Исключить из запасных', action: 'disable' });
+        } else {
+          subItems.push({ title: '✓ Включить в запасные', action: 'enable' });
+          subItems.push({ title: '⭐ Сделать основным парсером', action: 'primary' });
+        }
+        Lampa.Select.show({
+          title: (getParserById(a.parserId) || {}).name || 'Парсер',
+          items: subItems,
+          onSelect: function (sa) {
+            var next = getBackupParserIds();
+            var idx = next.indexOf(a.parserId);
+            if (sa.action === 'up' && idx > 0) {
+              var tmp = next[idx - 1]; next[idx - 1] = next[idx]; next[idx] = tmp;
+              setBackupParserIds(next);
+            } else if (sa.action === 'down' && idx !== -1 && idx < next.length - 1) {
+              var tmp2 = next[idx + 1]; next[idx + 1] = next[idx]; next[idx] = tmp2;
+              setBackupParserIds(next);
+            } else if (sa.action === 'disable' && idx !== -1) {
+              next.splice(idx, 1);
+              setBackupParserIds(next);
+            } else if (sa.action === 'enable' && idx === -1) {
+              next.push(a.parserId);
+              setBackupParserIds(next);
+            } else if (sa.action === 'primary') {
+              var oldPrimary = getPrimaryParserId();
+              setPrimaryParserId(a.parserId);
+              next = next.filter(function (x) { return x !== a.parserId; });
+              if (oldPrimary && oldPrimary !== a.parserId && next.indexOf(oldPrimary) === -1) {
+                next.unshift(oldPrimary);
+              }
+              setBackupParserIds(next);
+            }
+            setTimeout(function () { openBackupParsersMenu(onBack); }, 60);
+          },
+          onBack: function () { openBackupParsersMenu(onBack); }
+        });
+      },
+      onBack: function () {
+        if (typeof onBack === 'function') onBack();
+        else backToController('settings_component');
+      }
+    });
+  }
+
+  function openPublicParsersMenu() {
+    if (!window.Lampa || !Lampa.Select) return;
+    var primary = getPrimaryParser();
+    var backups = getBackupParserIds();
+    var autoFb = isParserAutoFallbackEnabled();
+    var directPlay = isPlayDirectTorrentsEnabled();
+
+    var items = [
+      {
+        title: 'Основной парсер: ' + primary.name,
+        subtitle: primary.url + ' · ' + formatParserHealthLabel(primary.id),
+        action: 'primary'
+      },
+      {
+        title: 'Запасные парсеры (' + backups.length + ' активных)',
+        subtitle: 'Настроить очередь резерва и приоритет',
+        action: 'backups'
+      },
+      {
+        title: 'Проверить доступность всех парсеров',
+        subtitle: 'Пинг всех ' + PUBLIC_PARSERS.length + ' публичных серверов',
+        action: 'check_all'
+      },
+      {
+        title: 'Автовыбор самого быстрого парсера',
+        subtitle: 'Проверить все и поставить быстрейший основным',
+        action: 'pick_fastest'
+      },
+      {
+        title: 'Автопереключение при пустом поиске: ' + (autoFb ? 'Вкл' : 'Выкл'),
+        subtitle: 'Если основной парсер пуст или не отвечает — искать в запасных',
+        action: 'toggle_fallback'
+      },
+      {
+        title: 'Кнопка Play → сразу торренты: ' + (directPlay ? 'Вкл' : 'Выкл'),
+        subtitle: 'Нажатие «Смотреть» в карточке сразу открывает поиск торрентов',
+        action: 'toggle_direct_play'
+      },
+      {
+        title: 'Применить настройки TorrServer (localhost:8090)',
+        subtitle: 'Встроенный клиент, база, буфер предзагрузки и TrackTimecode',
+        action: 'apply_torrserver_defaults'
+      }
+    ];
+
+    Lampa.Select.show({
+      title: 'Публичные парсеры',
+      items: items,
+      onSelect: function (a) {
+        if (!a) return;
+        if (a.action === 'primary') {
+          openPrimaryParserPicker(openPublicParsersMenu);
+        } else if (a.action === 'backups') {
+          openBackupParsersMenu(openPublicParsersMenu);
+        } else if (a.action === 'check_all') {
+          if (Lampa.Noty) Lampa.Noty.show('Проверяю доступность ' + PUBLIC_PARSERS.length + ' парсеров…');
+          pickFastestLiveParser(function (best, liveCount, total) {
+            if (Lampa.Noty) {
+              var msg = 'Доступно парсеров: ' + liveCount + ' из ' + total;
+              if (best) msg += ' (быстрейший: ' + best.name + ', ' + parserHealthMap[best.id].ms + ' мс)';
+              Lampa.Noty.show(msg);
+            }
+            setTimeout(openPublicParsersMenu, 80);
+          });
+        } else if (a.action === 'pick_fastest') {
+          if (Lampa.Noty) Lampa.Noty.show('Ищу самый быстрый живой парсер…');
+          pickFastestLiveParser(function (best, liveCount) {
+            if (best) {
+              var oldPrimary = getPrimaryParserId();
+              setPrimaryParserId(best.id);
+              if (oldPrimary && oldPrimary !== best.id) {
+                var nextB = getBackupParserIds().filter(function (x) { return x !== best.id; });
+                if (nextB.indexOf(oldPrimary) === -1) nextB.unshift(oldPrimary);
+                setBackupParserIds(nextB);
+              }
+              if (Lampa.Noty) Lampa.Noty.show('Выбран: ' + best.name + ' (' + parserHealthMap[best.id].ms + ' мс)');
+            } else if (Lampa.Noty) {
+              Lampa.Noty.show('Ни один публичный парсер не ответил (' + liveCount + ')');
+            }
+            setTimeout(openPublicParsersMenu, 80);
+          });
+        } else if (a.action === 'toggle_fallback') {
+          setBool('parser_auto_fallback', !autoFb);
+          setTimeout(openPublicParsersMenu, 60);
+        } else if (a.action === 'toggle_direct_play') {
+          setBool('play_direct_torrents', !directPlay);
+          setTimeout(openPublicParsersMenu, 60);
+        } else if (a.action === 'apply_torrserver_defaults') {
+          applyTorrserverDefaults();
+          if (Lampa.Noty) Lampa.Noty.show('TorrServer настроен: встроенный клиент, localhost:8090');
+          setTimeout(openPublicParsersMenu, 80);
+        }
+      },
+      onBack: function () { backToController('settings_component'); }
+    });
+  }
+
   function addSettingsSection() {
     try {
       if (!window.Lampa || !Lampa.SettingsApi) return;
@@ -9036,6 +9906,22 @@
           markSettingsUpdated();
           scheduleSyncPush('settings');
         }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { type: 'title' },
+        field: { name: 'Торренты и парсеры' }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_public_parsers_btn', type: 'button' },
+        field: {
+          name: 'Публичные парсеры',
+          description: 'Основной: ' + getPrimaryParser().name + ' · Запасных: ' + getBackupParserIds().length + ' · Проверка и автопереключение'
+        },
+        onChange: openPublicParsersMenu
       });
 
       Lampa.SettingsApi.addParam({
@@ -9565,6 +10451,9 @@
       setTimeout(injectHeaderAccountButton, 1800);
       hookAppEvents();
       hookPlaybackAndCardEvents();
+      hookTimelineGoldenHighlight();
+      initPublicParsers();
+      patchParserFallback();
       if (!isLiteMode()) {
         setTimeout(function () { checkWatchedSeriesForUpdates(false); }, 12000);
         setTimeout(checkWatchingNextEpisodes, 22000);
