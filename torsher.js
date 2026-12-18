@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.83';
-  var PLUGIN_VER_NUM = 83;
+  var PLUGIN_VER = 'v0.84';
+  var PLUGIN_VER_NUM = 84;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -2182,12 +2182,23 @@
         // Lampa torrent.js хэширует [season, episode, movie.original_title] — без original_title все сериалы получают один общий хэш "19"!
         safeCard.original_title = safeCard.original_name;
         delete safeCard.title;
+      } else if (safeCard) {
+        safeCard.title = safeCard.title || safeCard.name || safeCard.original_title || '';
+        safeCard.original_title = safeCard.original_title || safeCard.title || ('movie_' + safeCard.id);
       }
       function armAutoPlayEpisodeIfNeeded() {
         pendingAutoPlayEpisodeTarget = null;
         pendingAutoPlayEpisodeGen = -1;
         pendingAutoPlayEpisodeArmed = false;
-        if (!autoPlayEp || !isAutoPlayWatchingEpisodeEnabled() || !safeCard || !isCardTv(safeCard)) return;
+        pendingAutoPlayMovieArmed = false;
+        pendingAutoPlayMovieGen = -1;
+        if (!autoPlayEp || !safeCard) return;
+        if (!isCardTv(safeCard)) {
+          // Для отдельного фильма из «Смотрю сейчас» — мгновенный запуск видеофайла с сохранённого тайминга без ожидания списка файлов
+          pendingAutoPlayMovieArmed = true;
+          return;
+        }
+        if (!isAutoPlayWatchingEpisodeEnabled()) return;
         var target = null;
         if (explicitEp > 0) {
           var sNum = explicitSeason > 0 ? explicitSeason : 1;
@@ -2220,6 +2231,10 @@
             if (pendingAutoPlayEpisodeArmed) {
               pendingAutoPlayEpisodeGen = singleFileAutoPlayGen;
               pendingAutoPlayEpisodeArmed = false;
+            }
+            if (pendingAutoPlayMovieArmed) {
+              pendingAutoPlayMovieGen = singleFileAutoPlayGen;
+              pendingAutoPlayMovieArmed = false;
             }
           }
           fnRef.call(Lampa.Torrent, tObj, safeCard);
@@ -5579,8 +5594,9 @@
   function openOtherStartModesPicker(shouldRemember, fallbackMode) {
     try {
       var items = [
-        { title: 'Все фильмы (Наше + Мир)', mode: 'all_movies' },
-        { title: 'Все сериалы (Наше + Мир)', mode: 'all_tv' },
+        { title: 'Все фильмы', mode: 'all_movies' },
+        { title: 'Все сериалы', mode: 'all_tv' },
+        { title: 'Мультфильмы', mode: 'all_cartoons' },
         { title: 'Турецкое', mode: 'tr' },
         { title: 'Корейское', mode: 'kr' },
         { title: 'Японское аниме', mode: 'anime' },
@@ -6257,11 +6273,15 @@
                 pendingAutoPlayEpisodeGen = singleFileAutoPlayGen;
                 pendingAutoPlayEpisodeArmed = false;
               }
+              if (pendingAutoPlayMovieArmed) {
+                pendingAutoPlayMovieGen = singleFileAutoPlayGen;
+                pendingAutoPlayMovieArmed = false;
+              }
               var capturedArgs = Array.prototype.slice.call(arguments);
               var res = origFn.apply(this, arguments);
               setTimeout(function () {
                 try { scheduleSingleFileAutoPlayCheck(false); } catch (eAp) {}
-              }, 80);
+              }, 25);
               setTimeout(function () {
                 try {
                   markCardAsWatching(extractCardFromArgs(capturedArgs), extractTorrentFromArgs(capturedArgs, false));
@@ -6471,13 +6491,24 @@
       }
 
       if (window.Lampa && Lampa.Settings && Lampa.Settings.listener) {
-        Lampa.Settings.listener.follow('open', function () {
+        Lampa.Settings.listener.follow('open', function (e) {
+          var openedName = e && e.name ? String(e.name) : '';
+          if (openedName === PLUGIN_ID || openedName.indexOf(PLUGIN_ID + '_') === 0) {
+            torsherSettingsVisited = true;
+          }
           setTimeout(reorderLampaSettingsMenu, 40);
           setTimeout(reorderLampaSettingsMenu, 180);
         });
         Lampa.Settings.listener.follow('close', function () {
           activeTorsherSettingsSub = '';
-          applyDirtySettings();
+          var wasTorsher = torsherSettingsVisited;
+          torsherSettingsVisited = false;
+          if (wasTorsher) {
+            settingsDirty = true;
+          }
+          // Lampa переключает контроллер с 'settings' на 'content' ПОСЛЕ события close — ждём 220мс (и контрольный повтор через 650мс)
+          setTimeout(function () { applyDirtySettings(true); }, 220);
+          setTimeout(function () { applyDirtySettings(true); }, 650);
         });
       }
 
@@ -6982,7 +7013,7 @@
     return [
       {
         id: PLUGIN_ID + '_menu_combo',
-        title: 'Комбинация',
+        title: 'Моя комбинация',
         ico: icons.combo,
         onEnter: openComboMenuSelect
       },
@@ -9482,18 +9513,28 @@
       ) || !!(
         activeAct && activeAct.source === PLUGIN_ID && !isPersonalListGrid(activeAct)
       );
-      // Вариант 4Б: кнопка «⚙ Настроить ряды» прямо наверху экрана «Моя комбинация»
+      // Кнопка «⚙ Настроить» прямо наверху КАЖДОЙ категории Торшера (единое управление с главной)
       var activeMode = (activeAct && activeAct.ru_mode) || currentMode;
       var isComboScreen = isTorsherScreen && (activeMode === 'combo' || String(activeMode).indexOf('combo_') === 0);
       var $comboBtn = $body.children('.ru-combo-cfg-banner');
-      if (isComboScreen) {
+      if (isTorsherScreen && activeMode && activeMode !== 'standard') {
+        var gearLabel = isComboScreen
+          ? '⚙ Настроить «Мою комбинацию»'
+          : ('⚙ Настроить «' + getTitleForMode(activeMode) + '»');
         if (!$comboBtn.length) {
-          var $cb = $('<div class="ru-combo-cfg-banner selector"><span>⚙ Настроить «Мою комбинацию»</span></div>');
-          $cb.on('hover:enter click', function () {
-            if (typeof openComboHubMenu === 'function') openComboHubMenu();
-          });
-          $body.prepend($cb);
+          $comboBtn = $('<div class="ru-combo-cfg-banner selector"><span></span></div>');
+          $body.prepend($comboBtn);
         }
+        $comboBtn.find('span').text(gearLabel);
+        $comboBtn.attr('data-ru-gear-mode', activeMode);
+        $comboBtn.off('hover:enter click').on('hover:enter click', function () {
+          var m = $(this).attr('data-ru-gear-mode') || activeMode;
+          if (m === 'combo' || String(m).indexOf('combo_') === 0) {
+            if (typeof openComboHubMenu === 'function') openComboHubMenu();
+          } else {
+            openCategoryManageMenu(m);
+          }
+        });
       } else if ($comboBtn.length) {
         $comboBtn.remove();
       }
@@ -9931,6 +9972,8 @@
   var pendingAutoPlayEpisodeTarget = null;
   var pendingAutoPlayEpisodeGen = -1;
   var pendingAutoPlayEpisodeArmed = false;
+  var pendingAutoPlayMovieArmed = false;
+  var pendingAutoPlayMovieGen = -1;
   var lastFocusedTorrentEl = null;
 
   function isAutoPlaySingleFileEnabled() {
@@ -9945,13 +9988,14 @@
 
   function scheduleSingleFileAutoPlayCheck(isRetry) {
     var wantEp = !!(pendingAutoPlayEpisodeTarget && pendingAutoPlayEpisodeGen === singleFileAutoPlayGen && isAutoPlayWatchingEpisodeEnabled());
+    var wantMovie = !!(pendingAutoPlayMovieGen === singleFileAutoPlayGen);
     var wantSingle = isAutoPlaySingleFileEnabled();
-    if (!wantEp && !wantSingle) return;
+    if (!wantEp && !wantMovie && !wantSingle) return;
     if (singleFileAutoPlayGen <= 0 || singleFileAutoPlayedGen === singleFileAutoPlayGen) return;
     if (singleFileAutoPlayTimer) clearTimeout(singleFileAutoPlayTimer);
     if (!isRetry) autoPlayPollAttempts = 0;
     var expectedGen = singleFileAutoPlayGen;
-    var delayMs = isRetry ? 150 : 80;
+    var delayMs = isRetry ? 90 : 35;
     singleFileAutoPlayTimer = setTimeout(function () {
       singleFileAutoPlayTimer = null;
       try {
@@ -10057,19 +10101,50 @@
           return;
         }
 
-        // 2. Автозапуск, если в торренте ровно 1 видеофайл
-        if (isAutoPlaySingleFileEnabled()) {
+        // 2. Мгновенный автозапуск отдельного фильма (из «Смотрю сейчас» или при 1 видеофайле в раздаче)
+        var isForcedMovie = (pendingAutoPlayMovieGen === expectedGen);
+        if (isForcedMovie || isAutoPlaySingleFileEnabled()) {
           var $files = $('.torrent-file:visible');
           var $serials = $('.torrent-serial:visible');
           if ($files.length === 1 && $serials.length === 0) {
             singleFileAutoPlayedGen = expectedGen;
+            pendingAutoPlayMovieGen = -1;
             $files.first().trigger('hover:enter');
+            return;
+          }
+          // Если в торренте фильма несколько файлов (например, основной файл + сэмпл/бонус) и это запуск из «Смотрю сейчас» — выбираем файл с таймингом или первый крупный
+          if (isForcedMovie && $files.length > 1 && $serials.length === 0) {
+            var $pick = null;
+            $files.each(function () {
+              if ($pick) return;
+              var $f = $(this);
+              var $tl = $f.find('.time-line > div');
+              if ($tl.length) {
+                var w = String($tl.attr('style') || '');
+                var mW = w.match(/width\s*:\s*([0-9.]+)%/i);
+                if (mW && parseFloat(mW[1]) > 0.5) $pick = $f;
+              }
+            });
+            if (!$pick) {
+              $files.each(function () {
+                if ($pick) return;
+                var txt = String($(this).text() || '').toLowerCase();
+                if (txt.indexOf('sample') === -1 && txt.indexOf('trailer') === -1 && txt.indexOf('трейлер') === -1) {
+                  $pick = $(this);
+                }
+              });
+            }
+            if (!$pick) $pick = $files.first();
+            singleFileAutoPlayedGen = expectedGen;
+            pendingAutoPlayMovieGen = -1;
+            $pick.trigger('hover:enter');
+            return;
           }
         }
       } catch (e) {
         logWarn('singleFileAutoPlay', e);
       }
-    }, 340);
+    }, delayMs);
   }
 
   function scheduleHighlightLastTorrentEpisode() {
@@ -11887,6 +11962,7 @@
     var fileUrl = (/^https?:\/\//i.test(link) && link.indexOf('magnet:') !== 0) ? link : '';
     return {
       title: title,
+      hash: hash,
       magnet: magnet,
       fileUrl: fileUrl,
       uri: magnet || fileUrl
@@ -11978,28 +12054,101 @@
     }
   }
 
-  function downloadTorrentFileToDevice(info) {
-    if (!info.fileUrl) {
-      if (Lampa.Noty) Lampa.Noty.show('Парсер отдал только magnet-ссылку (нет .torrent-файла) — открываю в клиенте');
-      sendToLocalTorrentClient(info);
-      return;
-    }
+  function triggerBinaryBlobDownload(arrayBuf, safeName) {
     try {
-      var isAndroid = !!(window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android'));
-      if (isAndroid && window.Lampa && Lampa.Android && typeof Lampa.Android.openLink === 'function') {
-        Lampa.Android.openLink(info.fileUrl);
-        if (Lampa.Noty) Lampa.Noty.show('Скачивание .torrent-файла…');
-        return;
-      }
+      // Используем application/octet-stream, чтобы Android/браузер именно сохранял файл в Загрузки, а не перехватывал его торрент-клиентом
+      var blob = new Blob([arrayBuf], { type: 'application/octet-stream' });
+      var blobUrl = (window.URL || window.webkitURL).createObjectURL(blob);
       var a = document.createElement('a');
-      a.href = info.fileUrl;
-      a.setAttribute('download', info.title.replace(/[\\/:*?"<>|]/g, '_').slice(0, 80) + '.torrent');
-      a.setAttribute('target', '_blank');
+      a.href = blobUrl;
+      a.setAttribute('download', safeName);
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
-      setTimeout(function () { try { document.body.removeChild(a); } catch (e) {} }, 200);
-      if (Lampa.Noty) Lampa.Noty.show('Скачивание .torrent-файла начато');
+      setTimeout(function () {
+        try { document.body.removeChild(a); } catch (e1) {}
+        try { (window.URL || window.webkitURL).revokeObjectURL(blobUrl); } catch (e2) {}
+      }, 3000);
+      return true;
+    } catch (e) {
+      logWarn('triggerBinaryBlobDownload', e);
+      return false;
+    }
+  }
+
+  function downloadTorrentFileToDevice(info) {
+    try {
+      var safeName = String((info && info.title) || 'torrent')
+        .replace(/[\\/:*?"<>|]+/g, '_')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80) + '.torrent';
+      var hashUpper = info && info.hash ? String(info.hash).toUpperCase() : '';
+      var candidates = [];
+      if (info && info.fileUrl && /^https?:\/\//i.test(info.fileUrl)) {
+        candidates.push(info.fileUrl);
+      }
+      if (hashUpper && /^[0-9A-F]{40}$/.test(hashUpper)) {
+        candidates.push('https://itorrents.org/torrent/' + hashUpper + '.torrent');
+        candidates.push('https://torcache.net/torrent/' + hashUpper + '.torrent');
+      }
+
+      if (!candidates.length) {
+        if (info && info.magnet) copyTextToClipboardSafe(info.magnet);
+        if (Lampa.Noty) Lampa.Noty.show('У этой раздачи нет .torrent-файла (magnet скопирован в буфер)');
+        return;
+      }
+
+      if (Lampa.Noty) Lampa.Noty.show('Загружаю .torrent-файл…');
+
+      function tryFetchIndex(idx) {
+        if (idx >= candidates.length) {
+          // Фолбэк: прямая ссылка <a download> без вызова Android.openLink/торрент-клиента
+          var directUrl = candidates[0];
+          try {
+            var a = document.createElement('a');
+            a.href = directUrl;
+            a.setAttribute('download', safeName);
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(function () { try { document.body.removeChild(a); } catch (e) {} }, 300);
+            copyTextToClipboardSafe(directUrl);
+            if (Lampa.Noty) Lampa.Noty.show('Скачивание .torrent-файла начато (ссылка также скопирована)');
+          } catch (eFall) {
+            copyTextToClipboardSafe(directUrl);
+            if (Lampa.Noty) Lampa.Noty.show('Ссылка на .torrent-файл скопирована в буфер');
+          }
+          return;
+        }
+        var url = candidates[idx];
+        try {
+          var xhr = new XMLHttpRequest();
+          xhr.open('GET', url, true);
+          xhr.responseType = 'arraybuffer';
+          xhr.timeout = 7000;
+          xhr.onload = function () {
+            if (xhr.status >= 200 && xhr.status < 300 && xhr.response && xhr.response.byteLength > 20) {
+              var bytes = new Uint8Array(xhr.response);
+              // Валидный bencoded .torrent-файл всегда начинается с символа 'd' (0x64)
+              if (bytes[0] === 0x64) {
+                if (triggerBinaryBlobDownload(xhr.response, safeName)) {
+                  if (Lampa.Noty) Lampa.Noty.show('📄 Файл сохранён: ' + safeName);
+                  return;
+                }
+              }
+            }
+            tryFetchIndex(idx + 1);
+          };
+          xhr.onerror = function () { tryFetchIndex(idx + 1); };
+          xhr.ontimeout = function () { tryFetchIndex(idx + 1); };
+          xhr.send();
+        } catch (eReq) {
+          tryFetchIndex(idx + 1);
+        }
+      }
+
+      tryFetchIndex(0);
     } catch (e) {
       logWarn('downloadTorrentFileToDevice', e);
       if (Lampa.Noty) Lampa.Noty.show('Не удалось скачать .torrent-файл');
@@ -12754,51 +12903,260 @@
     } catch (e) {}
   }
 
+  function openCategorySubmenuForMode(mode) {
+    var m = String(mode || '');
+    if (m.indexOf('all_movies') === 0) { openAllMoviesMenuSelect(); return true; }
+    if (m.indexOf('all_tv') === 0) { openAllTvMenuSelect(); return true; }
+    if (m.indexOf('all_cartoons') === 0) { openAllCartoonsMenuSelect(); return true; }
+    if (m === 'ru' || m.indexOf('ru_') === 0) { openRuMenuSelect(); return true; }
+    if (m === 'world' || m.indexOf('world_') === 0) { openWorldMenuSelect(); return true; }
+    if (m === 'tr' || m.indexOf('tr_') === 0) { openTrMenuSelect(); return true; }
+    if (m === 'kr' || m.indexOf('kr_') === 0) { openKrMenuSelect(); return true; }
+    if (m === 'anime' || m.indexOf('anime_') === 0) { openAnimeMenuSelect(); return true; }
+    if (m === 'shows' || m.indexOf('shows_') === 0) { openShowsMenuSelect(); return true; }
+    return false;
+  }
+
+  function openCategoryManageMenu(mode) {
+    try {
+      if (!window.Lampa || !Lampa.Select) return;
+      var m = String(mode || currentMode || 'ru');
+      var title = getTitleForMode(m);
+      var isBest12m = isBest12mEnabled();
+      var isWorldFirst = getBool('world_first', false);
+      var isSeriesFirst = getBool('series_first', false);
+      var isHideWatched = getBool('hide_watched', false);
+      var isCurStart = getStartMode() === m;
+      var supportsWorldFirst = (m.indexOf('all_movies') === 0 || m.indexOf('all_tv') === 0 || m.indexOf('all_cartoons') === 0);
+      var supportsSeriesFirst = (m === 'ru' || m === 'world' || m === 'kr' || m === 'anime');
+
+      var items = [
+        {
+          title: '📂 Подкатегории и жанры раздела',
+          subtitle: 'Быстрый переход по подразделам «' + title + '»',
+          action: 'sub'
+        },
+        {
+          title: (isCurStart ? '✓ ' : '📌 ') + 'Сделать стартовым экраном',
+          subtitle: isCurStart ? 'Уже выбран стартовым экраном на этом устройстве' : 'Открывать «' + title + '» сразу при запуске Lampa',
+          action: 'set_start'
+        },
+        {
+          title: '👍 Лучшее за 12 месяцев: ' + (isBest12m ? 'ВКЛ' : 'ВЫКЛ'),
+          subtitle: 'Сортировка рядов по лучшим оценкам за год',
+          action: 'toggle_best12m'
+        }
+      ];
+
+      if (supportsWorldFirst) {
+        items.push({
+          title: '🌍 Сначала Мир, потом Наше: ' + (isWorldFirst ? 'ВКЛ' : 'ВЫКЛ'),
+          subtitle: 'Порядок блоков в объединённых разделах',
+          action: 'toggle_world_first'
+        });
+      }
+      if (supportsSeriesFirst) {
+        items.push({
+          title: '📺 Сначала сериалы, потом фильмы: ' + (isSeriesFirst ? 'ВКЛ' : 'ВЫКЛ'),
+          subtitle: 'Порядок рядов в этом разделе',
+          action: 'toggle_series_first'
+        });
+      }
+
+      items.push({
+        title: '👁 Скрывать просмотренные: ' + (isHideWatched ? 'ВКЛ' : 'ВЫКЛ'),
+        subtitle: 'Убирать просмотренные фильмы и сериалы из рядов',
+        action: 'toggle_hide_watched'
+      });
+      items.push({
+        title: '⚙ Все настройки Торшера',
+        subtitle: 'Открыть правое меню настроек Торшера',
+        action: 'open_settings'
+      });
+
+      Lampa.Select.show({
+        title: '⚙ Настроить «' + title + '»',
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (a) {
+          if (!a || !a.action) return;
+          if (a.action === 'sub') {
+            if (!openCategorySubmenuForMode(m)) backToController('content');
+          } else if (a.action === 'set_start') {
+            Lampa.Storage.set(PLUGIN_ID + '_start_mode', m);
+            Lampa.Storage.set(PLUGIN_ID + '_last_mode', m);
+            if (Lampa.Noty) Lampa.Noty.show('Стартовый экран: ' + title);
+            backToController('content');
+          } else if (a.action === 'toggle_best12m') {
+            setBest12mEnabled(!isBest12m);
+            backToController('content');
+            reloadMain(m, false);
+          } else if (a.action === 'toggle_world_first') {
+            setBool('world_first', !isWorldFirst);
+            markSettingsUpdated();
+            scheduleSyncPush('settings');
+            backToController('content');
+            reloadMain(m, false);
+          } else if (a.action === 'toggle_series_first') {
+            setBool('series_first', !isSeriesFirst);
+            markSettingsUpdated();
+            scheduleSyncPush('settings');
+            backToController('content');
+            reloadMain(m, false);
+          } else if (a.action === 'toggle_hide_watched') {
+            setBool('hide_watched', !isHideWatched);
+            markSettingsUpdated();
+            scheduleSyncPush('settings');
+            backToController('content');
+            reloadMain(m, false);
+          } else if (a.action === 'open_settings') {
+            if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+              Lampa.Settings.create(PLUGIN_ID);
+            }
+          }
+        },
+        onBack: function () { backToController('content'); }
+      });
+    } catch (e) {
+      logWarn('openCategoryManageMenu', e);
+      backToController('content');
+    }
+  }
+
   function registerTorrentSearchTab() {
     try {
       if (!window.Lampa || !Lampa.Search || typeof Lampa.Search.addSource !== 'function') return;
       if (registerTorrentSearchTab._registered) return;
       registerTorrentSearchTab._registered = true;
 
+      var torrentSearchXhr = null;
+      var torrentPosterSvg = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">' +
+        '<rect width="200" height="300" fill="#161922"/>' +
+        '<rect x="10" y="10" width="180" height="280" rx="14" fill="none" stroke="#facc15" stroke-opacity="0.35" stroke-width="2"/>' +
+        '<path d="M100 84v72m0 0l-28-28m28 28l28-28M58 186h84" stroke="#facc15" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' +
+        '<text x="100" y="238" text-anchor="middle" fill="#e2e8f0" font-family="sans-serif" font-size="18" font-weight="700">TORRENT</text>' +
+        '</svg>'
+      );
+
+      function mapTorrentResultsForSearch(rawList, q) {
+        var list = Array.isArray(rawList) ? rawList.slice(0, 40) : [];
+        if (!list.length) return [];
+        list.sort(function (a, b) {
+          return (Number(b.Seeders || b.seeders || 0) || 0) - (Number(a.Seeders || a.seeders || 0) || 0);
+        });
+        var mapped = list.map(function (t, idx) {
+          var sz = t.Size ? formatSizeGb(t.Size) : '';
+          var sd = Number(t.Seeders || t.seeders || 0) || 0;
+          var meta = (sz ? sz + ' · ' : '') + sd + ' сид.' + (t.Tracker ? (' · ' + t.Tracker) : '');
+          return {
+            id: 'tor_' + idx + '_' + Date.now(),
+            title: String(t.Title || t.title || 'Торрент'),
+            name: String(t.Title || t.title || 'Торрент'),
+            original_title: meta,
+            release_date: sz || '',
+            img: torrentPosterSvg,
+            poster_path: '',
+            _ru_raw_torrent: t
+          };
+        });
+        return [{
+          title: 'Торренты: ' + q + ' (' + mapped.length + ')',
+          results: mapped,
+          total: mapped.length,
+          params: { module: torrentSearchSource }
+        }];
+      }
+
+      function directJackettSearch(q, done) {
+        try {
+          var rawUrl = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('jackett_url', '')) || '').trim();
+          var apiKey = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('jackett_key', '')) || '').trim();
+          if (!rawUrl) { done([]); return; }
+          var base = rawUrl.replace(/\/+$/, '');
+          if (!/^https?:\/\//i.test(base)) base = 'https://' + base;
+          var reqUrl = base + '/api/v2.0/indexers/all/results?apikey=' + encodeURIComponent(apiKey) + '&Query=' + encodeURIComponent(q);
+          if (torrentSearchXhr) { try { torrentSearchXhr.abort(); } catch (e0) {} torrentSearchXhr = null; }
+          var xhr = new XMLHttpRequest();
+          torrentSearchXhr = xhr;
+          xhr.open('GET', reqUrl, true);
+          xhr.timeout = 10000;
+          xhr.onload = function () {
+            if (torrentSearchXhr === xhr) torrentSearchXhr = null;
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                var parsed = JSON.parse(xhr.responseText || '{}');
+                var arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.Results) ? parsed.Results : []);
+                done(mapTorrentResultsForSearch(arr, q));
+                return;
+              } catch (eP) {}
+            }
+            done([]);
+          };
+          xhr.onerror = function () { if (torrentSearchXhr === xhr) torrentSearchXhr = null; done([]); };
+          xhr.ontimeout = function () { if (torrentSearchXhr === xhr) torrentSearchXhr = null; done([]); };
+          xhr.send();
+        } catch (e) {
+          done([]);
+        }
+      }
+
       var torrentSearchSource = {
         title: 'Торренты',
         search: function (params, oncomplite) {
-          var q = String((params && params.query) || '').trim();
-          if (!q || !window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function') {
+          var q = String((typeof params === 'string' ? params : (params && params.query)) || '').trim();
+          if (!q || q.length < 2) {
             oncomplite([]);
             return;
           }
           ensureParserConfigured();
-          Lampa.Parser.get(
-            { search: q, search_one: q, search_two: '', movie: { title: q, original_title: q }, page: 1 },
-            function (data) {
-              var list = (data && Array.isArray(data.Results)) ? data.Results.slice(0, 40) : [];
-              if (!list.length) {
-                oncomplite([]);
-                return;
-              }
-              var mapped = list.map(function (t, idx) {
-                var sz = t.Size ? formatSizeGb(t.Size) : '';
-                var sd = Number(t.Seeders || t.seeders || 0) || 0;
-                return {
-                  id: 'tor_' + idx + '_' + Date.now(),
-                  title: String(t.Title || t.title || 'Торрент'),
-                  original_title: (sz ? sz + ' · ' : '') + sd + ' сид.' + (t.Tracker ? (' · ' + t.Tracker) : ''),
-                  release_date: '',
-                  img: '',
-                  _ru_raw_torrent: t
-                };
-              });
-              oncomplite([{
-                title: 'Торренты (' + mapped.length + ')',
-                results: mapped,
-                params: { module: torrentSearchSource }
-              }]);
-            },
-            function () { oncomplite([]); }
-          );
+          var finished = false;
+          function finishOnce(res) {
+            if (finished) return;
+            finished = true;
+            oncomplite(Array.isArray(res) ? res : []);
+          }
+
+          if (window.Lampa && Lampa.Parser && typeof Lampa.Parser.get === 'function') {
+            try { if (typeof Lampa.Parser.clear === 'function') Lampa.Parser.clear(); } catch (eCl) {}
+            var guardTimer = setTimeout(function () {
+              if (!finished) directJackettSearch(q, finishOnce);
+            }, 6500);
+            try {
+              Lampa.Parser.get(
+                {
+                  search: q,
+                  search_one: q,
+                  search_two: '',
+                  clarification: true,
+                  movie: { id: 0, title: q, original_title: q, name: q, original_name: q, release_date: '', first_air_date: '' },
+                  page: 1
+                },
+                function (data) {
+                  clearTimeout(guardTimer);
+                  var list = Array.isArray(data) ? data : (data && Array.isArray(data.Results) ? data.Results : []);
+                  if (list.length) {
+                    finishOnce(mapTorrentResultsForSearch(list, q));
+                  } else {
+                    directJackettSearch(q, finishOnce);
+                  }
+                },
+                function () {
+                  clearTimeout(guardTimer);
+                  directJackettSearch(q, finishOnce);
+                }
+              );
+              return;
+            } catch (eCall) {
+              clearTimeout(guardTimer);
+            }
+          }
+          directJackettSearch(q, finishOnce);
         },
-        onCancel: function () {},
+        onCancel: function () {
+          try { if (torrentSearchXhr) { torrentSearchXhr.abort(); torrentSearchXhr = null; } } catch (e) {}
+          try { if (window.Lampa && Lampa.Parser && typeof Lampa.Parser.clear === 'function') Lampa.Parser.clear(); } catch (e2) {}
+        },
         params: {
           lazy: true,
           align_left: true,
@@ -12838,6 +13196,7 @@
   }
 
   var activeTorsherSettingsSub = '';
+  var torsherSettingsVisited = false;
 
   function installTorsherSettingsBackGuard() {
     try {
@@ -12874,6 +13233,7 @@
   function openSettingsSubmenu(subId) {
     try {
       installTorsherSettingsBackGuard();
+      torsherSettingsVisited = true;
       activeTorsherSettingsSub = String(subId || '');
       if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
         Lampa.Settings.create(subId, {
@@ -13032,12 +13392,13 @@
             combo: 'Моя комбинация',
             all_movies: 'Все фильмы',
             all_tv: 'Все сериалы',
-            ru: 'Наше (РФ / СССР)',
-            world: 'Мир (зарубежные)',
-            tr: 'Турецкие сериалы',
-            kr: 'Дорамы (Корея / Азия)',
-            anime: 'Аниме',
-            shows: 'Шоу и стендап',
+            all_cartoons: 'Мультфильмы',
+            ru: 'Наше кино',
+            world: 'Мир',
+            tr: 'Турецкое',
+            kr: 'Корейское',
+            anime: 'Японское аниме',
+            shows: 'ТВ-шоу (РФ)',
             standard: 'Стандартная главная Lampa'
           },
           default: 'ask'
