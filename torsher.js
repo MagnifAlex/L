@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.88';
-  var PLUGIN_VER_NUM = 88;
+  var PLUGIN_VER = 'v0.89';
+  var PLUGIN_VER_NUM = 89;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -337,8 +337,136 @@
     return prefix + ' (' + formatRowsCount(preset.rows.length) + ')';
   }
 
+  var DIAG_LOG_MAX = 50;
+  var torsherDiagLog = [];
+  var uiTaskTimers = {};
+
+  function pushDiagEntry(level, ctx, detail) {
+    try {
+      var d = new Date();
+      var hh = String(d.getHours()); if (hh.length < 2) hh = '0' + hh;
+      var mm = String(d.getMinutes()); if (mm.length < 2) mm = '0' + mm;
+      var ss = String(d.getSeconds()); if (ss.length < 2) ss = '0' + ss;
+      var msg = '';
+      if (detail && typeof detail === 'object' && detail.message) {
+        msg = String(detail.message);
+      } else if (detail !== undefined && detail !== null) {
+        msg = String(detail);
+      }
+      torsherDiagLog.push({
+        ts: hh + ':' + mm + ':' + ss,
+        level: level || 'WARN',
+        ctx: String(ctx || 'general'),
+        msg: msg.slice(0, 180)
+      });
+      if (torsherDiagLog.length > DIAG_LOG_MAX) {
+        torsherDiagLog.splice(0, torsherDiagLog.length - DIAG_LOG_MAX);
+      }
+    } catch (eLog) {}
+  }
+
+  function scheduleUiTask(key, fn, delayMs) {
+    if (!key || typeof fn !== 'function') return;
+    if (uiTaskTimers[key]) {
+      clearTimeout(uiTaskTimers[key]);
+      delete uiTaskTimers[key];
+    }
+    uiTaskTimers[key] = setTimeout(function () {
+      delete uiTaskTimers[key];
+      try {
+        fn();
+      } catch (eTask) {
+        logWarn('uiTask:' + key, eTask);
+      }
+    }, Math.max(0, Number(delayMs) || 0));
+  }
+
+  function cancelUiTask(key) {
+    if (key && uiTaskTimers[key]) {
+      clearTimeout(uiTaskTimers[key]);
+      delete uiTaskTimers[key];
+    }
+  }
+
+  function clearAllUiTasks() {
+    var ks = Object.keys(uiTaskTimers);
+    for (var i = 0; i < ks.length; i++) {
+      clearTimeout(uiTaskTimers[ks[i]]);
+      delete uiTaskTimers[ks[i]];
+    }
+  }
+
+  function getDiagLogText() {
+    if (!torsherDiagLog.length) return 'Торшер ' + PLUGIN_VER + ': ошибок за сессию не зафиксировано.';
+    var lines = ['Торшер ' + PLUGIN_VER + ' (' + torsherDiagLog.length + ' записей):'];
+    for (var i = torsherDiagLog.length - 1; i >= 0; i--) {
+      var r = torsherDiagLog[i];
+      lines.push('[' + r.ts + '] ' + r.level + ' ' + r.ctx + (r.msg ? (': ' + r.msg) : ''));
+    }
+    return lines.join('\n');
+  }
+
+  function openDiagnosticsMenu() {
+    try {
+      if (!window.Lampa || !Lampa.Select) return;
+      var items = [
+        {
+          title: '📋 Скопировать лог (' + torsherDiagLog.length + ')',
+          subtitle: 'Скопировать последние ошибки и события в буфер обмена',
+          action: 'copy'
+        },
+        {
+          title: '🧹 Очистить лог',
+          subtitle: 'Сбросить текущий буфер диагностики',
+          action: 'clear'
+        }
+      ];
+      if (!torsherDiagLog.length) {
+        items.push({
+          title: '✅ Ошибок не зафиксировано',
+          subtitle: 'Версия ' + PLUGIN_VER + ' работает штатно',
+          action: 'noop'
+        });
+      } else {
+        var shown = Math.min(20, torsherDiagLog.length);
+        for (var i = torsherDiagLog.length - 1; i >= torsherDiagLog.length - shown; i--) {
+          var row = torsherDiagLog[i];
+          items.push({
+            title: '[' + row.ts + '] ' + row.ctx,
+            subtitle: row.msg || row.level,
+            action: 'noop'
+          });
+        }
+      }
+      Lampa.Select.show({
+        title: 'Диагностика Торшера ' + PLUGIN_VER,
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (a) {
+          if (!a) return;
+          if (a.action === 'copy') {
+            if (typeof copyTextToClipboardSafe === 'function') copyTextToClipboardSafe(getDiagLogText());
+            if (Lampa.Noty) Lampa.Noty.show('Лог диагностики скопирован');
+          } else if (a.action === 'clear') {
+            torsherDiagLog = [];
+            if (Lampa.Noty) Lampa.Noty.show('Лог диагностики очищен');
+            openDiagnosticsMenu();
+            return;
+          }
+          backToController('settings_component');
+        },
+        onBack: function () {
+          backToController('settings_component');
+        }
+      });
+    } catch (e) {
+      logWarn('openDiagnosticsMenu', e);
+    }
+  }
+
   function logWarn(ctx, err) {
     try {
+      pushDiagEntry('WARN', ctx, err);
       if (window.console && typeof console.warn === 'function') {
         console.warn('[torsher ' + PLUGIN_VER + '] ' + ctx + ':', err);
       }
@@ -3064,7 +3192,18 @@
               (active && active.component === 'torrents') ||
               params.items.some(function (it) {
                 var tt = String((it && it.title) || '').toLowerCase();
-                return tt.indexOf('мои торренты') !== -1 || tt.indexOf('снять отметку') !== -1;
+                var langAdd = (window.Lampa && Lampa.Lang && typeof Lampa.Lang.translate === 'function')
+                  ? String(Lampa.Lang.translate('torrent_parser_add_to_my_torrents') || '').toLowerCase()
+                  : '';
+                var langUnmark = (window.Lampa && Lampa.Lang && typeof Lampa.Lang.translate === 'function')
+                  ? String(Lampa.Lang.translate('torrent_unmark_viewed') || '').toLowerCase()
+                  : '';
+                return tt.indexOf('мои торренты') !== -1 ||
+                  tt.indexOf('my torrents') !== -1 ||
+                  tt.indexOf('снять отметку') !== -1 ||
+                  tt.indexOf('unmark') !== -1 ||
+                  (langAdd && tt.indexOf(langAdd) !== -1) ||
+                  (langUnmark && tt.indexOf(langUnmark) !== -1);
               })
             )
           );
@@ -6551,10 +6690,12 @@
                   }, 140);
                   return true;
                 }
-              } catch (eRec) {}
+              } catch (eRec) {
+                logWarn('recoverTimedOutFilesModalIfNeeded', eRec);
+              }
               return false;
             }
-            setTimeout(function () {
+            scheduleUiTask('player_destroy_360', function () {
               if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop');
               if (recoverTimedOutFilesModalIfNeeded()) return;
               var act = (window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function') ? Lampa.Activity.active() : null;
@@ -6562,9 +6703,9 @@
                 activeTorrentSessionCard = null;
                 applyDirtySettings(true);
               }
-              if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 250);
+              if (typeof decorateVisibleCardBadges === 'function') scheduleUiTask('decorate_badges_post_player', decorateVisibleCardBadges, 250);
             }, 360);
-            setTimeout(function () {
+            scheduleUiTask('player_destroy_900', function () {
               if (!recoveredThisDestroy) recoverTimedOutFilesModalIfNeeded();
             }, 900);
           } catch (err) {
@@ -10353,10 +10494,11 @@
   function saveSeasonMetaCacheToStorage() {
     try {
       var keys = Object.keys(epSeasonMetaCache);
-      if (keys.length > 60) {
+      var MAX_EP_SEASON_CACHE = 40;
+      if (keys.length > MAX_EP_SEASON_CACHE) {
         keys.sort(function (a, b) { return (epSeasonMetaCache[b]._ts || 0) - (epSeasonMetaCache[a]._ts || 0); });
         var trimmed = {};
-        for (var i = 0; i < 60; i++) trimmed[keys[i]] = epSeasonMetaCache[keys[i]];
+        for (var i = 0; i < MAX_EP_SEASON_CACHE; i++) trimmed[keys[i]] = epSeasonMetaCache[keys[i]];
         epSeasonMetaCache = trimmed;
       }
       Lampa.Storage.set(PLUGIN_ID + '_ep_titles_cache', epSeasonMetaCache);
@@ -11080,20 +11222,35 @@
     return chain;
   }
 
+  function captureParserTorrentResults(data) {
+    try {
+      var arr = Array.isArray(data) ? data : (data && Array.isArray(data.Results) ? data.Results : []);
+      lastParserTorrentResults = arr.slice();
+    } catch (eCap) {
+      logWarn('captureParserTorrentResults', eCap);
+    }
+  }
+
   function patchParserFallback() {
     try {
-      if (!window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function' || Lampa.Parser.get._ruFallbackPatched) return;
+      if (!window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function' || Lampa.Parser.get._ruUnifiedPatched) return;
       var origGet = Lampa.Parser.get;
 
       var wrappedGet = function (params, oncomplite, onerror) {
+        lastParserTorrentResults = [];
+        var wrappedDirectOk = function (data) {
+          captureParserTorrentResults(data);
+          if (typeof oncomplite === 'function') return oncomplite.apply(this, arguments);
+        };
+
         if (!isParserAutoFallbackEnabled()) {
           ensureParserConfigured();
-          return origGet.apply(this, arguments);
+          return origGet.call(this, params, wrappedDirectOk, onerror);
         }
 
         var self = this;
         var chain = buildParserFallbackChain();
-        if (!chain.length) return origGet.apply(self, arguments);
+        if (!chain.length) return origGet.call(self, params, wrappedDirectOk, onerror);
 
         var lastEmptyData = null;
         var lastError = null;
@@ -11102,6 +11259,7 @@
         function finishSuccess(data) {
           if (finished) return;
           finished = true;
+          captureParserTorrentResults(data);
           if (typeof oncomplite === 'function') oncomplite(data);
         }
 
@@ -11199,6 +11357,8 @@
       };
 
       wrappedGet._ruFallbackPatched = true;
+      wrappedGet._ruCacheWrapped = true;
+      wrappedGet._ruUnifiedPatched = true;
       Lampa.Parser.get = wrappedGet;
     } catch (e) {
       logWarn('patchParserFallback', e);
@@ -12215,25 +12375,8 @@
   var lastParserTorrentResults = [];
 
   function hookParserResultsCache() {
-    try {
-      if (!window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function' || Lampa.Parser.get._ruCacheWrapped) return;
-      var origGet = Lampa.Parser.get;
-      var wrappedGet = function (params, oncomplite, onerror) {
-        lastParserTorrentResults = [];
-        var wrappedOk = function (data) {
-          try {
-            var arr = Array.isArray(data) ? data : (data && Array.isArray(data.Results) ? data.Results : []);
-            lastParserTorrentResults = arr.slice();
-          } catch (eC) {}
-          if (typeof oncomplite === 'function') return oncomplite.apply(this, arguments);
-        };
-        return origGet.call(this, params, wrappedOk, onerror);
-      };
-      wrappedGet._ruCacheWrapped = true;
-      Lampa.Parser.get = wrappedGet;
-    } catch (e) {
-      logWarn('hookParserResultsCache', e);
-    }
+    // Единая точка перехвата Lampa.Parser.get (кэш результатов + авто-фолбэк)
+    patchParserFallback();
   }
 
   function normalizeTorrentTitleForMatch(str) {
@@ -13150,7 +13293,8 @@
           txt === 'ии' ||
           txt.indexOf('ai-') === 0 ||
           txt.indexOf('ai ') === 0 ||
-          txt.indexOf('ассистент') !== -1
+          txt.indexOf('ассистент') !== -1 ||
+          txt.indexOf('assistant') !== -1
         ) {
           $el.addClass('ru-hide-ai-tab').removeClass('selector').hide();
         }
@@ -14612,6 +14756,16 @@
           description: 'Сохранить или восстановить списки и настройки в JSON'
         },
         onChange: openBackupMenu
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_MAINT,
+        param: { name: PLUGIN_ID + '_diagnostics_btn', type: 'button' },
+        field: {
+          name: 'Диагностика и лог ошибок',
+          description: 'Просмотр и копирование последних предупреждений и ошибок плагина'
+        },
+        onChange: openDiagnosticsMenu
       });
 
       Lampa.SettingsApi.addParam({
