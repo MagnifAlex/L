@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.81';
-  var PLUGIN_VER_NUM = 81;
+  var PLUGIN_VER = 'v0.82';
+  var PLUGIN_VER_NUM = 82;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -579,7 +579,12 @@
           'background: #f5c518; border-color: #f5c518; color: #111318;' +
         '}' +
         'body.ru-hide-lampa-profile .head__action.open--profile { display: none !important; }' +
-        '.settings-folder[data-component="account"], .settings-folder[data-component="sync"] { display: none !important; }' +
+        '.settings-folder[data-component="account"], .settings-folder[data-component="sync"],' +
+        '.settings-folder[data-component="' + PLUGIN_ID + '_ui"],' +
+        '.settings-folder[data-component="' + PLUGIN_ID + '_torrents"],' +
+        '.settings-folder[data-component="' + PLUGIN_ID + '_lists"],' +
+        '.settings-folder[data-component="' + PLUGIN_ID + '_sync"],' +
+        '.settings-folder[data-component="' + PLUGIN_ID + '_maint"] { display: none !important; }' +
         '.full-start-new__buttons .button--options, .full-start__buttons .button--options { display: none !important; }' +
         '.ru-side-toast {' +
           'position: fixed; right: 1.4em; bottom: 1.6em; z-index: 99980; min-width: 17em; max-width: 24em;' +
@@ -598,7 +603,10 @@
         '}' +
         '.ru-side-toast__bar { margin-top: 0.62em; height: 3px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }' +
         '.ru-side-toast__fill { height: 100%; width: 100%; background: linear-gradient(90deg, #eab308, #facc15); transition: width 0.2s linear; }' +
-        'body.ru-hide-head-dots .head__action.ru-head-three-dots,' +
+        'body.ru-hide-head-dots .head__markers,' +
+        'body.ru-hide-head-dots .head__marker,' +
+        'body.ru-hide-head-dots .head__status,' +
+        'body.ru-hide-head-dots .ru-head-three-dots,' +
         'body.ru-hide-head-dots .head__action.open--server,' +
         'body.ru-hide-head-dots .head__action.server--status,' +
         'body.ru-hide-head-dots .head__action.torrserver--status,' +
@@ -724,31 +732,31 @@
           'border-radius: 0.4em; font-family: monospace; font-size: 0.85em; resize: none;' +
         '}' +
         '.torrent-file.ru-last-watched-ep, .torrent-serial.ru-last-watched-ep {' +
-          'background: rgba(250, 204, 21, 0.14) !important;' +
-          'box-shadow: inset 0 0 0 1.5px rgba(250, 204, 21, 0.88) !important;' +
+          'background: rgba(255, 255, 255, 0.09) !important;' +
+          'box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.55) !important;' +
           'border-radius: 0.45em;' +
         '}' +
         '.torrent-file.ru-last-watched-ep .torrent-file__title, .torrent-serial.ru-last-watched-ep .torrent-serial__title {' +
-          'color: #fde047 !important; font-weight: 700 !important;' +
+          'color: #ffffff !important; font-weight: 600 !important;' +
         '}' +
         '.torrent-file.ru-last-watched-ep .time-line > div, .torrent-serial.ru-last-watched-ep .time-line > div {' +
-          'background-color: #facc15 !important;' +
+          'background-color: rgba(255, 255, 255, 0.78) !important;' +
         '}' +
         '.torrent-file.ru-last-watched-ep.focus, .torrent-serial.ru-last-watched-ep.focus {' +
-          'background: #facc15 !important; color: #111827 !important;' +
-          'box-shadow: 0 0 0 2px #fef08a !important;' +
+          'background: rgba(255, 255, 255, 0.92) !important; color: #111827 !important;' +
+          'box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95) !important;' +
         '}' +
         '.torrent-file.ru-last-watched-ep.focus .torrent-file__title, .torrent-serial.ru-last-watched-ep.focus .torrent-serial__title,' +
         '.torrent-file.ru-last-watched-ep.focus .torrent-file__size, .torrent-serial.ru-last-watched-ep.focus .torrent-serial__size {' +
           'color: #111827 !important;' +
         '}' +
         '.ru-last-ep-badge {' +
-          'display: inline-block; margin-left: 0.5em; padding: 0.12em 0.5em; border-radius: 999px;' +
-          'background: rgba(250, 204, 21, 0.22); border: 1px solid rgba(250, 204, 21, 0.82);' +
-          'color: #fde047; font-size: 0.72em; font-weight: 700; letter-spacing: 0.02em; vertical-align: middle;' +
+          'display: inline-block; margin-left: 0.5em; padding: 0.1em 0.48em; border-radius: 999px;' +
+          'background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.35);' +
+          'color: rgba(255, 255, 255, 0.9); font-size: 0.7em; font-weight: 600; letter-spacing: 0.02em; vertical-align: middle;' +
         '}' +
         '.torrent-file.ru-last-watched-ep.focus .ru-last-ep-badge, .torrent-serial.ru-last-watched-ep.focus .ru-last-ep-badge {' +
-          'background: rgba(17, 24, 39, 0.18); border-color: rgba(17, 24, 39, 0.45); color: #111827;' +
+          'background: rgba(17, 24, 39, 0.14); border-color: rgba(17, 24, 39, 0.35); color: #111827;' +
         '}' +
         '.ru-card-progress {' +
           'position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;' +
@@ -1099,6 +1107,7 @@
     if (isTv) {
       res.name = card.name || card.title || '';
       res.original_name = card.original_name || card.original_title || res.name || ('tv_' + card.id);
+      res.original_title = res.original_name;
       res.first_air_date = card.first_air_date || card.release_date || '';
       var wSeas = Number(card.watched_seasons || (card.last_episode_to_air && card.last_episode_to_air.season_number) || card.number_of_seasons || 0) || 0;
       var wEps = Number(card.watched_episodes || card.number_of_episodes || 0) || 0;
@@ -2159,9 +2168,10 @@
       if (safeCard && isCardTv(safeCard)) {
         safeCard.number_of_seasons = Number(safeCard.number_of_seasons || safeCard.watched_seasons || 1) || 1;
         safeCard.name = safeCard.name || safeCard.title || safeCard.original_name || '';
-        safeCard.original_name = safeCard.original_name || safeCard.original_title || safeCard.name || '';
+        safeCard.original_name = safeCard.original_name || safeCard.original_title || safeCard.name || ('tv_' + safeCard.id);
+        // Lampa torrent.js хэширует [season, episode, movie.original_title] — без original_title все сериалы получают один общий хэш "19"!
+        safeCard.original_title = safeCard.original_name;
         delete safeCard.title;
-        delete safeCard.original_title;
       }
       function armAutoPlayEpisodeIfNeeded() {
         pendingAutoPlayEpisodeTarget = null;
@@ -2537,10 +2547,15 @@
 
       if (isFavMode) {
         items.push({
-          title: 'Искать торренты',
-          subtitle: 'Перейти сразу к поиску раздач',
-          action: 'search_torrents',
+          title: '▶ Лучший торрент (Play)',
+          subtitle: 'Автоподбор лучшей раздачи по настройкам устройства',
+          action: 'best_torrent',
           selected: true
+        });
+        items.push({
+          title: 'Искать торренты',
+          subtitle: 'Открыть весь список раздач вручную',
+          action: 'search_torrents'
         });
         items.push({
           title: 'Открыть карточку фильма',
@@ -2609,7 +2624,7 @@
       }
 
       var baseTitle = getCardTitle(card);
-      var autoLabel = isFavMode ? 'торренты' : (hasTorrent ? 'торрент' : 'карточка');
+      var autoLabel = isFavMode ? 'лучший торрент' : (hasTorrent ? 'торрент' : 'карточка');
       var useTimer = getBool('auto_torrent_timer', true);
       var countdown = null;
       var detachCancel = function () {};
@@ -2636,6 +2651,8 @@
             }
           } else if (item.action === 'torrent_list') {
             if (!openSavedTorrent(card._ru_torrent, card, { autoPlayEpisode: false })) openCardFullForced(card);
+          } else if (item.action === 'best_torrent') {
+            launchBestTorrentFlow(card, 'watch');
           } else if (item.action === 'search_torrents') {
             openTorrentSearchForCard(card);
           } else if (item.action === 'toggle_watching') {
@@ -2683,7 +2700,7 @@
             detachCancel();
             closeSelectOnly();
             if (isFavMode) {
-              openTorrentSearchForCard(card);
+              launchBestTorrentFlow(card, 'watch');
             } else if (hasTorrent) {
               var ongT = getOngoingNewEpisodeState(card);
               if (ongT && ongT.hasNew) {
@@ -6211,6 +6228,9 @@
                     if (!movieArg.original_name) {
                       movieArg.original_name = movieArg.original_title || movieArg.name || movieArg.title || ('tv_' + movieArg.id);
                     }
+                    if (!movieArg.original_title) {
+                      movieArg.original_title = movieArg.original_name;
+                    }
                   }
                 }
               } catch (e) {}
@@ -6363,7 +6383,12 @@
           if (typeof window.$ !== 'function') return;
           var $folders = $('.settings__body .settings-folder, .settings-main .settings-folder');
           if (!$folders.length) return;
-          $folders.filter('[data-component="account"], [data-component="sync"]').hide();
+          $folders.filter(
+            '[data-component="account"], [data-component="sync"], ' +
+            '[data-component="' + PLUGIN_ID + '_ui"], [data-component="' + PLUGIN_ID + '_torrents"], ' +
+            '[data-component="' + PLUGIN_ID + '_lists"], [data-component="' + PLUGIN_ID + '_sync"], ' +
+            '[data-component="' + PLUGIN_ID + '_maint"]'
+          ).hide();
           var $torsher = $folders.filter('[data-component="' + PLUGIN_ID + '"]').first();
           if ($torsher.length && $torsher.parent().length) {
             $torsher.parent().prepend($torsher);
@@ -9712,11 +9737,17 @@
     orphanTvHashSet = {};
     try {
       if (window.Lampa && Lampa.Utils && typeof Lampa.Utils.hash === 'function') {
-        for (var s = 1; s <= 6; s++) {
-          for (var e = 1; e <= 40; e++) {
+        orphanTvHashSet[String(Lampa.Utils.hash(''))] = true;
+        orphanTvHashSet[String(Lampa.Utils.hash('undefined'))] = true;
+        for (var s = 1; s <= 12; s++) {
+          for (var e = 1; e <= 50; e++) {
             orphanTvHashSet[String(Lampa.Utils.hash([s, e, ''].join('')))] = true;
+            orphanTvHashSet[String(Lampa.Utils.hash([s, ':', e, ''].join('')))] = true;
             orphanTvHashSet[String(Lampa.Utils.hash([s, e, 'undefined'].join('')))] = true;
             orphanTvHashSet[String(Lampa.Utils.hash([s, e, 'null'].join('')))] = true;
+            if (s === 1) {
+              orphanTvHashSet[String(Lampa.Utils.hash(String(e)))] = true;
+            }
           }
         }
       }
@@ -9728,16 +9759,36 @@
     try {
       var orphans = getOrphanTvHashSet();
       var fv = readLampaFileView();
-      if (!fv || typeof fv !== 'object') return 0;
       var removed = 0;
-      Object.keys(fv).forEach(function (k) {
-        if (orphans[k]) {
-          delete fv[k];
-          removed += 1;
+      if (fv && typeof fv === 'object') {
+        Object.keys(fv).forEach(function (k) {
+          if (orphans[k]) {
+            delete fv[k];
+            removed += 1;
+            // Обнуляем также в RAM-кэше Lampa.Timeline, иначе Lampa продолжит рисовать чужую серию до перезапуска!
+            try {
+              if (window.Lampa && Lampa.Timeline && typeof Lampa.Timeline.update === 'function') {
+                Lampa.Timeline.update({ hash: k, time: 0, duration: 0, percent: 0 });
+              }
+            } catch (eUp) {}
+          }
+        });
+        if (removed > 0 && window.Lampa && Lampa.Storage) {
+          Lampa.Storage.set('file_view', fv);
         }
-      });
-      if (removed > 0 && window.Lampa && Lampa.Storage) {
-        Lampa.Storage.set('file_view', fv);
+      }
+      // Перехватываем Lampa.Timeline.view, чтобы сиротские хэши без названия сериала никогда не возвращали чужой прогресс
+      if (window.Lampa && Lampa.Timeline && typeof Lampa.Timeline.view === 'function' && !Lampa.Timeline.view._ruOrphanGuarded) {
+        var origView = Lampa.Timeline.view;
+        var guardedView = function (hash) {
+          var hStr = String(hash || '');
+          if (hStr && orphans[hStr]) {
+            return { hash: hStr, time: 0, duration: 0, percent: 0 };
+          }
+          return origView.apply(this, arguments);
+        };
+        guardedView._ruOrphanGuarded = true;
+        Lampa.Timeline.view = guardedView;
       }
       return removed;
     } catch (e) {
@@ -12332,19 +12383,18 @@
   function tagThreeDotHeaderIndicator() {
     try {
       if (typeof window.$ !== 'function') return;
-      $('.head__actions .head__action').each(function () {
+      $('.head__markers, .head__marker, .head__status').addClass('ru-head-three-dots');
+      $('.head .head__action, .head__body > div').each(function () {
         var $el = $(this);
         if ($el.hasClass('ru-head-account') || $el.hasClass('ru-head-best12m')) return;
-        if ($el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('open--profile') || $el.hasClass('full--screen')) return;
-        // Определяем узкий вертикальный индикатор из 3 точек (SVG с 3 кругами или 3 dot/span внутри)
+        if ($el.hasClass('head__logo') || $el.hasClass('head__title') || $el.hasClass('head__time') || $el.hasClass('head__actions') || $el.hasClass('head__menu-icon')) return;
+        if ($el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('open--profile') || $el.hasClass('full--screen') || $el.hasClass('open--feed')) return;
+        var cls = String(this.className || '');
         var circles = $el.find('circle').length;
-        var dots = $el.find('span, i, div').filter(function () {
-          var cls = String(this.className || '');
-          return /dot|point|circle|status|lamp/i.test(cls);
-        }).length;
+        var childSpans = $el.children('span, i, div').length;
         var w = $el.outerWidth ? ($el.outerWidth() || 0) : 0;
-        var isServerCls = /server|status|torr|dot|lamp|ping|check/i.test(String(this.className || ''));
-        if (isServerCls || circles === 3 || dots === 3 || (w > 0 && w <= 22 && circles >= 2)) {
+        var isMarkerCls = /marker|server|status|torr|dot|ping|socket|online/i.test(cls);
+        if (isMarkerCls || circles === 3 || (w > 0 && w <= 24 && (circles >= 2 || childSpans === 3))) {
           $el.addClass('ru-head-three-dots');
         }
       });
@@ -12460,6 +12510,22 @@
         component: PLUGIN_ID,
         name: 'Торшер',
         icon: getTorsherAccountIconSvg('#f5c518')
+      });
+
+      // Регистрируем 5 подкомпонентов в SettingsApi (в корневом меню скрыты через CSS), чтобы Lampa.Settings.create() открывал их нативно
+      var subDefs = [
+        { id: COMP_UI, name: 'Главная и интерфейс' },
+        { id: COMP_TORRENTS, name: 'Торренты, парсеры и скачивание' },
+        { id: COMP_LISTS, name: 'Списки и просмотры' },
+        { id: COMP_SYNC, name: 'Синхронизация и профили' },
+        { id: COMP_MAINT, name: 'Обслуживание' }
+      ];
+      subDefs.forEach(function (sd) {
+        Lampa.SettingsApi.addComponent({
+          component: sd.id,
+          name: sd.name,
+          icon: getTorsherAccountIconSvg('#f5c518')
+        });
       });
 
       function addBackToMainParam(comp) {
