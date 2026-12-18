@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.89';
-  var PLUGIN_VER_NUM = 89;
+  var PLUGIN_VER = 'v0.90';
+  var PLUGIN_VER_NUM = 90;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1098,6 +1098,7 @@
     return 'default';
   }
 
+// === MODULE: 02_storage_lists.js — Хранилище, кэши списков, «Смотрю сейчас», запуск сохранённых торрентов ===
   function getBool(key, defaultVal) {
     if (Object.prototype.hasOwnProperty.call(boolCache, key)) {
       return boolCache[key];
@@ -3136,6 +3137,7 @@
     return null;
   }
 
+// === MODULE: 03_context_catalog.js — Контекстные меню Select.show, источники TMDB, конструкторы рядов ===
   function patchSelectForGridContextMenu() {
     try {
       if (!window.Lampa || !Lampa.Select || typeof Lampa.Select.show !== 'function') return;
@@ -5942,6 +5944,7 @@
     }
   }
 
+// === MODULE: 04_ui_events_menu.js — Стартовое окно, кнопки карточки, события приложения и меню ===
   function showModeModal() {
     try {
       if (getStartMode() !== 'ask') return;
@@ -8573,6 +8576,7 @@
     }
   }
 
+// === MODULE: 05_sync_timeline.js — Синхронизация с Synology, кэш file_view, прогресс и автозапуск серий ===
   // =========================================================================
   // АККАУНТЫ И ТИХАЯ ЛОКАЛЬНО-ПЕРВАЯ СИНХРОНИЗАЦИЯ С СЕРВЕРОМ (v57)
   // =========================================================================
@@ -11170,6 +11174,7 @@
     });
   }
 
+// === MODULE: 06_torrents_parser.js — Единый перехватчик Parser.get, автовыбор торрента, меню «Действие», клиенты ===
   function initPublicParsers() {
     try {
       ensureParserConfigured();
@@ -13594,6 +13599,7 @@
     }
   }
 
+// === MODULE: 07_search_settings_init.js — Вкладка поиска «Торренты», настройки (декларативные хелперы) и init() ===
   function registerTorrentSearchTab() {
     try {
       if (!window.Lampa || !Lampa.Search || typeof Lampa.Search.addSource !== 'function') return;
@@ -13912,6 +13918,31 @@
     } catch (e) {
       activeTorsherSettingsSub = '';
       logWarn('openSettingsSubmenu:' + subId, e);
+    }
+  }
+
+  // Декларативные хелперы регистрации настроек (Этап 3, v0.90)
+  function addSettingsTitle(component, name) {
+    Lampa.SettingsApi.addParam({
+      component: component,
+      param: { type: 'title' },
+      field: { name: name }
+    });
+  }
+
+  function addSettingsButton(component, idSuffix, name, description, onChange) {
+    Lampa.SettingsApi.addParam({
+      component: component,
+      param: { name: PLUGIN_ID + '_' + idSuffix, type: 'button' },
+      field: { name: name, description: description || '' },
+      onChange: onChange
+    });
+  }
+
+  function addSettingsButtons(component, list) {
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      addSettingsButton(component, b.id, b.name, b.desc, b.onChange);
     }
   }
 
@@ -14748,41 +14779,12 @@
         }
       });
 
-      Lampa.SettingsApi.addParam({
-        component: COMP_MAINT,
-        param: { name: PLUGIN_ID + '_backup_btn', type: 'button' },
-        field: {
-          name: 'Резервная копия (Экспорт / Импорт)',
-          description: 'Сохранить или восстановить списки и настройки в JSON'
-        },
-        onChange: openBackupMenu
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: COMP_MAINT,
-        param: { name: PLUGIN_ID + '_diagnostics_btn', type: 'button' },
-        field: {
-          name: 'Диагностика и лог ошибок',
-          description: 'Просмотр и копирование последних предупреждений и ошибок плагина'
-        },
-        onChange: openDiagnosticsMenu
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: COMP_MAINT,
-        param: { name: PLUGIN_ID + '_reset_all', type: 'button' },
-        field: {
-          name: 'Сбросить настройки по умолчанию',
-          description: 'Вернуть все категории, комбинацию, порядок рядов и окно выбора'
-        },
-        onChange: resetAllSettings
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: COMP_MAINT,
-        param: { type: 'title' },
-        field: { name: 'О плагине: Торшер ' + PLUGIN_VER + ' (beta)' }
-      });
+      addSettingsButtons(COMP_MAINT, [
+        { id: 'backup_btn', name: 'Резервная копия (Экспорт / Импорт)', desc: 'Сохранить или восстановить списки и настройки в JSON', onChange: openBackupMenu },
+        { id: 'diagnostics_btn', name: 'Диагностика и лог ошибок', desc: 'Просмотр и копирование последних предупреждений и ошибок плагина', onChange: openDiagnosticsMenu },
+        { id: 'reset_all', name: 'Сбросить настройки по умолчанию', desc: 'Вернуть все категории, комбинацию, порядок рядов и окно выбора', onChange: resetAllSettings }
+      ]);
+      addSettingsTitle(COMP_MAINT, 'О плагине: Торшер ' + PLUGIN_VER + ' (beta)');
     } catch (e) {
       logWarn('addSettingsSection', e);
     }
