@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.82';
-  var PLUGIN_VER_NUM = 82;
+  var PLUGIN_VER = 'v0.83';
+  var PLUGIN_VER_NUM = 83;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -585,7 +585,17 @@
         '.settings-folder[data-component="' + PLUGIN_ID + '_lists"],' +
         '.settings-folder[data-component="' + PLUGIN_ID + '_sync"],' +
         '.settings-folder[data-component="' + PLUGIN_ID + '_maint"] { display: none !important; }' +
-        '.full-start-new__buttons .button--options, .full-start__buttons .button--options { display: none !important; }' +
+        '.full-start-new__buttons .button--options, .full-start__buttons .button--options,' +
+        '.full-start-new__buttons .button--reaction, .full-start__buttons .button--reaction,' +
+        '.full-start-new__buttons .button--reactions, .full-start__buttons .button--reactions { display: none !important; }' +
+        '.search-source[data-source="ai"], .search-sources .ru-hide-ai-tab { display: none !important; }' +
+        '.ru-combo-cfg-banner {' +
+          'display: inline-flex; align-items: center; gap: 0.45em; margin: 0.25em 0 0.75em 1.5em;' +
+          'padding: 0.42em 0.9em; border-radius: 999px; cursor: pointer; font-size: 0.92em; font-weight: 600;' +
+          'background: rgba(250, 204, 21, 0.12); border: 1px solid rgba(250, 204, 21, 0.48); color: #fef08a;' +
+          'transition: background 0.15s ease, color 0.15s ease;' +
+        '}' +
+        '.ru-combo-cfg-banner.focus, .ru-combo-cfg-banner:hover { background: #facc15; color: #111318; border-color: #facc15; }' +
         '.ru-side-toast {' +
           'position: fixed; right: 1.4em; bottom: 1.6em; z-index: 99980; min-width: 17em; max-width: 24em;' +
           'background: rgba(16, 19, 27, 0.96); border: 1.5px solid rgba(250, 204, 21, 0.72); border-radius: 0.75em;' +
@@ -732,19 +742,19 @@
           'border-radius: 0.4em; font-family: monospace; font-size: 0.85em; resize: none;' +
         '}' +
         '.torrent-file.ru-last-watched-ep, .torrent-serial.ru-last-watched-ep {' +
-          'background: rgba(255, 255, 255, 0.09) !important;' +
-          'box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.55) !important;' +
+          'background: rgba(250, 204, 21, 0.08) !important;' +
+          'box-shadow: inset 3px 0 0 rgba(250, 204, 21, 0.65) !important;' +
           'border-radius: 0.45em;' +
         '}' +
         '.torrent-file.ru-last-watched-ep .torrent-file__title, .torrent-serial.ru-last-watched-ep .torrent-serial__title {' +
-          'color: #ffffff !important; font-weight: 600 !important;' +
+          'color: #fef08a !important; font-weight: 600 !important;' +
         '}' +
         '.torrent-file.ru-last-watched-ep .time-line > div, .torrent-serial.ru-last-watched-ep .time-line > div {' +
-          'background-color: rgba(255, 255, 255, 0.78) !important;' +
+          'background-color: rgba(250, 204, 21, 0.75) !important;' +
         '}' +
         '.torrent-file.ru-last-watched-ep.focus, .torrent-serial.ru-last-watched-ep.focus {' +
-          'background: rgba(255, 255, 255, 0.92) !important; color: #111827 !important;' +
-          'box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95) !important;' +
+          'background: rgba(254, 240, 138, 0.92) !important; color: #111827 !important;' +
+          'box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.85) !important;' +
         '}' +
         '.torrent-file.ru-last-watched-ep.focus .torrent-file__title, .torrent-serial.ru-last-watched-ep.focus .torrent-serial__title,' +
         '.torrent-file.ru-last-watched-ep.focus .torrent-file__size, .torrent-serial.ru-last-watched-ep.focus .torrent-serial__size {' +
@@ -752,8 +762,8 @@
         '}' +
         '.ru-last-ep-badge {' +
           'display: inline-block; margin-left: 0.5em; padding: 0.1em 0.48em; border-radius: 999px;' +
-          'background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.35);' +
-          'color: rgba(255, 255, 255, 0.9); font-size: 0.7em; font-weight: 600; letter-spacing: 0.02em; vertical-align: middle;' +
+          'background: rgba(250, 204, 21, 0.14); border: 1px solid rgba(250, 204, 21, 0.48);' +
+          'color: #fef08a; font-size: 0.7em; font-weight: 600; letter-spacing: 0.02em; vertical-align: middle;' +
         '}' +
         '.torrent-file.ru-last-watched-ep.focus .ru-last-ep-badge, .torrent-serial.ru-last-watched-ep.focus .ru-last-ep-badge {' +
           'background: rgba(17, 24, 39, 0.14); border-color: rgba(17, 24, 39, 0.35); color: #111827;' +
@@ -2936,7 +2946,7 @@
             ? Lampa.Activity.active()
             : null;
 
-          // Контекстное меню раздачи внутри списка торрентов: добавляем пункты скачивания
+          // Долгий тап на раздаче в списке торрентов -> меню 6А с 5-секундным автоскачиванием .torrent-файла
           if (
             active &&
             active.component === 'torrents' &&
@@ -2946,37 +2956,9 @@
             !params._ru_torrent_dl_injected
           ) {
             var focusedTor = findFocusedTorrentItem();
-            if (focusedTor) {
-              var origTorOnSelect = params.onSelect;
-              var dlItems = params.items.slice();
-              dlItems.push({
-                title: '⬇ Скачать в торрент-клиент',
-                subtitle: getDownloadClientShortLabel(),
-                _ru_tor_dl: 'client'
-              });
-              dlItems.push({
-                title: '📄 Скачать .torrent-файл',
-                subtitle: 'Сохранить файл торрента в загрузки',
-                _ru_tor_dl: 'file'
-              });
-              params = Object.assign({}, params, {
-                _ru_torrent_dl_injected: true,
-                items: dlItems,
-                onSelect: function (item) {
-                  if (item && item._ru_tor_dl === 'client') {
-                    downloadTorrentItem(focusedTor, active.movie || lastOpenedCard);
-                    return;
-                  }
-                  if (item && item._ru_tor_dl === 'file') {
-                    downloadTorrentItem(focusedTor, active.movie || lastOpenedCard, 'file');
-                    return;
-                  }
-                  if (typeof origTorOnSelect === 'function') {
-                    return origTorOnSelect.apply(this, arguments);
-                  }
-                }
-              });
-              return origShow.call(this, params);
+            if (focusedTor && typeof openDownloadChoiceMenu === 'function') {
+              openDownloadChoiceMenu(focusedTor, active.movie || lastOpenedCard, false, params.items, params.onSelect);
+              return;
             }
           }
 
@@ -2992,13 +2974,19 @@
           ) {
             var card = findFocusedCard(active);
             if (card) {
-              var extraItems = [
-                {
-                  title: 'Искать торренты',
-                  _ru_grid_action: 'search_torrents',
+              var extraItems = [];
+              if (card._ru_watching_row || card._ru_favorite_row || isCardWatching(card)) {
+                extraItems.push({
+                  title: '🎬 Открыть карточку фильма',
+                  _ru_grid_action: 'open_card',
                   _ru_card: card
-                }
-              ];
+                });
+              }
+              extraItems.push({
+                title: 'Искать торренты',
+                _ru_grid_action: 'search_torrents',
+                _ru_card: card
+              });
 
               if (card.id) {
                 var favorite = isCardFavorite(card);
@@ -3058,7 +3046,9 @@
                   detachCancel();
 
                   if (item && item._ru_grid_action) {
-                    if (item._ru_grid_action === 'search_torrents') {
+                    if (item._ru_grid_action === 'open_card') {
+                      openCardFullForced(item._ru_card);
+                    } else if (item._ru_grid_action === 'search_torrents') {
                       openTorrentSearchForCard(item._ru_card);
                     } else if (item._ru_grid_action === 'toggle_watched') {
                       toggleWatched(item._ru_card);
@@ -5948,10 +5938,19 @@
       if ($book.length) {
         $book.removeClass('selector').addClass('hide').css('display', 'none').off();
       }
-      var $opts = $buttons.find('.button--options');
+      var $opts = $buttons.find('.button--options, .button--reaction, .button--reactions');
       if ($opts.length) {
         $opts.removeClass('selector').addClass('hide').css('display', 'none').off();
       }
+      // На случай нестандартного класса кнопки «Реакции» в форках Lampa
+      $buttons.children().each(function () {
+        var $b = $(this);
+        if ($b.hasClass('button--ru-favorite') || $b.hasClass('button--ru-watching') || $b.hasClass('button--ru-watched') || $b.hasClass('button--ru-hidden') || $b.hasClass('button--ru-download')) return;
+        var txt = String($b.text() || '').trim().toLowerCase();
+        if (txt === 'реакции' || txt === 'reactions') {
+          $b.removeClass('selector').addClass('hide').css('display', 'none').off();
+        }
+      });
 
       // Кнопки в карточке: Play (лучший торрент), Список торрентов (иконка списка), Скачать (в торрент-клиент)
       setTimeout(function () {
@@ -5993,7 +5992,26 @@
 
           if (!$buttons.find('.button--ru-download').length) {
             var $btnDownload = $('<div class="full-start__button selector button--ru-download">' + dlIcon + '<span>Скачать</span></div>');
+            var dlLongFired = false;
+            var dlTouchTimer = null;
+            $btnDownload.on('hover:long', function () {
+              dlLongFired = true;
+              openDownloadChoiceMenu(null, card, true);
+            });
+            $btnDownload.on('touchstart', function () {
+              dlLongFired = false;
+              if (dlTouchTimer) clearTimeout(dlTouchTimer);
+              dlTouchTimer = setTimeout(function () {
+                dlTouchTimer = null;
+                dlLongFired = true;
+                openDownloadChoiceMenu(null, card, true);
+              }, 560);
+            });
+            $btnDownload.on('touchend touchcancel touchmove', function () {
+              if (dlTouchTimer) { clearTimeout(dlTouchTimer); dlTouchTimer = null; }
+            });
             $btnDownload.on('hover:enter', function () {
+              if (dlLongFired) { dlLongFired = false; return; }
               launchBestTorrentFlow(card, 'download');
             });
             if ($anchorAfterTor && $anchorAfterTor.length) $anchorAfterTor.after($btnDownload);
@@ -6243,7 +6261,7 @@
               var res = origFn.apply(this, arguments);
               setTimeout(function () {
                 try { scheduleSingleFileAutoPlayCheck(false); } catch (eAp) {}
-              }, 260);
+              }, 80);
               setTimeout(function () {
                 try {
                   markCardAsWatching(extractCardFromArgs(capturedArgs), extractTorrentFromArgs(capturedArgs, false));
@@ -6329,9 +6347,15 @@
               clearInterval(timelineCheckTimer);
               timelineCheckTimer = null;
             }
+            watchingRowDirty = true;
             setTimeout(function () {
               if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop');
-            }, 400);
+              var act = (window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function') ? Lampa.Activity.active() : null;
+              if (!act || act.component === 'main') {
+                applyDirtySettings(true);
+              }
+              if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 250);
+            }, 360);
           } catch (err) {
             logWarn('playerDestroy', err);
           }
@@ -6451,7 +6475,10 @@
           setTimeout(reorderLampaSettingsMenu, 40);
           setTimeout(reorderLampaSettingsMenu, 180);
         });
-        Lampa.Settings.listener.follow('close', applyDirtySettings);
+        Lampa.Settings.listener.follow('close', function () {
+          activeTorsherSettingsSub = '';
+          applyDirtySettings();
+        });
       }
 
       if (window.Lampa && Lampa.Controller && Lampa.Controller.listener) {
@@ -9455,6 +9482,22 @@
       ) || !!(
         activeAct && activeAct.source === PLUGIN_ID && !isPersonalListGrid(activeAct)
       );
+      // Вариант 4Б: кнопка «⚙ Настроить ряды» прямо наверху экрана «Моя комбинация»
+      var activeMode = (activeAct && activeAct.ru_mode) || currentMode;
+      var isComboScreen = isTorsherScreen && (activeMode === 'combo' || String(activeMode).indexOf('combo_') === 0);
+      var $comboBtn = $body.children('.ru-combo-cfg-banner');
+      if (isComboScreen) {
+        if (!$comboBtn.length) {
+          var $cb = $('<div class="ru-combo-cfg-banner selector"><span>⚙ Настроить «Мою комбинацию»</span></div>');
+          $cb.on('hover:enter click', function () {
+            if (typeof openComboHubMenu === 'function') openComboHubMenu();
+          });
+          $body.prepend($cb);
+        }
+      } else if ($comboBtn.length) {
+        $comboBtn.remove();
+      }
+
       var $existing = $body.children('.ru-best12m-banner');
       if (!on || !isTorsherScreen) {
         if ($existing.length) $existing.remove();
@@ -9824,6 +9867,13 @@
 
       for (var g = 0; g < groups.length; g++) {
         var items = groups[g].items;
+        // Фильмы из 1 файла не подсвечиваем — акцент нужен только в списках серий сериалов
+        if (items.length <= 1) {
+          for (var sIdx = 0; sIdx < items.length; sIdx++) {
+            $(items[sIdx]).removeClass('ru-last-watched-ep').find('.ru-last-ep-badge').remove();
+          }
+          continue;
+        }
         var bestEl = null;
         var bestTs = -1;
         var bestRecent = false;
@@ -9901,7 +9951,7 @@
     if (singleFileAutoPlayTimer) clearTimeout(singleFileAutoPlayTimer);
     if (!isRetry) autoPlayPollAttempts = 0;
     var expectedGen = singleFileAutoPlayGen;
-    var delayMs = isRetry ? 250 : 280;
+    var delayMs = isRetry ? 150 : 80;
     singleFileAutoPlayTimer = setTimeout(function () {
       singleFileAutoPlayTimer = null;
       try {
@@ -10475,6 +10525,8 @@
     return false;
   }
 
+  var lastTorrserverAliveAt = 0;
+
   function ensureTorrserverReadyThen(onReady) {
     if (typeof onReady !== 'function') return;
     var baseUrl = getActiveTorrserverUrl();
@@ -10483,8 +10535,14 @@
       onReady();
       return;
     }
+    // Если TorrServer отвечал в последние 60 секунд — не тратим время на повторный сетевой пинг
+    if (lastTorrserverAliveAt && (Date.now() - lastTorrserverAliveAt < 60000)) {
+      onReady();
+      return;
+    }
     checkTorrserverAlive(function (alive) {
       if (alive) {
+        lastTorrserverAliveAt = Date.now();
         onReady();
         return;
       }
@@ -11342,7 +11400,7 @@
   }
 
   function runBestTorrentSearch(card, targetSeason, actionMode, searchOpts) {
-    var isDownload = actionMode === 'download';
+    var isDownload = actionMode === 'download' || actionMode === 'download_file' || actionMode === 'copy_magnet';
     var minEpReq = Number(searchOpts && searchOpts.minEpisode) || 0;
     var autoPlayEpNum = Number(searchOpts && searchOpts.autoPlayEpisodeNum) || 0;
     var autoPlaySNum = Number(searchOpts && searchOpts.autoPlaySeason) || targetSeason || 0;
@@ -11397,6 +11455,21 @@
         function launchWinner() {
           var summary = buildBestTorrentSummaryLine(best);
           if (isDownload) {
+            if (actionMode === 'copy_magnet') {
+              var cpInfo = extractDownloadInfoFromTorrent(best.item, safeCard);
+              var cpUri = (cpInfo && (cpInfo.magnet || cpInfo.fileUrl)) || '';
+              if (cpUri && copyTextToClipboardSafe(cpUri)) {
+                if (Lampa.Noty) Lampa.Noty.show('📋 Magnet скопирован: ' + summary);
+              } else if (Lampa.Noty) {
+                Lampa.Noty.show('Не удалось скопировать magnet-ссылку');
+              }
+              return;
+            }
+            if (actionMode === 'download_file') {
+              if (Lampa.Noty) Lampa.Noty.show('📄 Скачиваю .torrent: ' + summary);
+              downloadTorrentItem(best.item, safeCard, 'file');
+              return;
+            }
             if (Lampa.Noty) {
               Lampa.Noty.show('⬇ ' + summary + (best._softFallback ? ' (мягкий подбор)' : ''));
             }
@@ -12482,16 +12555,336 @@
     }
   }
 
+
+  // --- Вариант 6А: Меню выбора скачивания (по умолчанию через 5с скачивается .torrent-файл) ---
+
+  function openDownloadChoiceMenu(torrentItem, card, isBestFlow, extraLampaItems, extraLampaOnSelect) {
+    try {
+      if (!window.Lampa || !Lampa.Select) {
+        if (isBestFlow) runBestTorrentSearch(card, 0, 'download_file');
+        else if (torrentItem) downloadTorrentItem(torrentItem, card, 'file');
+        return;
+      }
+
+      var baseTitle = (torrentItem && (torrentItem.Title || torrentItem.title)) || (card && getCardTitle(card)) || 'Скачивание торрента';
+      if (baseTitle.length > 42) baseTitle = baseTitle.slice(0, 42) + '…';
+
+      var items = [
+        {
+          title: '📄 Скачать .torrent-файл',
+          subtitle: 'Сохранить файл торрента в загрузки устройства',
+          _ru_dl6a: 'file',
+          selected: true
+        },
+        {
+          title: '⬇ В торрент-клиент',
+          subtitle: getDownloadClientShortLabel(),
+          _ru_dl6a: 'client'
+        },
+        {
+          title: '📋 Скопировать magnet-ссылку',
+          subtitle: 'Скопировать ссылку в буфер обмена',
+          _ru_dl6a: 'copy'
+        }
+      ];
+
+      if (Array.isArray(extraLampaItems) && extraLampaItems.length) {
+        for (var i = 0; i < extraLampaItems.length; i++) {
+          var ex = extraLampaItems[i];
+          if (ex && ex.title) items.push(ex);
+        }
+      }
+
+      var countdown = null;
+      var closed = false;
+      function stopTimer() {
+        closed = true;
+        if (countdown) { countdown.stop(); countdown = null; }
+      }
+
+      function executeAction(kind) {
+        if (isBestFlow) {
+          if (kind === 'file') {
+            runBestTorrentSearch(card, 0, 'download_file');
+          } else if (kind === 'client') {
+            launchBestTorrentFlow(card, 'download');
+          } else if (kind === 'copy') {
+            runBestTorrentSearch(card, 0, 'copy_magnet');
+          }
+          return;
+        }
+        if (!torrentItem) return;
+        if (kind === 'file') {
+          downloadTorrentItem(torrentItem, card, 'file');
+        } else if (kind === 'client') {
+          downloadTorrentItem(torrentItem, card);
+        } else if (kind === 'copy') {
+          var info = extractDownloadInfoFromTorrent(torrentItem, card);
+          var uri = (info && (info.magnet || info.fileUrl)) || '';
+          if (uri && copyTextToClipboardSafe(uri)) {
+            if (Lampa.Noty) Lampa.Noty.show('Magnet-ссылка скопирована в буфер');
+          } else if (Lampa.Noty) {
+            Lampa.Noty.show('Не удалось скопировать ссылку');
+          }
+        }
+      }
+
+      Lampa.Select.show({
+        title: baseTitle + ' (.torrent через 5с)',
+        items: items,
+        _ru_custom_select: true,
+        onSelect: function (item) {
+          stopTimer();
+          if (item && item._ru_dl6a) {
+            closeSelectOnly();
+            executeAction(item._ru_dl6a);
+            return;
+          }
+          if (typeof extraLampaOnSelect === 'function') {
+            return extraLampaOnSelect.apply(this, arguments);
+          }
+        },
+        onBack: function () {
+          stopTimer();
+          backToController('content');
+        }
+      });
+
+      countdown = createCountdown(
+        5,
+        function (left) {
+          if (!closed && typeof window.$ === 'function') {
+            $('.selectbox__title').text(baseTitle + ' (.torrent через ' + left + 'с)');
+          }
+        },
+        function () {
+          if (closed) return;
+          stopTimer();
+          closeSelectOnly();
+          executeAction('file');
+        },
+        function () {
+          return !closed && (typeof window.$ !== 'function' || $('.selectbox').length > 0);
+        },
+        function () {}
+      );
+    } catch (e) {
+      logWarn('openDownloadChoiceMenu', e);
+    }
+  }
+
+  // --- Вариант 4Б: Единый конструктор «Моей комбинации» ---
+
+  function openComboHubMenu() {
+    try {
+      if (!window.Lampa || !Lampa.Select) return;
+      var curRows = typeof getCustomComboRowIds === 'function' ? getCustomComboRowIds() : [];
+      var cnt = Array.isArray(curRows) ? curRows.length : 0;
+      Lampa.Select.show({
+        title: 'Конструктор: Моя комбинация (' + cnt + ' рядов)',
+        items: [
+          {
+            title: '⚡ Готовые пресеты',
+            subtitle: 'Выбрать базовый набор подборок в 1 клик',
+            action: 'preset',
+            selected: true
+          },
+          {
+            title: '☑ Выбрать ряды',
+            subtitle: 'Отметить нужные фильмы, сериалы и жанры (' + cnt + ' выбрано)',
+            action: 'rows'
+          },
+          {
+            title: '↕ Порядок рядов',
+            subtitle: 'Переместить выбранные подборки выше или ниже',
+            action: 'order'
+          },
+          {
+            title: '👁 Применить и открыть «Мою комбинацию»',
+            subtitle: 'Сразу перейти на экран с текущими рядами',
+            action: 'apply'
+          },
+          {
+            title: '↺ Сбросить по умолчанию',
+            subtitle: 'Вернуть стартовый набор рядов',
+            action: 'reset'
+          }
+        ],
+        _ru_custom_select: true,
+        onSelect: function (item) {
+          if (!item) return;
+          if (item.action === 'preset') openComboPresetLoader();
+          else if (item.action === 'rows') openComboMenuSelect();
+          else if (item.action === 'order') openComboOrderSelect();
+          else if (item.action === 'apply') {
+            closeSelectOnly();
+            clearCache();
+            settingsDirty = false;
+            reloadMain('combo', false);
+          } else if (item.action === 'reset') {
+            Lampa.Storage.set(PLUGIN_ID + '_combo_rows', []);
+            clearCache();
+            settingsDirty = true;
+            if (Lampa.Noty) Lampa.Noty.show('«Моя комбинация» сброшена по умолчанию');
+            setTimeout(openComboHubMenu, 120);
+          }
+        },
+        onBack: function () {
+          backToController('content');
+        }
+      });
+    } catch (e) {
+      logWarn('openComboHubMenu', e);
+    }
+  }
+
+  // --- Пункт #3: Вкладка «Торренты» в поиске + скрытие вкладки AI ---
+
+  function hideAiSearchTabInDom() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      $('.search-sources .search-source, .search__sources .search-source').each(function () {
+        var $el = $(this);
+        var txt = String($el.text() || '').trim().toLowerCase();
+        var src = String($el.attr('data-source') || '').trim().toLowerCase();
+        if (src === 'ai' || txt === 'ai' || txt === 'ии' || txt.indexOf('ai ') === 0) {
+          $el.addClass('ru-hide-ai-tab').hide();
+        }
+      });
+    } catch (e) {}
+  }
+
+  function registerTorrentSearchTab() {
+    try {
+      if (!window.Lampa || !Lampa.Search || typeof Lampa.Search.addSource !== 'function') return;
+      if (registerTorrentSearchTab._registered) return;
+      registerTorrentSearchTab._registered = true;
+
+      var torrentSearchSource = {
+        title: 'Торренты',
+        search: function (params, oncomplite) {
+          var q = String((params && params.query) || '').trim();
+          if (!q || !window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function') {
+            oncomplite([]);
+            return;
+          }
+          ensureParserConfigured();
+          Lampa.Parser.get(
+            { search: q, search_one: q, search_two: '', movie: { title: q, original_title: q }, page: 1 },
+            function (data) {
+              var list = (data && Array.isArray(data.Results)) ? data.Results.slice(0, 40) : [];
+              if (!list.length) {
+                oncomplite([]);
+                return;
+              }
+              var mapped = list.map(function (t, idx) {
+                var sz = t.Size ? formatSizeGb(t.Size) : '';
+                var sd = Number(t.Seeders || t.seeders || 0) || 0;
+                return {
+                  id: 'tor_' + idx + '_' + Date.now(),
+                  title: String(t.Title || t.title || 'Торрент'),
+                  original_title: (sz ? sz + ' · ' : '') + sd + ' сид.' + (t.Tracker ? (' · ' + t.Tracker) : ''),
+                  release_date: '',
+                  img: '',
+                  _ru_raw_torrent: t
+                };
+              });
+              oncomplite([{
+                title: 'Торренты (' + mapped.length + ')',
+                results: mapped,
+                params: { module: torrentSearchSource }
+              }]);
+            },
+            function () { oncomplite([]); }
+          );
+        },
+        onCancel: function () {},
+        params: {
+          lazy: true,
+          align_left: true,
+          card_events: {
+            onMenu: function (e, item) {
+              if (item && item._ru_raw_torrent) {
+                openDownloadChoiceMenu(item._ru_raw_torrent, null, false);
+              }
+            }
+          }
+        },
+        onMore: function () {},
+        onSelect: function (params, close) {
+          try {
+            var item = params && params.element;
+            if (item && item._ru_raw_torrent) {
+              if (typeof close === 'function') close();
+              ensureTorrserverConfigured();
+              openSavedTorrent(item._ru_raw_torrent, { title: item.title, original_title: item.title });
+            }
+          } catch (e) {
+            logWarn('torrentSearchOnSelect', e);
+          }
+        }
+      };
+
+      Lampa.Search.addSource(torrentSearchSource);
+      if (Lampa.Listener) {
+        Lampa.Listener.follow('search', function () {
+          setTimeout(hideAiSearchTabInDom, 60);
+          setTimeout(hideAiSearchTabInDom, 250);
+        });
+      }
+    } catch (e) {
+      logWarn('registerTorrentSearchTab', e);
+    }
+  }
+
+  var activeTorsherSettingsSub = '';
+
+  function installTorsherSettingsBackGuard() {
+    try {
+      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.back === 'function' && !Lampa.Controller.back._ruSettingsGuarded) {
+        var origCtrlBack = Lampa.Controller.back;
+        var guardedCtrlBack = function () {
+          try {
+            if (activeTorsherSettingsSub) {
+              var ctrlEn = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') ? Lampa.Controller.enabled() : null;
+              var ctrlName = ctrlEn && ctrlEn.name ? String(ctrlEn.name) : '';
+              // Если открыт Select/Modal/Input поверх подменю — пусть Back сначала закроет его
+              if (ctrlName && ctrlName !== 'settings_component' && ctrlName !== 'settings') {
+                return origCtrlBack.apply(this, arguments);
+              }
+              var isSettingsOpen = typeof window.$ === 'function' ? ($('.settings').length > 0 && $('.settings').is(':visible')) : true;
+              if (isSettingsOpen && window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+                activeTorsherSettingsSub = '';
+                Lampa.Settings.create(PLUGIN_ID);
+                return;
+              }
+              activeTorsherSettingsSub = '';
+            }
+          } catch (e) {}
+          return origCtrlBack.apply(this, arguments);
+        };
+        guardedCtrlBack._ruSettingsGuarded = true;
+        Lampa.Controller.back = guardedCtrlBack;
+      }
+    } catch (e) {
+      logWarn('installTorsherSettingsBackGuard', e);
+    }
+  }
+
   function openSettingsSubmenu(subId) {
     try {
+      installTorsherSettingsBackGuard();
+      activeTorsherSettingsSub = String(subId || '');
       if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
         Lampa.Settings.create(subId, {
           onBack: function () {
+            activeTorsherSettingsSub = '';
             Lampa.Settings.create(PLUGIN_ID);
           }
         });
       }
     } catch (e) {
+      activeTorsherSettingsSub = '';
       logWarn('openSettingsSubmenu:' + subId, e);
     }
   }
@@ -12716,7 +13109,7 @@
           description: 'Золотистые акценты иконки, прогресс-баров и активных элементов'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_gold_accent', value === true || value === 'true');
+          setBool('gold_accent', value === true || value === 'true');
           applyTorsherVisualPrefs();
         }
       });
@@ -12729,7 +13122,7 @@
           description: 'Убирает узкую вертикальную иконку из 3 точек рядом с иконкой Торшера'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_hide_head_dots', value === true || value === 'true');
+          setBool('hide_head_dots', value === true || value === 'true');
           applyTorsherVisualPrefs();
         }
       });
@@ -12742,60 +13135,19 @@
           description: 'Отключает заставку, фоновый опрос и облегчает ряды (локально для устройства)'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_lite_mode', value === true || value === 'true');
+          setBool('lite_mode', value === true || value === 'true');
           settingsDirty = true;
         }
       });
 
       Lampa.SettingsApi.addParam({
         component: COMP_UI,
-        param: { type: 'title' },
-        field: { name: 'Моя комбинация' }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: COMP_UI,
-        param: { name: PLUGIN_ID + '_combo_preset_btn', type: 'button' },
+        param: { name: PLUGIN_ID + '_combo_hub_btn', type: 'button' },
         field: {
-          name: 'Загрузить пресет за основу',
-          description: 'Быстро заполнить «Мою комбинацию» готовым набором рядов'
+          name: '🧩 Конструктор: Моя комбинация',
+          description: 'Пресеты, выбор рядов, порядок и сброс — всё в одном меню'
         },
-        onChange: openComboPresetLoader
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: COMP_UI,
-        param: { name: PLUGIN_ID + '_combo_rows_btn', type: 'button' },
-        field: {
-          name: 'Выбрать ряды для «Моей комбинации»',
-          description: 'Отметить нужные подборки для вашего личного экрана'
-        },
-        onChange: openComboMenuSelect
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: COMP_UI,
-        param: { name: PLUGIN_ID + '_combo_order_btn', type: 'button' },
-        field: {
-          name: 'Порядок рядов «Моей комбинации»',
-          description: 'Переместить выбранные ряды выше или ниже'
-        },
-        onChange: openComboOrderSelect
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: COMP_UI,
-        param: { name: PLUGIN_ID + '_combo_reset_btn', type: 'button' },
-        field: {
-          name: 'Сбросить «Мою комбинацию»',
-          description: 'Вернуть стартовый набор рядов комбинации'
-        },
-        onChange: function () {
-          Lampa.Storage.set(PLUGIN_ID + '_combo_rows', []);
-          clearCache();
-          settingsDirty = true;
-          if (Lampa.Noty) Lampa.Noty.show('«Моя комбинация» сброшена по умолчанию');
-        }
+        onChange: openComboHubMenu
       });
 
       Lampa.SettingsApi.addParam({
@@ -12835,7 +13187,7 @@
           description: 'В режимах «Все фильмы» и «Все сериалы» сначала зарубежные, затем РФ'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_world_first', value === true || value === 'true');
+          setBool('world_first', value === true || value === 'true');
           settingsDirty = true;
         }
       });
@@ -12848,7 +13200,7 @@
           description: 'Поменять порядок сериалов и фильмов внутри разделов'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_series_first', value === true || value === 'true');
+          setBool('series_first', value === true || value === 'true');
           settingsDirty = true;
         }
       });
@@ -12861,7 +13213,7 @@
           description: 'Не повторять уже показанные выше фильмы и сериалы на одной странице'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_hide_duplicates', value === true || value === 'true');
+          setBool('hide_duplicates', value === true || value === 'true');
           settingsDirty = true;
         }
       });
@@ -12874,7 +13226,7 @@
           description: 'Убирать японскую анимацию из общих рядов зарубежных мультфильмов'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_exclude_anime', value === true || value === 'true');
+          setBool('exclude_anime', value === true || value === 'true');
           clearCache();
           settingsDirty = true;
         }
@@ -12921,7 +13273,7 @@
           description: 'Если внутри торрента только 1 видеофайл — сразу запускать его в плеере'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_auto_play_single_file', value === true || value === 'true');
+          setBool('auto_play_single_file', value === true || value === 'true');
         }
       });
 
@@ -12933,7 +13285,7 @@
           description: 'Сразу запускать серию, на которой остановились (или следующую, если досмотрена)'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_auto_play_watching_episode', value === true || value === 'true');
+          setBool('auto_play_watching_episode', value === true || value === 'true');
         }
       });
 
@@ -12965,7 +13317,7 @@
           description: 'В меню «Смотрю сейчас» и «Избранного» автоматически запускать первый пункт через 5 сек'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_auto_torrent_timer', value === true || value === 'true');
+          setBool('auto_torrent_timer', value === true || value === 'true');
         }
       });
 
@@ -12980,7 +13332,7 @@
           description: 'Верхняя полка с недосмотренными фильмами и сериалами'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_show_watching_now', value === true || value === 'true');
+          setBool('show_watching_now', value === true || value === 'true');
           settingsDirty = true;
         }
       });
@@ -12993,7 +13345,7 @@
           description: 'Выводить ваш список избранного на главной странице'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_show_favorites_now', value === true || value === 'true');
+          setBool('show_favorites_now', value === true || value === 'true');
           settingsDirty = true;
         }
       });
@@ -13006,7 +13358,7 @@
           description: 'Золотая плашка после досмотра последней серии торрента + автоподбор нового торрента'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_track_ongoing_episodes', value === true || value === 'true');
+          setBool('track_ongoing_episodes', value === true || value === 'true');
           if (value === true || value === 'true') checkWatchingNextEpisodes(true);
         }
       });
@@ -13019,7 +13371,7 @@
           description: 'Автоматически возвращать сериал на верхнюю полку при выходе нового сезона'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_auto_watch_new_seasons', value === true || value === 'true');
+          setBool('auto_watch_new_seasons', value === true || value === 'true');
         }
       });
 
@@ -13031,7 +13383,7 @@
           description: 'Убирать отмеченные как просмотренные фильмы и сериалы из подборок'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_hide_watched', value === true || value === 'true');
+          setBool('hide_watched', value === true || value === 'true');
           settingsDirty = true;
         }
       });
@@ -13044,7 +13396,7 @@
           description: 'Автоматически удалять фильм/сериал из избранного после просмотра'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_auto_unfav_on_watched', value === true || value === 'true');
+          setBool('auto_unfav_on_watched', value === true || value === 'true');
         }
       });
 
@@ -13056,7 +13408,7 @@
           description: 'Фильтровать взрослый контент и оставлять семейные подборки'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_kids_mode', value === true || value === 'true');
+          setBool('kids_mode', value === true || value === 'true');
           clearCache();
           settingsDirty = true;
         }
@@ -13170,7 +13522,7 @@
           description: 'Спрашивать профиль при старте, если создано 2 и более аккаунтов'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_sync_ask_account', value === true || value === 'true');
+          setBool('sync_ask_account', value === true || value === 'true');
         }
       });
 
@@ -13182,7 +13534,7 @@
           description: 'Скрывать стандартную иконку профиля Lampa в шапке'
         },
         onChange: function (value) {
-          Lampa.Storage.set(PLUGIN_ID + '_sync_hide_lampa_profile', value === true || value === 'true');
+          setBool('sync_hide_lampa_profile', value === true || value === 'true');
           updateHeaderAccountIcon();
         }
       });
@@ -13307,6 +13659,8 @@
       hookTimelineGoldenHighlight();
       initPublicParsers();
       patchParserFallback();
+      registerTorrentSearchTab();
+      installTorsherSettingsBackGuard();
       if (!isLiteMode()) {
         setTimeout(function () { checkWatchedSeriesForUpdates(false); }, 12000);
         setTimeout(checkWatchingNextEpisodes, 22000);
