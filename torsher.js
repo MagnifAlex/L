@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.85';
-  var PLUGIN_VER_NUM = 85;
+  var PLUGIN_VER = 'v0.86';
+  var PLUGIN_VER_NUM = 86;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -591,26 +591,8 @@
         '.full-start-new__buttons .button--options, .full-start__buttons .button--options,' +
         '.full-start-new__buttons .button--reaction, .full-start__buttons .button--reaction,' +
         '.full-start-new__buttons .button--reactions, .full-start__buttons .button--reactions { display: none !important; }' +
-        '.full-start-new__buttons, .full-start__buttons {' +
-          'display: flex !important; flex-wrap: nowrap !important; align-items: stretch !important;' +
-          'width: 100% !important; max-width: 100% !important; gap: 0.32em !important; box-sizing: border-box !important;' +
-        '}' +
-        '.full-start-new__buttons > .full-start__button:not(.hide), .full-start__buttons > .full-start__button:not(.hide) {' +
-          'flex: 1 1 0 !important; min-width: 0 !important; max-width: 10.5em;' +
-          'display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important;' +
-          'gap: 0.24em !important; margin: 0 !important;' +
-          'padding: clamp(0.32em, 0.75vw, 0.62em) clamp(0.18em, 0.45vw, 0.48em) !important;' +
-          'font-size: clamp(0.64em, 1.05vw, 0.88em) !important; text-align: center !important; white-space: nowrap !important; overflow: hidden !important;' +
-        '}' +
-        '.full-start-new__buttons > .full-start__button > svg, .full-start__buttons > .full-start__button > svg {' +
-          'width: clamp(1.15em, 1.6vw, 1.45em) !important; height: clamp(1.15em, 1.6vw, 1.45em) !important; margin: 0 !important; flex: 0 0 auto !important;' +
-        '}' +
-        '.full-start-new__buttons > .full-start__button > span, .full-start__buttons > .full-start__button > span {' +
-          'display: block !important; max-width: 100% !important; overflow: hidden !important; text-overflow: ellipsis !important; line-height: 1.15 !important;' +
-        '}' +
-        '@media (max-width: 520px) {' +
-          '.full-start-new__buttons > .full-start__button > span, .full-start__buttons > .full-start__button > span { font-size: 0.82em !important; }' +
-        '}' +
+        '.full-start-new__buttons > .full-start__button > span, .full-start__buttons > .full-start__button > span { display: none !important; }' +
+        '.full-start-new__buttons > .full-start__button > svg, .full-start__buttons > .full-start__button > svg { margin: 0 !important; }' +
         '.search-source[data-source="ai"], .search-sources .ru-hide-ai-tab { display: none !important; }' +
         '.ru-combo-cfg-banner {' +
           'display: inline-flex; align-items: center; gap: 0.45em; margin: 0.25em 0 0.75em 1.5em;' +
@@ -2262,7 +2244,7 @@
 
           var xhr = new XMLHttpRequest();
           xhr.open('POST', tsBase + '/torrents', true);
-          xhr.timeout = 2200;
+          xhr.timeout = 650;
           xhr.setRequestHeader('Content-Type', 'application/json');
           xhr.onload = function () {
             if (done) return;
@@ -6074,7 +6056,7 @@
       // На случай нестандартного класса кнопки «Реакции» в форках Lampa
       $buttons.children().each(function () {
         var $b = $(this);
-        if ($b.hasClass('button--ru-favorite') || $b.hasClass('button--ru-watching') || $b.hasClass('button--ru-watched') || $b.hasClass('button--ru-hidden') || $b.hasClass('button--ru-download') || $b.hasClass('button--ru-share')) return;
+        if ($b.hasClass('button--ru-favorite') || $b.hasClass('button--ru-watching') || $b.hasClass('button--ru-watched') || $b.hasClass('button--ru-hidden') || $b.hasClass('button--ru-download')) return;
         var txt = String($b.text() || '').trim().toLowerCase();
         if (txt === 'реакции' || txt === 'reactions') {
           $b.removeClass('selector').addClass('hide').css('display', 'none').off();
@@ -6148,20 +6130,7 @@
             else $buttons.prepend($btnDownload);
           }
 
-          if (!$buttons.find('.button--ru-share').length && card && card.id) {
-            var shareIcon =
-              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-              '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>' +
-              '<line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>';
-            var $btnShare = $('<div class="full-start__button selector button--ru-share">' + shareIcon + '<span>Поделиться</span></div>');
-            $btnShare.on('hover:enter', function () {
-              shareMovieCardViaTmdb(card);
-            });
-            var $dlBtnCur = $buttons.find('.button--ru-download').first();
-            if ($dlBtnCur.length) $dlBtnCur.after($btnShare);
-            else if ($anchorAfterTor && $anchorAfterTor.length) $anchorAfterTor.after($btnShare);
-            else $buttons.append($btnShare);
-          }
+
         } catch (pe) {
           logWarn('bindDirectPlayTorrent', pe);
         }
@@ -10126,7 +10095,7 @@
     if (singleFileAutoPlayTimer) clearTimeout(singleFileAutoPlayTimer);
     if (!isRetry) autoPlayPollAttempts = 0;
     var expectedGen = singleFileAutoPlayGen;
-    var delayMs = isRetry ? 90 : 35;
+    var delayMs = isRetry ? 50 : 20;
     singleFileAutoPlayTimer = setTimeout(function () {
       singleFileAutoPlayTimer = null;
       try {
@@ -10232,21 +10201,20 @@
           return;
         }
 
-        // 2. Мгновенный автозапуск отдельного фильма (из «Смотрю сейчас» или при 1 видеофайле в раздаче)
+        // 2. Мгновенный автозапуск отдельного фильма (Lampa рендерит одиночный фильм в окне «Файлы» как .torrent-serial ИЛИ .torrent-file!)
         var isForcedMovie = (pendingAutoPlayMovieGen === expectedGen);
+        var isMovieSession = !!(activeTorrentSessionCard && !isCardTv(activeTorrentSessionCard));
         if (isForcedMovie || isAutoPlaySingleFileEnabled()) {
-          var $files = $('.torrent-file:visible');
-          var $serials = $('.torrent-serial:visible');
-          if ($files.length === 1 && $serials.length === 0) {
+          if ($allRows.length === 1) {
             singleFileAutoPlayedGen = expectedGen;
             pendingAutoPlayMovieGen = -1;
-            $files.first().trigger('hover:enter');
+            $allRows.first().trigger('hover:enter');
             return;
           }
-          // Если в торренте фильма несколько файлов (например, основной файл + сэмпл/бонус) и это запуск из «Смотрю сейчас» — выбираем файл с таймингом или первый крупный
-          if (isForcedMovie && $files.length > 1 && $serials.length === 0) {
+          // Если в торренте фильма несколько файлов (основной + сэмпл/бонус) — выбираем файл с таймингом или первый не-сэмпл
+          if ((isForcedMovie || isMovieSession) && $allRows.length > 1) {
             var $pick = null;
-            $files.each(function () {
+            $allRows.each(function () {
               if ($pick) return;
               var $f = $(this);
               var $tl = $f.find('.time-line > div');
@@ -10257,7 +10225,7 @@
               }
             });
             if (!$pick) {
-              $files.each(function () {
+              $allRows.each(function () {
                 if ($pick) return;
                 var txt = String($(this).text() || '').toLowerCase();
                 if (txt.indexOf('sample') === -1 && txt.indexOf('trailer') === -1 && txt.indexOf('трейлер') === -1) {
@@ -10265,7 +10233,7 @@
                 }
               });
             }
-            if (!$pick) $pick = $files.first();
+            if (!$pick) $pick = $allRows.first();
             singleFileAutoPlayedGen = expectedGen;
             pendingAutoPlayMovieGen = -1;
             $pick.trigger('hover:enter');
@@ -10496,6 +10464,80 @@
               scheduleHighlightLastTorrentEpisode();
             }
           } catch (err) {}
+        });
+      }
+
+      // Дополнительно перехватываем Lampa.Timeline.update напрямую (на случай, если форк/плеер не шлёт listener.update)
+      if (window.Lampa && Lampa.Timeline && typeof Lampa.Timeline.update === 'function' && !Lampa.Timeline.update._ruTsWrapped) {
+        var origTlUpdate = Lampa.Timeline.update;
+        var wrappedTlUpdate = function (data) {
+          try {
+            if (data && data.hash && ((Number(data.time) || 0) > 0 || (Number(data.percent) || 0) > 0)) {
+              setLastPlayedTimelineHash(data.hash);
+            }
+          } catch (eU) {}
+          return origTlUpdate.apply(this, arguments);
+        };
+        wrappedTlUpdate._ruTsWrapped = true;
+        Lampa.Timeline.update = wrappedTlUpdate;
+      }
+
+      // Перехватываем Lampa.Player.play — фиксируем timestamp сразу при запуске ЛЮБОЙ серии (даже если пользователь позже остановит её на 1-й минуте)
+      if (window.Lampa && Lampa.Player && typeof Lampa.Player.play === 'function' && !Lampa.Player.play._ruTsWrapped) {
+        var origPlayerPlay = Lampa.Player.play;
+        var wrappedPlayerPlay = function (obj) {
+          try {
+            var tlH = obj && obj.timeline && obj.timeline.hash ? String(obj.timeline.hash) : '';
+            if (tlH) setLastPlayedTimelineHash(tlH);
+          } catch (eP) {}
+          return origPlayerPlay.apply(this, arguments);
+        };
+        wrappedPlayerPlay._ruTsWrapped = true;
+        Lampa.Player.play = wrappedPlayerPlay;
+      }
+
+      // Отслеживаем реальные изменения file_view в Lampa.Storage (ловит обновления даже от внешнего Android-плеера!)
+      if (window.Lampa && Lampa.Storage && Lampa.Storage.listener && !Lampa.Storage.listener._ruFvDiffFollowed) {
+        Lampa.Storage.listener._ruFvDiffFollowed = true;
+        var prevFvSnap = {};
+        try {
+          var initFv = readLampaFileView();
+          if (initFv && typeof initFv === 'object') {
+            Object.keys(initFv).forEach(function (k) {
+              var v = initFv[k];
+              if (v && typeof v === 'object') prevFvSnap[k] = String(v.time || 0) + ':' + String(v.percent || 0);
+            });
+          }
+        } catch (eInit) {}
+        Lampa.Storage.listener.follow('change', function (e) {
+          try {
+            if (!e || e.name !== 'file_view') return;
+            var curFv = readLampaFileView();
+            if (!curFv || typeof curFv !== 'object') return;
+            var nowTs = Date.now();
+            var tsMap = null;
+            var changedAny = false;
+            var keys = Object.keys(curFv);
+            for (var i = 0; i < keys.length; i++) {
+              var k = keys[i];
+              var v = curFv[k];
+              if (!v || typeof v !== 'object') continue;
+              var sig = String(v.time || 0) + ':' + String(v.percent || 0);
+              if (prevFvSnap[k] !== sig) {
+                prevFvSnap[k] = sig;
+                if ((Number(v.time) || 0) > 0 || (Number(v.percent) || 0) > 0) {
+                  if (!tsMap) tsMap = getTimelineTsMap();
+                  tsMap[k] = nowTs;
+                  lastPlayedTimelineHash = k;
+                  changedAny = true;
+                }
+              }
+            }
+            if (changedAny && tsMap) {
+              saveTimelineTsMap(tsMap);
+              try { Lampa.Storage.set(PLUGIN_ID + '_last_tl_hash', lastPlayedTimelineHash); } catch (eS) {}
+            }
+          } catch (errDiff) {}
         });
       }
     } catch (e) {
@@ -12098,40 +12140,6 @@
       fileUrl: fileUrl,
       uri: magnet || fileUrl
     };
-  }
-
-  function shareMovieCardViaTmdb(card) {
-    try {
-      if (!card || !card.id) return;
-      var mediaType = isCardTv(card) ? 'tv' : 'movie';
-      var tmdbUrl = 'https://www.themoviedb.org/' + mediaType + '/' + encodeURIComponent(String(card.id));
-      var title = getCardTitle(card) || 'Фильм';
-      var year = String(card.release_date || card.first_air_date || '').slice(0, 4);
-      var shareTitle = year ? (title + ' (' + year + ')') : title;
-      var shareText = shareTitle + '\n' + tmdbUrl;
-
-      if (navigator && typeof navigator.share === 'function') {
-        try {
-          var p = navigator.share({ title: shareTitle, text: shareTitle, url: tmdbUrl });
-          if (p && typeof p.catch === 'function') {
-            p.catch(function (err) {
-              if (err && err.name === 'AbortError') return;
-              if (copyTextToClipboardSafe(tmdbUrl) && Lampa.Noty) {
-                Lampa.Noty.show('Ссылка скопирована: ' + shareTitle);
-              }
-            });
-          }
-          return;
-        } catch (eShare) {}
-      }
-      if (copyTextToClipboardSafe(tmdbUrl)) {
-        if (Lampa.Noty) Lampa.Noty.show('🔗 Ссылка скопирована: ' + shareTitle);
-      } else if (Lampa.Noty) {
-        Lampa.Noty.show(shareText);
-      }
-    } catch (e) {
-      logWarn('shareMovieCardViaTmdb', e);
-    }
   }
 
   function copyTextToClipboardSafe(txt) {
