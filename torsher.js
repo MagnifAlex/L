@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v79';
-  var PLUGIN_VER_NUM = 79;
+  var PLUGIN_VER = 'v0.80';
+  var PLUGIN_VER_NUM = 80;
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -579,6 +579,47 @@
           'background: #f5c518; border-color: #f5c518; color: #111318;' +
         '}' +
         'body.ru-hide-lampa-profile .head__action.open--profile { display: none !important; }' +
+        'body.ru-hide-head-dots .head__action.ru-head-three-dots,' +
+        'body.ru-hide-head-dots .head__action.open--server,' +
+        'body.ru-hide-head-dots .head__action.server--status,' +
+        'body.ru-hide-head-dots .head__action.torrserver--status,' +
+        'body.ru-hide-head-dots .head__dots { display: none !important; }' +
+        'body.ru-gold-theme .ru-card-progress__fill { background: linear-gradient(90deg, #eab308, #facc15) !important; }' +
+        'body.ru-gold-theme .ru-head-account { color: #facc15; }' +
+        'body.ru-gold-theme .ru-head-account.focus, body.ru-gold-theme .ru-head-account:hover { box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.72); }' +
+        '@keyframes ruIconGlowPulse {' +
+          '0% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(250,204,21,0)); }' +
+          '45% { transform: scale(1.22); filter: drop-shadow(0 0 10px rgba(250,204,21,0.95)); }' +
+          '100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(250,204,21,0)); }' +
+        '}' +
+        '.ru-head-account.ru-icon-anim { animation: ruIconGlowPulse 1.15s ease-out 1; }' +
+        '.ru-splash-overlay {' +
+          'position: fixed; inset: 0; z-index: 99999; background: radial-gradient(circle at 50% 44%, #181c26 0%, #0b0d12 75%);' +
+          'display: flex; flex-direction: column; align-items: center; justify-content: center;' +
+          'opacity: 1; transition: opacity 0.42s ease; pointer-events: auto;' +
+        '}' +
+        '.ru-splash-overlay.is-hiding { opacity: 0; pointer-events: none; }' +
+        '.ru-splash-stage { position: relative; width: 170px; height: 210px; display: flex; align-items: center; justify-content: center; }' +
+        '.ru-splash-svg { width: 160px; height: 200px; overflow: visible; }' +
+        '.ru-sp-lamp-group { transform-origin: 80px 76px; animation: ruSpZoomOut 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both; }' +
+        '.ru-sp-bulb { stroke: #ffffff; fill: rgba(255,255,255,0.06); animation: ruSpBulbGold 0.35s ease 1.28s forwards; }' +
+        '.ru-sp-stand { opacity: 0; transform-origin: 80px 92px; animation: ruSpStandIn 0.5s ease-out 0.48s forwards, ruSpStrokeGold 0.35s ease 1.28s forwards; }' +
+        '.ru-sp-shade { opacity: 0; transform: translateY(-28px); animation: ruSpShadeDrop 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.44s forwards, ruSpShadeGold 0.35s ease 1.28s forwards; }' +
+        '.ru-sp-chain { opacity: 0; transform: translateY(0); animation: ruSpChainShow 0.25s ease 0.86s forwards, ruSpChainPull 0.44s cubic-bezier(0.4, 0, 0.2, 1) 1.02s forwards; }' +
+        '.ru-sp-glow { opacity: 0; transform-origin: 80px 88px; animation: ruSpGlowOn 0.45s ease-out 1.26s forwards; }' +
+        '.ru-splash-brand { margin-top: 8px; text-align: center; opacity: 0; transform: translateY(6px); animation: ruSpBrandIn 0.45s ease-out 1.28s forwards; }' +
+        '.ru-splash-title { font-size: 24px; font-weight: 800; letter-spacing: 0.22em; color: #facc15; text-shadow: 0 0 18px rgba(250,204,21,0.45); }' +
+        '.ru-splash-ver { margin-top: 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; color: rgba(250, 204, 21, 0.72); }' +
+        '@keyframes ruSpZoomOut { 0% { transform: scale(1.48); } 100% { transform: scale(1); } }' +
+        '@keyframes ruSpStandIn { 0% { opacity: 0; transform: scaleY(0.15); } 100% { opacity: 1; transform: scaleY(1); } }' +
+        '@keyframes ruSpShadeDrop { 0% { opacity: 0; transform: translateY(-28px) scale(0.92); } 100% { opacity: 1; transform: translateY(0) scale(1); } }' +
+        '@keyframes ruSpChainShow { 0% { opacity: 0; } 100% { opacity: 1; } }' +
+        '@keyframes ruSpChainPull { 0% { transform: translateY(0); } 48% { transform: translateY(15px); } 78% { transform: translateY(-2px); } 100% { transform: translateY(0); } }' +
+        '@keyframes ruSpGlowOn { 0% { opacity: 0; transform: scale(0.85); } 100% { opacity: 1; transform: scale(1); } }' +
+        '@keyframes ruSpBulbGold { 100% { stroke: #fde047; fill: rgba(250,204,21,0.55); } }' +
+        '@keyframes ruSpStrokeGold { 100% { stroke: #f5c518; } }' +
+        '@keyframes ruSpShadeGold { 100% { stroke: #facc15; fill: rgba(250,204,21,0.22); } }' +
+        '@keyframes ruSpBrandIn { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: translateY(0); } }' +
         '.head__actions .open--notice, .head__action.open--notice, .head__action.notice--icon { display: none !important; }' +
         '.head__actions .open--broadcast, .head__action.open--broadcast, .head__actions .open--friends, .head__action.open--friends, .head__actions .open--friend, .head__action.open--friend, .head__actions .open--invite, .head__action.open--invite, .head__actions .head__action--friends { display: none !important; }' +
         '.menu__item .ru-torsher-svg [fill="none"], .menu__item.focus .ru-torsher-svg [fill="none"], .menu__item.hover .ru-torsher-svg [fill="none"] { fill: none !important; }' +
@@ -1016,7 +1057,9 @@
       Size: el.Size || el.size || '',
       Tracker: el.Tracker || el.tracker || '',
       PublishDate: el.PublishDate || '',
-      _android: !!el._android
+      _android: !!el._android,
+      _season: Number(el._season || 0) || 0,
+      _maxEp: Number(el._maxEp || 0) || 0
     };
   }
 
@@ -1036,7 +1079,7 @@
     };
     if (isTv) {
       res.name = card.name || card.title || '';
-      res.original_name = card.original_name || card.original_title || '';
+      res.original_name = card.original_name || card.original_title || res.name || ('tv_' + card.id);
       res.first_air_date = card.first_air_date || card.release_date || '';
       var wSeas = Number(card.watched_seasons || (card.last_episode_to_air && card.last_episode_to_air.season_number) || card.number_of_seasons || 0) || 0;
       var wEps = Number(card.watched_episodes || card.number_of_episodes || 0) || 0;
@@ -1050,6 +1093,8 @@
       if (wAir) res.watched_last_air = wAir;
       if (tvSt) res.tv_status = tvSt;
       if (card._tvCheckedAt) res._tvCheckedAt = Number(card._tvCheckedAt) || 0;
+      if (card._season_ep_count) res._season_ep_count = Number(card._season_ep_count) || 0;
+      if (typeof card._is_ongoing === 'boolean') res._is_ongoing = card._is_ongoing;
     } else {
       res.title = card.title || card.name || '';
       res.original_title = card.original_title || card.original_name || '';
@@ -1231,12 +1276,36 @@
     return { list: out, dirty: dirty };
   }
 
+  function dedupeCollidingWatchingTorrents(list) {
+    if (!Array.isArray(list) || list.length < 2) return { list: list, dirty: false };
+    var seenHash = {};
+    var dirty = false;
+    var out = list.map(function (c) {
+      if (!c || !c._ru_torrent) return c;
+      var h = extractTorrentInfoHash(c._ru_torrent.Hash || '') ||
+              extractTorrentInfoHash(c._ru_torrent.MagnetUri || '') ||
+              extractTorrentInfoHash(c._ru_torrent.Link || '');
+      if (!h) return c;
+      var key = getCardKey(c);
+      if (seenHash[h] && seenHash[h] !== key) {
+        var copy = Object.assign({}, c);
+        delete copy._ru_torrent;
+        dirty = true;
+        return copy;
+      }
+      seenHash[h] = key;
+      return c;
+    });
+    return { list: out, dirty: dirty };
+  }
+
   function repairStoredCardLists() {
     if (listsRepaired) return;
     listsRepaired = true;
     try {
       var wRes = repairCardList(getWatchingList(), false);
-      if (wRes.dirty) setWatchingList(wRes.list);
+      var dDup = dedupeCollidingWatchingTorrents(wRes.list);
+      if (wRes.dirty || dDup.dirty) setWatchingList(dDup.list);
 
       var dRes = repairCardList(getWatchedList(), true);
       if (dRes.dirty) setWatchedList(dRes.list);
@@ -1412,31 +1481,173 @@
     return 'СЕРИЯ ' + d + ' ' + months[m];
   }
 
-  function checkWatchingNextEpisodes() {
+  function isTrackOngoingEpisodesEnabled() {
+    return getBool('track_ongoing_episodes', true);
+  }
+
+  function getSavedTorrentMaxEp(card) {
+    if (!card || !card._ru_torrent) return { season: 0, maxEp: 0 };
+    var t = card._ru_torrent;
+    var s = Number(t._season || 0) || 0;
+    var m = Number(t._maxEp || 0) || 0;
+    if (m > 0) return { season: s, maxEp: m };
     try {
+      if (typeof parseTorrentMeta === 'function' && t.Title) {
+        var meta = parseTorrentMeta(t, card, true);
+        if (meta) {
+          if (!s && meta.seasons && meta.seasons.length === 1) s = meta.seasons[0];
+          if (meta.epGot > 0) m = meta.epGot;
+        }
+      }
+    } catch (e) {}
+    return { season: s, maxEp: m };
+  }
+
+  function updateWatchingTorrentEpBounds(card, season, maxEp) {
+    try {
+      if (!card || !card.id || !isCardTv(card) || !maxEp || maxEp <= 0) return;
+      var key = getCardKey(card);
+      if (!key) return;
+      var list = getWatchingList();
+      var changed = false;
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (it && getCardKey(it) === key && it._ru_torrent) {
+          var prevMax = Number(it._ru_torrent._maxEp || 0) || 0;
+          var prevS = Number(it._ru_torrent._season || 0) || 0;
+          if (maxEp !== prevMax || (season > 0 && season !== prevS)) {
+            it._ru_torrent._maxEp = maxEp;
+            if (season > 0) it._ru_torrent._season = season;
+            changed = true;
+          }
+          break;
+        }
+      }
+      if (changed) {
+        setWatchingList(list);
+        if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 120);
+      }
+    } catch (e) {}
+  }
+
+  function getOngoingNewEpisodeState(card) {
+    try {
+      if (!card || !card.id || !isCardTv(card) || !isTrackOngoingEpisodesEnabled()) return null;
+      var key = getCardKey(card);
+      if (!key) return null;
+      var map = getNextEpMap();
+      var epInfo = map[key];
+      if (!epInfo || !epInfo.airedEp || epInfo.airedEp <= 0) return null;
+      var today = getTodayIsoDate();
+      if (epInfo.airedDate && epInfo.airedDate > today) return null;
+
+      var prog = typeof resolveWatchingCardProgress === 'function' ? resolveWatchingCardProgress(card) : null;
+      if (!prog || !prog.isTv) return null;
+
+      // Вариант 6Б: плашка и автоподбор нового торрента срабатывают ТОЛЬКО когда пользователь досмотрел последнюю доступную серию в текущем торренте
+      if (!prog.isNext) return null;
+
+      var tBounds = getSavedTorrentMaxEp(card);
+      var curMaxEp = tBounds.maxEp || 0;
+      var curSeason = tBounds.season || prog.lastSeason || epInfo.airedSeason || 1;
+      var lastWatchedEp = prog.lastEp || 0;
+
+      // Если в текущем торренте известно число серий — проверяем, что досмотрена именно последняя доступная
+      var ceilingEp = curMaxEp > 0 ? curMaxEp : lastWatchedEp;
+      if (ceilingEp <= 0) return null;
+      if (curMaxEp > 0 && lastWatchedEp < curMaxEp) return null;
+      if (epInfo.airedSeason !== curSeason) return null;
+      if (epInfo.airedEp <= ceilingEp) return null;
+
+      var nextEp = ceilingEp + 1;
+      var label = epInfo.airedEp > nextEp
+        ? ('Новые: ' + nextEp + '–' + epInfo.airedEp + ' серии')
+        : ('Новая: ' + nextEp + ' серия');
+
+      return {
+        hasNew: true,
+        season: curSeason,
+        nextEp: nextEp,
+        airedEp: epInfo.airedEp,
+        label: label
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function checkWatchingNextEpisodes(force) {
+    try {
+      if (!isTrackOngoingEpisodesEnabled()) return;
       var lastTs = Number(Lampa.Storage.get(PLUGIN_ID + '_tv_next_ep_ts', 0)) || 0;
-      if (Date.now() - lastTs < 12 * 60 * 60 * 1000) return;
-      var watching = getWatchingList().filter(function (c) { return c && isCardTv(c) && c.id; }).slice(0, 15);
+      if (!force && Date.now() - lastTs < 12 * 60 * 60 * 1000) return;
+      var watchingAll = getWatchingList();
+      var watching = watchingAll.filter(function (c) {
+        if (!c || !isCardTv(c) || !c.id) return false;
+        // Пропускаем завершённые и закрытые сериалы
+        if (c.tv_status === 'Ended' || c.tv_status === 'Canceled') return false;
+        // Пропускаем, если сезон уже полностью есть в сохранённом торренте и не онгоинг
+        var tb = getSavedTorrentMaxEp(c);
+        if (tb.maxEp > 0 && Number(c._season_ep_count || 0) > 0 && tb.maxEp >= Number(c._season_ep_count) && !c._is_ongoing) {
+          return false;
+        }
+        return true;
+      }).slice(0, 15);
       if (!watching.length) return;
       Lampa.Storage.set(PLUGIN_ID + '_tv_next_ep_ts', Date.now());
       var map = getNextEpMap();
       var today = formatToday();
+      var todayIso = getTodayIsoDate();
       var idx = 0;
+      var listDirty = false;
       function step() {
         if (idx >= watching.length) {
           setNextEpMap(map);
+          if (listDirty) setWatchingList(watchingAll);
           if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 120);
           return;
         }
         var c = watching[idx++];
         var key = getCardKey(c);
         fetchTmdbEndpoint('tv/' + c.id, {}, function (info) {
-          var ne = info && info.next_episode_to_air;
-          if (ne && ne.air_date && ne.air_date >= today) {
-            var lbl = formatShortRuDate(ne.air_date);
-            if (lbl) map[key] = { date: ne.air_date, label: lbl };
-          } else if (map[key]) {
-            delete map[key];
+          if (info && typeof info === 'object') {
+            var status = String(info.status || '');
+            var ne = info.next_episode_to_air || null;
+            var le = info.last_episode_to_air || null;
+            var airedSeason = (le && Number(le.season_number) > 0) ? Number(le.season_number) : (Number(info.number_of_seasons) || 1);
+            var airedEp = (le && Number(le.episode_number) > 0) ? Number(le.episode_number) : 0;
+            var airedDate = String((le && le.air_date) || info.last_air_date || '');
+            var seasonTotal = 0;
+            if (Array.isArray(info.seasons)) {
+              for (var si = 0; si < info.seasons.length; si++) {
+                if (info.seasons[si] && Number(info.seasons[si].season_number) === airedSeason) {
+                  seasonTotal = Number(info.seasons[si].episode_count) || 0;
+                  break;
+                }
+              }
+            }
+            if (status && c.tv_status !== status) { c.tv_status = status; listDirty = true; }
+            if (seasonTotal > 0 && c._season_ep_count !== seasonTotal) { c._season_ep_count = seasonTotal; listDirty = true; }
+            var isOngoing = !!(ne && ne.air_date && ne.air_date >= todayIso);
+            if (!!c._is_ongoing !== isOngoing) { c._is_ongoing = isOngoing; listDirty = true; }
+
+            var entry = {};
+            if (ne && ne.air_date && ne.air_date >= today) {
+              var lbl = formatShortRuDate(ne.air_date);
+              if (lbl) {
+                entry.date = ne.air_date;
+                entry.label = lbl;
+              }
+            }
+            if (airedEp > 0) {
+              entry.airedSeason = airedSeason;
+              entry.airedEp = airedEp;
+              entry.airedDate = airedDate;
+              entry.seasonTotal = seasonTotal;
+              entry.status = status;
+            }
+            if (Object.keys(entry).length) map[key] = entry;
+            else if (map[key]) delete map[key];
           }
           setTimeout(step, 350);
         }, function () { setTimeout(step, 350); });
@@ -1800,11 +2011,18 @@
     }
   }
 
+  var activeTorrentSessionCard = null;
+  var activeTorrentSessionAt = 0;
+
   function openSavedTorrent(torrent, card, opts) {
     try {
       if (!torrent) return false;
       var autoPlayEp = !!(opts && opts.autoPlayEpisode);
+      var explicitSeason = Number(opts && opts.autoPlaySeason) || 0;
+      var explicitEp = Number(opts && opts.autoPlayEpisodeNum) || 0;
       lastOpenedCard = card;
+      activeTorrentSessionCard = card || null;
+      activeTorrentSessionAt = Date.now();
       var tObj = Object.assign({}, torrent);
       var h = extractTorrentInfoHash(tObj.Hash || '') || extractTorrentInfoHash(tObj.MagnetUri || '') || extractTorrentInfoHash(tObj.Link || '');
       if (h) {
@@ -1831,30 +2049,53 @@
       function armAutoPlayEpisodeIfNeeded() {
         pendingAutoPlayEpisodeTarget = null;
         pendingAutoPlayEpisodeGen = -1;
-        if (autoPlayEp && isAutoPlayWatchingEpisodeEnabled() && safeCard && isCardTv(safeCard)) {
-          var target = resolveTargetEpisodeForAutoPlay(safeCard);
-          if (target && target.hash) {
-            pendingAutoPlayEpisodeTarget = target;
-            pendingAutoPlayEpisodeGen = singleFileAutoPlayGen + 1;
-          }
+        pendingAutoPlayEpisodeArmed = false;
+        if (!autoPlayEp || !isAutoPlayWatchingEpisodeEnabled() || !safeCard || !isCardTv(safeCard)) return;
+        var target = null;
+        if (explicitEp > 0) {
+          var sNum = explicitSeason > 0 ? explicitSeason : 1;
+          var oName = safeCard.original_name || safeCard.name || ('tv_' + safeCard.id);
+          var eHash = (window.Lampa && Lampa.Utils && typeof Lampa.Utils.hash === 'function')
+            ? String(Lampa.Utils.hash([sNum, explicitEp, oName].join('')))
+            : '';
+          target = {
+            hash: eHash,
+            season: sNum,
+            episode: explicitEp,
+            isNext: true,
+            label: 'Запускаю новую серию: S' + pad2Num(sNum) + 'E' + pad2Num(explicitEp)
+          };
+        } else {
+          target = resolveTargetEpisodeForAutoPlay(safeCard);
         }
+        if (target && (target.hash || target.episode > 0)) {
+          pendingAutoPlayEpisodeTarget = target;
+          pendingAutoPlayEpisodeArmed = true;
+        }
+      }
+
+      function invokeTorrentLaunch(fnName) {
+        ensureTorrserverReadyThen(function () {
+          armAutoPlayEpisodeIfNeeded();
+          var fnRef = Lampa.Torrent[fnName];
+          if (!fnRef._ruWrapped) {
+            singleFileAutoPlayGen += 1;
+            if (pendingAutoPlayEpisodeArmed) {
+              pendingAutoPlayEpisodeGen = singleFileAutoPlayGen;
+              pendingAutoPlayEpisodeArmed = false;
+            }
+          }
+          fnRef.call(Lampa.Torrent, tObj, safeCard);
+        });
       }
 
       if (window.Lampa && Lampa.Torrent) {
         if (typeof Lampa.Torrent.start === 'function') {
-          ensureTorrserverReadyThen(function () {
-            armAutoPlayEpisodeIfNeeded();
-            singleFileAutoPlayGen += 1;
-            Lampa.Torrent.start(tObj, safeCard);
-          });
+          invokeTorrentLaunch('start');
           return true;
         }
         if (typeof Lampa.Torrent.open === 'function') {
-          ensureTorrserverReadyThen(function () {
-            armAutoPlayEpisodeIfNeeded();
-            singleFileAutoPlayGen += 1;
-            Lampa.Torrent.open(tObj, safeCard);
-          });
+          invokeTorrentLaunch('open');
           return true;
         }
       }
@@ -2265,7 +2506,17 @@
           detachCancel();
 
           if (item.action === 'torrent') {
-            if (!openSavedTorrent(card._ru_torrent, card, { autoPlayEpisode: true })) openCardFullForced(card);
+            var ong = getOngoingNewEpisodeState(card);
+            if (ong && ong.hasNew) {
+              if (Lampa.Noty) Lampa.Noty.show('Торшер: ' + ong.label + ' — ищу обновлённый торрент…');
+              runBestTorrentSearch(card, ong.season, 'watch', {
+                minEpisode: ong.nextEp,
+                autoPlayEpisodeNum: ong.nextEp,
+                autoPlaySeason: ong.season
+              });
+            } else if (!openSavedTorrent(card._ru_torrent, card, { autoPlayEpisode: true })) {
+              openCardFullForced(card);
+            }
           } else if (item.action === 'torrent_list') {
             if (!openSavedTorrent(card._ru_torrent, card, { autoPlayEpisode: false })) openCardFullForced(card);
           } else if (item.action === 'search_torrents') {
@@ -2317,7 +2568,17 @@
             if (isFavMode) {
               openTorrentSearchForCard(card);
             } else if (hasTorrent) {
-              if (!openSavedTorrent(card._ru_torrent, card, { autoPlayEpisode: true })) openCardFullForced(card);
+              var ongT = getOngoingNewEpisodeState(card);
+              if (ongT && ongT.hasNew) {
+                if (Lampa.Noty) Lampa.Noty.show('Торшер: ' + ongT.label + ' — ищу обновлённый торрент…');
+                runBestTorrentSearch(card, ongT.season, 'watch', {
+                  minEpisode: ongT.nextEp,
+                  autoPlayEpisodeNum: ongT.nextEp,
+                  autoPlaySeason: ongT.season
+                });
+              } else if (!openSavedTorrent(card._ru_torrent, card, { autoPlayEpisode: true })) {
+                openCardFullForced(card);
+              }
             } else {
               openCardFullForced(card);
             }
@@ -4450,11 +4711,17 @@
         var upd = tvUpdMap[key] || null;
         var updLabel = upd && upd.label ? String(upd.label) : '';
         if (!updLabel && isWatch) {
-          var nextEpMap = getNextEpMap();
-          var nep = nextEpMap[key];
-          if (nep && nep.label) {
-            upd = { type: 'next', label: nep.label };
-            updLabel = nep.label;
+          var ongoingUpd = getOngoingNewEpisodeState(data);
+          if (ongoingUpd && ongoingUpd.hasNew) {
+            upd = { type: 'season', label: ongoingUpd.label };
+            updLabel = ongoingUpd.label;
+          } else {
+            var nextEpMap = getNextEpMap();
+            var nep = nextEpMap[key];
+            if (nep && nep.label) {
+              upd = { type: 'next', label: nep.label };
+              updLabel = nep.label;
+            }
           }
         }
         var prog = isWatch ? resolveWatchingCardProgress(data) : null;
@@ -5669,19 +5936,25 @@
     }
   }
 
-  function resolveCurrentCard(candidate) {
+  function resolveCurrentCard(candidate, strictTorrent) {
     if (candidate && candidate.id) return candidate;
     try {
       var active = Lampa.Activity && typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
       if (active && active.card && active.card.id) return active.card;
       if (active && active.movie && active.movie.id) return active.movie;
     } catch (e) {}
+    if (strictTorrent) {
+      if (activeTorrentSessionCard && activeTorrentSessionCard.id && (Date.now() - activeTorrentSessionAt < 60000)) {
+        return activeTorrentSessionCard;
+      }
+      return null;
+    }
     return lastOpenedCard;
   }
 
   function markCardAsWatching(candidate, torrent) {
     try {
-      var card = resolveCurrentCard(candidate);
+      var card = resolveCurrentCard(candidate, !!torrent);
       if (card && card.id) {
         addToWatching(card, torrent);
         watchingRowDirty = true;
@@ -5748,11 +6021,26 @@
             var wrappedFn = function () {
               try {
                 var movieArg = arguments && arguments.length > 1 ? arguments[1] : null;
-                if (movieArg && typeof movieArg === 'object' && isCardTv(movieArg) && !movieArg.number_of_seasons) {
-                  movieArg.number_of_seasons = Number(movieArg.watched_seasons || 1) || 1;
+                if (movieArg && typeof movieArg === 'object') {
+                  if (movieArg.id) {
+                    activeTorrentSessionCard = movieArg;
+                    activeTorrentSessionAt = Date.now();
+                  }
+                  if (isCardTv(movieArg)) {
+                    if (!movieArg.number_of_seasons) {
+                      movieArg.number_of_seasons = Number(movieArg.watched_seasons || 1) || 1;
+                    }
+                    if (!movieArg.original_name) {
+                      movieArg.original_name = movieArg.original_title || movieArg.name || movieArg.title || ('tv_' + movieArg.id);
+                    }
+                  }
                 }
               } catch (e) {}
               singleFileAutoPlayGen += 1;
+              if (pendingAutoPlayEpisodeArmed) {
+                pendingAutoPlayEpisodeGen = singleFileAutoPlayGen;
+                pendingAutoPlayEpisodeArmed = false;
+              }
               var capturedArgs = Array.prototype.slice.call(arguments);
               var res = origFn.apply(this, arguments);
               setTimeout(function () {
@@ -9271,6 +9559,7 @@
   var singleFileAutoPlayTimer = null;
   var pendingAutoPlayEpisodeTarget = null;
   var pendingAutoPlayEpisodeGen = -1;
+  var pendingAutoPlayEpisodeArmed = false;
   var lastFocusedTorrentEl = null;
 
   function isAutoPlaySingleFileEnabled() {
@@ -9298,19 +9587,81 @@
         var $allRows = $('.torrent-file:visible, .torrent-serial:visible');
         if (!$allRows.length) return;
 
+        // Зафиксируем максимальный номер серии открытого торрента сериала (для отслеживания онгоингов)
+        try {
+          if (activeTorrentSessionCard && isCardTv(activeTorrentSessionCard) && $allRows.length > 0) {
+            var detSeason = 0;
+            var detMaxEp = 0;
+            $allRows.each(function () {
+              var txt = String($(this).text() || '');
+              var mSE = txt.match(/S(\d{1,2})\s*E(\d{1,3})/i) || txt.match(/(\d{1,2})x(\d{1,3})/i);
+              if (mSE) {
+                var sN = parseInt(mSE[1], 10);
+                var eN = parseInt(mSE[2], 10);
+                if (sN > 0 && detSeason === 0) detSeason = sN;
+                if (eN > detMaxEp) detMaxEp = eN;
+              } else {
+                var mEp = txt.match(/(?:^|\D)(?:ep|e|серия|episode)[\s._-]*(\d{1,3})(?:\D|$)/i);
+                if (mEp) {
+                  var eN2 = parseInt(mEp[1], 10);
+                  if (eN2 > detMaxEp && eN2 < 400) detMaxEp = eN2;
+                }
+              }
+            });
+            if (detMaxEp <= 0 && $('.torrent-serial:visible').length > 0) {
+              detMaxEp = $('.torrent-serial:visible').length;
+            }
+            if (detMaxEp > 0) {
+              updateWatchingTorrentEpBounds(activeTorrentSessionCard, detSeason, detMaxEp);
+            }
+          }
+        } catch (errEp) {}
+
         // 1. Приоритет: автозапуск целевой серии сериала из «Смотрю сейчас»
         if (pendingAutoPlayEpisodeTarget && pendingAutoPlayEpisodeGen === expectedGen && isAutoPlayWatchingEpisodeEnabled()) {
           var target = pendingAutoPlayEpisodeTarget;
           var $matched = null;
-          $allRows.each(function () {
-            if ($matched) return;
-            var $tl = $(this).find('[data-ru-tl-hash]').first();
-            if ($tl.length && String($tl.attr('data-ru-tl-hash') || '') === String(target.hash)) {
-              $matched = $(this);
+          // 1a. Точное совпадение по timeline-хэшу
+          if (target.hash) {
+            $allRows.each(function () {
+              if ($matched) return;
+              var $tl = $(this).find('[data-ru-tl-hash]').first();
+              if ($tl.length && String($tl.attr('data-ru-tl-hash') || '') === String(target.hash)) {
+                $matched = $(this);
+              }
+            });
+          }
+          // 1b. Фолбэк по номеру серии SxxExx (важно при переходе на новый торрент онгоинга)
+          if ((!$matched || !$matched.length) && target.episode > 0) {
+            var epNum = target.episode;
+            var sNum = target.season || 0;
+            var epRe1 = sNum > 0 ? new RegExp('S0?' + sNum + '\\s*E0?' + epNum + '(?:\\D|$)', 'i') : null;
+            var epRe2 = new RegExp('(?:^|\\D)(?:E|EP|серия|episode)[\\s._-]*0?' + epNum + '(?:\\D|$)', 'i');
+            $allRows.each(function () {
+              if ($matched) return;
+              var txt = String($(this).text() || '');
+              if ((epRe1 && epRe1.test(txt)) || epRe2.test(txt)) {
+                $matched = $(this);
+              }
+            });
+          }
+          // 1c. DOM-фолбэк по золотой подсветке последней серии
+          if (!$matched || !$matched.length) {
+            var $gold = $allRows.filter('.ru-last-watched-ep').first();
+            if ($gold.length) {
+              if (target.isNext) {
+                var idxGold = $allRows.index($gold);
+                if (idxGold >= 0 && idxGold + 1 < $allRows.length) {
+                  $matched = $allRows.eq(idxGold + 1);
+                }
+              } else {
+                $matched = $gold;
+              }
             }
-          });
+          }
           pendingAutoPlayEpisodeTarget = null;
           pendingAutoPlayEpisodeGen = -1;
+          pendingAutoPlayEpisodeArmed = false;
           if ($matched && $matched.length) {
             singleFileAutoPlayedGen = expectedGen;
             if (Lampa.Noty && target.label) Lampa.Noty.show('▶ ' + target.label);
@@ -9464,7 +9815,7 @@
 
       // Проверяем кэш названий серий сезона из TMDB
       var curSeasonMeta = epSeasonMetaCache[card.id + '_' + best.s];
-      if (!curSeasonMeta) requestSeasonEpisodeNames(card.id, best.s);
+      if (!curSeasonMeta) { try { requestSeasonEpisodeNames(card.id, best.s); } catch (errMeta1) {} }
 
       if (isFinished && curSeasonMeta && curSeasonMeta.count > 0 && targetE > curSeasonMeta.count) {
         if (best.s < maxSeasons) {
@@ -9474,7 +9825,7 @@
       }
 
       var targetSeasonMeta = epSeasonMetaCache[card.id + '_' + targetS];
-      if (!targetSeasonMeta) requestSeasonEpisodeNames(card.id, targetS);
+      if (!targetSeasonMeta) { try { requestSeasonEpisodeNames(card.id, targetS); } catch (errMeta2) {} }
       var epName = (targetSeasonMeta && targetSeasonMeta.names && targetSeasonMeta.names[String(targetE)]) || '';
 
       var code = 'S' + pad2Num(targetS) + 'E' + pad2Num(targetE);
@@ -9484,6 +9835,10 @@
           isTv: true,
           isNext: true,
           percent: 0,
+          season: targetS,
+          episode: targetE,
+          lastSeason: best.s,
+          lastEp: best.e,
           targetHash: targetHash,
           code: code,
           label: 'Далее: ' + code + (epName ? (' · ' + epName) : '')
@@ -9493,6 +9848,10 @@
         isTv: true,
         isNext: false,
         percent: best.pct,
+        season: targetS,
+        episode: targetE,
+        lastSeason: best.s,
+        lastEp: best.e,
         targetHash: targetHash,
         code: code,
         label: code + ' · ' + formatSecondsClock(best.time) + (epName ? (' · ' + epName) : '')
@@ -9505,9 +9864,12 @@
   function resolveTargetEpisodeForAutoPlay(card) {
     try {
       var prog = resolveWatchingCardProgress(card);
-      if (!prog || !prog.isTv || !prog.targetHash) return null;
+      if (!prog || !prog.isTv || (!prog.targetHash && !prog.episode)) return null;
       return {
         hash: prog.targetHash,
+        season: prog.season || 1,
+        episode: prog.episode || 0,
+        isNext: !!prog.isNext,
         label: prog.isNext ? ('Запускаю следующую: ' + prog.code) : ('Продолжаю ' + prog.label)
       };
     } catch (e) {
@@ -10477,16 +10839,20 @@
     };
   }
 
-  function scoreTorrentCandidate(meta, cfg, targetSeason, isTv, strict) {
+  function scoreTorrentCandidate(meta, cfg, targetSeason, isTv, strict, minEpisode) {
     if (!meta || !meta.item) return -Infinity;
     if (!meta.item.MagnetUri && !meta.item.Link && !meta.item.Hash) return -Infinity;
 
     // 1. Экранки
     if (cfg.excludeCam && meta.isCam) return -Infinity;
 
-    // 2. Сезон (для сериалов)
+    // 2. Сезон и минимальная серия (для онгоинг-сериалов)
     if (isTv && targetSeason > 0 && meta.seasons.length > 0) {
       if (meta.seasons.indexOf(targetSeason) === -1) return -Infinity;
+    }
+    if (isTv && minEpisode > 0) {
+      var hasEnoughEps = (meta.epGot >= minEpisode) || (meta.isComplete && (meta.epTotal === 0 || meta.epTotal >= minEpisode));
+      if (!hasEnoughEps) return -Infinity;
     }
 
     // 3. Строгие фильтры (в первом проходе)
@@ -10566,9 +10932,10 @@
     return score;
   }
 
-  function pickBestTorrentFromResults(card, results, targetSeason, cfg) {
+  function pickBestTorrentFromResults(card, results, targetSeason, cfg, opts) {
     if (!Array.isArray(results) || !results.length) return null;
     var isTv = isCardTv(card);
+    var minEpisode = Number(opts && opts.minEpisode) || 0;
     var metas = [];
     for (var i = 0; i < results.length; i++) {
       metas.push(parseTorrentMeta(results[i], card, isTv));
@@ -10578,7 +10945,7 @@
       var best = null;
       var bestScore = -Infinity;
       for (var j = 0; j < metas.length; j++) {
-        var sc = scoreTorrentCandidate(metas[j], cfg, targetSeason, isTv, strict);
+        var sc = scoreTorrentCandidate(metas[j], cfg, targetSeason, isTv, strict, minEpisode);
         if (sc > bestScore) {
           bestScore = sc;
           best = metas[j];
@@ -10639,8 +11006,11 @@
     return parts.join(' · ');
   }
 
-  function runBestTorrentSearch(card, targetSeason, actionMode) {
+  function runBestTorrentSearch(card, targetSeason, actionMode, searchOpts) {
     var isDownload = actionMode === 'download';
+    var minEpReq = Number(searchOpts && searchOpts.minEpisode) || 0;
+    var autoPlayEpNum = Number(searchOpts && searchOpts.autoPlayEpisodeNum) || 0;
+    var autoPlaySNum = Number(searchOpts && searchOpts.autoPlaySeason) || targetSeason || 0;
     ensureParserConfigured();
     if (!isDownload) ensureTorrserverConfigured();
     var cfg = getBestTorrentConfig();
@@ -10676,9 +11046,15 @@
       },
       function (data) {
         var results = data && Array.isArray(data.Results) ? data.Results : [];
-        var best = pickBestTorrentFromResults(safeCard, results, targetSeason, cfg);
+        var best = pickBestTorrentFromResults(safeCard, results, targetSeason, cfg, { minEpisode: minEpReq });
         if (!best) {
-          if (Lampa.Noty) Lampa.Noty.show('Торшер: подходящая раздача не найдена — открываю список');
+          if (Lampa.Noty) {
+            if (minEpReq > 0) {
+              Lampa.Noty.show('Торшер: ' + minEpReq + '-я серия ещё не появилась на трекерах — открываю список');
+            } else {
+              Lampa.Noty.show('Торшер: подходящая раздача не найдена — открываю список');
+            }
+          }
           openDirectTorrentSearch(safeCard);
           return;
         }
@@ -10692,10 +11068,19 @@
             downloadTorrentItem(best.item, safeCard);
             return;
           }
+          var winItem = Object.assign({}, best.item);
+          if (isCardTv(safeCard)) {
+            if (targetSeason > 0) winItem._season = targetSeason;
+            if (best.epGot > 0) winItem._maxEp = best.epGot;
+            else if (best.isComplete && best.epTotal > 0) winItem._maxEp = best.epTotal;
+          }
           if (Lampa.Noty) {
             Lampa.Noty.show('▶ ' + summary + (best._softFallback ? ' (мягкий подбор)' : ''));
           }
-          if (!openSavedTorrent(best.item, safeCard)) {
+          var openOpts = autoPlayEpNum > 0
+            ? { autoPlayEpisode: true, autoPlaySeason: autoPlaySNum, autoPlayEpisodeNum: autoPlayEpNum }
+            : null;
+          if (!openSavedTorrent(winItem, safeCard, openOpts)) {
             openDirectTorrentSearch(safeCard);
           }
         }
@@ -11095,25 +11480,35 @@
     }
     try {
       var isAndroid = !!(window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android'));
-      if (isAndroid && window.Lampa && Lampa.Android) {
-        if (typeof Lampa.Android.openTorrent === 'function') {
-          Lampa.Android.openTorrent(uri);
-          if (Lampa.Noty) Lampa.Noty.show('Передано в локальный торрент-клиент');
-          return;
-        }
-        if (typeof Lampa.Android.openLink === 'function') {
+      // Вариант 2А: сначала используем системный openLink (magnet:), чтобы Android открыл нативное окно «Открыть с помощью…» для выбора любого из клиентов
+      if (isAndroid && window.Lampa && Lampa.Android && typeof Lampa.Android.openLink === 'function') {
+        try {
           Lampa.Android.openLink(uri);
-          if (Lampa.Noty) Lampa.Noty.show('Передано в торрент-клиент');
+          if (Lampa.Noty) Lampa.Noty.show('Передаю magnet-ссылку в торрент-клиент…');
           return;
+        } catch (errLink) {
+          logWarn('sendToLocalTorrentClient:openLink', errLink);
         }
       }
-      var a = document.createElement('a');
-      a.href = uri;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () { try { document.body.removeChild(a); } catch (e) {} }, 200);
-      if (Lampa.Noty) Lampa.Noty.show('Открываю magnet-ссылку в торрент-клиенте…');
+      try {
+        var a = document.createElement('a');
+        a.href = uri;
+        a.rel = 'noopener noreferrer';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { try { document.body.removeChild(a); } catch (e) {} }, 250);
+        if (Lampa.Noty) Lampa.Noty.show('Открываю magnet-ссылку в торрент-клиенте…');
+        return;
+      } catch (errA) {
+        logWarn('sendToLocalTorrentClient:anchor', errA);
+      }
+      if (isAndroid && window.Lampa && Lampa.Android && typeof Lampa.Android.openTorrent === 'function') {
+        Lampa.Android.openTorrent(uri);
+        if (Lampa.Noty) Lampa.Noty.show('Передано в локальный торрент-клиент');
+        return;
+      }
+      if (Lampa.Noty) Lampa.Noty.show('Не удалось открыть торрент-клиент на этом устройстве');
     } catch (e) {
       logWarn('sendToLocalTorrentClient', e);
       if (Lampa.Noty) Lampa.Noty.show('Не удалось передать торрент в локальный клиент');
@@ -11587,605 +11982,863 @@
     });
   }
 
+
+  // --- Золотой стиль, скрытие 3-точечного индикатора и заставка Торшера v0.80 ---
+
+  function getSplashAnimMode() {
+    var m = String(Lampa.Storage.get(PLUGIN_ID + '_splash_mode', 'splash') || 'splash');
+    return (m === 'splash' || m === 'icon' || m === 'off') ? m : 'splash';
+  }
+
+  function tagThreeDotHeaderIndicator() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      $('.head__actions .head__action').each(function () {
+        var $el = $(this);
+        if ($el.hasClass('ru-head-account') || $el.hasClass('ru-head-best12m')) return;
+        if ($el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('open--profile') || $el.hasClass('full--screen')) return;
+        // Определяем узкий вертикальный индикатор из 3 точек (SVG с 3 кругами или 3 dot/span внутри)
+        var circles = $el.find('circle').length;
+        var dots = $el.find('span, i, div').filter(function () {
+          var cls = String(this.className || '');
+          return /dot|point|circle|status|lamp/i.test(cls);
+        }).length;
+        var w = $el.outerWidth ? ($el.outerWidth() || 0) : 0;
+        var isServerCls = /server|status|torr|dot|lamp|ping|check/i.test(String(this.className || ''));
+        if (isServerCls || circles === 3 || dots === 3 || (w > 0 && w <= 22 && circles >= 2)) {
+          $el.addClass('ru-head-three-dots');
+        }
+      });
+    } catch (e) {}
+  }
+
+  function applyTorsherVisualPrefs() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      $('body').toggleClass('ru-gold-theme', getBool('gold_accent', true));
+      $('body').toggleClass('ru-hide-head-dots', getBool('hide_head_dots', true));
+      tagThreeDotHeaderIndicator();
+    } catch (e) {}
+  }
+
+  var splashPlayedOnce = false;
+
+  function playTorsherStartupAnimation() {
+    try {
+      if (splashPlayedOnce) return;
+      splashPlayedOnce = true;
+      if (isLiteMode()) return;
+      var mode = getSplashAnimMode();
+      if (mode === 'off') return;
+      if (typeof window.$ !== 'function') return;
+
+      if (mode === 'icon') {
+        setTimeout(function () {
+          var $ico = $('.head__actions .ru-head-account');
+          if ($ico.length) {
+            $ico.removeClass('ru-icon-anim');
+            setTimeout(function () { $ico.addClass('ru-icon-anim'); }, 20);
+          }
+        }, 700);
+        return;
+      }
+
+      if ($('#ru-torsher-splash').length) return;
+      var svg =
+        '<svg class="ru-splash-svg" viewBox="0 0 160 200" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<defs>' +
+            '<radialGradient id="ruSpLightCone" cx="50%" cy="0%" r="100%">' +
+              '<stop offset="0%" stop-color="#facc15" stop-opacity="0.52"/>' +
+              '<stop offset="55%" stop-color="#f5c518" stop-opacity="0.16"/>' +
+              '<stop offset="100%" stop-color="#f5c518" stop-opacity="0"/>' +
+            '</radialGradient>' +
+          '</defs>' +
+          '<g class="ru-sp-lamp-group">' +
+            '<polygon class="ru-sp-glow" points="46,84 114,84 148,188 12,188" fill="url(#ruSpLightCone)"/>' +
+            '<path class="ru-sp-stand" d="M80 86 V174 M54 174 H106" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>' +
+            '<path class="ru-sp-bulb" d="M64 68 C64 56 71 48 80 48 C89 48 96 56 96 68 C96 74 92 78 89 82 H71 C68 78 64 74 64 68 Z" stroke-width="4" stroke-linejoin="round"/>' +
+            '<path class="ru-sp-shade" d="M52 44 H108 L120 84 H40 Z" stroke="#e2e8f0" stroke-width="4.5" stroke-linejoin="round" fill="rgba(255,255,255,0.06)"/>' +
+            '<g class="ru-sp-chain">' +
+              '<line x1="103" y1="84" x2="103" y2="112" stroke="#facc15" stroke-width="2.2" stroke-dasharray="2.5 2.5"/>' +
+              '<circle cx="103" cy="116" r="4.2" fill="#facc15"/>' +
+            '</g>' +
+          '</g>' +
+        '</svg>';
+
+      var $ov = $(
+        '<div id="ru-torsher-splash" class="ru-splash-overlay">' +
+          '<div class="ru-splash-stage">' + svg + '</div>' +
+          '<div class="ru-splash-brand">' +
+            '<div class="ru-splash-title">ТОРШЕР</div>' +
+            '<div class="ru-splash-ver">' + PLUGIN_VER + '</div>' +
+          '</div>' +
+        '</div>'
+      );
+
+      var dismissed = false;
+      function dismiss() {
+        if (dismissed) return;
+        dismissed = true;
+        $ov.addClass('is-hiding');
+        setTimeout(function () {
+          try { $ov.remove(); } catch (e) {}
+        }, 450);
+      }
+
+      $ov.on('click', dismiss);
+      $('body').append($ov);
+      setTimeout(dismiss, 2150);
+    } catch (e) {
+      logWarn('playTorsherStartupAnimation', e);
+    }
+  }
+
+  function openSettingsSubmenu(subId) {
+    try {
+      if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+        Lampa.Settings.create(subId, {
+          onBack: function () {
+            Lampa.Settings.create(PLUGIN_ID);
+          }
+        });
+      }
+    } catch (e) {
+      logWarn('openSettingsSubmenu:' + subId, e);
+    }
+  }
+
   function addSettingsSection() {
     try {
       if (!window.Lampa || !Lampa.SettingsApi) return;
 
-      if (typeof Lampa.SettingsApi.removeParams === 'function') {
-        try { Lampa.SettingsApi.removeParams(PLUGIN_ID); } catch (e) {}
-      }
+      var COMP_UI = PLUGIN_ID + '_ui';
+      var COMP_TORRENTS = PLUGIN_ID + '_torrents';
+      var COMP_LISTS = PLUGIN_ID + '_lists';
+      var COMP_SYNC = PLUGIN_ID + '_sync';
+      var COMP_MAINT = PLUGIN_ID + '_maint';
+
       Lampa.SettingsApi.addComponent({
         component: PLUGIN_ID,
         name: 'Торшер',
-        icon: makeTorsherIcon('')
+        icon: getTorsherAccountIconSvg('#f5c518')
       });
 
-      var startValues = {
-        'ask': 'Спрашивать при запуске (5 сек)',
-        'combo': 'Всегда «Моя комбинация»',
-        'all_movies': 'Всегда «Фильмы (Наше + Мир)»',
-        'all_movies_genres': 'Всегда «Фильмы: Жанры (Наше + Мир)»',
-        'all_tv': 'Всегда «Сериалы (Наше + Мир)»',
-        'all_tv_genres': 'Всегда «Сериалы: Жанры (Наше + Мир)»',
-        'ru': 'Всегда «Наше кино»',
-        'world': 'Всегда «Мир»',
-        'tr': 'Всегда «Турецкое»',
-        'kr': 'Всегда «Корейское»',
-        'anime': 'Всегда «Японское аниме»',
-        'shows': 'Всегда «ТВ-шоу (РФ)»',
-        'standard': 'Всегда «Стандарт»'
-      };
-      for (var p = 0; p < COMBO_PRESETS.length; p++) {
-        startValues[COMBO_PRESETS[p].mode] = 'Пресет: ' + COMBO_PRESETS[p].title;
+      function addBackToMainParam(comp) {
+        Lampa.SettingsApi.addParam({
+          component: comp,
+          param: { name: comp + '_back', type: 'button' },
+          field: {
+            name: '← Назад в Торшер',
+            description: 'Вернуться к 5 разделам настроек (' + PLUGIN_VER + ')'
+          },
+          onChange: function () {
+            if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+              Lampa.Settings.create(PLUGIN_ID);
+            }
+          }
+        });
       }
+
+      // === ГЛАВНОЕ КОМПАКТНОЕ МЕНЮ ТОРШЕРА (5 РАЗДЕЛОВ) ===
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_grp_ui', type: 'button' },
+        field: {
+          name: '🏠 Главная и интерфейс',
+          description: 'Старт, «Моя комбинация», порядок рядов, золотой стиль, анимация, шапка'
+        },
+        onChange: function () { openSettingsSubmenu(COMP_UI); }
+      });
 
       Lampa.SettingsApi.addParam({
         component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_grp_torrents', type: 'button' },
+        field: {
+          name: '🎬 Торренты, парсеры и скачивание',
+          description: 'Публичные парсеры, автоподбор качества (локально), торрент-клиент, автозапуск'
+        },
+        onChange: function () { openSettingsSubmenu(COMP_TORRENTS); }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_grp_lists', type: 'button' },
+        field: {
+          name: '📺 Списки и просмотры',
+          description: 'Смотрю сейчас, Избранное, Просмотрено, новые серии онгоингов, детский режим'
+        },
+        onChange: function () { openSettingsSubmenu(COMP_LISTS); }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_grp_sync', type: 'button' },
+        field: {
+          name: '☁ Синхронизация и профили',
+          description: 'Сервер синхронизации, ключ, аккаунты Торшера, ручная синхронизация'
+        },
+        onChange: function () { openSettingsSubmenu(COMP_SYNC); }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_grp_maint', type: 'button' },
+        field: {
+          name: '🛠 Обслуживание',
+          description: 'Применить главную, кэш, резервная копия, сброс · ' + PLUGIN_VER
+        },
+        onChange: function () { openSettingsSubmenu(COMP_MAINT); }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: PLUGIN_ID,
+        param: { name: PLUGIN_ID + '_apply_quick', type: 'button' },
+        field: {
+          name: '↻ Применить и обновить главную',
+          description: 'Торшер ' + PLUGIN_VER + ' — перерисовать главную с текущими настройками'
+        },
+        onChange: function () {
+          settingsDirty = false;
+          startModeDirty = false;
+          clearCache();
+          if (currentMode === 'standard') {
+            Lampa.Activity.replace({
+              url: '',
+              title: 'Главная',
+              component: 'main',
+              source: Lampa.Storage.field('source') || 'tmdb',
+              page: 1
+            });
+          } else {
+            reloadMain(currentMode, false);
+          }
+        }
+      });
+
+      // === 1. ГЛАВНАЯ И ИНТЕРФЕЙС (включая «Мою комбинацию») ===
+      addBackToMainParam(COMP_UI);
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { type: 'title' },
+        field: { name: 'Запуск и оформление' }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
         param: {
           name: PLUGIN_ID + '_start_mode',
           type: 'select',
-          values: startValues,
+          values: {
+            ask: 'Спрашивать при запуске (окно выбора)',
+            combo: 'Моя комбинация',
+            all_movies: 'Все фильмы',
+            all_tv: 'Все сериалы',
+            ru: 'Наше (РФ / СССР)',
+            world: 'Мир (зарубежные)',
+            tr: 'Турецкие сериалы',
+            kr: 'Дорамы (Корея / Азия)',
+            anime: 'Аниме',
+            shows: 'Шоу и стендап',
+            standard: 'Стандартная главная Lampa'
+          },
           default: 'ask'
         },
         field: {
           name: 'Режим при запуске',
-          description: 'Какую главную открывать при старте (Торшер ' + PLUGIN_VER + ')'
+          description: 'Стартовый экран (локально для этого устройства)'
         },
         onChange: function (value) {
-          try {
-            if (value === 'ask' || isValidConcreteMode(value)) {
-              Lampa.Storage.set(PLUGIN_ID + '_start_mode', value);
-            }
-          } catch (e) {}
+          Lampa.Storage.set(PLUGIN_ID + '_start_mode', value);
+          startModeDirty = true;
           if (value !== 'ask') {
-            currentMode = value;
-            startModeDirty = true;
-            settingsDirty = true;
-            try {
-              var active = Lampa.Activity && typeof Lampa.Activity.active === 'function'
-                ? Lampa.Activity.active()
-                : null;
-              if (active && active.component === 'main') {
-                active.ru_mode = value;
-              }
-            } catch (e) {}
-          } else {
-            startModeDirty = false;
+            Lampa.Storage.set(PLUGIN_ID + '_last_mode', value);
+            if (value !== 'standard') {
+              currentMode = value;
+              pendingMode = value;
+              settingsDirty = true;
+            } else {
+              currentMode = 'standard';
+              pendingMode = null;
+            }
           }
-          markSettingsUpdated();
-          scheduleSyncPush('settings');
         }
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { type: 'title' },
-        field: { name: 'Торренты и парсеры' }
+        component: COMP_UI,
+        param: {
+          name: PLUGIN_ID + '_start_timer_sec',
+          type: 'select',
+          values: { '0': 'Выкл (без автозапуска)', '5': '5 секунд', '8': '8 секунд', '12': '12 секунд' },
+          default: '8'
+        },
+        field: {
+          name: 'Таймер стартового окна',
+          description: 'Через сколько секунд автоматически открыть последний режим'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_start_timer_sec', String(value));
+        }
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_UI,
+        param: {
+          name: PLUGIN_ID + '_splash_mode',
+          type: 'select',
+          values: {
+            splash: 'Заставка (абажур + цепочка)',
+            icon: 'Только свечение иконки',
+            off: 'Выкл'
+          },
+          default: 'splash'
+        },
+        field: {
+          name: 'Анимация Торшера при запуске',
+          description: 'Золотая заставка с версией ' + PLUGIN_VER + ' (автоотключение в лайт-режиме)'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_splash_mode', String(value));
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { name: PLUGIN_ID + '_gold_accent', type: 'trigger', default: true },
+        field: {
+          name: 'Золотой стиль Торшера',
+          description: 'Золотистые акценты иконки, прогресс-баров и активных элементов'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_gold_accent', value === true || value === 'true');
+          applyTorsherVisualPrefs();
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { name: PLUGIN_ID + '_hide_head_dots', type: 'trigger', default: true },
+        field: {
+          name: 'Скрыть 3-точечный индикатор в шапке',
+          description: 'Убирает узкую вертикальную иконку из 3 точек рядом с иконкой Торшера'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_hide_head_dots', value === true || value === 'true');
+          applyTorsherVisualPrefs();
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { name: PLUGIN_ID + '_lite_mode', type: 'trigger', default: false },
+        field: {
+          name: 'Режим слабого устройства (Android TV)',
+          description: 'Отключает заставку, фоновый опрос и облегчает ряды (локально для устройства)'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_lite_mode', value === true || value === 'true');
+          settingsDirty = true;
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { type: 'title' },
+        field: { name: 'Моя комбинация' }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { name: PLUGIN_ID + '_combo_preset_btn', type: 'button' },
+        field: {
+          name: 'Загрузить пресет за основу',
+          description: 'Быстро заполнить «Мою комбинацию» готовым набором рядов'
+        },
+        onChange: openComboPresetLoader
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { name: PLUGIN_ID + '_combo_rows_btn', type: 'button' },
+        field: {
+          name: 'Выбрать ряды для «Моей комбинации»',
+          description: 'Отметить нужные подборки для вашего личного экрана'
+        },
+        onChange: openComboMenuSelect
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { name: PLUGIN_ID + '_combo_order_btn', type: 'button' },
+        field: {
+          name: 'Порядок рядов «Моей комбинации»',
+          description: 'Переместить выбранные ряды выше или ниже'
+        },
+        onChange: openComboOrderSelect
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { name: PLUGIN_ID + '_combo_reset_btn', type: 'button' },
+        field: {
+          name: 'Сбросить «Мою комбинацию»',
+          description: 'Вернуть стартовый набор рядов комбинации'
+        },
+        onChange: function () {
+          Lampa.Storage.set(PLUGIN_ID + '_combo_rows', []);
+          clearCache();
+          settingsDirty = true;
+          if (Lampa.Noty) Lampa.Noty.show('«Моя комбинация» сброшена по умолчанию');
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { type: 'title' },
+        field: { name: 'Порядок и фильтрация рядов' }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: {
+          name: PLUGIN_ID + '_best_position',
+          type: 'select',
+          values: {
+            after_new: 'После новинок (по умолчанию)',
+            top: 'Вверху (сразу после «Смотрю сейчас»)',
+            bottom: 'Внизу экрана',
+            hide: 'Скрыть ряды «Лучшие»'
+          },
+          default: 'after_new'
+        },
+        field: {
+          name: 'Расположение «Лучших»',
+          description: 'Где выводить подборки лучших фильмов и сериалов'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_best_position', value);
+          settingsDirty = true;
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { name: PLUGIN_ID + '_world_first', type: 'trigger', default: false },
+        field: {
+          name: 'Сначала Мир, потом Наше',
+          description: 'В режимах «Все фильмы» и «Все сериалы» сначала зарубежные, затем РФ'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_world_first', value === true || value === 'true');
+          settingsDirty = true;
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { name: PLUGIN_ID + '_series_first', type: 'trigger', default: false },
+        field: {
+          name: 'Сначала сериалы, потом фильмы',
+          description: 'Поменять порядок сериалов и фильмов внутри разделов'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_series_first', value === true || value === 'true');
+          settingsDirty = true;
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { name: PLUGIN_ID + '_hide_duplicates', type: 'trigger', default: false },
+        field: {
+          name: 'Скрывать дубли между рядами',
+          description: 'Не повторять уже показанные выше фильмы и сериалы на одной странице'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_hide_duplicates', value === true || value === 'true');
+          settingsDirty = true;
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_UI,
+        param: { name: PLUGIN_ID + '_exclude_anime', type: 'trigger', default: true },
+        field: {
+          name: 'Исключать аниме из мультфильмов «Мир»',
+          description: 'Убирать японскую анимацию из общих рядов зарубежных мультфильмов'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_exclude_anime', value === true || value === 'true');
+          clearCache();
+          settingsDirty = true;
+        }
+      });
+
+      // === 2. ТОРРЕНТЫ, ПАРСЕРЫ И СКАЧИВАНИЕ ===
+      addBackToMainParam(COMP_TORRENTS);
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_TORRENTS,
         param: { name: PLUGIN_ID + '_public_parsers_btn', type: 'button' },
         field: {
           name: 'Публичные парсеры',
-          description: 'Основной: ' + getPrimaryParser().name + ' · Запасных: ' + getBackupParserIds().length + ' · Проверка и автопереключение'
+          description: 'Выбор активного парсера, проверка доступности и авто-резерв без сервера'
         },
         onChange: openPublicParsersMenu
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_TORRENTS,
         param: { name: PLUGIN_ID + '_best_torrent_btn', type: 'button' },
         field: {
           name: 'Автоподбор лучшего торрента (Play)',
-          description: 'Пресеты качества, разрешение, битрейт, рус. озвучка, Dolby Vision, режим превью'
+          description: 'Пресеты качества, битрейт, русская дорожка, DV/HDR (локально для этого устройства)'
         },
-        onChange: function () { openBestTorrentSettingsMenu(); }
+        onChange: openBestTorrentSettingsMenu
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_TORRENTS,
         param: { name: PLUGIN_ID + '_dl_client_btn', type: 'button' },
         field: {
           name: 'Торрент-клиент (Скачивание)',
-          description: getDownloadClientShortLabel() + ' · Локальный, Transmission, qBittorrent, .torrent-файл'
+          description: 'Системный выбор Android (magnet:), Transmission, qBittorrent или .torrent-файл (локально)'
         },
-        onChange: function () { openDownloadClientSettingsMenu(); }
+        onChange: openDownloadClientSettingsMenu
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_TORRENTS,
+        param: { name: PLUGIN_ID + '_auto_play_single_file', type: 'trigger', default: true },
+        field: {
+          name: 'Автозапуск торрента с 1 файлом',
+          description: 'Если внутри торрента только 1 видеофайл — сразу запускать его в плеере'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_auto_play_single_file', value === true || value === 'true');
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_TORRENTS,
+        param: { name: PLUGIN_ID + '_auto_play_watching_episode', type: 'trigger', default: true },
+        field: {
+          name: 'Автозапуск серии сериала из «Смотрю сейчас»',
+          description: 'Сразу запускать серию, на которой остановились (или следующую, если досмотрена)'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_auto_play_watching_episode', value === true || value === 'true');
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_TORRENTS,
+        param: { name: PLUGIN_ID + '_auto_torrent_timer', type: 'trigger', default: true },
+        field: {
+          name: 'Автопереход по долгому тапу (5 сек)',
+          description: 'В меню «Смотрю сейчас» и «Избранного» автоматически запускать первый пункт через 5 сек'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_auto_torrent_timer', value === true || value === 'true');
+        }
+      });
+
+      // === 3. СПИСКИ И ПРОСМОТРЫ ===
+      addBackToMainParam(COMP_LISTS);
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_show_watching_now', type: 'trigger', default: true },
+        field: {
+          name: 'Показывать ряд «Смотрю сейчас»',
+          description: 'Верхняя полка с недосмотренными фильмами и сериалами'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_show_watching_now', value === true || value === 'true');
+          settingsDirty = true;
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_show_favorites_now', type: 'trigger', default: true },
+        field: {
+          name: 'Показывать ряд «Избранное»',
+          description: 'Выводить ваш список избранного на главной странице'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_show_favorites_now', value === true || value === 'true');
+          settingsDirty = true;
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_track_ongoing_episodes', type: 'trigger', default: true },
+        field: {
+          name: 'Новые серии онгоингов в «Смотрю сейчас»',
+          description: 'Золотая плашка после досмотра последней серии торрента + автоподбор нового торрента'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_track_ongoing_episodes', value === true || value === 'true');
+          if (value === true || value === 'true') checkWatchingNextEpisodes(true);
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_auto_watch_new_seasons', type: 'trigger', default: true },
+        field: {
+          name: 'Новые сезоны просмотренных → в «Смотрю сейчас»',
+          description: 'Автоматически возвращать сериал на верхнюю полку при выходе нового сезона'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_auto_watch_new_seasons', value === true || value === 'true');
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_hide_watched', type: 'trigger', default: true },
+        field: {
+          name: 'Скрывать просмотренное с главной',
+          description: 'Убирать отмеченные как просмотренные фильмы и сериалы из подборок'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_hide_watched', value === true || value === 'true');
+          settingsDirty = true;
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_auto_unfav_on_watched', type: 'trigger', default: false },
+        field: {
+          name: 'Убирать из «Избранного» при отметке «Просмотрено»',
+          description: 'Автоматически удалять фильм/сериал из избранного после просмотра'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_auto_unfav_on_watched', value === true || value === 'true');
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_kids_mode', type: 'trigger', default: false },
+        field: {
+          name: 'Детский / Семейный режим профиля',
+          description: 'Фильтровать взрослый контент и оставлять семейные подборки'
+        },
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_kids_mode', value === true || value === 'true');
+          clearCache();
+          settingsDirty = true;
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
         param: { type: 'title' },
-        field: { name: 'Синхронизация и аккаунты' }
+        field: { name: 'Управление списками' }
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_favorites_list_btn', type: 'button' },
+        field: {
+          name: 'Список избранного',
+          description: 'Открыть и отредактировать сохранённые фильмы и сериалы'
+        },
+        onChange: openFavoritesMenuSelect
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_watched_list_btn', type: 'button' },
+        field: {
+          name: 'Список просмотренного',
+          description: 'Посмотреть отмеченные фильмы и вернуть нужные обратно'
+        },
+        onChange: openWatchedMenuSelect
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_watching_clear_btn', type: 'button' },
+        field: {
+          name: 'Очистить список «Смотрю сейчас»',
+          description: 'Удалить все карточки с верхней полки'
+        },
+        onChange: confirmClearWatching
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_favorites_clear_btn', type: 'button' },
+        field: {
+          name: 'Очистить список избранного',
+          description: 'Удалить все сохранённые карточки избранного'
+        },
+        onChange: confirmClearFavorites
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_watched_clear_btn', type: 'button' },
+        field: {
+          name: 'Очистить список просмотренного',
+          description: 'Удалить все отметки о просмотре'
+        },
+        onChange: confirmClearWatched
+      });
+
+      // === 4. СИНХРОНИЗАЦИЯ И ПРОФИЛИ ===
+      addBackToMainParam(COMP_SYNC);
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_SYNC,
         param: { name: PLUGIN_ID + '_sync_server_btn', type: 'button' },
         field: {
           name: 'Сервер синхронизации',
-          description: getSyncDefaultServer() || 'Нажмите, чтобы указать URL сервера (https://...)'
+          description: 'URL вашего сервера (например, https://nas.example.ts.net:8787)'
         },
         onChange: function () {
-          promptTextValue('Сервер синхронизации (https://...)', getSyncDefaultServer(), function (val) {
-            setSyncDefaultServer(val);
-            updateHeaderAccountIcon();
-            if (val && getActiveAccount().key) syncActiveAccount({ manual: true });
+          openSyncServerInput(function () {
+            setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150);
           });
         }
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_SYNC,
         param: { name: PLUGIN_ID + '_sync_key_btn', type: 'button' },
         field: {
           name: 'Ключ синхронизации (текущий аккаунт)',
-          description: (function () {
-            var a = getActiveAccount();
-            return a.name + ' · ' + (a.key ? ('••••' + String(a.key).slice(-4)) : 'не задан');
-          })()
+          description: 'Секретный ключ для связки устройств одного профиля'
         },
         onChange: function () {
-          var a = getActiveAccount();
-          promptTextValue('Ключ для аккаунта «' + a.name + '»', a.key || '', function (val) {
-            updateAccountRecord(a.id, { key: val, dirty: true });
-            updateHeaderAccountIcon();
-            if (val && getEffectiveServerUrl(getActiveAccount())) syncActiveAccount({ manual: true });
-          });
+          var acc = getActiveAccount();
+          if (acc) {
+            openSyncKeyInput(acc.id, function () {
+              setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150);
+            });
+          }
         }
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_SYNC,
         param: { name: PLUGIN_ID + '_accounts_manage_btn', type: 'button' },
         field: {
           name: 'Аккаунты Торшера',
-          description: 'Добавить, переключить, редактировать или удалить профиль'
+          description: 'Создать, переключить или настроить профили семьи'
         },
-        onChange: function () {
-          openAccountQuickMenu();
-        }
+        onChange: openAccountQuickMenu
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_SYNC,
         param: { name: PLUGIN_ID + '_sync_ask_account', type: 'trigger', default: true },
         field: {
           name: 'Выбор аккаунта при запуске',
-          description: 'Если заведено 2 и более аккаунтов, показывать выбор (5 сек) до загрузки главной'
+          description: 'Спрашивать профиль при старте, если создано 2 и более аккаунтов'
         },
-        onChange: function () {
-          invalidateBool('sync_ask_account');
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_sync_ask_account', value === true || value === 'true');
         }
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_SYNC,
         param: { name: PLUGIN_ID + '_sync_hide_lampa_profile', type: 'trigger', default: true },
         field: {
           name: 'Иконка аккаунта Торшера вместо профиля Lampa',
-          description: 'Показывает человечка в абажуре с индикатором синхронизации в верхней панели'
+          description: 'Скрывать стандартную иконку профиля Lampa в шапке'
         },
-        onChange: function () {
-          invalidateBool('sync_hide_lampa_profile');
+        onChange: function (value) {
+          Lampa.Storage.set(PLUGIN_ID + '_sync_hide_lampa_profile', value === true || value === 'true');
           updateHeaderAccountIcon();
         }
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_SYNC,
         param: { name: PLUGIN_ID + '_sync_now_btn', type: 'button' },
         field: {
           name: 'Синхронизировать сейчас',
-          description: 'Принудительный обмен настройками и списками с сервером'
+          description: 'Запустить обмен списками, просмотрами и таймкодами с сервером'
         },
         onChange: function () {
           syncAllAccounts({ reason: 'manual', manual: true });
         }
       });
 
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: {
-          name: PLUGIN_ID + '_start_timer_sec',
-          type: 'select',
-          values: { '5': '5 секунд', '10': '10 секунд', '0': 'Без таймера (ждать выбора)' },
-          default: '5'
-        },
-        field: {
-          name: 'Таймер стартового окна',
-          description: 'Через сколько секунд автоматически выбирать прошлый режим'
-        },
-        onChange: function () {
-          markSettingsUpdated();
-          scheduleSyncPush('settings');
-        }
-      });
+      // === 5. ОБСЛУЖИВАНИЕ ===
+      addBackToMainParam(COMP_MAINT);
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: {
-          name: PLUGIN_ID + '_best_position',
-          type: 'select',
-          values: {
-            'default': 'По умолчанию (парами: новые → лучшие)',
-            'best_end': 'Сначала все новинки, потом лучшие',
-            'best_start': 'Сначала все лучшие, потом новинки'
-          },
-          default: 'default'
-        },
-        field: {
-          name: 'Расположение «Лучших»',
-          description: 'Порядок «Лучших» относительно новинок в жанрах и на главных без ручной сортировки'
-        },
-        onChange: function () {
-          settingsDirty = true;
-          notifySettingChanged('settings');
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_world_first', type: 'trigger', default: false },
-        field: {
-          name: 'Сначала Мир, потом Наше',
-          description: 'Меняет местами «Наше» и «Мир» в комбинациях, «Всех фильмах» и «Всех сериалах»'
-        },
-        onChange: function () {
-          invalidateBool('world_first');
-          settingsDirty = true;
-          notifySettingChanged('settings');
-          if (Lampa.Noty) {
-            Lampa.Noty.show(getBool('world_first', false) ? 'Порядок: Мир → Наше' : 'Порядок: Наше → Мир');
-          }
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_series_first', type: 'trigger', default: false },
-        field: {
-          name: 'Сначала сериалы, потом фильмы',
-          description: 'Ставит сериалы выше фильмов (работает и для мультсериалов / обычных мультфильмов)'
-        },
-        onChange: function () {
-          invalidateBool('series_first');
-          settingsDirty = true;
-          notifySettingChanged('settings');
-          if (Lampa.Noty) {
-            Lampa.Noty.show(getBool('series_first', false) ? 'Порядок: Сериалы → Фильмы' : 'Порядок: Фильмы → Сериалы');
-          }
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_hide_duplicates', type: 'trigger', default: false },
-        field: {
-          name: 'Скрывать дубли между рядами',
-          description: 'Приоритет у верхних рядов; оставляет минимум 10 карточек в ряду'
-        },
-        onChange: function () {
-          invalidateBool('hide_duplicates');
-          settingsDirty = true;
-          notifySettingChanged('settings');
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_exclude_anime', type: 'trigger', default: true },
-        field: {
-          name: 'Исключать аниме из мультфильмов «Мир»',
-          description: 'Убирает японское аниме из мировых мультфильмов и мультсериалов'
-        },
-        onChange: function () {
-          invalidateBool('exclude_anime');
-          responseCache = {};
-          gridPageCursor = {};
-          settingsDirty = true;
-          notifySettingChanged('settings');
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_auto_torrent_timer', type: 'trigger', default: true },
-        field: {
-          name: 'Автопереход по долгому тапу (5 сек)',
-          description: 'Автоматически открывать поиск торрентов / раздачу (отменяется при движении фокуса)'
-        },
-        onChange: function () {
-          invalidateBool('auto_torrent_timer');
-          notifySettingChanged('settings');
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_lite_mode', type: 'trigger', default: false },
-        field: {
-          name: 'Режим слабого устройства (Android TV)',
-          description: 'Локально: меньше RAM-кэша, плавнее отрисовка рядов, без фоновых проверок сериалов и теней'
-        },
-        onChange: function () {
-          invalidateBool('lite_mode');
-          applyLiteModeClass();
-          if (isLiteMode() && menuObserver) {
-            try { menuObserver.disconnect(); } catch (e) {}
-          }
-          if (Lampa.Noty) {
-            Lampa.Noty.show(isLiteMode() ? 'Включён режим слабого устройства' : 'Режим слабого устройства отключён');
-          }
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { type: 'title' },
-        field: { name: 'Просмотры' }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_show_watching_now', type: 'trigger', default: true },
-        field: {
-          name: 'Показывать ряд «Смотрю сейчас»',
-          description: 'Начатые фильмы и сериалы вверху экранов «Торшера» до отметки «Просмотрено»'
-        },
-        onChange: function () {
-          invalidateBool('show_watching_now');
-          settingsDirty = true;
-          notifySettingChanged('settings');
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_show_favorites_now', type: 'trigger', default: true },
-        field: {
-          name: 'Показывать ряд «Избранное»',
-          description: 'Избранные фильмы и сериалы Торшера сразу под «Смотрю сейчас»'
-        },
-        onChange: function () {
-          invalidateBool('show_favorites_now');
-          settingsDirty = true;
-          notifySettingChanged('settings');
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_favorites_list_btn', type: 'button' },
-        field: {
-          name: 'Список избранного',
-          description: 'Открыть полноэкранную сетку избранных фильмов и сериалов'
-        },
-        onChange: function () {
-          closeSettingsCompletely();
-          setTimeout(function () { openFullScreenList('favorites', 'Избранное'); }, 150);
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_auto_unfav_on_watched', type: 'trigger', default: false },
-        field: {
-          name: 'Убирать из «Избранного» при отметке «Просмотрено»',
-          description: 'Удобно, если «Избранное» используется как список «Посмотреть позже»'
-        },
-        onChange: function () {
-          invalidateBool('auto_unfav_on_watched');
-          notifySettingChanged('settings');
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_auto_watch_new_seasons', type: 'trigger', default: true },
-        field: {
-          name: 'Новые сезоны просмотренных → в «Смотрю сейчас»',
-          description: 'При выходе нового сезона или серий автоматически добавлять сериал в начало «Смотрю сейчас» с плашкой'
-        },
-        onChange: function () {
-          invalidateBool('auto_watch_new_seasons');
-          notifySettingChanged('settings');
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_kids_mode', type: 'trigger', default: false },
-        field: {
-          name: 'Детский / Семейный режим профиля',
-          description: 'Скрывать 18+, ужасы, криминал, триллеры и военные фильмы во всех подборках'
-        },
-        onChange: function () {
-          invalidateBool('kids_mode');
-          responseCache = {};
-          responseCacheOrder = [];
-          settingsDirty = true;
-          notifySettingChanged('settings');
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_watching_clear_btn', type: 'button' },
-        field: {
-          name: 'Очистить список «Смотрю сейчас»',
-          description: 'Убрать все фильмы и сериалы с верхней полки «Смотрю сейчас»'
-        },
-        onChange: confirmClearWatching
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_favorites_clear_btn', type: 'button' },
-        field: {
-          name: 'Очистить список избранного',
-          description: 'Удалить все фильмы и сериалы из «Избранного» Торшера'
-        },
-        onChange: confirmClearFavorites
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_hide_watched', type: 'trigger', default: true },
-        field: {
-          name: 'Скрывать просмотренное с главной',
-          description: 'Убирать отмеченные кнопкой «Просмотрено» фильмы и сериалы (включая «Ещё»)'
-        },
-        onChange: function () {
-          invalidateBool('hide_watched');
-          gridPageCursor = {};
-          settingsDirty = true;
-          notifySettingChanged('settings');
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_watched_list_btn', type: 'button' },
-        field: {
-          name: 'Список просмотренного',
-          description: 'Открыть полноэкранную сетку просмотренных фильмов и сериалов'
-        },
-        onChange: function () {
-          closeSettingsCompletely();
-          setTimeout(function () { openFullScreenList('watched', 'Просмотрено'); }, 150);
-        }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_watched_clear_btn', type: 'button' },
-        field: {
-          name: 'Очистить список просмотренного',
-          description: 'Вернуть все отмеченные фильмы и сериалы обратно на главную'
-        },
-        onChange: confirmClearWatched
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { type: 'title' },
-        field: { name: 'Комбинация' }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_combo_preset_btn', type: 'button' },
-        field: {
-          name: 'Загрузить пресет за основу',
-          description: 'Скопировать любой из 6 пресетов в «Мою комбинацию» для доработки'
-        },
-        onChange: openComboPresetLoader
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_combo_rows_btn', type: 'button' },
-        field: {
-          name: 'Выбрать ряды для «Моей комбинации»',
-          description: 'Добавить или убрать ряды из всех разделов Торшера (включая Аниме и ТВ-шоу)'
-        },
-        onChange: openComboSourcePicker
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_combo_order_btn', type: 'button' },
-        field: {
-          name: 'Порядок рядов «Моей комбинации»',
-          description: 'Переместить любой ряд комбинации выше, ниже, наверх или вниз'
-        },
-        onChange: function () { openComboOrderSelect(null); }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { name: PLUGIN_ID + '_combo_reset_btn', type: 'button' },
-        field: {
-          name: 'Сбросить «Мою комбинацию»',
-          description: 'Вернуть базовый набор: новинки Наше → Мир (' + formatRowsCount(DEFAULT_COMBO_ROWS.length) + ')'
-        },
-        onChange: function () {
-          saveCustomComboRowIds(DEFAULT_COMBO_ROWS.slice());
-          settingsDirty = true;
-          if (Lampa.Noty) Lampa.Noty.show('«Моя комбинация» сброшена к умолчанию (6 новинок)');
-        }
-      });
-
-      addScopeSettingsGroup('ru', 'Наше кино', 'Включить или скрыть Кино и сериалы, Мультфильмы или Советское', 'Включить или скрыть отдельные жанры фильмов, сериалов, мультфильмов и советского');
-      addScopeSettingsGroup('world', 'Мир', 'Включить или скрыть Кино и сериалы, Мультфильмы или Классику', 'Включить или скрыть отдельные жанры фильмов, сериалов, мультфильмов и классики');
-      addScopeSettingsGroup('tr', 'Турецкое', 'Включить или скрыть Турецкие сериалы или Турецкие фильмы', 'Включить или скрыть отдельные подборки сериалов и фильмов');
-      addScopeSettingsGroup('kr', 'Корейское', 'Включить или скрыть Корейские сериалы или Корейские фильмы', 'Включить или скрыть отдельные жанры корейских фильмов и сериалов');
-      addScopeSettingsGroup('anime', 'Японское аниме', 'Включить или скрыть Романтические сериалы, Повседневность или Аниме-фильмы', 'Включить или скрыть отдельные жанры аниме-сериалов и аниме-фильмов');
-      addScopeSettingsGroup('shows', 'ТВ-шоу (РФ)', 'Включить или скрыть Общие шоу, Юмор, Танцы/Музыку, Телеигры или Реалити', 'Включить или скрыть отдельные направления ТВ- и онлайн-шоу');
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
-        param: { type: 'title' },
-        field: { name: 'Управление' }
-      });
-
-      Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_MAINT,
         param: { name: PLUGIN_ID + '_apply_now', type: 'button' },
         field: {
           name: 'Применить и обновить главную',
-          description: 'Закрыть настройки и перезагрузить главную страницу'
+          description: 'Очистить кэш и перерисовать главную с текущими настройками'
         },
         onChange: function () {
           settingsDirty = false;
           startModeDirty = false;
-          var sm = getStartMode();
-          var active = Lampa.Activity && typeof Lampa.Activity.active === 'function'
-            ? Lampa.Activity.active()
-            : null;
-          var targetMode = sm !== 'ask'
-            ? sm
-            : ((active && active.ru_mode) ? active.ru_mode : currentMode);
-          closeSettingsCompletely();
-          setTimeout(function () { reloadMain(targetMode, false); }, 200);
+          clearCache();
+          if (currentMode === 'standard') {
+            Lampa.Activity.replace({
+              url: '',
+              title: 'Главная',
+              component: 'main',
+              source: Lampa.Storage.field('source') || 'tmdb',
+              page: 1
+            });
+          } else {
+            reloadMain(currentMode, false);
+          }
         }
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_MAINT,
         param: { name: PLUGIN_ID + '_clear_cache', type: 'button' },
         field: {
           name: 'Очистить кэш подборок',
-          description: 'Загрузить свежие списки фильмов и сериалов из TMDB'
+          description: 'Загрузить свежие списки фильмов и сериалов с TMDB'
         },
         onChange: function () {
-          responseCache = {};
-          responseCacheOrder = [];
-          gridPageCursor = {};
-          settingsDirty = true;
+          clearCache();
           if (Lampa.Noty) Lampa.Noty.show('Кэш подборок очищен');
         }
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_MAINT,
         param: { name: PLUGIN_ID + '_backup_btn', type: 'button' },
         field: {
           name: 'Резервная копия (Экспорт / Импорт)',
-          description: 'Перенос настроек, комбинации и списков просмотра через JSON'
+          description: 'Сохранить или восстановить списки и настройки в JSON'
         },
         onChange: openBackupMenu
       });
 
       Lampa.SettingsApi.addParam({
-        component: PLUGIN_ID,
+        component: COMP_MAINT,
         param: { name: PLUGIN_ID + '_reset_all', type: 'button' },
         field: {
           name: 'Сбросить настройки по умолчанию',
           description: 'Вернуть все категории, комбинацию, порядок рядов и окно выбора'
         },
         onChange: resetAllSettings
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_MAINT,
+        param: { type: 'title' },
+        field: { name: 'О плагине: Торшер ' + PLUGIN_VER + ' (beta)' }
       });
     } catch (e) {
       logWarn('addSettingsSection', e);
@@ -12202,6 +12855,8 @@
 
     try {
       injectStyles();
+      applyTorsherVisualPrefs();
+      playTorsherStartupAnimation();
       repairStoredCardLists();
       applyInitialMode();
       getWatchingList();
@@ -12216,8 +12871,9 @@
       ensureDefaultAccount();
       setTimeout(addLeftMenuButtons, 500);
       setTimeout(addLeftMenuButtons, 1600);
-      setTimeout(injectHeaderAccountButton, 600);
-      setTimeout(injectHeaderAccountButton, 1800);
+      setTimeout(function () { injectHeaderAccountButton(); applyTorsherVisualPrefs(); }, 600);
+      setTimeout(function () { injectHeaderAccountButton(); applyTorsherVisualPrefs(); }, 1800);
+      setTimeout(tagThreeDotHeaderIndicator, 3200);
       hookAppEvents();
       hookPlaybackAndCardEvents();
       loadSeasonMetaCacheFromStorage();
