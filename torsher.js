@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.90';
-  var PLUGIN_VER_NUM = 90;
+  var PLUGIN_VER = 'v0.92';
+  var PLUGIN_VER_NUM = 92;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -385,6 +385,17 @@
     if (key && uiTaskTimers[key]) {
       clearTimeout(uiTaskTimers[key]);
       delete uiTaskTimers[key];
+    }
+  }
+
+  function clearCache() {
+    try {
+      responseCache = {};
+      responseCacheOrder = [];
+      if (typeof clearBoolCache === 'function') clearBoolCache();
+      if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
+    } catch (e) {
+      logWarn('clearCache', e);
     }
   }
 
@@ -1400,7 +1411,11 @@
   function getWatchingMap() { return watchingStore.getMap(); }
   function isCardWatching(card) { return watchingStore.hasCard(card); }
 
-  function getFavoritesList() { return favoritesStore.getList(); }
+  function getFavoritesList() {
+    var list = favoritesStore.getList();
+    if (!Array.isArray(list) || !list.length) return [];
+    return list.filter(function (c) { return !isCardWatching(c); });
+  }
   function setFavoritesList(arr) { favoritesStore.setList(arr); }
   function getFavoritesMap() { return favoritesStore.getMap(); }
   function isCardFavorite(card) { return favoritesStore.hasCard(card); }
@@ -1664,6 +1679,7 @@
 
     removeFromWatched(clean);
     removeFromHidden(clean);
+    removeFromFavorites(clean);
     var nowTs = Date.now();
     clean._addedAt = nowTs;
     clean._updatedAt = nowTs;
@@ -8594,6 +8610,17 @@
   var startupSyncPending = false;
   var syncLastStatus = 'local'; // 'local' | 'ok' | 'syncing' | 'offline' | 'auth_error'
 
+  function getTorsherLampIconSvg(accentColor) {
+    var col = accentColor || '#f5c518';
+    return (
+      '<svg viewBox="0 0 24 24" fill="none">' +
+        '<path d="M7 3.2h10l2.4 7.3H4.6L7 3.2z" fill="' + col + '" fill-opacity="0.22" stroke="' + col + '" stroke-width="1.9" stroke-linejoin="round"/>' +
+        '<path d="M12 10.5v9.8" stroke="' + col + '" stroke-width="2" stroke-linecap="round"/>' +
+        '<path d="M7.5 20.8h9" stroke="' + col + '" stroke-width="2.1" stroke-linecap="round"/>' +
+      '</svg>'
+    );
+  }
+
   function getTorsherAccountIconSvg(accentColor) {
     var col = accentColor || 'currentColor';
     return (
@@ -10125,6 +10152,9 @@
       tsMap[h] = Date.now();
       saveTimelineTsMap(tsMap);
     } catch (e) {}
+    try {
+      if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
+    } catch (eInv) {}
   }
 
   var orphanTvHashSet = null;
@@ -10571,11 +10601,13 @@
       if (!nameCandidates.length) { cardProgressCache[cacheKey] = null; return null; }
       var origName = nameCandidates[0];
       var maxSeasons = Math.max(1, Math.min(30, Number(card.number_of_seasons || card.watched_seasons || 1) || 1));
+      var tsMap = getTimelineTsMap();
       var best = null;
       var bestMatchedName = origName;
 
-      // Всегда выбираем САМУЮ ДАЛЬНЮЮ (максимальный сезон и максимальную серию) серию с прогрессом просмотра.
-      // Динамический потолок (до 150 серий на сезон) с ранним выходом по числу серий TMDB или 12 пустым подряд после 40-й серии.
+      // Выбираем серию, которую пользователь открывал/смотрел ПОСЛЕДНЕЙ ПО ВРЕМЕНИ (наибольший timestamp в tsMap).
+      // Пример: открыл 9-ю -> 8-ю -> 7-ю и вышел на паузе => продолжится именно 7-я серия.
+      // Если временных меток ещё нет (старая история), в качестве фолбэка берётся максимальный сезон и номер серии.
       for (var s = 1; s <= maxSeasons; s++) {
         var sMeta = epSeasonMetaCache[card.id + '_' + s];
         var knownEpCount = (sMeta && sMeta.count && sMeta.count > 0) ? Math.min(200, sMeta.count) : 0;
@@ -10588,13 +10620,26 @@
             var candName = nameCandidates[ni];
             var eh = String(Lampa.Utils.hash([s, e, candName].join('')));
             var ev = fv[eh];
-            if (!ev || typeof ev !== 'object') continue;
-            var et = Number(ev.time) || 0;
-            var ed = Number(ev.duration) || 0;
-            var epct = Math.max(0, Math.min(100, Number(ev.percent) || (ed > 0 ? (et / ed) * 100 : 0)));
-            if (et <= 0 && epct <= 0) continue;
-            if (!best || s > best.s || (s === best.s && e > best.e)) {
-              best = { s: s, e: e, time: et, dur: ed, pct: epct };
+            var eTs = Number(tsMap && tsMap[eh]) || 0;
+            var et = (ev && typeof ev === 'object') ? (Number(ev.time) || 0) : 0;
+            var ed = (ev && typeof ev === 'object') ? (Number(ev.duration) || 0) : 0;
+            var epct = (ev && typeof ev === 'object')
+              ? Math.max(0, Math.min(100, Number(ev.percent) || (ed > 0 ? (et / ed) * 100 : 0)))
+              : 0;
+            if (et <= 0 && epct <= 0 && eTs <= 0) continue;
+            var isBetter = false;
+            if (!best) {
+              isBetter = true;
+            } else if (eTs > 0 && best.ts > 0) {
+              if (eTs > best.ts) isBetter = true;
+              else if (eTs === best.ts && (s > best.s || (s === best.s && e > best.e))) isBetter = true;
+            } else if (eTs > 0 && best.ts === 0) {
+              isBetter = true;
+            } else if (eTs === 0 && best.ts === 0) {
+              if (s > best.s || (s === best.s && e > best.e)) isBetter = true;
+            }
+            if (isBetter) {
+              best = { s: s, e: e, time: et, dur: ed, pct: epct, ts: eTs };
               bestMatchedName = candName;
             }
             foundEp = true;
@@ -12820,46 +12865,37 @@
   function openDownloadClientSettingsMenu(onBack) {
     if (!window.Lampa || !Lampa.Select) return;
     var cfg = getDownloadClientConfig();
-    var isNet = cfg.mode === 'transmission' || cfg.mode === 'qbittorrent';
+    var curMode = cfg.mode === 'file' ? 'copy' : (cfg.mode || 'local');
+    var isNet = curMode === 'transmission' || curMode === 'qbittorrent';
 
     var items = [
-      { title: 'Клиент по умолчанию: ' + getDownloadClientShortLabel(), subtitle: 'Куда передавать раздачи по кнопке «Скачать»', action: 'mode' }
+      { title: (curMode === 'local' ? '✓ ' : '') + '📱 Локальный торрент-клиент (magnet)', subtitle: 'Android-приложение (Flud, LibreTorrent, µTorrent и др.)', action: 'set_mode', val: 'local' },
+      { title: (curMode === 'transmission' ? '✓ ' : '') + '🌐 Transmission (по сети / NAS)', subtitle: 'Удалённая загрузка через Transmission RPC', action: 'set_mode', val: 'transmission' },
+      { title: (curMode === 'qbittorrent' ? '✓ ' : '') + '🌐 qBittorrent (по сети / NAS)', subtitle: 'Удалённая загрузка через qBittorrent WebUI API v2', action: 'set_mode', val: 'qbittorrent' },
+      { title: (curMode === 'copy' ? '✓ ' : '') + '📋 Копировать magnet-ссылку', subtitle: 'Копировать ссылку в буфер обмена без открытия клиента', action: 'set_mode', val: 'copy' },
+      { title: (curMode === 'ask' ? '✓ ' : '') + '❓ Спрашивать каждый раз', subtitle: 'Выбор клиента при каждом скачивании', action: 'set_mode', val: 'ask' }
     ];
 
     if (isNet) {
-      items.push({ title: 'Адрес сервера (URL): ' + (cfg.url || 'не указан'), subtitle: cfg.mode === 'transmission' ? 'Например: http://192.168.1.10:9091' : 'Например: http://192.168.1.10:8080', action: 'url' });
-      items.push({ title: 'Логин: ' + (cfg.user || 'не задан'), subtitle: 'Если включена авторизация WebUI', action: 'user' });
-      items.push({ title: 'Пароль: ' + (cfg.pass ? '••••••••' : 'не задан'), subtitle: 'Пароль для WebUI / RPC', action: 'pass' });
-      items.push({ title: 'Папка / категория для фильмов: ' + (cfg.dirMovie || 'по умолчанию'), subtitle: 'Путь (/downloads/movies) или категория qBittorrent', action: 'dir_movie' });
-      items.push({ title: 'Папка / категория для сериалов: ' + (cfg.dirTv || 'по умолчанию'), subtitle: 'Путь (/downloads/tv) или категория qBittorrent', action: 'dir_tv' });
-      items.push({ title: 'Проверить подключение', subtitle: 'Тест связи с ' + (cfg.url || 'сервером'), action: 'test' });
+      items.push({ title: '⚙ Адрес сервера (URL): ' + (cfg.url || 'не указан'), subtitle: curMode === 'transmission' ? 'Например: http://192.168.1.10:9091' : 'Например: http://192.168.1.10:8080', action: 'url' });
+      items.push({ title: '👤 Логин: ' + (cfg.user || 'не задан'), subtitle: 'Если включена авторизация WebUI', action: 'user' });
+      items.push({ title: '🔑 Пароль: ' + (cfg.pass ? '••••••••' : 'не задан'), subtitle: 'Пароль для WebUI / RPC', action: 'pass' });
+      items.push({ title: '🎬 Папка / категория фильмов: ' + (cfg.dirMovie || 'по умолчанию'), subtitle: 'Путь (/downloads/movies) или категория qBittorrent', action: 'dir_movie' });
+      items.push({ title: '📺 Папка / категория сериалов: ' + (cfg.dirTv || 'по умолчанию'), subtitle: 'Путь (/downloads/tv) или категория qBittorrent', action: 'dir_tv' });
+      items.push({ title: '🔌 Проверить подключение', subtitle: 'Тест связи с ' + (cfg.url || 'сервером'), action: 'test' });
     }
 
     function reopen() { setTimeout(function () { openDownloadClientSettingsMenu(onBack); }, 60); }
 
     Lampa.Select.show({
-      title: 'Торрент-клиент (Скачивание)',
+      title: 'Торрент-клиент (' + getDownloadClientShortLabel() + ')',
       _ru_custom_select: true,
       items: items,
       onSelect: function (a) {
         if (!a) return;
-        if (a.action === 'mode') {
-          Lampa.Select.show({
-            title: 'Выберите торрент-клиент по умолчанию',
-            _ru_custom_select: true,
-            items: [
-              { title: (cfg.mode === 'local' ? '✓ ' : '') + 'Локальный клиент (magnet)', subtitle: 'Android-приложение (Flud, LibreTorrent и др.)', val: 'local' },
-              { title: (cfg.mode === 'transmission' ? '✓ ' : '') + 'Transmission (сетевой RPC)', subtitle: 'Отправка на домашний NAS / сервер', val: 'transmission' },
-              { title: (cfg.mode === 'qbittorrent' ? '✓ ' : '') + 'qBittorrent (сетевой WebUI)', subtitle: 'Отправка через WebUI API v2', val: 'qbittorrent' },
-              { title: (cfg.mode === 'file' ? '✓ ' : '') + 'Скачать .torrent-файл в загрузки', subtitle: 'Сохранять файл .torrent напрямую', val: 'file' },
-              { title: (cfg.mode === 'ask' ? '✓ ' : '') + 'Спрашивать каждый раз', subtitle: 'Выбор клиента при каждом скачивании', val: 'ask' }
-            ],
-            onSelect: function (sa) {
-              if (sa && sa.val) updateDownloadClientField({ mode: sa.val });
-              reopen();
-            },
-            onBack: reopen
-          });
+        if (a.action === 'set_mode' && a.val) {
+          updateDownloadClientField({ mode: a.val });
+          reopen();
         } else if (a.action === 'url') {
           promptTextValue('URL клиента (например http://192.168.1.10:9091)', cfg.url, function (val) {
             updateDownloadClientField({ url: String(val || '').trim() });
@@ -13287,10 +13323,11 @@
   function hideAiSearchTabInDom() {
     try {
       if (typeof window.$ !== 'function') return;
-      $('.search-sources .search-source, .search__sources .search-source, .search-sources .selector, .search__sources .selector, .search .search-source').each(function () {
+      $('.search-sources .search-source, .search__sources .search-source, .search-sources .selector, .search__sources .selector, .search-box .selector, .search .selector, .search .search-source').each(function () {
         var $el = $(this);
         var txt = String($el.text() || '').trim().toLowerCase();
         var src = String($el.attr('data-source') || '').trim().toLowerCase();
+        if (txt.length > 36) return;
         if (
           src === 'ai' ||
           src.indexOf('ai') === 0 ||
@@ -13627,12 +13664,13 @@
           var sd = Number(t.Seeders || t.seeders || 0) || 0;
           var meta = (sz ? sz + ' · ' : '') + sd + ' сид.' + (t.Tracker ? (' · ' + t.Tracker) : '');
           return {
-            id: 'tor_' + idx + '_' + Date.now(),
+            id: 910000000 + idx,
             title: String(t.Title || t.title || 'Торрент'),
             name: String(t.Title || t.title || 'Торрент'),
             original_title: meta,
             release_date: sz || '',
             img: torrentPosterSvg,
+            poster: torrentPosterSvg,
             poster_path: '',
             _ru_raw_torrent: t
           };
@@ -13640,8 +13678,7 @@
         return [{
           title: 'Торренты: ' + q + ' (' + mapped.length + ')',
           results: mapped,
-          total: mapped.length,
-          params: { module: torrentSearchSource }
+          total: mapped.length
         }];
       }
 
@@ -13651,28 +13688,29 @@
         return [{
           title: 'Поиск торрентов: ' + q,
           results: [{
-            id: 'tor_open_native_' + Date.now(),
+            id: 909999999,
             title: '🔍 Открыть все торренты: ' + q,
             name: '🔍 Открыть все торренты: ' + q,
             original_title: 'Полный список раздач с фильтрами Lampa',
             release_date: 'Торренты',
             img: torrentPosterSvg,
+            poster: torrentPosterSvg,
             poster_path: '',
             _ru_open_native_torrents_query: q
           }],
-          total: 1,
-          params: { module: torrentSearchSource }
+          total: 1
         }];
       }
 
       function prependNativeActionCard(groups, q) {
         var actionCard = {
-          id: 'tor_open_native_' + Date.now(),
+          id: 909999998,
           title: '🔍 Все торренты: ' + q,
           name: '🔍 Все торренты: ' + q,
           original_title: 'Открыть полный список с фильтрами',
           release_date: 'Поиск',
           img: torrentPosterSvg,
+          poster: torrentPosterSvg,
           poster_path: '',
           _ru_open_native_torrents_query: q
         };
@@ -13858,8 +13896,18 @@
       Lampa.Search.addSource(torrentSearchSource);
       if (Lampa.Listener) {
         Lampa.Listener.follow('search', function () {
-          setTimeout(hideAiSearchTabInDom, 60);
-          setTimeout(hideAiSearchTabInDom, 250);
+          scheduleUiTask('hide_ai_search_1', hideAiSearchTabInDom, 60);
+          scheduleUiTask('hide_ai_search_2', hideAiSearchTabInDom, 250);
+          scheduleUiTask('hide_ai_search_3', hideAiSearchTabInDom, 700);
+        });
+      }
+      if (Lampa.Controller && Lampa.Controller.listener) {
+        Lampa.Controller.listener.follow('toggle', function (e) {
+          var nm = String((e && e.name) || '').toLowerCase();
+          if (nm.indexOf('search') !== -1) {
+            scheduleUiTask('hide_ai_ctrl_1', hideAiSearchTabInDom, 80);
+            scheduleUiTask('hide_ai_ctrl_2', hideAiSearchTabInDom, 350);
+          }
         });
       }
     } catch (e) {
@@ -13959,7 +14007,7 @@
       Lampa.SettingsApi.addComponent({
         component: PLUGIN_ID,
         name: 'Торшер',
-        icon: getTorsherAccountIconSvg('#f5c518')
+        icon: getTorsherLampIconSvg('#f5c518')
       });
 
       // Регистрируем 5 подкомпонентов в SettingsApi (в корневом меню скрыты через CSS), чтобы Lampa.Settings.create() открывал их нативно
