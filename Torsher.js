@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.15';
-  var PLUGIN_VER_NUM = 9915;
+  var PLUGIN_VER = 'v0.99.16';
+  var PLUGIN_VER_NUM = 9916;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -633,12 +633,17 @@
 
   function getTorsherIconMap() {
     var innerEye =
-      '<path class="ru-ico-green" d="M7.2 8.2s2.1-2.8 4.8-2.8 4.8 2.8 4.8 2.8-2.1 2.8-4.8 2.8-4.8-2.8-4.8-2.8z" fill="none" stroke="#46d369" stroke-width="1.7"/>' +
-      '<circle class="ru-ico-green-fill" cx="12" cy="8.2" r="1.35" fill="#46d369" stroke="none"/>';
+      '<path class="ru-ico-blue" d="M7.2 8.2s2.1-2.8 4.8-2.8 4.8 2.8 4.8 2.8-2.1 2.8-4.8 2.8-4.8-2.8-4.8-2.8z" fill="none" stroke="#38bdf8" stroke-width="1.7"/>' +
+      '<circle class="ru-ico-blue-fill" cx="12" cy="8.2" r="1.35" fill="#38bdf8" stroke="none"/>';
+    var innerFriends =
+      '<circle class="ru-ico-purple-fill" cx="10.1" cy="6.6" r="1.35" fill="#a855f7" stroke="none"/>' +
+      '<path class="ru-ico-purple" d="M7.5 11.2c.3-1.5 1.3-2.3 2.6-2.3s2.3.8 2.6 2.3" fill="none" stroke="#a855f7" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<circle class="ru-ico-purple-fill" cx="14.5" cy="7.1" r="1.1" fill="#a855f7" stroke="none"/>' +
+      '<path class="ru-ico-purple" d="M13.5 9.1c1.1.1 2 .8 2.3 2.1" fill="none" stroke="#a855f7" stroke-width="1.4" stroke-linecap="round"/>';
     var innerFavStar =
       '<polygon class="ru-ico-gold" points="12,4.5 13.1,7.1 15.9,7.3 13.7,9.1 14.4,11.8 12,10.3 9.6,11.8 10.3,9.1 8.1,7.3 10.9,7.1" fill="#f5c518" stroke="#f5c518" stroke-width="0.6"/>';
     var innerCheck =
-      '<polyline points="8.3,8.3 10.9,10.9 15.8,5.7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>';
+      '<polyline class="ru-ico-green" points="8.3,8.3 10.9,10.9 15.8,5.7" fill="none" stroke="#46d369" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>';
     var innerRedCross =
       '<line class="ru-ico-red" x1="8.7" y1="5.7" x2="15.3" y2="11.1" fill="none" stroke="#ef4444" stroke-width="2.1" stroke-linecap="round"/>' +
       '<line class="ru-ico-red" x1="15.3" y1="5.7" x2="8.7" y2="11.1" fill="none" stroke="#ef4444" stroke-width="2.1" stroke-linecap="round"/>';
@@ -682,6 +687,7 @@
 
     return {
       watching: makeTorsherIcon(innerEye),
+      friends: makeTorsherIcon(innerFriends),
       favorites: makeTorsherIcon(innerFavStar),
       watched: makeTorsherIcon(innerCheck),
       hidden: makeTorsherIcon(innerRedCross),
@@ -909,6 +915,14 @@
         '.menu__item .ru-torsher-svg [fill="none"], .menu__item.focus .ru-torsher-svg [fill="none"], .menu__item.hover .ru-torsher-svg [fill="none"] { fill: none !important; }' +
         '.menu__item.focus .ru-torsher-svg [stroke="currentColor"] { stroke: #111111 !important; }' +
         '.menu__item.focus .ru-torsher-svg [fill="currentColor"] { fill: #111111 !important; stroke: none !important; }' +
+        '.menu__item .ru-torsher-svg .ru-ico-blue { fill: none !important; stroke: #38bdf8 !important; }' +
+        '.menu__item .ru-torsher-svg .ru-ico-blue-fill { fill: #38bdf8 !important; stroke: none !important; }' +
+        '.menu__item.focus .ru-torsher-svg .ru-ico-blue { fill: none !important; stroke: #0284c7 !important; }' +
+        '.menu__item.focus .ru-torsher-svg .ru-ico-blue-fill { fill: #0284c7 !important; stroke: none !important; }' +
+        '.menu__item .ru-torsher-svg .ru-ico-purple { fill: none !important; stroke: #a855f7 !important; }' +
+        '.menu__item .ru-torsher-svg .ru-ico-purple-fill { fill: #a855f7 !important; stroke: none !important; }' +
+        '.menu__item.focus .ru-torsher-svg .ru-ico-purple { fill: none !important; stroke: #7e22ce !important; }' +
+        '.menu__item.focus .ru-torsher-svg .ru-ico-purple-fill { fill: #7e22ce !important; stroke: none !important; }' +
         '.menu__item .ru-torsher-svg .ru-ico-green { fill: none !important; stroke: #46d369 !important; }' +
         '.menu__item .ru-torsher-svg .ru-ico-green-fill { fill: #46d369 !important; stroke: none !important; }' +
         '.menu__item.focus .ru-torsher-svg .ru-ico-green { fill: none !important; stroke: #15803d !important; }' +
@@ -942,7 +956,22 @@
           'box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); pointer-events: none;' +
         '}' +
         '.ru-card-badge--fav { color: #f5c518; }' +
-        '.ru-card-badge--watch { color: #46d369; top: 2.1em; }' +
+        '.ru-card-badge--watch { color: #38bdf8; top: 2.1em; }' +
+        '.ru-card-rec-badge { position: absolute; left: 0.45em; bottom: 0.45em; z-index: 6; max-width: calc(100% - 0.9em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(126, 34, 206, 0.9); color: #f5f3ff; border: 1px solid rgba(192, 132, 252, 0.7); border-radius: 0.4em; padding: 0.14em 0.42em; font-size: 0.68em; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.45); pointer-events: none; }' +
+        '.ru-full-rec-banner { display: inline-flex; align-items: center; gap: 0.45em; margin: 0 0 0.7em 0; padding: 0.42em 0.8em; border-radius: 0.55em; background: rgba(168, 85, 247, 0.2); border: 1px solid rgba(192, 132, 252, 0.55); color: #f3e8ff; font-size: 0.9em; font-weight: 600; }' +
+        '.button--ru-recommend svg { color: #c084fc; stroke: #c084fc; }' +
+        '.button--ru-recommend.focus svg { color: #7e22ce !important; stroke: #7e22ce !important; }' +
+        '.button--ru-more { position: relative; }' +
+        '.ru-more-dot { position: absolute; top: 0.35em; right: 0.35em; width: 0.48em; height: 0.48em; border-radius: 50%; display: none; box-shadow: 0 0 0 1.5px rgba(15,23,42,0.85); }' +
+        '.ru-more-dot--blue { display: block; background: #38bdf8; }' +
+        '.ru-more-dot--green { display: block; background: #46d369; }' +
+        '.ru-more-dot--red { display: block; background: #ef4444; }' +
+        '.ru-more-dot--purple { display: block; background: #a855f7; }' +
+        '.ru-btn-overflow-hidden { display: none !important; }' +
+        '.ru-head-friends { position: relative; }' +
+        '.ru-head-friends svg { width: 1.35em; height: 1.35em; display: block; }' +
+        '.ru-head-friends.has-unread { color: #c084fc; }' +
+        '.ru-head-friends__badge { position: absolute; top: -0.18em; right: -0.22em; min-width: 1.15em; height: 1.15em; padding: 0 0.28em; border-radius: 999px; background: #a855f7; color: #ffffff; font-size: 0.62em; font-weight: 800; line-height: 1.15em; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,0.6); }' +
         '.ru-card-badge--hidden { color: #ef4444; font-weight: 800; }' +
         '.ru-card-badge--watched { color: #46d369; font-weight: 800; }' +
         '.menu__item[data-action="' + PLUGIN_ID + '_menu_watching"] {' +
@@ -2818,6 +2847,11 @@
       var sourceObj = {
         list: function (params, oncomplite, onerror) {
           var url = (params && params.url) || '';
+          if (url === 'friends_recs') {
+            var rList = typeof getFriendsRecsShelfCards === 'function' ? getFriendsRecsShelfCards(friendsActiveFilter) : [];
+            oncomplite({ results: rList, page: 1, total_pages: 1, total_results: rList.length });
+            return;
+          }
           if (url === 'watching' || url === 'watched' || url === 'watched_movie' || url === 'watched_tv' || url === 'favorites' || url === 'favorites_movie' || url === 'favorites_tv' || url === 'hidden' || url === 'hidden_movie' || url === 'hidden_tv') {
             repairStoredCardLists();
             var list = [];
@@ -2909,7 +2943,7 @@
   function refreshCurrentGrid(active) {
     try {
       if (!active || active.source !== PLUGIN_ID) return;
-      if (active.url && active.url !== 'watching' && active.url !== 'watched' && active.url !== 'watched_movie' && active.url !== 'watched_tv' && active.url !== 'favorites' && active.url !== 'favorites_movie' && active.url !== 'favorites_tv' && active.url !== 'hidden' && active.url !== 'hidden_movie' && active.url !== 'hidden_tv') {
+      if (active.url && active.url !== 'friends_recs' && active.url !== 'watching' && active.url !== 'watched' && active.url !== 'watched_movie' && active.url !== 'watched_tv' && active.url !== 'favorites' && active.url !== 'favorites_movie' && active.url !== 'favorites_tv' && active.url !== 'hidden' && active.url !== 'hidden_movie' && active.url !== 'hidden_tv') {
         gridPageCursor[active.url] = 0;
       }
       Lampa.Activity.replace({
@@ -4500,6 +4534,9 @@
     if (shouldShowWatchingRow()) {
       parts.push(makeWatchingNowPart());
     }
+    if (typeof shouldShowFriendsRecsRow === 'function' && shouldShowFriendsRecsRow()) {
+      parts.push(makeFriendsRecsPart());
+    }
     if (shouldShowFavoritesRow()) {
       parts.push(makeFavoritesPart());
     }
@@ -4553,6 +4590,7 @@
     var batch = createScreenBatch(gen);
     var parts = [];
     if (shouldShowWatchingRow()) parts.push(makeWatchingNowPart());
+    if (typeof shouldShowFriendsRecsRow === 'function' && shouldShowFriendsRecsRow()) parts.push(makeFriendsRecsPart());
     if (shouldShowFavoritesRow()) parts.push(makeFavoritesPart());
 
     var ids;
@@ -4591,6 +4629,7 @@
     var batch = createScreenBatch(gen);
     var parts = [];
     if (shouldShowWatchingRow()) parts.push(makeWatchingNowPart());
+    if (typeof shouldShowFriendsRecsRow === 'function' && shouldShowFriendsRecsRow()) parts.push(makeFriendsRecsPart());
     if (shouldShowFavoritesRow()) parts.push(makeFavoritesPart());
     var rows = [
       makeRow('anime_act_new_tv', 'Новые экшен-аниме сериалы', 'tv', { country: jp, genres: '16,10759', dateGte: recentFrom3Y, dateLte: today, votes: 5, requireRuLoc: true }),
@@ -4648,6 +4687,9 @@
 
     if (shouldShowWatchingRow()) {
       parts.push(makeWatchingNowPart());
+    }
+    if (typeof shouldShowFriendsRecsRow === 'function' && shouldShowFriendsRecsRow()) {
+      parts.push(makeFriendsRecsPart());
     }
     if (shouldShowFavoritesRow()) {
       parts.push(makeFavoritesPart());
@@ -5369,6 +5411,10 @@
         } else {
           if (isFav) $view.append('<div class="ru-card-badge ru-card-badge--fav" title="В избранном">★</div>');
           if (isWatch) $view.append('<div class="ru-card-badge ru-card-badge--watch" title="Смотрю сейчас">●</div>');
+          $view.find('.ru-card-rec-badge').remove();
+          if (data && data._ru_rec_badge) {
+            $view.append($('<div class="ru-card-rec-badge"></div>').text('👤 ' + data._ru_rec_badge));
+          }
           else if (isWatched) $view.append('<div class="ru-card-badge ru-card-badge--watched" title="Просмотрено">✓</div>');
         }
         if (updLabel) {
@@ -5651,6 +5697,9 @@
 
     if (shouldShowWatchingRow()) {
       parts.push(makeWatchingNowPart());
+    }
+    if (typeof shouldShowFriendsRecsRow === 'function' && shouldShowFriendsRecsRow()) {
+      parts.push(makeFriendsRecsPart());
     }
     if (shouldShowFavoritesRow()) {
       parts.push(makeFavoritesPart());
@@ -6586,7 +6635,7 @@
       // На случай нестандартного класса кнопки «Реакции» в форках Lampa
       $buttons.children().each(function () {
         var $b = $(this);
-        if ($b.hasClass('button--ru-favorite') || $b.hasClass('button--ru-watching') || $b.hasClass('button--ru-watched') || $b.hasClass('button--ru-hidden') || $b.hasClass('button--ru-download')) return;
+        if ($b.hasClass('button--ru-favorite') || $b.hasClass('button--ru-watching') || $b.hasClass('button--ru-watched') || $b.hasClass('button--ru-hidden') || $b.hasClass('button--ru-download') || $b.hasClass('button--ru-recommend') || $b.hasClass('button--ru-more')) return;
         var txt = String($b.text() || '').trim().toLowerCase();
         if (txt === 'реакции' || txt === 'reactions') {
           $b.removeClass('selector').addClass('hide').css('display', 'none').off();
@@ -6681,6 +6730,9 @@
         '<line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>';
 
       var $btnFavorite = $('<div class="full-start__button selector button--ru-favorite">' + starIcon + '<span></span></div>');
+      var sendIcon = svg24('<line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>');
+      var moreIcon = svg24('<circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"></circle><circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none"></circle>');
+      var $btnRecommend = $('<div class="full-start__button selector button--ru-recommend">' + sendIcon + '<span>Посоветовать</span></div>');
       var $btnWatching = $('<div class="full-start__button selector button--ru-watching">' + eyeIcon + '<span></span></div>');
       var crossIcon =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
@@ -6688,30 +6740,47 @@
 
       var $btnWatched = $('<div class="full-start__button selector button--ru-watched">' + checkIcon + '<span></span></div>');
       var $btnHidden = $('<div class="full-start__button selector button--ru-hidden">' + crossIcon + '<span></span></div>');
+      var $btnMore = $('<div class="full-start__button selector button--ru-more ru-btn-overflow-hidden">' + moreIcon + '<span class="ru-more-dot"></span><span>Ещё</span></div>');
+
+      var overflowHiddenIds = [];
+
+      function updateMoreDotIndicator() {
+        var $dot = $btnMore.find('.ru-more-dot');
+        $dot.removeClass('ru-more-dot--blue ru-more-dot--green ru-more-dot--red ru-more-dot--purple');
+        if (overflowHiddenIds.indexOf('watching') !== -1 && isCardWatching(card)) {
+          $dot.addClass('ru-more-dot--blue');
+        } else if (overflowHiddenIds.indexOf('watched') !== -1 && isCardWatched(card)) {
+          $dot.addClass('ru-more-dot--green');
+        } else if (overflowHiddenIds.indexOf('hidden') !== -1 && isCardHidden(card)) {
+          $dot.addClass('ru-more-dot--red');
+        }
+      }
 
       function syncCardStateButtons() {
         updateToggleBtn($btnFavorite, isCardFavorite(card), 'Избранное ✓', 'Избранное');
         updateToggleBtn($btnWatching, isCardWatching(card), 'Смотрю ✓', 'Смотрю');
         updateToggleBtn($btnWatched, isCardWatched(card), 'Просмотрено ✓', 'Просмотрено');
         updateToggleBtn($btnHidden, isCardHidden(card), 'Скрыто ✕', 'Скрыть');
+        updateMoreDotIndicator();
       }
 
-      syncCardStateButtons();
-
-      $btnFavorite.on('hover:enter', function () {
-        toggleFavorite(card);
+      function doToggleFavorite() {
+        var nowFav = toggleFavorite(card);
+        if (nowFav && typeof notifyRecConsumed === 'function') notifyRecConsumed(card, 'favorite');
         syncCardStateButtons();
         settingsDirty = true;
-      });
+      }
 
-      $btnWatching.on('hover:enter', function () {
-        toggleWatching(card);
+      function doToggleWatching() {
+        var nowWatch = toggleWatching(card);
+        if (nowWatch && typeof notifyRecConsumed === 'function') notifyRecConsumed(card, 'watching');
         syncCardStateButtons();
         settingsDirty = true;
-      });
+      }
 
-      $btnWatched.on('hover:enter', function () {
+      function doToggleWatched() {
         var nowW = toggleWatched(card);
+        if (nowW && typeof notifyRecConsumed === 'function') notifyRecConsumed(card, 'watched');
         syncCardStateButtons();
         settingsDirty = true;
         if (nowW) {
@@ -6728,23 +6797,143 @@
             }
           });
         }
-      });
+      }
 
-      $btnHidden.on('hover:enter', function () {
-        toggleHidden(card);
-        syncCardStateButtons();
-        settingsDirty = true;
+      function doToggleHidden() {
+        if (typeof confirmToggleHidden === 'function') {
+          confirmToggleHidden(card, function () {
+            syncCardStateButtons();
+            settingsDirty = true;
+          });
+        } else {
+          toggleHidden(card);
+          syncCardStateButtons();
+          settingsDirty = true;
+        }
+      }
+
+      syncCardStateButtons();
+
+      $btnFavorite.on('hover:enter', doToggleFavorite);
+      $btnRecommend.on('hover:enter', function () {
+        if (typeof openRecommendCardMenu === 'function') openRecommendCardMenu(card);
+      });
+      $btnWatching.on('hover:enter', doToggleWatching);
+      $btnWatched.on('hover:enter', doToggleWatched);
+      $btnHidden.on('hover:enter', doToggleHidden);
+
+      $btnMore.on('hover:enter', function () {
+        if (!window.Lampa || !Lampa.Select) return;
+        var mItems = [];
+        if (overflowHiddenIds.indexOf('recommend') !== -1) {
+          mItems.push({ title: '✈ Посоветовать другу / группе', subtitle: 'Отправить в «Друзья рекомендуют»', act: 'recommend' });
+        }
+        if (overflowHiddenIds.indexOf('watching') !== -1) {
+          mItems.push({
+            title: isCardWatching(card) ? '👁 Смотрю сейчас — в списке (убрать)' : '👁 Добавить в «Смотрю сейчас»',
+            act: 'watching'
+          });
+        }
+        if (overflowHiddenIds.indexOf('watched') !== -1) {
+          mItems.push({
+            title: isCardWatched(card) ? '✓ Просмотрено — отмечено (снять)' : '✓ Отметить «Просмотрено»',
+            act: 'watched'
+          });
+        }
+        if (overflowHiddenIds.indexOf('hidden') !== -1) {
+          mItems.push({
+            title: isCardHidden(card) ? '✕ Скрыто — вернуть из скрытых' : '✕ Скрыть фильм…',
+            act: 'hidden'
+          });
+        }
+        if (!mItems.length) return;
+        Lampa.Select.show({
+          title: 'Действия с фильмом',
+          _ru_custom_select: true,
+          items: mItems,
+          onSelect: function (sel) {
+            if (!sel) return;
+            if (sel.act === 'recommend' && typeof openRecommendCardMenu === 'function') openRecommendCardMenu(card);
+            else if (sel.act === 'watching') doToggleWatching();
+            else if (sel.act === 'watched') doToggleWatched();
+            else if (sel.act === 'hidden') doToggleHidden();
+          },
+          onBack: function () { backToController('full_start'); }
+        });
       });
 
       var $firstBook = $book.first();
       if ($firstBook.length) {
         $firstBook.after($btnFavorite);
-        $btnFavorite.after($btnWatching);
+        $btnFavorite.after($btnRecommend);
+        $btnRecommend.after($btnWatching);
         $btnWatching.after($btnWatched);
         $btnWatched.after($btnHidden);
+        $btnHidden.after($btnMore);
       } else {
-        $buttons.append($btnFavorite, $btnWatching, $btnWatched, $btnHidden);
+        $buttons.append($btnFavorite, $btnRecommend, $btnWatching, $btnWatched, $btnHidden, $btnMore);
       }
+
+      // Адаптивное сворачивание лишних кнопок в «⋯» на узких экранах (смартфон)
+      var overflowOrder = [
+        { id: 'hidden', $el: $btnHidden },
+        { id: 'watched', $el: $btnWatched },
+        { id: 'watching', $el: $btnWatching },
+        { id: 'recommend', $el: $btnRecommend }
+      ];
+
+      function layoutAdaptiveCardButtons() {
+        try {
+          var box = $buttons[0];
+          if (!box || !box.clientWidth) return;
+          overflowOrder.forEach(function (o) { o.$el.removeClass('ru-btn-overflow-hidden'); });
+          $btnMore.addClass('ru-btn-overflow-hidden');
+          overflowHiddenIds = [];
+
+          var maxW = box.clientWidth;
+          function calcVisibleWidth() {
+            var total = 0;
+            var children = box.children;
+            var count = 0;
+            for (var i = 0; i < children.length; i++) {
+              var ch = children[i];
+              if (!ch || ch.classList.contains('ru-btn-overflow-hidden')) continue;
+              var st = window.getComputedStyle ? window.getComputedStyle(ch) : null;
+              if (st && st.display === 'none') continue;
+              var w = ch.offsetWidth || 0;
+              if (!w) continue;
+              var mr = st ? (parseFloat(st.marginRight) || 0) : 0;
+              var ml = st ? (parseFloat(st.marginLeft) || 0) : 0;
+              total += w + ml + mr;
+              count++;
+            }
+            // Account for flex gap if present
+            var boxSt = window.getComputedStyle ? window.getComputedStyle(box) : null;
+            var gap = boxSt ? (parseFloat(boxSt.columnGap || boxSt.gap) || 0) : 0;
+            if (count > 1 && gap > 0) total += gap * (count - 1);
+            return total;
+          }
+
+          if (calcVisibleWidth() <= maxW + 4) {
+            updateMoreDotIndicator();
+            return;
+          }
+
+          $btnMore.removeClass('ru-btn-overflow-hidden');
+          for (var k = 0; k < overflowOrder.length; k++) {
+            overflowOrder[k].$el.addClass('ru-btn-overflow-hidden');
+            overflowHiddenIds.push(overflowOrder[k].id);
+            if (calcVisibleWidth() <= maxW + 4) break;
+          }
+          updateMoreDotIndicator();
+        } catch (eLay) {}
+      }
+
+      if (typeof injectCardRecBanner === 'function') {
+        injectCardRecBanner($render, card);
+      }
+      setTimeout(layoutAdaptiveCardButtons, 40);
+      setTimeout(layoutAdaptiveCardButtons, 260);
 
       if (!isCardTv(card) && card.belongs_to_collection && card.belongs_to_collection.id) {
         var colId = card.belongs_to_collection.id;
@@ -7862,6 +8051,16 @@
         onEnter: function () { openFullScreenList('watching', 'Смотрю сейчас'); }
       },
       {
+        id: PLUGIN_ID + '_menu_friends_recs',
+        title: 'Друзья рекомендуют',
+        ico: icons.friends,
+        countFn: function () { return typeof getFriendsRecsShelfCards === 'function' ? getFriendsRecsShelfCards().length : 0; },
+        onEnter: function () {
+          if (typeof friendsActiveFilter !== 'undefined') friendsActiveFilter = null;
+          openFullScreenList('friends_recs', 'Друзья рекомендуют');
+        }
+      },
+      {
         id: PLUGIN_ID + '_menu_favorites',
         title: 'Избранное',
         ico: icons.favorites,
@@ -7892,6 +8091,7 @@
       if (!$menuList.length) return;
       var counts = {};
       counts[PLUGIN_ID + '_menu_watching'] = getWatchingList().length;
+      counts[PLUGIN_ID + '_menu_friends_recs'] = typeof getFriendsRecsShelfCards === 'function' ? getFriendsRecsShelfCards().length : 0;
       counts[PLUGIN_ID + '_menu_favorites'] = getFavoritesList().length;
       counts[PLUGIN_ID + '_menu_watched'] = getWatchedList().length;
       counts[PLUGIN_ID + '_menu_hidden'] = getHiddenList().length;
@@ -9770,6 +9970,7 @@
     if (!opts.skipSync) {
       syncAllAccounts({ reason: 'switch', manual: false });
     }
+    if (typeof refreshFriendsAndRecs === 'function') refreshFriendsAndRecs({ force: true, allowPopup: false });
     if (!opts.skipReload) {
       var m = getTargetStartMode();
       currentMode = m;
@@ -9784,7 +9985,8 @@
       var xhr = new XMLHttpRequest();
       xhr.open(method, url, true);
       xhr.timeout = timeoutMs || 4000;
-      xhr.setRequestHeader('X-Torsher-Key', key);
+      if (String(key || '').indexOf('tdt_') === 0) xhr.setRequestHeader('Authorization', 'Bearer ' + key);
+      else xhr.setRequestHeader('X-Torsher-Key', key);
       if (bodyObj !== null && bodyObj !== undefined) {
         xhr.setRequestHeader('Content-Type', 'application/json');
       }
@@ -9827,7 +10029,7 @@
       var acc = getActiveAccount();
       if (!acc) return false;
       var server = getEffectiveServerUrl(acc);
-      var key = String(acc.key || '').trim();
+      var key = String(acc.token || acc.key || '').trim();
       if (!server || !key) return false;
       var minMs = typeof minIntervalMs === 'number' ? minIntervalMs : 20000;
       if (Date.now() - lastSyncPullAt < minMs) return false;
@@ -9860,7 +10062,7 @@
     if (!acc) return;
 
     var server = getEffectiveServerUrl(acc);
-    var key = String(acc.key || '').trim();
+    var key = String(acc.token || acc.key || '').trim();
     if (!server || !key) {
       setSyncVisualStatus('local');
       if (opts.manual && Lampa.Noty) {
@@ -9978,7 +10180,7 @@
     }
 
     var server = getEffectiveServerUrl(acc);
-    var key = String(acc.key || '').trim();
+    var key = String(acc.token || acc.key || '').trim();
     if (!server || !key) { if (done) done('local'); return; }
 
     var endpoint = server + '/api/sync';
@@ -10036,7 +10238,7 @@
     if (allAccountsSyncRunning) return;
     var list = getAccountsList();
     var eligible = list.filter(function (a) {
-      return !!(getEffectiveServerUrl(a) && String(a.key || '').trim());
+      return !!(getEffectiveServerUrl(a) && String(a.token || a.key || '').trim());
     });
     if (!eligible.length) {
       if (opts.manual && Lampa.Noty) {
@@ -10093,7 +10295,7 @@
         var acc = list[i];
         if (!acc || !acc.dirty) continue;
         var server = getEffectiveServerUrl(acc);
-        var key = String(acc.key || '').trim();
+        var key = String(acc.token || acc.key || '').trim();
         if (!server || !key) continue;
 
         var snap = (active && active.id === acc.id)
@@ -10112,7 +10314,7 @@
           try {
             window.fetch(url, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'X-Torsher-Key': key },
+              headers: String(key || '').indexOf('tdt_') === 0 ? { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key } : { 'Content-Type': 'application/json', 'X-Torsher-Key': key },
               body: bodyStr,
               keepalive: true
             }).catch(function () {});
@@ -10131,7 +10333,7 @@
       if (!acc) return;
       saveActiveProfileLocalSnapshot();
       var server = getEffectiveServerUrl(acc);
-      var key = String(acc.key || '').trim();
+      var key = String(acc.token || acc.key || '').trim();
       if (!server || !key) return;
 
       updateAccountRecord(acc.id, { dirty: true });
@@ -10152,7 +10354,7 @@
 
   function formatSyncStatusLine(acc) {
     var server = getEffectiveServerUrl(acc);
-    var key = String((acc && acc.key) || '').trim();
+    var key = String((acc && (acc.token || acc.key)) || '').trim();
     if (!server || !key) return 'Локальный профиль (без сервера)';
     var st = (acc && acc.lastSyncStatus) || syncLastStatus;
     if (st === 'syncing') return 'Синхронизация…';
@@ -10216,7 +10418,7 @@
           promptTextValue('Сервер аккаунта (пусто = общий)', acc.server || '', function (val) {
             updateAccountRecord(acc.id, { server: normalizeServerUrl(val), dirty: true });
             updateHeaderAccountIcon();
-            if (getEffectiveServerUrl(getActiveAccount()) && getActiveAccount().key) {
+            if (getEffectiveServerUrl(getActiveAccount()) && (getActiveAccount().token || getActiveAccount().key)) {
               syncActiveAccount({ manual: true });
             }
           });
@@ -10350,6 +10552,8 @@
         });
       }
 
+      items.push({ title: '👥 Друзья и рекомендации', subtitle: 'Добавить друга, группы и входящие советы', action: 'open_friends' });
+      items.push({ title: '🔑 Войти по логину и паролю (v8)', subtitle: active.login ? ('Вход выполнен: @' + active.login) : 'Привязать устройство к серверу', action: 'login_pass' });
       items.push({ title: 'Настройки Торшера', subtitle: 'Быстрый переход в настройки плагина', action: 'open_settings' });
       items.push({ title: 'Синхронизировать все аккаунты', action: 'sync_now' });
       items.push({ title: 'Добавить аккаунт', action: 'add' });
@@ -10367,6 +10571,10 @@
           if (!a) return;
           if (a.action === 'switch' && a.accId) {
             switchAccount(a.accId, { force: true });
+          } else if (a.action === 'open_friends' && typeof openFriendsMainMenu === 'function') {
+            openFriendsMainMenu();
+          } else if (a.action === 'login_pass' && typeof openLoginWithPasswordFlow === 'function') {
+            openLoginWithPasswordFlow(getActiveAccount());
           } else if (a.action === 'open_settings') {
             openTorsherSettingsPanel(PLUGIN_ID);
           } else if (a.action === 'sync_now') {
@@ -10379,7 +10587,7 @@
             promptTextValue('Сервер синхронизации (https://...)', getSyncDefaultServer(), function (val) {
               setSyncDefaultServer(val);
               updateHeaderAccountIcon();
-              if (val && getActiveAccount().key) syncActiveAccount({ manual: true });
+              if (val && (getActiveAccount().token || getActiveAccount().key)) syncActiveAccount({ manual: true });
             });
           }
         },
@@ -10402,7 +10610,7 @@
       var acc = getActiveAccount();
       var color = (acc && acc.color) || '#f5c518';
       var server = getEffectiveServerUrl(acc);
-      var key = String((acc && acc.key) || '').trim();
+      var key = String((acc && (acc.token || acc.key)) || '').trim();
       var st = (!server || !key) ? 'local' : (syncInProgress ? 'syncing' : ((acc && acc.lastSyncStatus) || syncLastStatus || 'local'));
 
       $btn.attr('title', 'Торшер: ' + (acc ? acc.name : 'Аккаунт') + ' (' + formatSyncStatusLine(acc) + ')');
@@ -10644,7 +10852,7 @@
       var items = list.map(function (acc) {
         return {
           title: acc.name,
-          subtitle: acc.key ? 'Синхронизация' : 'Локальный',
+          subtitle: (acc.token || acc.key) ? (acc.login ? '@' + acc.login : 'Синхронизация') : 'Локальный',
           selected: acc.id === active.id,
           _acc: acc
         };
@@ -14279,7 +14487,7 @@
       $('.head__markers, .head__marker, .head__status').addClass('ru-head-three-dots');
       $('.head .head__action, .head__body > div').each(function () {
         var $el = $(this);
-        if ($el.hasClass('ru-head-account') || $el.hasClass('ru-head-best12m')) return;
+        if ($el.hasClass('ru-head-account') || $el.hasClass('ru-head-best12m') || $el.hasClass('ru-head-friends')) return;
         if ($el.hasClass('head__logo') || $el.hasClass('head__title') || $el.hasClass('head__time') || $el.hasClass('head__actions') || $el.hasClass('head__menu-icon')) return;
         if ($el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('open--profile') || $el.hasClass('full--screen') || $el.hasClass('open--feed')) return;
         var cls = String(this.className || '');
@@ -15536,6 +15744,1081 @@
     }
   }
 
+  // =========================================================================
+  // МОДУЛЬ 06b: ДРУЗЬЯ, ГРУППЫ (КИНОКЛУБЫ), РЕКОМЕНДАЦИИ И ВХОД ПО ЛОГИНУ (v8)
+  // =========================================================================
+
+  var friendsStateCache = null;
+  var friendsStateLoadedForAcc = '';
+  var friendsLastFetchAt = 0;
+  var friendsFetchInFlight = false;
+  var friendsPopupShownKeys = {};
+  var friendsActiveFilter = null; // { type: 'user'|'group', id: '...', title: '...' } | null
+
+  var REC_MOOD_TAGS = [
+    { label: 'Без комментария', tag: '' },
+    { label: '🔥 Огонь, обязательно посмотри', tag: '🔥 Огонь' },
+    { label: '🍿 Отлично на вечер', tag: '🍿 На вечер' },
+    { label: '😂 Посмеяться', tag: '😂 Посмеяться' },
+    { label: '🤯 Взрыв мозга', tag: '🤯 Взрыв мозга' },
+    { label: '❤️ Душевное кино', tag: '❤️ Душевное' },
+    { label: '✍️ Написать свой комментарий…', tag: '__custom__' }
+  ];
+
+  function getActiveAuthToken(acc) {
+    var a = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!a) return '';
+    return String(a.token || a.key || '').trim();
+  }
+
+  function isSocialConfigured(acc) {
+    var a = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!a) return false;
+    var srv = typeof getEffectiveServerUrl === 'function' ? getEffectiveServerUrl(a) : '';
+    var tok = getActiveAuthToken(a);
+    return !!(srv && tok);
+  }
+
+  function friendsApiRequest(method, apiPath, bodyObj, cb, accOverride) {
+    try {
+      var acc = accOverride || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+      var srv = acc && typeof getEffectiveServerUrl === 'function' ? getEffectiveServerUrl(acc) : '';
+      if (!srv) {
+        if (cb) cb(new Error('no_server'), 0, null);
+        return;
+      }
+      var tok = getActiveAuthToken(acc);
+      var xhr = new XMLHttpRequest();
+      xhr.open(method, srv + apiPath, true);
+      xhr.timeout = 8000;
+      if (tok) {
+        if (tok.indexOf('tdt_') === 0) {
+          xhr.setRequestHeader('Authorization', 'Bearer ' + tok);
+        } else {
+          xhr.setRequestHeader('X-Torsher-Key', tok);
+        }
+      }
+      if (bodyObj !== null && bodyObj !== undefined) {
+        xhr.setRequestHeader('Content-Type', 'application/json');
+      }
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        var parsed = null;
+        try {
+          if (xhr.responseText) parsed = JSON.parse(xhr.responseText);
+        } catch (e) {}
+        if (cb) cb(null, xhr.status, parsed);
+      };
+      xhr.onerror = function () { if (cb) cb(new Error('network'), 0, null); };
+      xhr.ontimeout = function () { if (cb) cb(new Error('timeout'), 0, null); };
+      xhr.send(bodyObj !== null && bodyObj !== undefined ? JSON.stringify(bodyObj) : null);
+    } catch (e) {
+      if (cb) cb(e, 0, null);
+    }
+  }
+
+  function getDefaultFriendsCache() {
+    return {
+      me: null,
+      friends: [],
+      incomingRequests: [],
+      outgoingRequests: [],
+      blocked: [],
+      groups: [],
+      groupInvites: [],
+      counts: { incomingFriends: 0, incomingGroups: 0, newRecs: 0, totalBadge: 0 },
+      shelf: [],
+      unread: [],
+      sent: [],
+      updatedAt: 0
+    };
+  }
+
+  function getFriendsStorageKey(accId) {
+    return PLUGIN_ID + '_friends_v1_' + String(accId || 'default');
+  }
+
+  function loadFriendsCacheForActive() {
+    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    var accId = acc ? acc.id : 'default';
+    if (friendsStateCache && friendsStateLoadedForAcc === accId) return friendsStateCache;
+    friendsStateLoadedForAcc = accId;
+    var def = getDefaultFriendsCache();
+    try {
+      var raw = Lampa.Storage.get(getFriendsStorageKey(accId), null);
+      if (raw && typeof raw === 'object') {
+        friendsStateCache = Object.assign(def, raw);
+        return friendsStateCache;
+      }
+    } catch (e) {}
+    friendsStateCache = def;
+    return friendsStateCache;
+  }
+
+  function saveFriendsCacheForActive() {
+    try {
+      var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      var accId = acc ? acc.id : 'default';
+      if (friendsStateCache) {
+        Lampa.Storage.set(getFriendsStorageKey(accId), friendsStateCache);
+      }
+    } catch (e) {}
+  }
+
+  function getRecRecommenderBadgeText(entry) {
+    if (!entry || !Array.isArray(entry.recommenders) || !entry.recommenders.length) return '';
+    var first = entry.recommenders[0];
+    var nm = first.name || first.login || 'Друг';
+    if (entry.recommenders.length > 1) {
+      return nm + ' +' + (entry.recommenders.length - 1);
+    }
+    return nm;
+  }
+
+  function getFriendsRecsShelfCards(filterOpts) {
+    var st = loadFriendsCacheForActive();
+    var shelf = Array.isArray(st.shelf) ? st.shelf : [];
+    if (!shelf.length) return [];
+
+    var f = filterOpts || null;
+    var watchedMap = getWatchedMap();
+    var hiddenMap = getHiddenMap();
+    var out = [];
+
+    for (var i = 0; i < shelf.length; i++) {
+      var entry = shelf[i];
+      if (!entry || !entry.card) continue;
+      if (f && f.type === 'user') {
+        var hasU = (entry.recommenders || []).some(function (r) { return r.userId === f.id; });
+        if (!hasU) continue;
+      } else if (f && f.type === 'group') {
+        var hasG = (entry.recommenders || []).some(function (r) { return r.groupId === f.id; });
+        if (!hasG) continue;
+      }
+      var copy = compactCard(entry.card, null, false);
+      if (!copy) continue;
+      var ck = getCardKey(copy);
+      if (ck && (watchedMap[ck] || hiddenMap[ck])) continue;
+      copy._ru_friends_rec_row = true;
+      copy._ru_rec_badge = getRecRecommenderBadgeText(entry);
+      copy._ru_rec_recommenders = entry.recommenders || [];
+      copy._ru_rec_has_new = !!entry.hasNew;
+      out.push(copy);
+    }
+    return out;
+  }
+
+  function findRecEntryForCard(card) {
+    var ck = getCardKey(card);
+    if (!ck) return null;
+    var st = loadFriendsCacheForActive();
+    var shelf = Array.isArray(st.shelf) ? st.shelf : [];
+    for (var i = 0; i < shelf.length; i++) {
+      if (shelf[i] && shelf[i].cardKey === ck) return shelf[i];
+    }
+    return null;
+  }
+
+  function shouldShowFriendsRecsRow() {
+    if (!getBool('show_friends_recs', true)) return false;
+    return getFriendsRecsShelfCards().length > 0;
+  }
+
+  function makeFriendsRecsPart() {
+    return function (call) {
+      registerCustomApiSource();
+      var list = getFriendsRecsShelfCards();
+      call({
+        title: 'Друзья рекомендуют',
+        url: 'friends_recs',
+        source: PLUGIN_ID,
+        results: list,
+        page: 1,
+        total_pages: 1
+      });
+    };
+  }
+
+  function notifyRecConsumed(card, action) {
+    try {
+      var ck = getCardKey(card);
+      if (!ck) return;
+      var st = loadFriendsCacheForActive();
+      var prevLen = Array.isArray(st.shelf) ? st.shelf.length : 0;
+      if (!prevLen) return;
+      var matched = st.shelf.some(function (e) { return e && e.cardKey === ck; });
+      if (!matched) return;
+
+      if (action !== 'save') {
+        st.shelf = st.shelf.filter(function (e) { return !e || e.cardKey !== ck; });
+      } else {
+        st.shelf.forEach(function (e) { if (e && e.cardKey === ck) e.hasNew = false; });
+      }
+      st.unread = (st.unread || []).filter(function (e) { return !e || e.cardKey !== ck; });
+      if (st.counts) {
+        st.counts.newRecs = st.unread.length;
+        st.counts.totalBadge = (st.counts.incomingFriends || 0) + (st.counts.incomingGroups || 0) + st.counts.newRecs;
+      }
+      saveFriendsCacheForActive();
+      if (action !== 'save') {
+        listDataRev += 1;
+      }
+      updateHeaderFriendsBadge();
+      if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
+
+      if (isSocialConfigured()) {
+        friendsApiRequest('POST', '/api/recs/action', { cardKey: ck, action: action }, function () {});
+      }
+    } catch (e) {
+      logWarn('notifyRecConsumed', e);
+    }
+  }
+
+  function refreshFriendsAndRecs(opts) {
+    opts = opts || {};
+    if (!isSocialConfigured()) {
+      updateHeaderFriendsBadge();
+      return;
+    }
+    var now = Date.now();
+    if (!opts.force && friendsFetchInFlight) return;
+    if (!opts.force && friendsLastFetchAt && (now - friendsLastFetchAt < (opts.minIntervalMs || 25000))) {
+      updateHeaderFriendsBadge();
+      return;
+    }
+    friendsFetchInFlight = true;
+    friendsLastFetchAt = now;
+
+    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    var prevShelfSig = getFriendsRecsShelfCards().map(function (c) { return getCardKey(c); }).join(',');
+
+    friendsApiRequest('GET', '/api/friends', null, function (err1, status1, data1) {
+      if (err1 || status1 !== 200 || !data1 || !data1.ok) {
+        friendsFetchInFlight = false;
+        if (opts.onDone) opts.onDone(false);
+        return;
+      }
+      var st = loadFriendsCacheForActive();
+      st.me = data1.me || st.me;
+      st.friends = Array.isArray(data1.friends) ? data1.friends : [];
+      st.incomingRequests = Array.isArray(data1.incomingRequests) ? data1.incomingRequests : [];
+      st.outgoingRequests = Array.isArray(data1.outgoingRequests) ? data1.outgoingRequests : [];
+      st.blocked = Array.isArray(data1.blocked) ? data1.blocked : [];
+      st.groups = Array.isArray(data1.groups) ? data1.groups : [];
+      st.groupInvites = Array.isArray(data1.groupInvites) ? data1.groupInvites : [];
+      st.counts = data1.counts || st.counts;
+
+      if (st.me && acc && st.me.login && acc.login !== st.me.login) {
+        updateAccountRecord(acc.id, { login: st.me.login, userId: st.me.id });
+      }
+
+      friendsApiRequest('GET', '/api/recs/inbox', null, function (err2, status2, data2) {
+        friendsFetchInFlight = false;
+        if (!err2 && status2 === 200 && data2 && data2.ok) {
+          st.shelf = Array.isArray(data2.shelf) ? data2.shelf : [];
+          st.unread = Array.isArray(data2.unread) ? data2.unread : [];
+          st.sent = Array.isArray(data2.sent) ? data2.sent : [];
+          st.updatedAt = Date.now();
+          if (st.counts) {
+            st.counts.newRecs = st.unread.length;
+            st.counts.totalBadge = (st.counts.incomingFriends || 0) + (st.counts.incomingGroups || 0) + st.counts.newRecs;
+          }
+          saveFriendsCacheForActive();
+
+          var nextShelfSig = getFriendsRecsShelfCards().map(function (c) { return getCardKey(c); }).join(',');
+          if (nextShelfSig !== prevShelfSig) {
+            listDataRev += 1;
+            var active = getActiveAct();
+            if (active && active.component === 'main' && !isBlockingOverlayActive()) {
+              reloadMain(active.ru_mode || currentMode, false);
+            }
+          }
+        } else {
+          saveFriendsCacheForActive();
+        }
+
+        updateHeaderFriendsBadge();
+        if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
+        if (opts.allowPopup) maybeShowStartupRecsPopup();
+        if (opts.onDone) opts.onDone(true);
+      }, acc);
+    }, acc);
+  }
+
+  // --- Вход по логину и паролю (v8) ---
+  function openLoginWithPasswordFlow(acc) {
+    var targetAcc = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!targetAcc) return;
+    var srv = getEffectiveServerUrl(targetAcc);
+    if (!srv) {
+      noty('Сначала укажите адрес сервера синхронизации');
+      openSyncServerInput(function (newUrl) {
+        if (newUrl) openLoginWithPasswordFlow(getActiveAccount());
+      });
+      return;
+    }
+    promptTextValue('Логин на сервере (например: dmitry)', targetAcc.login || '', function (loginVal) {
+      var cleanLogin = String(loginVal || '').trim().toLowerCase().replace(/^@+/, '');
+      if (!cleanLogin) return;
+      promptTextValue('Пароль для @' + cleanLogin, '', function (passVal) {
+        var pass = String(passVal || '');
+        if (!pass) return;
+        noty('Выполняю вход…');
+        var devName = 'Lampa';
+        try {
+          if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function') {
+            if (Lampa.Platform.is('android')) devName = 'Lampa Android';
+            else if (Lampa.Platform.is('tizen')) devName = 'Lampa Samsung TV';
+            else if (Lampa.Platform.is('webos')) devName = 'Lampa LG TV';
+            else devName = 'Lampa Browser';
+          }
+        } catch (e) {}
+
+        friendsApiRequest('POST', '/api/auth/login', {
+          login: cleanLogin,
+          password: pass,
+          deviceName: devName
+        }, function (err, status, data) {
+          if (err || status !== 200 || !data || !data.ok || !data.token) {
+            if (status === 429) noty('Слишком много попыток входа. Попробуйте позже');
+            else if (status === 403) noty('Аккаунт заблокирован администратором');
+            else noty('Неверный логин или пароль');
+            return;
+          }
+          var patch = {
+            token: data.token,
+            login: data.user && data.user.login ? data.user.login : cleanLogin,
+            userId: data.user && data.user.id ? data.user.id : '',
+            dirty: true
+          };
+          if (data.user && data.user.name) patch.name = data.user.name;
+          updateAccountRecord(targetAcc.id, patch);
+          updateHeaderAccountIcon();
+          noty('Вход выполнен: ' + (patch.name || '@' + patch.login));
+          syncAllAccounts({ reason: 'login', manual: true });
+          refreshFriendsAndRecs({ force: true, allowPopup: true });
+        }, targetAcc);
+      });
+    });
+  }
+
+  // --- Кнопка «Друзья» в верхней панели Лампы ---
+  function getFriendsHeadSvg() {
+    return (
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>' +
+        '<circle cx="9" cy="7" r="3.5"></circle>' +
+        '<path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>' +
+        '<path d="M16 3.13a3.5 3.5 0 0 1 0 6.75"></path>' +
+      '</svg>'
+    );
+  }
+
+  function updateHeaderFriendsBadge() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var $btn = $('.head__actions .ru-head-friends');
+      if (!$btn.length) return;
+      var st = loadFriendsCacheForActive();
+      var total = (st && st.counts && st.counts.totalBadge) ? Number(st.counts.totalBadge) : 0;
+      var $badge = $btn.find('.ru-head-friends__badge');
+      if (total > 0) {
+        $badge.text(total > 99 ? '99+' : String(total)).show();
+        $btn.addClass('has-unread');
+      } else {
+        $badge.hide().text('');
+        $btn.removeClass('has-unread');
+      }
+    } catch (e) {}
+  }
+
+  function injectHeaderFriendsButton() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var $actions = $('.head__actions');
+      if (!$actions.length) return;
+      if ($actions.find('.ru-head-friends').length) {
+        updateHeaderFriendsBadge();
+        return;
+      }
+      var $btn = $(
+        '<div class="head__action selector ru-head-friends">' +
+          '<span class="ru-head-friends__ico">' + getFriendsHeadSvg() + '</span>' +
+          '<span class="ru-head-friends__badge" style="display:none"></span>' +
+        '</div>'
+      );
+      $btn.on('hover:enter', function () {
+        openFriendsMainMenu();
+      });
+      var $acc = $actions.find('.ru-head-account').first();
+      if ($acc.length) $acc.before($btn);
+      else $actions.append($btn);
+      updateHeaderFriendsBadge();
+    } catch (e) {
+      logWarn('injectHeaderFriendsButton', e);
+    }
+  }
+
+  // --- Всплывающее уведомление о новых советах при запуске (1-3 совета) ---
+  function openSingleRecActionModal(entry, onNext) {
+    if (!entry || !entry.card || !window.Lampa || !Lampa.Select) {
+      if (onNext) onNext();
+      return;
+    }
+    var firstRec = (entry.recommenders && entry.recommenders[0]) || {};
+    var who = getRecRecommenderBadgeText(entry);
+    var subtitleParts = [];
+    if (firstRec.groupName) subtitleParts.push('Группа «' + firstRec.groupName + '»');
+    if (firstRec.tag) subtitleParts.push(firstRec.tag);
+    if (firstRec.note) subtitleParts.push('«' + firstRec.note + '»');
+    var titleTxt = getCardTitle(entry.card);
+    var headTitle = who + ' советует: ' + titleTxt;
+
+    var items = [
+      { title: '▶ Смотреть сейчас', subtitle: subtitleParts.join(' · ') || 'Перенести в «Смотрю сейчас» и открыть карточку', action: 'watching' },
+      { title: '★ Добавить в Избранное', subtitle: 'Перенести из рекомендаций в Избранное', action: 'favorite' },
+      { title: '📌 Оставить на полке «Друзья рекомендуют»', subtitle: 'Сохранить на полке на потом', action: 'save' },
+      { title: '✕ Отклонить (неинтересно)', subtitle: 'Убрать рекомендацию со всех полок', action: 'dismiss' }
+    ];
+
+    Lampa.Select.show({
+      title: headTitle,
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function (it) {
+        if (!it) return;
+        if (it.action === 'watching') {
+          addToWatching(entry.card);
+          notifyRecConsumed(entry.card, 'watching');
+          openCardFullForced(entry.card);
+          return;
+        }
+        if (it.action === 'favorite') {
+          if (!isCardFavorite(entry.card)) toggleFavorite(entry.card);
+          notifyRecConsumed(entry.card, 'favorite');
+          noty('Добавлено в «Избранное»');
+        } else if (it.action === 'save') {
+          notifyRecConsumed(entry.card, 'save');
+          noty('Оставлено на полке «Друзья рекомендуют»');
+        } else if (it.action === 'dismiss') {
+          notifyRecConsumed(entry.card, 'dismiss');
+          noty('Рекомендация скрыта');
+        }
+        if (onNext) setTimeout(onNext, 120);
+      },
+      onBack: function () {
+        if (onNext) onNext();
+        else backToController('content');
+      }
+    });
+  }
+
+  function maybeShowStartupRecsPopup() {
+    try {
+      var mode = getSetting('friends_startup_notify', 'popup_badge');
+      if (mode !== 'popup_badge') return;
+      if (isBlockingOverlayActive()) return;
+      var active = getActiveAct();
+      if (active && active.component === 'player') return;
+
+      var st = loadFriendsCacheForActive();
+      var unread = Array.isArray(st.unread) ? st.unread : [];
+      var fresh = unread.filter(function (e) { return e && e.cardKey && !friendsPopupShownKeys[e.cardKey]; });
+      if (!fresh.length || fresh.length > 3) return;
+
+      fresh.forEach(function (e) { friendsPopupShownKeys[e.cardKey] = true; });
+      var idx = 0;
+      function showNext() {
+        if (idx >= fresh.length) {
+          backToController('content');
+          return;
+        }
+        var cur = fresh[idx++];
+        openSingleRecActionModal(cur, showNext);
+      }
+      showNext();
+    } catch (e) {
+      logWarn('maybeShowStartupRecsPopup', e);
+    }
+  }
+
+  // --- Главное меню «Друзья» (из верхней панели) ---
+  function openFriendsMainMenu() {
+    if (!window.Lampa || !Lampa.Select) return;
+    if (!isSocialConfigured()) {
+      Lampa.Select.show({
+        title: 'Друзья Торшера',
+        items: [
+          { title: '🔑 Войти по логину и паролю', subtitle: 'Подключиться к серверу для друзей и синхронизации', action: 'login' },
+          { title: '⚙️ Настроить сервер синхронизации', subtitle: getSyncDefaultServer() || 'Адрес не задан', action: 'server' }
+        ],
+        onSelect: function (it) {
+          if (!it) return;
+          if (it.action === 'login') openLoginWithPasswordFlow(getActiveAccount());
+          else if (it.action === 'server') openSyncServerInput(function () { openFriendsMainMenu(); });
+        },
+        onBack: function () { backToController('content'); }
+      });
+      return;
+    }
+
+    var st = loadFriendsCacheForActive();
+    var counts = st.counts || { incomingFriends: 0, incomingGroups: 0, newRecs: 0, totalBadge: 0 };
+    var items = [];
+
+    if (counts.totalBadge > 0) {
+      var subParts = [];
+      if (counts.incomingFriends) subParts.push('заявки: ' + counts.incomingFriends);
+      if (counts.incomingGroups) subParts.push('группы: ' + counts.incomingGroups);
+      if (counts.newRecs) subParts.push('советы: ' + counts.newRecs);
+      items.push({
+        title: '📩 Входящие (' + counts.totalBadge + ')',
+        subtitle: subParts.join(' · '),
+        action: 'inbox'
+      });
+    }
+
+    items.push({
+      title: '➕ Добавить друга',
+      subtitle: '4-значный код или заявка по логину',
+      action: 'add_friend'
+    });
+    items.push({
+      title: '👥 Мои друзья (' + (st.friends ? st.friends.length : 0) + ')',
+      subtitle: st.me ? ('Ваш логин: @' + st.me.login) : 'Управление списком друзей',
+      action: 'friends_list'
+    });
+    items.push({
+      title: '🎬 Группы / Киноклубы (' + (st.groups ? st.groups.length : 0) + ')',
+      subtitle: 'Общие рекомендации для компании друзей',
+      action: 'groups_list'
+    });
+    items.push({
+      title: '💜 Полка «Друзья рекомендуют» (' + getFriendsRecsShelfCards().length + ')',
+      subtitle: 'Открыть все фильмы и сериалы от друзей',
+      action: 'open_shelf'
+    });
+    items.push({
+      title: '📤 Мои отправленные советы',
+      subtitle: 'Статусы ваших рекомендаций друзьям',
+      action: 'sent_recs'
+    });
+    items.push({
+      title: '🔄 Обновить данные друзей',
+      subtitle: 'Проверить новые заявки и советы на сервере',
+      action: 'refresh'
+    });
+
+    Lampa.Select.show({
+      title: 'Друзья' + (st.me ? (' · @' + st.me.login) : ''),
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function (it) {
+        if (!it) return;
+        if (it.action === 'inbox') openFriendsInboxMenu();
+        else if (it.action === 'add_friend') openAddFriendMenu();
+        else if (it.action === 'friends_list') openMyFriendsListMenu();
+        else if (it.action === 'groups_list') openMyGroupsListMenu();
+        else if (it.action === 'open_shelf') {
+          friendsActiveFilter = null;
+          openFullScreenList('friends_recs', 'Друзья рекомендуют');
+        } else if (it.action === 'sent_recs') openSentRecsMenu();
+        else if (it.action === 'refresh') {
+          noty('Обновляю данные друзей…');
+          refreshFriendsAndRecs({ force: true, onDone: function () { openFriendsMainMenu(); } });
+        }
+      },
+      onBack: function () { backToController('content'); }
+    });
+  }
+
+  function openFriendsInboxMenu() {
+    var st = loadFriendsCacheForActive();
+    var items = [];
+    (st.incomingRequests || []).forEach(function (rq) {
+      items.push({
+        title: '👤 Заявка в друзья: ' + rq.user.name,
+        subtitle: '@' + rq.user.login + ' · Нажмите, чтобы принять или отклонить',
+        kind: 'friend_req',
+        data: rq
+      });
+    });
+    (st.groupInvites || []).forEach(function (inv) {
+      items.push({
+        title: '🎬 Приглашение в группу «' + inv.groupName + '»',
+        subtitle: 'От ' + inv.from.name + ' (@' + inv.from.login + ')',
+        kind: 'group_inv',
+        data: inv
+      });
+    });
+    (st.unread || []).forEach(function (entry) {
+      items.push({
+        title: '💜 Совет: ' + getCardTitle(entry.card),
+        subtitle: 'От ' + getRecRecommenderBadgeText(entry),
+        kind: 'rec',
+        data: entry
+      });
+    });
+    if (!items.length) {
+      noty('Входящих уведомлений нет');
+      openFriendsMainMenu();
+      return;
+    }
+    Lampa.Select.show({
+      title: 'Входящие (' + items.length + ')',
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function (it) {
+        if (!it) return;
+        if (it.kind === 'rec') {
+          openSingleRecActionModal(it.data, function () { openFriendsInboxMenu(); });
+        } else if (it.kind === 'friend_req') {
+          var rq = it.data;
+          Lampa.Select.show({
+            title: rq.user.name + ' (@' + rq.user.login + ') хочет добавить вас в друзья',
+            items: [
+              { title: '✓ Принять дружбу', act: 'accept' },
+              { title: '✕ Отклонить', act: 'decline' },
+              { title: '🚫 Заблокировать', act: 'block' }
+            ],
+            onSelect: function (ch) {
+              if (!ch) return;
+              friendsApiRequest('POST', '/api/friends/respond', { requestId: rq.id, action: ch.act }, function (err, status) {
+                if (!err && status === 200) {
+                  noty(ch.act === 'accept' ? ('Теперь вы друзья с ' + rq.user.name) : (ch.act === 'block' ? 'Пользователь заблокирован' : 'Заявка отклонена'));
+                  refreshFriendsAndRecs({ force: true, onDone: function () { openFriendsInboxMenu(); } });
+                } else {
+                  noty('Не удалось выполнить действие');
+                }
+              });
+            },
+            onBack: function () { openFriendsInboxMenu(); }
+          });
+        } else if (it.kind === 'group_inv') {
+          var inv = it.data;
+          Lampa.Select.show({
+            title: 'Вступить в группу «' + inv.groupName + '»?',
+            items: [
+              { title: '✓ Вступить', act: 'accept' },
+              { title: '✕ Отклонить', act: 'decline' }
+            ],
+            onSelect: function (ch) {
+              if (!ch) return;
+              friendsApiRequest('POST', '/api/groups/' + encodeURIComponent(inv.groupId) + '/respond', { action: ch.act }, function (err, status) {
+                if (!err && status === 200) {
+                  noty(ch.act === 'accept' ? ('Вы вступили в «' + inv.groupName + '»') : 'Приглашение отклонено');
+                  refreshFriendsAndRecs({ force: true, onDone: function () { openFriendsInboxMenu(); } });
+                } else {
+                  noty('Не удалось выполнить действие');
+                }
+              });
+            },
+            onBack: function () { openFriendsInboxMenu(); }
+          });
+        }
+      },
+      onBack: function () { openFriendsMainMenu(); }
+    });
+  }
+
+  function openAddFriendMenu() {
+    var st = loadFriendsCacheForActive();
+    Lampa.Select.show({
+      title: 'Добавить друга',
+      _ru_custom_select: true,
+      items: [
+        { title: '🔢 Показать мой 4-значный код', subtitle: 'Продиктуйте 4 цифры другу (действует 10 мин)', act: 'gen_code' },
+        { title: '⌨️ Ввести 4-значный код друга', subtitle: 'Мгновенная дружба без заявок', act: 'enter_code' },
+        { title: '✉️ Отправить заявку по логину', subtitle: st.me ? ('Ваш логин: @' + st.me.login) : 'Введите @логин друга', act: 'by_login' }
+      ],
+      onSelect: function (it) {
+        if (!it) return;
+        if (it.act === 'gen_code') {
+          friendsApiRequest('POST', '/api/friends/code', {}, function (err, status, data) {
+            if (err || status !== 200 || !data || !data.code) {
+              noty('Не удалось создать код дружбы');
+              return;
+            }
+            Lampa.Select.show({
+              title: 'Ваш код дружбы: ' + data.code,
+              items: [
+                { title: 'Код: ' + data.code.split('').join(' '), subtitle: 'Передайте эти 4 цифры другу · Действует 10 минут', act: 'ok' },
+                { title: '🔄 Сгенерировать другой код', act: 'regen' }
+              ],
+              onSelect: function (ch) {
+                if (ch && ch.act === 'regen') openAddFriendMenu();
+                else openFriendsMainMenu();
+              },
+              onBack: function () { openAddFriendMenu(); }
+            });
+          });
+        } else if (it.act === 'enter_code') {
+          promptTextValue('Введите 4 цифры кода друга', '', function (rawCode) {
+            var code = String(rawCode || '').replace(/[^0-9]/g, '');
+            if (code.length !== 4) {
+              noty('Нужно ввести ровно 4 цифры');
+              return;
+            }
+            friendsApiRequest('POST', '/api/friends/code/preview', { code: code }, function (err, status, data) {
+              if (err || status !== 200 || !data || !data.user) {
+                if (status === 429) noty('Слишком много неверных попыток. Повторите через 15 минут');
+                else if (data && data.error === 'already_friends') noty('Вы уже друзья с этим пользователем');
+                else if (data && data.error === 'own_code') noty('Это ваш собственный код');
+                else noty('Код не найден или истёк');
+                return;
+              }
+              var u = data.user;
+              Lampa.Select.show({
+                title: 'Добавить в друзья: ' + u.name + ' (@' + u.login + ')?',
+                items: [
+                  { title: '✓ Да, добавить в друзья', confirm: true },
+                  { title: 'Отмена', confirm: false }
+                ],
+                onSelect: function (ch) {
+                  if (!ch || !ch.confirm) return openAddFriendMenu();
+                  friendsApiRequest('POST', '/api/friends/code/accept', { code: code }, function (e2, s2) {
+                    if (!e2 && s2 === 200) {
+                      noty('Теперь вы друзья с ' + u.name + '!');
+                      refreshFriendsAndRecs({ force: true, onDone: function () { openFriendsMainMenu(); } });
+                    } else {
+                      noty('Не удалось подтвердить код');
+                    }
+                  });
+                },
+                onBack: function () { openAddFriendMenu(); }
+              });
+            });
+          });
+        } else if (it.act === 'by_login') {
+          promptTextValue('Логин друга (например: alex)', '', function (rawLogin) {
+            var lg = String(rawLogin || '').trim().toLowerCase().replace(/^@+/, '');
+            if (!lg) return;
+            friendsApiRequest('POST', '/api/friends/request', { login: lg }, function (err, status, data) {
+              if (err || status !== 200 || !data || !data.ok) {
+                if (data && data.error === 'user_not_found') noty('Пользователь @' + lg + ' не найден');
+                else if (data && data.error === 'already_friends') noty('Вы уже друзья');
+                else if (data && data.error === 'cannot_add_self') noty('Нельзя добавить самого себя');
+                else noty('Не удалось отправить заявку');
+                return;
+              }
+              if (data.accepted) noty('Встречная заявка найдена — теперь вы друзья!');
+              else noty('Заявка отправлена пользователю @' + lg);
+              refreshFriendsAndRecs({ force: true });
+            });
+          });
+        }
+      },
+      onBack: function () { openFriendsMainMenu(); }
+    });
+  }
+
+  function openMyFriendsListMenu() {
+    var st = loadFriendsCacheForActive();
+    var list = st.friends || [];
+    if (!list.length) {
+      noty('Список друзей пока пуст');
+      openAddFriendMenu();
+      return;
+    }
+    var items = list.map(function (f) {
+      var cnt = getFriendsRecsShelfCards({ type: 'user', id: f.id }).length;
+      return {
+        title: f.name + ' (@' + f.login + ')',
+        subtitle: cnt ? ('Советов на полке: ' + cnt) : 'Нет активных советов',
+        friend: f
+      };
+    });
+    Lampa.Select.show({
+      title: 'Мои друзья (' + list.length + ')',
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function (it) {
+        if (!it || !it.friend) return;
+        var fr = it.friend;
+        Lampa.Select.show({
+          title: fr.name + ' (@' + fr.login + ')',
+          items: [
+            { title: '💜 Рекомендации от ' + fr.name, act: 'recs' },
+            { title: '✕ Удалить из друзей', act: 'remove' },
+            { title: '🚫 Удалить и заблокировать', act: 'block' }
+          ],
+          onSelect: function (ch) {
+            if (!ch) return;
+            if (ch.act === 'recs') {
+              friendsActiveFilter = { type: 'user', id: fr.id, title: 'Советы от ' + fr.name };
+              openFullScreenList('friends_recs', 'Советы от ' + fr.name);
+            } else if (ch.act === 'remove' || ch.act === 'block') {
+              friendsApiRequest('POST', '/api/friends/remove', { friendId: fr.id, block: ch.act === 'block' }, function (err, status) {
+                if (!err && status === 200) {
+                  noty(ch.act === 'block' ? 'Пользователь заблокирован' : 'Удалён из друзей');
+                  refreshFriendsAndRecs({ force: true, onDone: function () { openMyFriendsListMenu(); } });
+                }
+              });
+            }
+          },
+          onBack: function () { openMyFriendsListMenu(); }
+        });
+      },
+      onBack: function () { openFriendsMainMenu(); }
+    });
+  }
+
+  function openMyGroupsListMenu() {
+    var st = loadFriendsCacheForActive();
+    var groups = st.groups || [];
+    var items = [{ title: '➕ Создать группу (Киноклуб)', subtitle: 'Объединить друзей для общих рекомендаций', act: 'create' }];
+    groups.forEach(function (g) {
+      items.push({
+        title: '🎬 ' + g.name + (g.muted ? ' (без уведомл.)' : ''),
+        subtitle: 'Участников: ' + (g.members ? g.members.length : 1),
+        group: g
+      });
+    });
+    Lampa.Select.show({
+      title: 'Группы / Киноклубы',
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function (it) {
+        if (!it) return;
+        if (it.act === 'create') {
+          promptTextValue('Название группы (например: Киноклуб)', '', function (gName) {
+            var nm = String(gName || '').trim();
+            if (nm.length < 2) return;
+            friendsApiRequest('POST', '/api/groups', { name: nm }, function (err, status, data) {
+              if (!err && status === 201 && data && data.ok) {
+                noty('Группа «' + nm + '» создана');
+                refreshFriendsAndRecs({ force: true, onDone: function () { openMyGroupsListMenu(); } });
+              } else {
+                noty('Не удалось создать группу');
+              }
+            });
+          });
+          return;
+        }
+        var g = it.group;
+        if (!g) return;
+        Lampa.Select.show({
+          title: 'Группа «' + g.name + '»',
+          items: [
+            { title: '💜 Рекомендации группы', act: 'recs' },
+            { title: '➕ Пригласить друга в группу', act: 'invite' },
+            { title: g.muted ? '🔔 Включить уведомления' : '🔕 Отключить уведомления (Mute)', act: 'mute' },
+            { title: '🚪 Выйти из группы', act: 'leave' }
+          ],
+          onSelect: function (ch) {
+            if (!ch) return;
+            if (ch.act === 'recs') {
+              friendsActiveFilter = { type: 'group', id: g.id, title: 'Группа: ' + g.name };
+              openFullScreenList('friends_recs', 'Группа: ' + g.name);
+            } else if (ch.act === 'invite') {
+              var memberIds = (g.members || []).map(function (m) { return m.id; });
+              var avail = (st.friends || []).filter(function (f) { return memberIds.indexOf(f.id) === -1; });
+              if (!avail.length) {
+                noty('Все ваши друзья уже в этой группе');
+                return;
+              }
+              Lampa.Select.show({
+                title: 'Кого пригласить в «' + g.name + '»?',
+                items: avail.map(function (f) { return { title: f.name + ' (@' + f.login + ')', friend: f }; }),
+                onSelect: function (sel) {
+                  if (!sel || !sel.friend) return;
+                  friendsApiRequest('POST', '/api/groups/' + encodeURIComponent(g.id) + '/invite', { friendId: sel.friend.id }, function (e2, s2) {
+                    if (!e2 && s2 === 200) noty('Приглашение отправлено: ' + sel.friend.name);
+                    else noty('Не удалось отправить приглашение');
+                  });
+                },
+                onBack: function () { openMyGroupsListMenu(); }
+              });
+            } else if (ch.act === 'mute') {
+              friendsApiRequest('POST', '/api/groups/' + encodeURIComponent(g.id) + '/mute', { muted: !g.muted }, function (e2, s2) {
+                if (!e2 && s2 === 200) {
+                  noty(!g.muted ? 'Уведомления группы выключены' : 'Уведомления группы включены');
+                  refreshFriendsAndRecs({ force: true, onDone: function () { openMyGroupsListMenu(); } });
+                }
+              });
+            } else if (ch.act === 'leave') {
+              friendsApiRequest('POST', '/api/groups/' + encodeURIComponent(g.id) + '/leave', {}, function (e2, s2) {
+                if (!e2 && s2 === 200) {
+                  noty('Вы вышли из группы «' + g.name + '»');
+                  refreshFriendsAndRecs({ force: true, onDone: function () { openMyGroupsListMenu(); } });
+                }
+              });
+            }
+          },
+          onBack: function () { openMyGroupsListMenu(); }
+        });
+      },
+      onBack: function () { openFriendsMainMenu(); }
+    });
+  }
+
+  function openSentRecsMenu() {
+    var st = loadFriendsCacheForActive();
+    var sent = st.sent || [];
+    if (!sent.length) {
+      noty('Вы ещё не отправляли рекомендаций');
+      openFriendsMainMenu();
+      return;
+    }
+    var statusLabels = {
+      new: 'Ожидает',
+      saved: 'На полке',
+      watching: '▶ Смотрит сейчас',
+      favorite: '★ В Избранном',
+      watched: '✓ Посмотрел',
+      dismissed: 'Скрыл'
+    };
+    var items = sent.map(function (s) {
+      var who = (s.to ? s.to.name : 'Друг') + (s.groupName ? (' · ' + s.groupName) : '');
+      return {
+        title: s.title,
+        subtitle: who + ' → ' + (statusLabels[s.status] || s.status)
+      };
+    });
+    Lampa.Select.show({
+      title: 'Мои отправленные советы (' + sent.length + ')',
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function () { openFriendsMainMenu(); },
+      onBack: function () { openFriendsMainMenu(); }
+    });
+  }
+
+  // --- Кнопка «Посоветовать другу» в карточке фильма ---
+  function openRecommendCardMenu(card) {
+    if (!card || !window.Lampa || !Lampa.Select) return;
+    if (!isSocialConfigured()) {
+      noty('Войдите в аккаунт синхронизации, чтобы советовать фильмы друзьям');
+      return;
+    }
+    var st = loadFriendsCacheForActive();
+    var friends = st.friends || [];
+    var groups = st.groups || [];
+    if (!friends.length && !groups.length) {
+      noty('Сначала добавьте хотя бы одного друга в меню «Друзья»');
+      openAddFriendMenu();
+      return;
+    }
+
+    var targets = [];
+    groups.forEach(function (g) {
+      targets.push({
+        title: '🎬 Группа: ' + g.name,
+        subtitle: 'Участников: ' + (g.members ? g.members.length : 1),
+        targetType: 'group',
+        targetId: g.id,
+        targetName: g.name
+      });
+    });
+    friends.forEach(function (f) {
+      targets.push({
+        title: '👤 ' + f.name,
+        subtitle: '@' + f.login,
+        targetType: 'user',
+        targetId: f.id,
+        targetName: f.name
+      });
+    });
+
+    Lampa.Select.show({
+      title: 'Посоветовать «' + getCardTitle(card) + '»',
+      _ru_custom_select: true,
+      items: targets,
+      onSelect: function (sel) {
+        if (!sel) return;
+        function sendWithTagAndNote(tag, note) {
+          var payload = {
+            card: compactCard(card, null, false) || card,
+            tag: tag || '',
+            note: note || '',
+            toUserIds: sel.targetType === 'user' ? [sel.targetId] : [],
+            groupIds: sel.targetType === 'group' ? [sel.targetId] : []
+          };
+          friendsApiRequest('POST', '/api/recs/send', payload, function (err, status, data) {
+            if (!err && status === 200 && data && data.ok) {
+              noty('Рекомендация отправлена → ' + sel.targetName);
+              refreshFriendsAndRecs({ force: true });
+            } else if (status === 429) {
+              noty('Лимит: не более 20 рекомендаций в час');
+            } else {
+              noty('Не удалось отправить рекомендацию');
+            }
+          });
+        }
+
+        Lampa.Select.show({
+          title: 'Добавить тег настроения?',
+          _ru_custom_select: true,
+          items: REC_MOOD_TAGS.map(function (t) { return { title: t.label, tag: t.tag }; }),
+          onSelect: function (tSel) {
+            if (!tSel) return;
+            if (tSel.tag === '__custom__') {
+              promptTextValue('Короткий комментарий (до 140 симв.)', '', function (txt) {
+                sendWithTagAndNote('', String(txt || '').slice(0, 140));
+              });
+            } else {
+              sendWithTagAndNote(tSel.tag, '');
+            }
+          },
+          onBack: function () { backToController('full_start'); }
+        });
+      },
+      onBack: function () { backToController('full_start'); }
+    });
+  }
+
+  // --- Плашка рекомендации внутри карточки фильма ---
+  function injectCardRecBanner($render, card) {
+    try {
+      if (!$render || !$render.length || !card) return;
+      $render.find('.ru-full-rec-banner').remove();
+      var entry = findRecEntryForCard(card);
+      if (!entry || !entry.recommenders || !entry.recommenders.length) return;
+      var first = entry.recommenders[0];
+      var who = getRecRecommenderBadgeText(entry);
+      var txt = 'Рекомендует ' + who;
+      if (first.groupName) txt += ' (' + first.groupName + ')';
+      if (first.tag) txt += ' · ' + first.tag;
+      if (first.note) txt += ' — «' + first.note + '»';
+
+      var $banner = $('<div class="ru-full-rec-banner"></div>').text(txt);
+      var $buttons = $render.find('.full-start-new__buttons, .full-start__buttons').first();
+      if ($buttons.length) $buttons.before($banner);
+    } catch (e) {}
+  }
+
+  // --- Подтверждение перед скрытием фильма ---
+  function confirmToggleHidden(card, onDone) {
+    if (!card) return;
+    if (isCardHidden(card)) {
+      // Возврат из скрытых — сразу в 1 клик без лишнего вопроса
+      toggleHidden(card);
+      if (onDone) onDone();
+      return;
+    }
+    if (!window.Lampa || !Lampa.Select) {
+      toggleHidden(card);
+      if (onDone) onDone();
+      return;
+    }
+    Lampa.Select.show({
+      title: 'Скрыть «' + getCardTitle(card) + '»?',
+      _ru_custom_select: true,
+      items: [
+        { title: '✕ Да, скрыть из всех списков и подборок', confirm: true },
+        { title: 'Отмена', confirm: false }
+      ],
+      onSelect: function (ch) {
+        if (ch && ch.confirm) {
+          toggleHidden(card);
+          notifyRecConsumed(card, 'dismiss');
+          if (onDone) onDone();
+        }
+        backToController('full_start');
+      },
+      onBack: function () { backToController('full_start'); }
+    });
+  }
 // === MODULE: 07_search_settings_init.js — Вкладка поиска «Торренты», настройки (декларативные хелперы) и init() ===
   function registerTorrentSearchTab() {
     try {
@@ -16366,6 +17649,12 @@
       // === 3. СПИСКИ И ПРОСМОТРЫ ===
       addBackToMainParam(COMP_LISTS);
       addSettingsTrigger(COMP_LISTS, 'show_watching_now', 'Показывать ряд «Смотрю сейчас»', 'Верхняя полка с недосмотренными фильмами и сериалами', true, markDirty);
+      addSettingsTrigger(COMP_LISTS, 'show_friends_recs', 'Показывать ряд «Друзья рекомендуют»', 'Полка с советами от друзей и групп (скрывается автоматически, если пуста)', true, markDirty);
+      addSettingsSelect(COMP_LISTS, 'friends_startup_notify', 'Уведомления о советах друзей при запуске', 'Как показывать новые рекомендации от друзей', {
+        popup_badge: 'Окно (1–3 совета) + бейдж в шапке',
+        badge_only: 'Только бейдж в шапке',
+        off: 'Выключено'
+      }, 'popup_badge');
       addSettingsTrigger(COMP_LISTS, 'show_favorites_now', 'Показывать ряд «Избранное»', 'Выводить ваш список избранного на главной странице', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'track_ongoing_episodes', 'Новые серии онгоингов в «Смотрю сейчас»', 'Золотая плашка после досмотра последней серии торрента + автоподбор нового торрента', true, function (on) { if (on) checkWatchingNextEpisodes(true); });
       addSettingsTrigger(COMP_LISTS, 'auto_watch_new_seasons', 'Новые сезоны просмотренных → в «Смотрю сейчас»', 'Автоматически возвращать сериал на верхнюю полку при выходе нового сезона', true);
@@ -16393,7 +17682,8 @@
         { id: 'sync_server_btn', name: 'Сервер синхронизации', desc: 'URL вашего сервера (например, https://nas.example.ts.net:8787)', onChange: function () {
           openSyncServerInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
-        { id: 'sync_key_btn', name: 'Ключ синхронизации (текущий аккаунт)', desc: 'Секретный ключ для связки устройств одного профиля', onChange: function () {
+        { id: 'sync_login_btn', name: 'Войти по логину и паролю (v8)', desc: 'Авторизация для синхронизации, друзей и рекомендаций', onChange: function () { if (typeof openLoginWithPasswordFlow === 'function') openLoginWithPasswordFlow(getActiveAccount()); } },
+        { id: 'sync_key_btn', name: 'Ключ синхронизации (legacy)', desc: 'Секретный ключ для связки устройств одного профиля', onChange: function () {
           var acc = getActiveAccount();
           if (acc) openSyncKeyInput(acc.id, function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
@@ -16452,8 +17742,9 @@
       ensureDefaultAccount();
       setTimeout(addLeftMenuButtons, 500);
       setTimeout(addLeftMenuButtons, 1600);
-      setTimeout(function () { injectHeaderAccountButton(); applyTorsherVisualPrefs(); }, 600);
-      setTimeout(function () { injectHeaderAccountButton(); applyTorsherVisualPrefs(); }, 1800);
+      setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 600);
+      setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 1800);
+      setTimeout(function () { if (typeof refreshFriendsAndRecs === 'function') refreshFriendsAndRecs({ allowPopup: true }); }, 2600);
       setTimeout(function () { tagThreeDotHeaderIndicator(); syncMainHeaderTitle(); }, 1200);
       setTimeout(function () { tagThreeDotHeaderIndicator(); syncMainHeaderTitle(); }, 3200);
       hookAppEvents();
@@ -16488,6 +17779,7 @@
             if (document.hidden || isUserTouching || (Date.now() - lastScrollAt < 1000)) return;
             if (isBlockingOverlayActive()) return;
             if (typeof requestBackgroundPull === 'function') requestBackgroundPull('periodic_idle', 180000);
+            if (typeof refreshFriendsAndRecs === 'function') refreshFriendsAndRecs({ allowPopup: true, minIntervalMs: 180000 });
           } catch (ePer) {}
         }, 4 * 60 * 1000);
       }
