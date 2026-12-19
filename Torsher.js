@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.6';
-  var PLUGIN_VER_NUM = 996;
+  var PLUGIN_VER = 'v0.99.7';
+  var PLUGIN_VER_NUM = 997;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -5862,7 +5862,6 @@
 
   function isBlockingOverlayActive() {
     try {
-      if (isModalOpen) return true;
       if (window.Lampa && Lampa.Player && typeof Lampa.Player.opened === 'function' && Lampa.Player.opened()) {
         return true;
       }
@@ -5870,11 +5869,18 @@
         ? Lampa.Controller.enabled()
         : null;
       var cname = ctrl && ctrl.name ? String(ctrl.name).toLowerCase() : '';
+      if (cname === 'content') {
+        // Если фокус уже вернулся в основной контент — стартовая модалка точно закрыта
+        isModalOpen = false;
+        return false;
+      }
+      if (isModalOpen) return true;
       if (cname && (
         cname === 'player' ||
         cname.indexOf('player') === 0 ||
         cname === 'modal' ||
         cname === 'select' ||
+        cname === 'menu' ||
         cname === 'torrent' ||
         cname === 'torrents' ||
         cname === 'files' ||
@@ -5886,11 +5892,6 @@
         cname === 'console'
       )) {
         return true;
-      }
-      if (typeof window.$ === 'function') {
-        if ($('.player:visible').length > 0 || $('.modal:visible').length > 0 || $('.selectbox:visible').length > 0) {
-          return true;
-        }
       }
     } catch (e) {}
     return false;
@@ -5945,6 +5946,15 @@
         ? Lampa.Activity.active()
         : null;
 
+      if (active && active.component === 'category_full' && active.source === PLUGIN_ID && typeof refreshCurrentGrid === 'function') {
+        settingsDirty = false;
+        watchingRowDirty = false;
+        lastDirtyReloadAt = Date.now();
+        stopDirtyHomeWatcher();
+        if (typeof clearBoolCache === 'function') clearBoolCache();
+        setTimeout(function () { refreshCurrentGrid(active); }, 100);
+        return;
+      }
       if (!active || active.component === 'main') {
         var useStartMode = startModeDirty && getStartMode() !== 'ask';
         var hadSettings = settingsDirty;
