@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.97';
-  var PLUGIN_VER_NUM = 97;
+  var PLUGIN_VER = 'v0.98';
+  var PLUGIN_VER_NUM = 98;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -940,7 +940,9 @@
           'height: 100%; border-radius: 999px; background: #38bdf8;' +
         '}' +
         '.ru-card-progress--next .ru-card-progress__fill { background: #facc15; }' +
-        '.card__view.ru-has-progress .ru-card-new-ep { bottom: 2.35em; }';
+        '.card__view.ru-has-progress .ru-card-new-ep { bottom: 2.35em; }' +
+        '.card__view.ru-tor-has-bg { background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; }' +
+        '.card__view.ru-tor-has-bg .card__img { background: transparent !important; }';
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
       applyLiteModeClass();
@@ -5148,6 +5150,14 @@
         var el = this;
         var data = el.card_data || $(el).data('item');
         if (!data || !data.id) return;
+        if (data._ru_bg_poster) {
+          var $bgView = $(el).find('.card__view').first();
+          if ($bgView.length && $bgView.attr('data-ru-bg-poster') !== data._ru_bg_poster) {
+            $bgView.attr('data-ru-bg-poster', data._ru_bg_poster);
+            $bgView.addClass('ru-tor-has-bg');
+            $bgView.css('background-image', 'url("' + data._ru_bg_poster + '")');
+          }
+        }
         var key = getCardKey(data);
         if (!key) return;
         var isFav = !!favMap[key];
@@ -11518,11 +11528,29 @@
               var sig = (mTitle.toLowerCase() + '|' + mYear);
               if (!mTitle || seenT[sig]) continue;
               seenT[sig] = true;
+              var cleanTmdbCard = {
+                id: Number(m.id) || 0,
+                media_type: isTv ? 'tv' : 'movie',
+                title: isTv ? undefined : mTitle,
+                name: isTv ? mTitle : undefined,
+                original_title: isTv ? undefined : mOrig,
+                original_name: isTv ? mOrig : undefined,
+                release_date: isTv ? undefined : String(m.release_date || ''),
+                first_air_date: isTv ? String(m.first_air_date || '') : undefined,
+                poster_path: String(m.poster_path || ''),
+                backdrop_path: String(m.backdrop_path || ''),
+                vote_average: Number(m.vote_average) || 0,
+                overview: String(m.overview || ''),
+                genre_ids: Array.isArray(m.genre_ids) ? m.genre_ids.slice() : [],
+                number_of_seasons: isTv ? (Number(m.number_of_seasons) || 1) : undefined,
+                source: 'tmdb'
+              };
               hints.push({
                 title: mTitle,
                 original_title: mOrig,
                 year: mYear,
-                is_serial: isTv ? 2 : 1
+                is_serial: isTv ? 2 : 1,
+                card: cleanTmdbCard
               });
             }
             finish(hints);
@@ -11534,6 +11562,48 @@
       );
     } catch (eReq) {
       finish([]);
+    }
+  }
+
+  function resolveTmdbPosterUrl(tmdbCard) {
+    try {
+      if (!tmdbCard) return '';
+      var pp = String(tmdbCard.poster_path || '').trim();
+      if (!pp) {
+        var direct = String(tmdbCard.img || tmdbCard.poster || '').trim();
+        return /^https?:\/\//i.test(direct) ? direct : '';
+      }
+      if (/^https?:\/\//i.test(pp)) return pp;
+      if (pp.charAt(0) !== '/') pp = '/' + pp;
+      if (window.Lampa && Lampa.TMDB && typeof Lampa.TMDB.image === 'function') {
+        return Lampa.TMDB.image('t/p/w300' + pp);
+      }
+      return 'https://image.tmdb.org/t/p/w300' + pp;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function getCachedTmdbCardForQuery(queryText, torrentTitle) {
+    try {
+      var key = String(queryText || '').trim().toLowerCase();
+      var entry = tmdbSearchHintsCache[key];
+      if (!entry || !Array.isArray(entry.hints) || !entry.hints.length) return null;
+      var tl = String(torrentTitle || '').toLowerCase();
+      if (tl && entry.hints.length > 1) {
+        for (var i = 0; i < entry.hints.length; i++) {
+          var h = entry.hints[i];
+          if (!h || !h.card) continue;
+          var ht = String(h.title || '').toLowerCase();
+          var ho = String(h.original_title || '').toLowerCase();
+          if ((ht && tl.indexOf(ht) !== -1) || (ho && tl.indexOf(ho) !== -1)) {
+            return Object.assign({}, h.card);
+          }
+        }
+      }
+      return entry.hints[0] && entry.hints[0].card ? Object.assign({}, entry.hints[0].card) : null;
+    } catch (e) {
+      return null;
     }
   }
 
@@ -11793,7 +11863,7 @@
         var isFreeTextQuery = !!(
           params &&
           params.movie &&
-          (!params.movie.id || Number(params.movie.id) === 0) &&
+          (params.movie._ru_free_text_search || !params.movie.id || Number(params.movie.id) === 0) &&
           (params.search || params.search_one)
         );
         if (isFreeTextQuery) {
@@ -14212,7 +14282,7 @@
         return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
       }
 
-      function buildTorrentPosterSvg(t, isBest) {
+      function buildTorrentPosterSvg(t, isBest, hasBgPoster) {
         var meta = (typeof parseTorrentMeta === 'function') ? parseTorrentMeta(t, { id: 0 }, false) : null;
         var rawTitle = String((t && (t.Title || t.title || t.Name)) || '');
         var tl = rawTitle.toLowerCase();
@@ -14288,9 +14358,17 @@
         var qY = isBest ? 86 : 78;
         var vY = isBest ? 110 : 104;
 
+        var bgLayer = hasBgPoster
+          ? '<defs><linearGradient id="bgv" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0%" stop-color="' + bg + '" stop-opacity="0.62"/>' +
+            '<stop offset="48%" stop-color="' + bg + '" stop-opacity="0.48"/>' +
+            '<stop offset="100%" stop-color="' + bg + '" stop-opacity="0.88"/>' +
+            '</linearGradient></defs>' +
+            '<rect width="200" height="300" fill="url(#bgv)"/>'
+          : '<rect width="200" height="300" fill="' + bg + '"/>';
         var svg =
           '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">' +
-          '<rect width="200" height="300" fill="' + bg + '"/>' +
+          bgLayer +
           '<rect x="8" y="8" width="184" height="284" rx="14" fill="none" stroke="' + accent + '" stroke-opacity="' + (isBest ? '0.95' : '0.55') + '" stroke-width="' + (isBest ? '3' : '2') + '"/>' +
           topRibbon +
           '<text x="100" y="' + qY + '" text-anchor="middle" fill="' + (isBest ? '#fde047' : '#ffffff') + '" font-family="sans-serif" font-size="40" font-weight="900">' + escSvg(qLabel) + '</text>' +
@@ -14309,14 +14387,34 @@
         return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
       }
 
-      function makeSearchTorrentCard(t, idx, isBest) {
+      function applyTorrentSearchBgPostersInDom() {
+        try {
+          if (typeof window.$ !== 'function') return;
+          $('.card').each(function () {
+            var el = this;
+            var d = el.card_data || $(el).data('item');
+            if (!d || !d._ru_bg_poster) return;
+            var $v = $(el).find('.card__view').first();
+            if (!$v.length) return;
+            if ($v.attr('data-ru-bg-poster') !== d._ru_bg_poster) {
+              $v.attr('data-ru-bg-poster', d._ru_bg_poster);
+              $v.addClass('ru-tor-has-bg');
+              $v.css('background-image', 'url("' + d._ru_bg_poster + '")');
+            }
+          });
+        } catch (e) {}
+      }
+
+      function makeSearchTorrentCard(t, idx, isBest, q) {
         var rawTitle = String(t.Title || t.title || 'Торрент');
         var sz = t.Size ? formatSizeGb(t.Size) : '';
         var sd = Number(t.Seeders || t.seeders || 0) || 0;
         var meta = (sz ? sz + ' · ' : '') + sd + ' сид.' + (t.Tracker ? (' · ' + t.Tracker) : '');
         var yearMatch = rawTitle.match(/\b(19\d{2}|20\d{2})\b/) || String(t.PublishDate || t.createTime || '').match(/\b(19\d{2}|20\d{2})\b/);
         var yr = yearMatch ? yearMatch[1] : '';
-        var posterUri = buildTorrentPosterSvg(t, isBest);
+        var tmdbCard = (typeof getCachedTmdbCardForQuery === 'function') ? getCachedTmdbCardForQuery(q, rawTitle) : null;
+        var bgPosterUrl = (tmdbCard && typeof resolveTmdbPosterUrl === 'function') ? resolveTmdbPosterUrl(tmdbCard) : '';
+        var posterUri = buildTorrentPosterSvg(t, isBest, !!bgPosterUrl);
         return {
           id: isBest ? 909999996 : (910000000 + idx),
           title: isBest ? ('★ ' + rawTitle) : rawTitle,
@@ -14327,7 +14425,10 @@
           poster: posterUri,
           poster_path: '',
           _ru_raw_torrent: t,
-          _ru_is_best_torrent: !!isBest
+          _ru_is_best_torrent: !!isBest,
+          _ru_search_query: q,
+          _ru_tmdb_card: tmdbCard,
+          _ru_bg_poster: bgPosterUrl
         };
       }
 
@@ -14351,9 +14452,9 @@
           return (Number(b.Seeders || b.seeders || 0) || 0) - (Number(a.Seeders || a.seeders || 0) || 0);
         });
         var mapped = rest.map(function (t, idx) {
-          return makeSearchTorrentCard(t, idx, false);
+          return makeSearchTorrentCard(t, idx, false, q);
         });
-        var bestCard = bestItem ? makeSearchTorrentCard(bestItem, 0, true) : null;
+        var bestCard = bestItem ? makeSearchTorrentCard(bestItem, 0, true, q) : null;
         return [{
           title: 'Торренты: ' + q + ' (' + list.length + ')',
           results: mapped,
@@ -14530,6 +14631,9 @@
             if (finished) return;
             finished = true;
             oncomplite(Array.isArray(res) ? res : []);
+            setTimeout(applyTorrentSearchBgPostersInDom, 80);
+            setTimeout(applyTorrentSearchBgPostersInDom, 320);
+            setTimeout(applyTorrentSearchBgPostersInDom, 900);
           }
 
           // Сначала ищем по всем типам раздач (фильмы + сериалы) через выбранный парсер без ограничения is_serial=1
@@ -14566,9 +14670,11 @@
           lazy: true,
           align_left: true,
           card_events: {
+            onVisible: function () { applyTorrentSearchBgPostersInDom(); },
+            onFocus: function () { applyTorrentSearchBgPostersInDom(); },
             onMenu: function (e, item) {
               if (item && item._ru_raw_torrent) {
-                openDownloadChoiceMenu(item._ru_raw_torrent, null, false);
+                openDownloadChoiceMenu(item._ru_raw_torrent, item._ru_tmdb_card || null, false);
               }
             }
           }
@@ -14577,38 +14683,70 @@
         onSelect: function (params, close) {
           try {
             var item = params && params.element;
+            function buildNativeSearchCard(queryStr) {
+              var matched = (typeof getCachedTmdbCardForQuery === 'function') ? getCachedTmdbCardForQuery(queryStr, '') : null;
+              if (matched && matched.id) {
+                matched._ru_free_text_search = true;
+                return matched;
+              }
+              return { id: 0, title: queryStr, original_title: queryStr, release_date: '', _ru_free_text_search: true };
+            }
             if (item && item._ru_pick_parser_for_query) {
               var pq = String(item._ru_pick_parser_for_query);
               openInlineParserPicker(function () {
                 if (typeof close === 'function') close();
-                openDirectTorrentSearch({ id: 0, title: pq, original_title: pq, release_date: '' });
+                openDirectTorrentSearch(buildNativeSearchCard(pq));
               });
               return;
             }
             if (item && item._ru_open_native_torrents_query) {
               if (typeof close === 'function') close();
               var nq = String(item._ru_open_native_torrents_query);
-              openDirectTorrentSearch({ id: 0, title: nq, original_title: nq, release_date: '' });
+              openDirectTorrentSearch(buildNativeSearchCard(nq));
               return;
             }
             if (item && item._ru_raw_torrent) {
               if (typeof close === 'function') close();
               ensureTorrserverConfigured();
               var rawT = item._ru_raw_torrent;
-              var resolved = resolveTorrentMagnetAndFile(rawT, { title: item.title, original_title: item.title });
+              var cleanTitle = String(rawT.Title || rawT.title || item.title || 'Торрент').replace(/^★\s*/, '');
+              var realCard = item._ru_tmdb_card || ((typeof getCachedTmdbCardForQuery === 'function') ? getCachedTmdbCardForQuery(item._ru_search_query || '', cleanTitle) : null);
+              if (!realCard || !realCard.id) {
+                var fallbackId = 0;
+                if (window.Lampa && Lampa.Utils && typeof Lampa.Utils.hash === 'function') {
+                  fallbackId = Math.abs(parseInt(String(Lampa.Utils.hash(cleanTitle)), 10) || 0);
+                }
+                if (!fallbackId) fallbackId = 800000000 + (cleanTitle.length * 131);
+                realCard = {
+                  id: fallbackId,
+                  media_type: 'movie',
+                  title: cleanTitle,
+                  original_title: cleanTitle,
+                  release_date: item.release_date || '',
+                  img: item.img || '',
+                  poster: item.poster || ''
+                };
+              } else {
+                realCard = Object.assign({}, realCard);
+              }
+              var resolved = resolveTorrentMagnetAndFile(rawT, realCard);
               var normTor = Object.assign({}, rawT, {
-                Title: String(rawT.Title || rawT.title || item.title || 'Торрент'),
-                title: String(rawT.Title || rawT.title || item.title || 'Торрент'),
+                Title: cleanTitle,
+                title: cleanTitle,
                 MagnetUri: resolved.magnet || rawT.MagnetUri || rawT.magnet || '',
                 Link: resolved.magnet || resolved.fileUrl || rawT.Link || rawT.link || '',
                 Hash: resolved.hash || rawT.Hash || rawT.hash || ''
               });
               if (!normTor.MagnetUri && !normTor.Link) {
                 if (Lampa.Noty) Lampa.Noty.show('У этой раздачи нет magnet/ссылки — открываю общий список');
-                openDirectTorrentSearch({ id: 0, title: item.title, original_title: item.title, release_date: '' });
+                openDirectTorrentSearch(buildNativeSearchCard(item._ru_search_query || cleanTitle));
                 return;
               }
-              openSavedTorrent(normTor, { id: 0, title: item.title, original_title: item.title });
+              // Сохраняем реальную карточку (с постером TMDB и выбранным торрентом) в «Смотрю сейчас»
+              if (typeof addToWatching === 'function') {
+                addToWatching(realCard, normTor);
+              }
+              openSavedTorrent(normTor, realCard);
             }
           } catch (e) {
             logWarn('torrentSearchOnSelect', e);
