@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.93';
-  var PLUGIN_VER_NUM = 93;
+  var PLUGIN_VER = 'v0.94';
+  var PLUGIN_VER_NUM = 94;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -11326,6 +11326,156 @@
     }
   }
 
+  function queryFreeTextTorrentsFromParsers(queryText, onSuccess, onFail) {
+    try {
+      var q = String(queryText || '').trim();
+      if (!q) { if (typeof onFail === 'function') onFail(); return; }
+      var chain = isParserAutoFallbackEnabled() ? buildParserFallbackChain() : [getPrimaryParser()].filter(Boolean);
+      var customUrl = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('jackett_url', '')) || '').trim();
+      var customKey = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('jackett_key', '')) || '').trim();
+      if (!chain.length && customUrl) {
+        chain = [{ id: 'custom', name: 'Текущий парсер', url: customUrl, key: customKey }];
+      }
+      if (!chain.length) { if (typeof onFail === 'function') onFail(); return; }
+
+      var net = (window.Lampa && typeof Lampa.Reguest === 'function') ? new Lampa.Reguest() : null;
+
+      function tryParserIdx(idx) {
+        if (idx >= chain.length) {
+          if (typeof onFail === 'function') onFail();
+          return;
+        }
+        var p = chain[idx];
+        var base = String((p && p.url) || '').trim().replace(/\/+$/, '');
+        if (!base) { tryParserIdx(idx + 1); return; }
+        if (!/^https?:\/\//i.test(base)) base = 'https://' + base;
+        var apiKey = String((p && p.key) || customKey || '').trim();
+        var urls = [
+          base + '/api/v1.0/torrents?search=' + encodeURIComponent(q) + '&exact=false',
+          base + '/api/v2.0/indexers/all/results?apikey=' + encodeURIComponent(apiKey) + '&Query=' + encodeURIComponent(q)
+        ];
+
+        function tryUrl(uIdx) {
+          if (uIdx >= urls.length) {
+            if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, false);
+            tryParserIdx(idx + 1);
+            return;
+          }
+          var u = urls[uIdx];
+          function handleRaw(rawText) {
+            try {
+              var parsed = typeof rawText === 'string' ? JSON.parse(rawText) : rawText;
+              var arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.Results) ? parsed.Results : []);
+              if (arr.length) {
+                if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, true);
+                var payload = { Results: arr };
+                captureParserTorrentResults(payload);
+                if (typeof onSuccess === 'function') onSuccess(payload, p);
+                return;
+              }
+            } catch (eP) {}
+            tryUrl(uIdx + 1);
+          }
+          if (net && typeof net.silent === 'function') {
+            net.silent(u, handleRaw, function () { tryUrl(uIdx + 1); }, false, { dataType: 'text' });
+          } else {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', u, true);
+            xhr.timeout = 8000;
+            xhr.onload = function () {
+              if (xhr.status >= 200 && xhr.status < 300) handleRaw(xhr.responseText || '{}');
+              else tryUrl(uIdx + 1);
+            };
+            xhr.onerror = function () { tryUrl(uIdx + 1); };
+            xhr.ontimeout = function () { tryUrl(uIdx + 1); };
+            xhr.send();
+          }
+        }
+        tryUrl(0);
+      }
+      tryParserIdx(0);
+    } catch (e) {
+      logWarn('queryFreeTextTorrentsFromParsers', e);
+      if (typeof onFail === 'function') onFail();
+    }
+  }
+
+  function openInlineParserPicker(onPicked) {
+    if (!window.Lampa || !Lampa.Select) return;
+    var activeId = getPrimaryParserId();
+    var items = PUBLIC_PARSERS.map(function (p) {
+      var isCur = p.id === activeId;
+      return {
+        title: (isCur ? '✓ ' : '') + p.name,
+        subtitle: p.url + ' · ' + formatParserHealthLabel(p.id),
+        parser: p
+      };
+    });
+    Lampa.Select.show({
+      title: 'Выбор парсера торрентов',
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function (a) {
+        if (a && a.parser) {
+          setPrimaryParserId(a.parser.id);
+          applyParserToLampa(a.parser);
+          if (Lampa.Noty) Lampa.Noty.show('Парсер: ' + a.parser.name);
+          if (typeof onPicked === 'function') {
+            setTimeout(function () { onPicked(a.parser); }, 80);
+            return;
+          }
+        }
+        backToController('content');
+      },
+      onBack: function () { backToController('content'); }
+    });
+  }
+
+  function injectParserPickerButtonIntoTorrentsBar() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var active = window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
+      if (!active || active.component !== 'torrents') return;
+      var $render = active.activity && typeof active.activity.render === 'function' ? active.activity.render() : $('.activity--active');
+      if (!$render || !$render.length) return;
+      var $bar = $render.find('.torrent-filter').first();
+      if (!$bar.length) $bar = $('.torrent-filter:visible').first();
+      if (!$bar.length) return;
+      var curP = getPrimaryParser();
+      var label = '⚡ Парсер: ' + ((curP && curP.name) ? curP.name : 'Авто');
+      var $existing = $bar.find('.ru-parser-picker-btn');
+      if ($existing.length) {
+        $existing.find('span').text(label);
+        return;
+      }
+      var $btn = $('<div class="simple-button simple-button--filter selector ru-parser-picker-btn"><span></span></div>');
+      $btn.find('span').text(label);
+      $btn.on('hover:enter click', function () {
+        openInlineParserPicker(function () {
+          var actNow = window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
+          if (actNow && actNow.component === 'torrents' && typeof Lampa.Activity.replace === 'function') {
+            Lampa.Activity.replace({
+              url: actNow.url || '',
+              title: actNow.title || 'Торренты',
+              component: 'torrents',
+              search: actNow.search || '',
+              search_one: actNow.search_one || '',
+              search_two: actNow.search_two || '',
+              clarification: actNow.clarification,
+              movie: actNow.movie,
+              page: 1
+            });
+          } else {
+            backToController('content');
+          }
+        });
+      });
+      $bar.append($btn);
+    } catch (e) {
+      logWarn('injectParserPickerButtonIntoTorrentsBar', e);
+    }
+  }
+
   function patchParserFallback() {
     try {
       if (!window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function' || Lampa.Parser.get._ruUnifiedPatched) return;
@@ -11337,6 +11487,31 @@
           captureParserTorrentResults(data);
           if (typeof oncomplite === 'function') return oncomplite.apply(this, arguments);
         };
+
+        // Свободный поиск по строке (без TMDB-карточки, movie.id === 0):
+        // Штатный Parser.jackett в Lampa без first_air_date принудительно шлёт is_serial=1 (только фильмы),
+        // отрезая все сериалы. Ищем напрямую по всем типам раздач (фильмы + сериалы) через выбранный парсер!
+        var isFreeTextQuery = !!(
+          params &&
+          params.movie &&
+          (!params.movie.id || Number(params.movie.id) === 0) &&
+          (params.search || params.search_one)
+        );
+        if (isFreeTextQuery) {
+          var freeQ = String(params.search || params.search_one || '').trim();
+          if (freeQ) {
+            queryFreeTextTorrentsFromParsers(
+              freeQ,
+              function (payload) {
+                if (typeof oncomplite === 'function') oncomplite(payload);
+              },
+              function () {
+                origGet.call(this, params, wrappedDirectOk, onerror);
+              }
+            );
+            return;
+          }
+        }
 
         if (!isParserAutoFallbackEnabled()) {
           ensureParserConfigured();
@@ -13727,19 +13902,38 @@
       function buildFallbackActionGroup(q) {
         return [{
           title: 'Поиск торрентов: ' + q,
-          results: [{
-            id: 909999999,
-            title: '🔍 Открыть все торренты: ' + q,
-            name: '🔍 Открыть все торренты: ' + q,
-            original_title: 'Полный список раздач с фильтрами Lampa',
-            release_date: 'Торренты',
-            img: torrentPosterSvg,
-            poster: torrentPosterSvg,
-            poster_path: '',
-            _ru_open_native_torrents_query: q
-          }],
-          total: 1
+          results: [
+            {
+              id: 909999999,
+              title: '🔍 Открыть все торренты: ' + q,
+              name: '🔍 Открыть все торренты: ' + q,
+              original_title: 'Полный список раздач с фильтрами Lampa',
+              release_date: 'Торренты',
+              img: torrentPosterSvg,
+              poster: torrentPosterSvg,
+              poster_path: '',
+              _ru_open_native_torrents_query: q
+            },
+            makeParserPickerSearchCard(q)
+          ],
+          total: 2
         }];
+      }
+
+      function makeParserPickerSearchCard(q) {
+        var curP = typeof getPrimaryParser === 'function' ? getPrimaryParser() : null;
+        var pName = (curP && curP.name) ? curP.name : 'Авто';
+        return {
+          id: 909999997,
+          title: '⚡ Выбор парсера (' + pName + ')',
+          name: '⚡ Выбор парсера (' + pName + ')',
+          original_title: 'Переключить парсер и повторить поиск',
+          release_date: 'Парсер',
+          img: torrentPosterSvg,
+          poster: torrentPosterSvg,
+          poster_path: '',
+          _ru_pick_parser_for_query: q
+        };
       }
 
       function prependNativeActionCard(groups, q) {
@@ -13754,8 +13948,17 @@
           poster_path: '',
           _ru_open_native_torrents_query: q
         };
-        if (!Array.isArray(groups) || !groups.length) return buildFallbackActionGroup(q);
+        var parserCard = makeParserPickerSearchCard(q);
+        if (!Array.isArray(groups) || !groups.length) {
+          var fb = buildFallbackActionGroup(q);
+          if (fb[0] && Array.isArray(fb[0].results)) {
+            fb[0].results.push(parserCard);
+            fb[0].total = fb[0].results.length;
+          }
+          return fb;
+        }
         if (Array.isArray(groups[0].results)) {
+          groups[0].results.unshift(parserCard);
           groups[0].results.unshift(actionCard);
           groups[0].total = groups[0].results.length;
         }
@@ -13860,39 +14063,28 @@
             oncomplite(Array.isArray(res) ? res : []);
           }
 
-          if (window.Lampa && Lampa.Parser && typeof Lampa.Parser.get === 'function') {
-            try { if (typeof Lampa.Parser.clear === 'function') Lampa.Parser.clear(); } catch (eCl) {}
-            var guardTimer = setTimeout(function () {
+          // Сначала ищем по всем типам раздач (фильмы + сериалы) через выбранный парсер без ограничения is_serial=1
+          if (typeof queryFreeTextTorrentsFromParsers === 'function') {
+            var freeGuard = setTimeout(function () {
               if (!finished) directJackettSearch(q, finishOnce);
-            }, 6500);
-            try {
-              Lampa.Parser.get(
-                {
-                  search: q,
-                  search_one: q,
-                  search_two: '',
-                  clarification: true,
-                  movie: { id: 0, title: q, original_title: q, name: q, original_name: q, release_date: '', first_air_date: '' },
-                  page: 1
-                },
-                function (data) {
-                  clearTimeout(guardTimer);
-                  var list = Array.isArray(data) ? data : (data && Array.isArray(data.Results) ? data.Results : []);
-                  if (list.length) {
-                    finishOnce(prependNativeActionCard(mapTorrentResultsForSearch(list, q), q));
-                  } else {
-                    directJackettSearch(q, finishOnce);
-                  }
-                },
-                function () {
-                  clearTimeout(guardTimer);
+            }, 7000);
+            queryFreeTextTorrentsFromParsers(
+              q,
+              function (data) {
+                clearTimeout(freeGuard);
+                var list = (data && Array.isArray(data.Results)) ? data.Results : [];
+                if (list.length) {
+                  finishOnce(prependNativeActionCard(mapTorrentResultsForSearch(list, q), q));
+                } else {
                   directJackettSearch(q, finishOnce);
                 }
-              );
-              return;
-            } catch (eCall) {
-              clearTimeout(guardTimer);
-            }
+              },
+              function () {
+                clearTimeout(freeGuard);
+                directJackettSearch(q, finishOnce);
+              }
+            );
+            return;
           }
           directJackettSearch(q, finishOnce);
         },
@@ -13916,6 +14108,14 @@
         onSelect: function (params, close) {
           try {
             var item = params && params.element;
+            if (item && item._ru_pick_parser_for_query) {
+              var pq = String(item._ru_pick_parser_for_query);
+              openInlineParserPicker(function () {
+                if (typeof close === 'function') close();
+                openDirectTorrentSearch({ id: 0, title: pq, original_title: pq, release_date: '' });
+              });
+              return;
+            }
             if (item && item._ru_open_native_torrents_query) {
               if (typeof close === 'function') close();
               var nq = String(item._ru_open_native_torrents_query);
@@ -13961,6 +14161,18 @@
           if (nm.indexOf('search') !== -1) {
             scheduleUiTask('hide_ai_ctrl_1', hideAiSearchTabInDom, 80);
             scheduleUiTask('hide_ai_ctrl_2', hideAiSearchTabInDom, 350);
+          }
+          if (nm === 'content' || nm === 'torrents') {
+            scheduleUiTask('inject_tor_parser_btn_1', injectParserPickerButtonIntoTorrentsBar, 120);
+            scheduleUiTask('inject_tor_parser_btn_2', injectParserPickerButtonIntoTorrentsBar, 500);
+          }
+        });
+      }
+      if (Lampa.Listener) {
+        Lampa.Listener.follow('activity', function (e) {
+          if (e && e.component === 'torrents' && (e.type === 'start' || e.type === 'ready' || e.type === 'build')) {
+            scheduleUiTask('inject_tor_parser_act_1', injectParserPickerButtonIntoTorrentsBar, 100);
+            scheduleUiTask('inject_tor_parser_act_2', injectParserPickerButtonIntoTorrentsBar, 450);
           }
         });
       }
