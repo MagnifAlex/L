@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.7';
-  var PLUGIN_VER_NUM = 997;
+  var PLUGIN_VER = 'v0.99.8';
+  var PLUGIN_VER_NUM = 998;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -5821,8 +5821,18 @@
     } catch (e) {}
   }
 
+  var lastReloadMainAt = 0;
+  var lastReloadMainMode = '';
+
   function reloadMain(mode, pushNew) {
     try {
+      var nowR = Date.now();
+      if (!pushNew && mode && mode === lastReloadMainMode && (nowR - lastReloadMainAt) < 1200) {
+        return;
+      }
+      lastReloadMainAt = nowR;
+      lastReloadMainMode = String(mode || '');
+      lastAutoReloadAt = nowR;
       resetQueuesForNewScreen();
       pendingMode = mode;
       if (isValidConcreteMode(mode)) {
@@ -6007,7 +6017,7 @@
       if (lastRenderedMode && lastRenderedMode !== 'standard') return;
 
       var now = Date.now();
-      if (now - lastAutoReloadAt < 1500) return;
+      if (now - lastAutoReloadAt < 2500 || now - lastReloadMainAt < 2500) return;
 
       if (!isBlockingOverlayActive() && (!active || active.component === 'main')) {
         lastAutoReloadAt = now;
@@ -8189,7 +8199,7 @@
 
     responseCache = {};
     gridPageCursor = {};
-    settingsDirty = true;
+    if (!isSilentSync) settingsDirty = true;
 
     return { watching: watchingCount, watched: watchedCount };
   }
@@ -9731,6 +9741,9 @@
             var activeAct = Lampa.Activity && typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
             if (!activeAct || activeAct.component === 'main') {
               settingsDirty = false;
+              startModeDirty = false;
+              watchingRowDirty = false;
+              if (typeof stopDirtyHomeWatcher === 'function') stopDirtyHomeWatcher();
               reloadMain(currentMode, false);
               setTimeout(addLeftMenuButtons, 250);
             }
