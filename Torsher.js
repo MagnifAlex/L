@@ -2,14 +2,41 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.2';
-  var PLUGIN_VER_NUM = 992;
+  var PLUGIN_VER = 'v0.99.3';
+  var PLUGIN_VER_NUM = 993;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
     }
     window.__ru_only_main_loaded_ver = PLUGIN_VER_NUM;
   }
+  var lampaWelcomeSnapshot = null;
+  function captureLampaWelcomeGeometry() {
+    try {
+      if (typeof document === 'undefined' || !document.querySelector) return lampaWelcomeSnapshot;
+      var wEl = document.querySelector('.welcome');
+      if (!wEl) return lampaWelcomeSnapshot;
+      var logoEl = wEl.querySelector('svg') || wEl.querySelector('.welcome__logo, .welcome__icon, img');
+      var rect = logoEl && typeof logoEl.getBoundingClientRect === 'function' ? logoEl.getBoundingClientRect() : null;
+      var cs = (typeof window.getComputedStyle === 'function') ? window.getComputedStyle(wEl) : null;
+      if (rect && rect.width > 20 && rect.height > 20) {
+        var svgNode = logoEl.tagName && String(logoEl.tagName).toLowerCase() === 'svg' ? logoEl : (logoEl.querySelector ? logoEl.querySelector('svg') : null);
+        lampaWelcomeSnapshot = {
+          left: rect.left,
+          top: rect.top,
+          width: rect.width,
+          height: rect.height,
+          cx: rect.left + rect.width / 2,
+          cy: rect.top + rect.height / 2,
+          svgHtml: svgNode ? svgNode.outerHTML : '',
+          bgColor: (cs && cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)') ? cs.backgroundColor : '#1d1f20',
+          bgImage: (cs && cs.backgroundImage && cs.backgroundImage !== 'none') ? cs.backgroundImage : ''
+        };
+      }
+    } catch (eCapW) {}
+    return lampaWelcomeSnapshot;
+  }
+  captureLampaWelcomeGeometry();
   var CACHE_TTL_MS = 15 * 60 * 1000; // 15 минут
   var MAX_CACHE_ENTRIES = 40; // LRU-лимит кэша рядов для экономии RAM
   var EMPTY_CACHE_TTL_MS = 3 * 60 * 1000; // 3 минуты для пустых ответов
@@ -862,31 +889,44 @@
         '}' +
         '.ru-head-account.ru-icon-anim { animation: ruIconGlowPulse 1.15s ease-out 1; }' +
         '.ru-splash-overlay {' +
-          'position: fixed; inset: 0; z-index: 99999; background: radial-gradient(circle at 50% 44%, #181c26 0%, #0b0d12 75%);' +
+          'position: fixed; inset: 0; z-index: 999999; background-color: #1d1f20;' +
           'display: flex; flex-direction: column; align-items: center; justify-content: center;' +
-          'opacity: 1; transition: opacity 0.42s ease; pointer-events: auto;' +
+          'opacity: 1; transition: opacity 0.42s ease; pointer-events: auto; overflow: hidden;' +
         '}' +
+        '.ru-splash-overlay.is-lit { background-image: radial-gradient(circle at 50% 44%, rgba(250,204,21,0.10) 0%, rgba(11,13,18,0.65) 72%); }' +
         '.ru-splash-overlay.is-hiding { opacity: 0; pointer-events: none; }' +
-        '.ru-splash-stage { position: relative; width: 170px; height: 210px; display: flex; align-items: center; justify-content: center; }' +
-        '.ru-splash-svg { width: 160px; height: 200px; overflow: visible; }' +
-        '.ru-sp-lamp-group { transform-origin: 80px 76px; animation: ruSpZoomOut 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both; }' +
-        '.ru-sp-bulb { stroke: #ffffff; fill: rgba(255,255,255,0.06); animation: ruSpBulbGold 0.35s ease 1.28s forwards; }' +
-        '.ru-sp-stand { opacity: 0; transform-origin: 80px 92px; animation: ruSpStandIn 0.5s ease-out 0.48s forwards, ruSpStrokeGold 0.35s ease 1.28s forwards; }' +
-        '.ru-sp-shade { opacity: 0; transform: translateY(-28px); animation: ruSpShadeDrop 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.44s forwards, ruSpShadeGold 0.35s ease 1.28s forwards; }' +
-        '.ru-sp-chain { opacity: 0; transform: translateY(0); animation: ruSpChainShow 0.25s ease 0.86s forwards, ruSpChainPull 0.44s cubic-bezier(0.4, 0, 0.2, 1) 1.02s forwards; }' +
-        '.ru-sp-glow { opacity: 0; transform-origin: 80px 88px; animation: ruSpGlowOn 0.45s ease-out 1.26s forwards; }' +
-        '.ru-splash-brand { margin-top: 8px; text-align: center; opacity: 0; transform: translateY(6px); animation: ruSpBrandIn 0.45s ease-out 1.28s forwards; }' +
-        '.ru-splash-title { font-size: 24px; font-weight: 800; letter-spacing: 0.22em; color: #facc15; text-shadow: 0 0 18px rgba(250,204,21,0.45); }' +
-        '.ru-splash-ver { margin-top: 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; color: rgba(250, 204, 21, 0.72); }' +
-        '@keyframes ruSpZoomOut { 0% { transform: scale(1.48); } 100% { transform: scale(1); } }' +
-        '@keyframes ruSpStandIn { 0% { opacity: 0; transform: scaleY(0.15); } 100% { opacity: 1; transform: scaleY(1); } }' +
-        '@keyframes ruSpShadeDrop { 0% { opacity: 0; transform: translateY(-28px) scale(0.92); } 100% { opacity: 1; transform: translateY(0) scale(1); } }' +
+        '.ru-splash-stage { position: relative; width: clamp(150px, 28vmin, 230px); height: clamp(188px, 35vmin, 288px); display: flex; align-items: center; justify-content: center; }' +
+        '.ru-splash-svg { width: 100%; height: 100%; overflow: visible; position: relative; z-index: 2; }' +
+        '.ru-sp-lampa-logo {' +
+          'position: absolute; left: 50%; top: 34%; width: 23.5%; aspect-ratio: 1 / 1; margin-left: -11.75%; margin-top: -11.75%;' +
+          'display: flex; align-items: center; justify-content: center; z-index: 3; will-change: transform, filter;' +
+          'transform: translate3d(var(--ru-sp-dx, 0px), var(--ru-sp-dy, -20px), 0) scale(var(--ru-sp-scale, 2.8));' +
+        '}' +
+        '.ru-sp-lampa-logo svg { width: 100% !important; height: 100% !important; display: block; }' +
+        '.ru-sp-lampa-logo svg path, .ru-sp-lampa-logo svg circle, .ru-sp-lampa-logo svg ellipse { fill: #ffffff; transition: fill 0.36s ease; }' +
+        '.ru-splash-overlay.is-running .ru-sp-lampa-logo { animation: ruSpLogoMorph 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.10s forwards; }' +
+        '.ru-splash-overlay.is-lit .ru-sp-lampa-logo { filter: drop-shadow(0 0 14px rgba(250,204,21,0.92)); }' +
+        '.ru-splash-overlay.is-lit .ru-sp-lampa-logo svg path, .ru-splash-overlay.is-lit .ru-sp-lampa-logo svg circle, .ru-splash-overlay.is-lit .ru-sp-lampa-logo svg ellipse { fill: #fde047 !important; }' +
+        '.ru-sp-stand { opacity: 0; transform-origin: 80px 92px; }' +
+        '.ru-splash-overlay.is-running .ru-sp-stand { animation: ruSpStandIn 0.50s ease-out 0.62s forwards, ruSpStrokeGold 0.35s ease 1.32s forwards; }' +
+        '.ru-sp-shade { opacity: 0; transform: translateY(-34px); }' +
+        '.ru-splash-overlay.is-running .ru-sp-shade { animation: ruSpShadeDrop 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.56s forwards, ruSpShadeGold 0.35s ease 1.32s forwards; }' +
+        '.ru-sp-chain { opacity: 0; transform: translateY(0); }' +
+        '.ru-splash-overlay.is-running .ru-sp-chain { animation: ruSpChainShow 0.22s ease 0.96s forwards, ruSpChainPull 0.44s cubic-bezier(0.4, 0, 0.2, 1) 1.08s forwards; }' +
+        '.ru-sp-glow { opacity: 0; transform-origin: 80px 88px; }' +
+        '.ru-splash-overlay.is-running .ru-sp-glow { animation: ruSpGlowOn 0.46s ease-out 1.32s forwards; }' +
+        '.ru-splash-brand { margin-top: 6px; text-align: center; opacity: 0; transform: translateY(6px); position: relative; z-index: 4; }' +
+        '.ru-splash-overlay.is-running .ru-splash-brand { animation: ruSpBrandIn 0.45s ease-out 1.34s forwards; }' +
+        '.ru-splash-title { font-size: clamp(20px, 3.8vmin, 30px); font-weight: 800; letter-spacing: 0.22em; color: #facc15; text-shadow: 0 0 18px rgba(250,204,21,0.45); }' +
+        '.ru-splash-ver { margin-top: 4px; font-size: clamp(10px, 1.8vmin, 13px); font-weight: 600; letter-spacing: 0.14em; color: rgba(250, 204, 21, 0.72); }' +
+        '@keyframes ruSpLogoMorph { 0% { transform: translate3d(var(--ru-sp-dx, 0px), var(--ru-sp-dy, -20px), 0) scale(var(--ru-sp-scale, 2.8)); } 100% { transform: translate3d(0px, 0px, 0) scale(1); } }' +
+        '@keyframes ruSpStandIn { 0% { opacity: 0; transform: scaleY(0.12); } 100% { opacity: 1; transform: scaleY(1); } }' +
+        '@keyframes ruSpShadeDrop { 0% { opacity: 0; transform: translateY(-34px) scale(0.92); } 100% { opacity: 1; transform: translateY(0) scale(1); } }' +
         '@keyframes ruSpChainShow { 0% { opacity: 0; } 100% { opacity: 1; } }' +
         '@keyframes ruSpChainPull { 0% { transform: translateY(0); } 48% { transform: translateY(15px); } 78% { transform: translateY(-2px); } 100% { transform: translateY(0); } }' +
         '@keyframes ruSpGlowOn { 0% { opacity: 0; transform: scale(0.85); } 100% { opacity: 1; transform: scale(1); } }' +
-        '@keyframes ruSpBulbGold { 100% { stroke: #fde047; fill: rgba(250,204,21,0.55); } }' +
         '@keyframes ruSpStrokeGold { 100% { stroke: #f5c518; } }' +
-        '@keyframes ruSpShadeGold { 100% { stroke: #facc15; fill: rgba(250,204,21,0.22); } }' +
+        '@keyframes ruSpShadeGold { 100% { stroke: #facc15; fill: rgba(250,204,21,0.20); } }' +
         '@keyframes ruSpBrandIn { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: translateY(0); } }' +
         '.head__actions .open--notice, .head__action.open--notice, .head__action.notice--icon { display: none !important; }' +
         '.head__actions .open--broadcast, .head__action.open--broadcast, .head__actions .open--friends, .head__action.open--friends, .head__actions .open--friend, .head__action.open--friend, .head__actions .open--invite, .head__action.open--invite, .head__actions .head__action--friends { display: none !important; }' +
@@ -13905,6 +13945,18 @@
 
   var splashPlayedOnce = false;
 
+  function getLampaLogoSvgMarkup() {
+    // Точный векторный силуэт белой иконки Lampa (концентрические дуги + круг в центре)
+    return (
+      '<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M60 8C29.5 8 5 32.5 5 63c0 17.5 8.1 33.1 20.8 43.2-6.8-8.7-10.8-19.6-10.8-31.5 0-26.2 20.2-47.5 45-47.5s45 21.3 45 47.5c0 11.9-4 22.8-10.8 31.5C106.9 96.1 115 80.5 115 63 115 32.5 90.5 8 60 8z" fill="#ffffff"/>' +
+        '<path d="M60 28C39.6 28 23 44.6 23 65c0 14.3 8.1 26.7 20 32.9-5.6-6.2-9-14.4-9-23.4 0-17.9 11.7-32.5 26-32.5s26 14.6 26 32.5c0 9-3.4 17.2-9 23.4 11.9-6.2 20-18.6 20-32.9 0-20.4-16.6-37-37-37z" fill="#ffffff"/>' +
+        '<path d="M60 46c-13.2 0-24 10.8-24 24s10.8 24 24 24 24-10.8 24-24-10.8-24-24-24zm0 37c-7.7 0-14-6.3-14-14s6.3-14 14-14 14 6.3 14 14-6.3 14-14 14z" fill="#ffffff"/>' +
+        '<circle cx="60" cy="69" r="10.5" fill="#ffffff"/>' +
+      '</svg>'
+    );
+  }
+
   function playTorsherStartupAnimation() {
     try {
       if (splashPlayedOnce) return;
@@ -13926,36 +13978,42 @@
       }
 
       if ($('#ru-torsher-splash').length) return;
-      var svg =
+      var snap = (typeof captureLampaWelcomeGeometry === 'function') ? captureLampaWelcomeGeometry() : null;
+
+      var lampaSvgHtml = (snap && snap.svgHtml) ? snap.svgHtml : getLampaLogoSvgMarkup();
+      var torsherSvg =
         '<svg class="ru-splash-svg" viewBox="0 0 160 200" fill="none" xmlns="http://www.w3.org/2000/svg">' +
           '<defs>' +
             '<radialGradient id="ruSpLightCone" cx="50%" cy="0%" r="100%">' +
-              '<stop offset="0%" stop-color="#facc15" stop-opacity="0.52"/>' +
-              '<stop offset="55%" stop-color="#f5c518" stop-opacity="0.16"/>' +
+              '<stop offset="0%" stop-color="#facc15" stop-opacity="0.54"/>' +
+              '<stop offset="55%" stop-color="#f5c518" stop-opacity="0.18"/>' +
               '<stop offset="100%" stop-color="#f5c518" stop-opacity="0"/>' +
             '</radialGradient>' +
           '</defs>' +
-          '<g class="ru-sp-lamp-group">' +
-            '<polygon class="ru-sp-glow" points="46,84 114,84 148,188 12,188" fill="url(#ruSpLightCone)"/>' +
-            '<path class="ru-sp-stand" d="M80 86 V174 M54 174 H106" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>' +
-            '<path class="ru-sp-bulb" d="M64 68 C64 56 71 48 80 48 C89 48 96 56 96 68 C96 74 92 78 89 82 H71 C68 78 64 74 64 68 Z" stroke-width="4" stroke-linejoin="round"/>' +
-            '<path class="ru-sp-shade" d="M52 44 H108 L120 84 H40 Z" stroke="#e2e8f0" stroke-width="4.5" stroke-linejoin="round" fill="rgba(255,255,255,0.06)"/>' +
-            '<g class="ru-sp-chain">' +
-              '<line x1="103" y1="84" x2="103" y2="112" stroke="#facc15" stroke-width="2.2" stroke-dasharray="2.5 2.5"/>' +
-              '<circle cx="103" cy="116" r="4.2" fill="#facc15"/>' +
-            '</g>' +
+          '<polygon class="ru-sp-glow" points="44,86 116,86 150,190 10,190" fill="url(#ruSpLightCone)"/>' +
+          '<path class="ru-sp-stand" d="M80 90 V176 M52 176 H108" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>' +
+          '<path class="ru-sp-shade" d="M50 42 H110 L122 86 H38 Z" stroke="#e2e8f0" stroke-width="4.5" stroke-linejoin="round" fill="rgba(255,255,255,0.06)"/>' +
+          '<g class="ru-sp-chain">' +
+            '<line x1="104" y1="86" x2="104" y2="114" stroke="#facc15" stroke-width="2.2" stroke-dasharray="2.5 2.5"/>' +
+            '<circle cx="104" cy="118" r="4.2" fill="#facc15"/>' +
           '</g>' +
         '</svg>';
 
       var $ov = $(
         '<div id="ru-torsher-splash" class="ru-splash-overlay">' +
-          '<div class="ru-splash-stage">' + svg + '</div>' +
+          '<div class="ru-splash-stage">' +
+            '<div class="ru-sp-lampa-logo">' + lampaSvgHtml + '</div>' +
+            torsherSvg +
+          '</div>' +
           '<div class="ru-splash-brand">' +
             '<div class="ru-splash-title">ТОРШЕР</div>' +
             '<div class="ru-splash-ver">' + PLUGIN_VER + '</div>' +
           '</div>' +
         '</div>'
       );
+
+      if (snap && snap.bgColor) $ov.css('background-color', snap.bgColor);
+      if (snap && snap.bgImage) $ov.css('background-image', snap.bgImage);
 
       var dismissed = false;
       function dismiss() {
@@ -13969,7 +14027,43 @@
 
       $ov.on('click', dismiss);
       $('body').append($ov);
-      setTimeout(dismiss, 2150);
+
+      // Точный FLIP-расчёт: ставим нашу иконку Lampa пиксел-в-пиксел на место родной иконки .welcome
+      try {
+        var logoEl = $ov.find('.ru-sp-lampa-logo')[0];
+        if (snap && logoEl && typeof logoEl.getBoundingClientRect === 'function') {
+          logoEl.style.transform = 'none';
+          var targetRect = logoEl.getBoundingClientRect();
+          logoEl.style.transform = '';
+          if (targetRect && targetRect.width > 8) {
+            var tCx = targetRect.left + targetRect.width / 2;
+            var tCy = targetRect.top + targetRect.height / 2;
+            var dx = Math.round((snap.cx - tCx) * 10) / 10;
+            var dy = Math.round((snap.cy - tCy) * 10) / 10;
+            var sc = Math.max(1.1, Math.min(6.0, snap.width / targetRect.width));
+            $ov[0].style.setProperty('--ru-sp-dx', dx + 'px');
+            $ov[0].style.setProperty('--ru-sp-dy', dy + 'px');
+            $ov[0].style.setProperty('--ru-sp-scale', sc.toFixed(3));
+          }
+        }
+      } catch (eFlip) {}
+
+      // Запускаем анимацию на следующем кадре, чтобы стартовая позиция отрисовалась без скачка
+      var startAnim = function () {
+        $ov.addClass('is-running');
+        setTimeout(function () {
+          if (!dismissed) $ov.addClass('is-lit');
+        }, 1320);
+      };
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(function () {
+          window.requestAnimationFrame(startAnim);
+        });
+      } else {
+        setTimeout(startAnim, 20);
+      }
+
+      setTimeout(dismiss, 2350);
     } catch (e) {
       logWarn('playTorsherStartupAnimation', e);
     }
