@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.10';
-  var PLUGIN_VER_NUM = 9910;
+  var PLUGIN_VER = 'v0.99.11';
+  var PLUGIN_VER_NUM = 9911;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -5808,6 +5808,13 @@
     screenGen += 1;
     requestQueue = [];
     renderQueue = [];
+    isUserTouching = false;
+    lastScrollAt = 0;
+    if (badgeTimer) {
+      clearTimeout(badgeTimer);
+      badgeTimer = null;
+    }
+    if (typeof cancelUiTask === 'function') cancelUiTask('decorate_badges_post_player');
     return screenGen;
   }
 
@@ -7022,16 +7029,21 @@
               }
               return false;
             }
-            scheduleUiTask('player_destroy_360', function () {
+            isUserTouching = false;
+            lastScrollAt = 0;
+            scheduleUiTask('player_destroy_850', function () {
               if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop');
               if (recoverTimedOutFilesModalIfNeeded()) return;
+              isUserTouching = false;
               var act = (window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function') ? Lampa.Activity.active() : null;
               if ((!act || act.component === 'main') && !isBlockingOverlayActive()) {
                 activeTorrentSessionCard = null;
+                // Запускаем одно чистое обновление главной ПОСЛЕ полного закрытия плеера (без наложения decorateVisibleCardBadges)
                 applyDirtySettings(true);
+              } else if (typeof scheduleCardBadges === 'function') {
+                scheduleCardBadges(false);
               }
-              if (typeof decorateVisibleCardBadges === 'function') scheduleUiTask('decorate_badges_post_player', decorateVisibleCardBadges, 250);
-            }, 360);
+            }, 850);
             scheduleUiTask('player_destroy_900', function () {
               if (!recoveredThisDestroy) recoverTimedOutFilesModalIfNeeded();
             }, 900);
@@ -7204,13 +7216,7 @@
             logWarn('activityListener', err);
           }
         });
-        if (Lampa.Player && Lampa.Player.listener && typeof Lampa.Player.listener.follow === 'function') {
-          Lampa.Player.listener.follow('destroy', function () {
-            isUserTouching = false;
-            setTimeout(function () { applyDirtySettings(true); }, 320);
-            setTimeout(function () { applyDirtySettings(true); }, 750);
-          });
-        }
+        // Обработчик выхода из плеера объединён в hookPlaybackAndCardEvents (единое чистое обновление через 850 мс).
         Lampa.Listener.follow('settings', function (e) {
           if (e && e.type === 'open') {
             setTimeout(reorderLampaSettingsMenu, 40);
