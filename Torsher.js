@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.8';
-  var PLUGIN_VER_NUM = 998;
+  var PLUGIN_VER = 'v0.99.9';
+  var PLUGIN_VER_NUM = 999;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -3250,18 +3250,34 @@
           }
         }, { passive: true });
 
+        document.addEventListener('touchmove', function () {
+          lastScrollAt = Date.now();
+        }, { passive: true, capture: true });
+
+        document.addEventListener('wheel', function () {
+          lastScrollAt = Date.now();
+        }, { passive: true, capture: true });
+
         document.addEventListener('scroll', function () {
           lastScrollAt = Date.now();
         }, { passive: true, capture: true });
+
+        document.addEventListener('touchstart', function (e) {
+          var t = e && e.target;
+          if (t && typeof t.closest === 'function') {
+            var torEl = t.closest('.torrent-item');
+            if (torEl) lastFocusedTorrentEl = torEl;
+          }
+        }, { passive: true, capture: true });
       }
 
-      // Для пульта ТВ — минимальный обработчик без DOM-поиска во время прокрутки
+      // Для пульта ТВ — минимальный обработчик без непассивных touchstart на document
       if (typeof window.$ === 'function') {
         $(document).on('hover:focus hover:long', '.card', function () {
           lastTouchedCardEl = this;
           lastTouchedAt = Date.now();
         });
-        $(document).on('hover:focus hover:long click touchstart', '.torrent-item', function () {
+        $(document).on('hover:focus hover:long click', '.torrent-item', function () {
           lastFocusedTorrentEl = this;
         });
       }
@@ -5072,9 +5088,9 @@
       if (!renderQueue.length) return;
 
       // Если пользователь прямо сейчас крутит экран пальцем — мягко отложим вставку фонового ряда
-      if (isUserTouching || (Date.now() - lastScrollAt < 140)) {
+      if (isUserTouching || (Date.now() - lastScrollAt < 320)) {
         renderPumpScheduled = true;
-        setTimeout(tick, 120);
+        setTimeout(tick, 160);
         return;
       }
 
@@ -5314,21 +5330,28 @@
     }
   }
 
-  function scheduleCardBadges() {
+  function scheduleCardBadges(onlyNew) {
     if (badgeTimer) clearTimeout(badgeTimer);
     badgeTimer = setTimeout(function () {
       badgeTimer = null;
-      if (isUserTouching || (Date.now() - lastScrollAt < 180)) {
-        scheduleCardBadges();
+      if (isUserTouching || (Date.now() - lastScrollAt < 320)) {
+        scheduleCardBadges(onlyNew);
         return;
       }
-      decorateVisibleCardBadges();
-    }, 160);
+      decorateVisibleCardBadges(onlyNew !== false);
+    }, 180);
   }
 
-  function decorateVisibleCardBadges() {
+  function decorateVisibleCardBadges(onlyNew) {
     try {
       if (typeof window.$ !== 'function') return;
+      var sel = onlyNew ? '.card:not([data-ru-badge-sig])' : '.card';
+      var $cards = $('.activity--active ' + sel);
+      if (!$cards.length) {
+        if (onlyNew) return;
+        $cards = $(sel);
+      }
+      if (!$cards.length) return;
       var favMap = getFavoritesMap();
       var watchMap = getWatchingMap();
       var watchedMap = getWatchedMap();
@@ -5337,8 +5360,6 @@
       var activeAct = (window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function') ? Lampa.Activity.active() : null;
       var isWatchedGrid = !!(activeAct && activeAct.source === PLUGIN_ID && (activeAct.url === 'watched' || activeAct.url === 'watched_movie' || activeAct.url === 'watched_tv'));
       var showWatchedBadge = !isWatchedGrid && !!(activeAct && (activeAct.component === 'search' || activeAct.component === 'person' || activeAct.component === 'full' || !getBool('hide_watched', true)));
-      var $cards = $('.activity--active .card');
-      if (!$cards.length) $cards = $('.card');
       $cards.each(function () {
         var el = this;
         var data = el.card_data || $(el).data('item');
@@ -6417,7 +6438,7 @@
       renderSelect(timerSec > 0);
 
       if (typeof window.$ === 'function') {
-        $(document).on('keydown' + keyNs + ' touchstart' + keyNs + ' pointerdown' + keyNs, function () {
+        $(document).on('keydown' + keyNs + ' pointerdown' + keyNs, function () {
           if (Date.now() - openedAt > 250) cancelTimer();
         });
       }
@@ -7036,7 +7057,7 @@
       try {
         if (typeof window.$ === 'function' && !document._ruTorItemTrackBound) {
           document._ruTorItemTrackBound = true;
-          $(document).on('touchstart mousedown hover:focus', '.torrent-item', function () {
+          $(document).on('mousedown hover:focus', '.torrent-item', function () {
             lastFocusedTorrentEl = this;
           });
         }
@@ -10488,7 +10509,7 @@
       });
 
       if (typeof window.$ === 'function') {
-        $(document).on('keydown' + keyNs + ' touchstart' + keyNs + ' pointerdown' + keyNs, function () {
+        $(document).on('keydown' + keyNs + ' pointerdown' + keyNs, function () {
           if (Date.now() - openedAt > 250) cancelTimer();
         });
       }
@@ -13180,7 +13201,7 @@
 
         var openedAt = Date.now();
         if (typeof window.$ === 'function') {
-          $(document).on('keydown' + keyNs + ' touchstart' + keyNs + ' pointerdown' + keyNs, function () {
+          $(document).on('keydown' + keyNs + ' pointerdown' + keyNs, function () {
             if (Date.now() - openedAt > 250 && !cancelled) {
               cancelled = true;
               if (countdown) { countdown.stop(); countdown = null; }
@@ -16833,9 +16854,22 @@
       patchParserFallback();
       registerTorrentSearchTab();
       installTorsherSettingsBackGuard();
+      function scheduleIdleWhenNotTouching(fn, delayMs) {
+        setTimeout(function runWhenIdle() {
+          if (isUserTouching || (Date.now() - lastScrollAt < 600)) {
+            setTimeout(runWhenIdle, 1500);
+            return;
+          }
+          if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(function () { try { fn(); } catch (eIdle) {} }, { timeout: 3000 });
+          } else {
+            try { fn(); } catch (eIdle) {}
+          }
+        }, delayMs);
+      }
       if (!isLiteMode()) {
-        setTimeout(function () { checkWatchedSeriesForUpdates(false); }, 12000);
-        setTimeout(checkWatchingNextEpisodes, 22000);
+        scheduleIdleWhenNotTouching(function () { checkWatchedSeriesForUpdates(false); }, 15000);
+        scheduleIdleWhenNotTouching(checkWatchingNextEpisodes, 26000);
       }
 
       function continueAfterAccountPick() {
