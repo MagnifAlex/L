@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.12';
-  var PLUGIN_VER_NUM = 9912;
+  var PLUGIN_VER = 'v0.99.13';
+  var PLUGIN_VER_NUM = 9913;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -5883,29 +5883,22 @@
         : null;
 
       if (Lampa.Activity && typeof Lampa.Activity.push === 'function') {
-        var hadPrevMain = !pushNew && !!(active && active.component === 'main');
-        var prevMainObj = hadPrevMain ? active : null;
+        // Всегда создаём свежую активность main точно так же, как кнопка «Домик» (без мутации внутреннего стека Lampa)
         Lampa.Activity.push(activityParams);
-        if (hadPrevMain && prevMainObj) {
-          // Удаляем старый экземпляр main из стека и DOM, чтобы Back не возвращал на него,
-          // при этом новый main создаётся с чистого листа (как по кнопке «Домик»), без багов скролла от Activity.replace()
-          setTimeout(function () {
-            try {
-              var all = typeof Lampa.Activity.all === 'function' ? Lampa.Activity.all() : null;
-              if (Array.isArray(all) && all.length >= 2) {
-                var idx = all.indexOf(prevMainObj);
-                if (idx >= 0 && idx < all.length - 1) {
-                  try { if (prevMainObj.activity && typeof prevMainObj.activity.destroy === 'function') prevMainObj.activity.destroy(); } catch (eD) {}
-                  try {
-                    var $oldDom = prevMainObj.activity && typeof prevMainObj.activity.render === 'function' ? prevMainObj.activity.render() : null;
-                    if ($oldDom && $oldDom.length) $oldDom.remove();
-                  } catch (eR) {}
-                  all.splice(idx, 1);
-                }
-              }
-            } catch (eTrim) {}
-          }, 80);
-        }
+        setTimeout(function () {
+          try {
+            if (window.Lampa && Lampa.Layer && typeof Lampa.Layer.update === 'function') {
+              Lampa.Layer.update();
+            }
+          } catch (eLay) {}
+        }, 160);
+        try {
+          var allCnt = typeof Lampa.Activity.all === 'function' && Array.isArray(Lampa.Activity.all()) ? Lampa.Activity.all().length : -1;
+          var modCnt = typeof window.$ === 'function' ? $('.modal').length : -1;
+          if (typeof pushDiagEntry === 'function') {
+            pushDiagEntry('INFO', 'reloadMain', 'mode=' + mode + ' pushNew=' + (!!pushNew) + ' stack=' + allCnt + ' modals=' + modCnt);
+          }
+        } catch (eDiagR) {}
       } else if (!pushNew && active && active.component === 'main' && typeof Lampa.Activity.replace === 'function') {
         Lampa.Activity.replace(activityParams);
       }
@@ -7182,16 +7175,20 @@
         try {
           if (!window.Lampa || !Lampa.Controller || typeof Lampa.Controller.toggle !== 'function' || Lampa.Controller.toggle._ruToggleWrapped) return;
           var origToggle = Lampa.Controller.toggle;
+          var prevCtrlName = '';
           var wrappedToggle = function (name) {
+            var prev = prevCtrlName;
+            var cn = String(name || '').toLowerCase();
+            prevCtrlName = cn;
             var res = origToggle.apply(this, arguments);
             try {
-              var cn = String(name || '').toLowerCase();
               if (cn === 'menu' && !isModalOpen) {
                 scheduleMenuCheck();
               } else if (cn === 'content' && (settingsDirty || startModeDirty || watchingRowDirty)) {
+                var fromModal = prev === 'modal' || prev === 'player' || prev.indexOf('player') === 0;
                 if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
-                setTimeout(function () { applyDirtySettings(true); }, 180);
-                setTimeout(function () { applyDirtySettings(true); }, 520);
+                setTimeout(function () { applyDirtySettings(true); }, fromModal ? 600 : 200);
+                setTimeout(function () { applyDirtySettings(true); }, fromModal ? 1100 : 540);
               }
             } catch (eTog) {}
             return res;
