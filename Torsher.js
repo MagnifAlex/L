@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.96';
-  var PLUGIN_VER_NUM = 96;
+  var PLUGIN_VER = 'v0.97';
+  var PLUGIN_VER_NUM = 97;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -14158,50 +14158,233 @@
       registerTorrentSearchTab._registered = true;
 
       var torrentSearchXhr = null;
-      var torrentPosterSvg = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">' +
-        '<rect width="200" height="300" fill="#161922"/>' +
-        '<rect x="10" y="10" width="180" height="280" rx="14" fill="none" stroke="#facc15" stroke-opacity="0.35" stroke-width="2"/>' +
-        '<path d="M100 84v72m0 0l-28-28m28 28l28-28M58 186h84" stroke="#facc15" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' +
-        '<text x="100" y="238" text-anchor="middle" fill="#e2e8f0" font-family="sans-serif" font-size="18" font-weight="700">TORRENT</text>' +
-        '</svg>'
-      );
+      function escSvg(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function truncSvg(str, maxLen) {
+        var s = String(str || '').trim();
+        return s.length > maxLen ? (s.slice(0, maxLen - 1) + '…') : s;
+      }
+
+      function buildAllTorrentsPosterSvg(totalCount) {
+        var cnt = Number(totalCount) || 0;
+        var sub = cnt > 0 ? ('Найдено: ' + cnt) : 'Фильтры Lampa';
+        var svg =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">' +
+          '<rect width="200" height="300" fill="#151923"/>' +
+          '<rect x="8" y="8" width="184" height="284" rx="14" fill="none" stroke="#facc15" stroke-opacity="0.55" stroke-width="2.5"/>' +
+          '<rect x="8" y="8" width="184" height="34" rx="14" fill="#facc15" fill-opacity="0.14"/>' +
+          '<text x="100" y="30" text-anchor="middle" fill="#facc15" font-family="sans-serif" font-size="13" font-weight="700">ПОЛНЫЙ СПИСОК</text>' +
+          '<circle cx="92" cy="122" r="30" fill="none" stroke="#facc15" stroke-width="7"/>' +
+          '<line x1="114" y1="144" x2="138" y2="168" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>' +
+          '<text x="100" y="216" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="18" font-weight="800">ВСЕ ТОРРЕНТЫ</text>' +
+          '<rect x="34" y="232" width="132" height="28" rx="14" fill="#facc15" fill-opacity="0.18"/>' +
+          '<text x="100" y="251" text-anchor="middle" fill="#fde047" font-family="sans-serif" font-size="13" font-weight="700">' + escSvg(sub) + '</text>' +
+          '</svg>';
+        return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+      }
+
+      function buildParserPickerPosterSvg(parserName, parserId) {
+        var st = (typeof parserHealthMap === 'object' && parserHealthMap && parserId) ? parserHealthMap[parserId] : null;
+        var dotColor = '#94a3b8';
+        var stText = 'Выбрать сервер';
+        if (st && st.status === 'ok') { dotColor = '#4ade80'; stText = 'Онлайн · ' + st.ms + ' мс'; }
+        else if (st && st.status === 'slow') { dotColor = '#facc15'; stText = 'Медленно · ' + st.ms + ' мс'; }
+        else if (st && st.status === 'fail') { dotColor = '#f87171'; stText = 'Недоступен'; }
+        var svg =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">' +
+          '<rect width="200" height="300" fill="#121a24"/>' +
+          '<rect x="8" y="8" width="184" height="284" rx="14" fill="none" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="2.5"/>' +
+          '<rect x="8" y="8" width="184" height="34" rx="14" fill="#38bdf8" fill-opacity="0.14"/>' +
+          '<text x="100" y="30" text-anchor="middle" fill="#38bdf8" font-family="sans-serif" font-size="13" font-weight="700">ИСТОЧНИК</text>' +
+          '<path d="M108 76 L72 134 H100 L92 178 L128 118 H100 Z" fill="#38bdf8"/>' +
+          '<text x="100" y="216" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="18" font-weight="800">' + escSvg(truncSvg(parserName || 'Авто', 14)) + '</text>' +
+          '<rect x="26" y="232" width="148" height="28" rx="14" fill="#0f172a" stroke="' + dotColor + '" stroke-opacity="0.45" stroke-width="1.2"/>' +
+          '<circle cx="44" cy="246" r="5" fill="' + dotColor + '"/>' +
+          '<text x="106" y="251" text-anchor="middle" fill="#e2e8f0" font-family="sans-serif" font-size="12" font-weight="700">' + escSvg(truncSvg(stText, 18)) + '</text>' +
+          '</svg>';
+        return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+      }
+
+      function buildTorrentPosterSvg(t, isBest) {
+        var meta = (typeof parseTorrentMeta === 'function') ? parseTorrentMeta(t, { id: 0 }, false) : null;
+        var rawTitle = String((t && (t.Title || t.title || t.Name)) || '');
+        var tl = rawTitle.toLowerCase();
+        var res = meta ? meta.res : 0;
+        var qLabel = res >= 2160 ? '4K' : (res >= 1080 ? '1080p' : (res >= 720 ? '720p' : 'SD'));
+
+        var bg = '#151922';
+        var accent = '#64748b';
+        var accentSoft = 'rgba(100,116,139,0.18)';
+        if (isBest) {
+          bg = '#1c180e';
+          accent = '#facc15';
+          accentSoft = 'rgba(250,204,21,0.22)';
+        } else if (res >= 2160) {
+          bg = '#181424';
+          accent = '#c084fc';
+          accentSoft = 'rgba(192,132,252,0.18)';
+        } else if (res >= 1080) {
+          bg = '#111a24';
+          accent = '#38bdf8';
+          accentSoft = 'rgba(56,189,248,0.18)';
+        }
+
+        // Видео-теги (HDR / DV / CAM / источник)
+        var vTags = [];
+        if (meta && meta.isCam) vTags.push('CAM');
+        else {
+          if (meta && meta.isDV) vTags.push('DV');
+          if (meta && meta.isHDR) vTags.push('HDR');
+          if (/\b(bdremux|remux)\b/i.test(tl)) vTags.push('REMUX');
+          else if (/\bweb-?dl\b/i.test(tl)) vTags.push('WEB-DL');
+          else if (/\b(bluray|blu-?ray)\b/i.test(tl)) vTags.push('BluRay');
+          else if (/\bbdrip\b/i.test(tl)) vTags.push('BDRip');
+          else if (/\bwebrip\b/i.test(tl)) vTags.push('WEBRip');
+          else if (/\b(hevc|h\.?265|x265)\b/i.test(tl)) vTags.push('HEVC');
+        }
+        var vTagLine = vTags.slice(0, 2).join(' · ');
+
+        // Размер и сиды
+        var sizeNum = Number((t && (t.Size || t.size)) || 0) || 0;
+        var sizeStr = sizeNum > 0 ? formatSizeGb(sizeNum) : '—';
+        var seeders = Number((t && (t.Seeders || t.seeders)) || 0) || 0;
+        var seedColor = seeders >= 10 ? '#4ade80' : (seeders > 0 ? '#facc15' : '#f87171');
+        var seedStr = '▲ ' + seeders + ' сид.';
+
+        // Серии / сезон + озвучка
+        var epLabel = '';
+        var mEpOf = rawTitle.match(/(\d{1,3})\s*[-–]\s*(\d{1,3})\s*(?:из|of|\/)\s*(\d{1,3})/i);
+        if (mEpOf) epLabel = mEpOf[1] + '–' + mEpOf[2] + ' из ' + mEpOf[3];
+        else if (meta && meta.isComplete) epLabel = 'Все серии';
+        else if (meta && meta.seasons && meta.seasons.length === 1) epLabel = 'Сезон ' + meta.seasons[0];
+        else if (meta && meta.seasons && meta.seasons.length > 1) epLabel = 'Сез. ' + meta.seasons[0] + '–' + meta.seasons[meta.seasons.length - 1];
+
+        var audioTag = '';
+        if (meta && meta.isDub) audioTag = 'ДУБЛЯЖ';
+        else if (/\b5\.1\b/.test(tl)) audioTag = 'RUS 5.1';
+        else if (meta && meta.hasRusAudio) audioTag = 'RUS';
+        else if (meta && meta.isSubOnly) audioTag = 'SUB';
+
+        var extraParts = [];
+        if (epLabel) extraParts.push(epLabel);
+        if (audioTag) extraParts.push(audioTag);
+        var extraLine = extraParts.join(' · ');
+
+        var trackerRaw = String((t && (t.Tracker || t.tracker)) || '').split(',')[0].trim();
+        var trackerLine = truncSvg(trackerRaw || 'torrent', 18);
+
+        var topRibbon = isBest
+          ? '<rect x="8" y="8" width="184" height="32" rx="12" fill="#facc15"/>' +
+            '<text x="100" y="29" text-anchor="middle" fill="#141108" font-family="sans-serif" font-size="13" font-weight="900">★ ЛУЧШИЙ ВЫБОР</text>'
+          : '<rect x="8" y="8" width="184" height="10" rx="5" fill="' + accent + '" fill-opacity="0.85"/>';
+
+        var qY = isBest ? 86 : 78;
+        var vY = isBest ? 110 : 104;
+
+        var svg =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">' +
+          '<rect width="200" height="300" fill="' + bg + '"/>' +
+          '<rect x="8" y="8" width="184" height="284" rx="14" fill="none" stroke="' + accent + '" stroke-opacity="' + (isBest ? '0.95' : '0.55') + '" stroke-width="' + (isBest ? '3' : '2') + '"/>' +
+          topRibbon +
+          '<text x="100" y="' + qY + '" text-anchor="middle" fill="' + (isBest ? '#fde047' : '#ffffff') + '" font-family="sans-serif" font-size="40" font-weight="900">' + escSvg(qLabel) + '</text>' +
+          (vTagLine
+            ? '<text x="100" y="' + vY + '" text-anchor="middle" fill="' + accent + '" font-family="sans-serif" font-size="13" font-weight="700">' + escSvg(truncSvg(vTagLine, 20)) + '</text>'
+            : '') +
+          '<line x1="26" y1="126" x2="174" y2="126" stroke="' + accent + '" stroke-opacity="0.28" stroke-width="1.2"/>' +
+          '<text x="100" y="168" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="28" font-weight="800">' + escSvg(sizeStr) + '</text>' +
+          '<text x="100" y="200" text-anchor="middle" fill="' + seedColor + '" font-family="sans-serif" font-size="18" font-weight="800">' + escSvg(seedStr) + '</text>' +
+          (extraLine
+            ? '<rect x="22" y="216" width="156" height="28" rx="14" fill="' + accentSoft + '"/>' +
+              '<text x="100" y="235" text-anchor="middle" fill="#f1f5f9" font-family="sans-serif" font-size="12.5" font-weight="700">' + escSvg(truncSvg(extraLine, 20)) + '</text>'
+            : '') +
+          '<text x="100" y="274" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="13" font-weight="600">' + escSvg(trackerLine) + '</text>' +
+          '</svg>';
+        return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+      }
+
+      function makeSearchTorrentCard(t, idx, isBest) {
+        var rawTitle = String(t.Title || t.title || 'Торрент');
+        var sz = t.Size ? formatSizeGb(t.Size) : '';
+        var sd = Number(t.Seeders || t.seeders || 0) || 0;
+        var meta = (sz ? sz + ' · ' : '') + sd + ' сид.' + (t.Tracker ? (' · ' + t.Tracker) : '');
+        var yearMatch = rawTitle.match(/\b(19\d{2}|20\d{2})\b/) || String(t.PublishDate || t.createTime || '').match(/\b(19\d{2}|20\d{2})\b/);
+        var yr = yearMatch ? yearMatch[1] : '';
+        var posterUri = buildTorrentPosterSvg(t, isBest);
+        return {
+          id: isBest ? 909999996 : (910000000 + idx),
+          title: isBest ? ('★ ' + rawTitle) : rawTitle,
+          name: isBest ? ('★ ' + rawTitle) : rawTitle,
+          original_title: meta,
+          release_date: yr,
+          img: posterUri,
+          poster: posterUri,
+          poster_path: '',
+          _ru_raw_torrent: t,
+          _ru_is_best_torrent: !!isBest
+        };
+      }
 
       function mapTorrentResultsForSearch(rawList, q) {
         var list = Array.isArray(rawList) ? rawList.slice(0, 40) : [];
         if (!list.length) return [];
-        list.sort(function (a, b) {
+        var bestItem = null;
+        try {
+          if (typeof pickBestTorrentFromResults === 'function' && typeof getBestTorrentConfig === 'function') {
+            var bestMeta = pickBestTorrentFromResults({ id: 0, title: q, name: q }, list, 0, getBestTorrentConfig(), {});
+            if (bestMeta && bestMeta.item) bestItem = bestMeta.item;
+          }
+        } catch (eBest) {}
+
+        var rest = list.slice();
+        if (bestItem) {
+          var bIdx = rest.indexOf(bestItem);
+          if (bIdx !== -1) rest.splice(bIdx, 1);
+        }
+        rest.sort(function (a, b) {
           return (Number(b.Seeders || b.seeders || 0) || 0) - (Number(a.Seeders || a.seeders || 0) || 0);
         });
-        var mapped = list.map(function (t, idx) {
-          var rawTitle = String(t.Title || t.title || 'Торрент');
-          var sz = t.Size ? formatSizeGb(t.Size) : '';
-          var sd = Number(t.Seeders || t.seeders || 0) || 0;
-          var meta = (sz ? sz + ' · ' : '') + sd + ' сид.' + (t.Tracker ? (' · ' + t.Tracker) : '');
-          var yearMatch = rawTitle.match(/\b(19\d{2}|20\d{2})\b/) || String(t.PublishDate || t.createTime || '').match(/\b(19\d{2}|20\d{2})\b/);
-          var yr = yearMatch ? yearMatch[1] : '';
-          return {
-            id: 910000000 + idx,
-            title: rawTitle,
-            name: rawTitle,
-            original_title: meta,
-            release_date: yr,
-            img: torrentPosterSvg,
-            poster: torrentPosterSvg,
-            poster_path: '',
-            _ru_raw_torrent: t
-          };
+        var mapped = rest.map(function (t, idx) {
+          return makeSearchTorrentCard(t, idx, false);
         });
+        var bestCard = bestItem ? makeSearchTorrentCard(bestItem, 0, true) : null;
         return [{
-          title: 'Торренты: ' + q + ' (' + mapped.length + ')',
+          title: 'Торренты: ' + q + ' (' + list.length + ')',
           results: mapped,
-          total: mapped.length
+          total: list.length,
+          _ru_best_card: bestCard,
+          _ru_raw_count: list.length
         }];
       }
 
       var torrentSearchNet = null;
 
+      function makeParserPickerSearchCard(q) {
+        var curP = typeof getPrimaryParser === 'function' ? getPrimaryParser() : null;
+        var pName = (curP && curP.name) ? curP.name : 'Авто';
+        var pId = (curP && curP.id) ? curP.id : '';
+        var pPoster = buildParserPickerPosterSvg(pName, pId);
+        return {
+          id: 909999997,
+          title: '⚡ Выбор парсера (' + pName + ')',
+          name: '⚡ Выбор парсера (' + pName + ')',
+          original_title: 'Переключить парсер и повторить поиск',
+          release_date: '',
+          img: pPoster,
+          poster: pPoster,
+          poster_path: '',
+          _ru_pick_parser_for_query: q
+        };
+      }
+
       function buildFallbackActionGroup(q) {
+        var allPoster = buildAllTorrentsPosterSvg(0);
         return [{
           title: 'Поиск торрентов: ' + q,
           results: [
@@ -14211,8 +14394,8 @@
               name: '🔍 Открыть все торренты: ' + q,
               original_title: 'Полный список раздач с фильтрами Lampa',
               release_date: '',
-              img: torrentPosterSvg,
-              poster: torrentPosterSvg,
+              img: allPoster,
+              poster: allPoster,
               poster_path: '',
               _ru_open_native_torrents_query: q
             },
@@ -14222,41 +14405,30 @@
         }];
       }
 
-      function makeParserPickerSearchCard(q) {
-        var curP = typeof getPrimaryParser === 'function' ? getPrimaryParser() : null;
-        var pName = (curP && curP.name) ? curP.name : 'Авто';
-        return {
-          id: 909999997,
-          title: '⚡ Выбор парсера (' + pName + ')',
-          name: '⚡ Выбор парсера (' + pName + ')',
-          original_title: 'Переключить парсер и повторить поиск',
-          release_date: '',
-          img: torrentPosterSvg,
-          poster: torrentPosterSvg,
-          poster_path: '',
-          _ru_pick_parser_for_query: q
-        };
-      }
-
       function prependNativeActionCard(groups, q) {
+        if (!Array.isArray(groups) || !groups.length) {
+          return buildFallbackActionGroup(q);
+        }
+        var rawCount = Number(groups[0]._ru_raw_count || (groups[0].results ? groups[0].results.length : 0)) || 0;
+        var bestCard = groups[0]._ru_best_card || null;
+        var allPoster = buildAllTorrentsPosterSvg(rawCount);
         var actionCard = {
           id: 909999998,
           title: '🔍 Все торренты: ' + q,
           name: '🔍 Все торренты: ' + q,
           original_title: 'Открыть полный список с фильтрами',
           release_date: '',
-          img: torrentPosterSvg,
-          poster: torrentPosterSvg,
+          img: allPoster,
+          poster: allPoster,
           poster_path: '',
           _ru_open_native_torrents_query: q
         };
         var parserCard = makeParserPickerSearchCard(q);
-        if (!Array.isArray(groups) || !groups.length) {
-          return buildFallbackActionGroup(q);
-        }
         if (Array.isArray(groups[0].results)) {
+          // Порядок: 1) ★ Лучший выбор -> 2) 🔍 Все торренты -> 3) ⚡ Выбор парсера -> 4) Остальные раздачи
           groups[0].results.unshift(parserCard);
           groups[0].results.unshift(actionCard);
+          if (bestCard) groups[0].results.unshift(bestCard);
           groups[0].total = groups[0].results.length;
         }
         return groups;
