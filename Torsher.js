@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.3';
-  var PLUGIN_VER_NUM = 993;
+  var PLUGIN_VER = 'v0.99.4';
+  var PLUGIN_VER_NUM = 994;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -21,6 +21,10 @@
       var cs = (typeof window.getComputedStyle === 'function') ? window.getComputedStyle(wEl) : null;
       if (rect && rect.width > 20 && rect.height > 20) {
         var svgNode = logoEl.tagName && String(logoEl.tagName).toLowerCase() === 'svg' ? logoEl : (logoEl.querySelector ? logoEl.querySelector('svg') : null);
+        if (!svgNode) {
+          var headSvg = document.querySelector('.head__logo-icon svg, .head__logo svg');
+          if (headSvg) svgNode = headSvg;
+        }
         lampaWelcomeSnapshot = {
           left: rect.left,
           top: rect.top,
@@ -1070,7 +1074,12 @@
         '.ru-tor-quick-card { flex: 0 0 auto; width: 8.6em; border-radius: 0.75em; overflow: hidden; position: relative; background-color: #151922; background-size: cover; background-position: center; border: 2px solid transparent; transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; cursor: pointer; }' +
         '.ru-tor-quick-card img { display: block; width: 100%; height: auto; background: transparent !important; }' +
         '.ru-tor-quick-card.focus, .ru-tor-quick-card:hover { transform: scale(1.04); border-color: #facc15; box-shadow: 0 0 0 2px rgba(250,204,21,0.45), 0 8px 20px rgba(0,0,0,0.55); z-index: 2; }' +
-        '.torrent-item.ru-tor-cam-dim { opacity: 0.62; }';
+        '.torrent-item.ru-tor-cam-dim { opacity: 0.62; }' +
+        '.ru-card-quick-torrents { margin: 1.05em 0 0.35em 0; width: 100%; max-width: 100%; clear: both; }' +
+        '.ru-card-quick-torrents .ru-tor-quick-wrap { margin: 0; padding: 0; }' +
+        '.ru-card-quick-torrents .ru-tor-quick-head { font-size: 0.92em; margin-bottom: 0.5em; }' +
+        '.ru-card-quick-torrents .ru-tor-quick-card { width: 7.8em; }' +
+        '.ru-card-quick-loading { font-size: 0.84em; color: rgba(250, 204, 21, 0.78); padding: 0.35em 0.1em; letter-spacing: 0.02em; }';
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
       applyLiteModeClass();
@@ -6633,6 +6642,10 @@
           });
         });
         $buttons.append($btnCol);
+      }
+
+      if (typeof injectQuickPickRowIntoMovieCard === 'function') {
+        injectQuickPickRowIntoMovieCard($render, $buttons, card);
       }
     } catch (err) {
       logWarn('injectCardButtons', err);
@@ -13946,13 +13959,13 @@
   var splashPlayedOnce = false;
 
   function getLampaLogoSvgMarkup() {
-    // Точный векторный силуэт белой иконки Lampa (концентрические дуги + круг в центре)
+    // Точная векторная копия официальной эмблемы Lampa (2 верхних полумесяца + нижний перевёрнутый полумесяц + круг)
     return (
-      '<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">' +
-        '<path d="M60 8C29.5 8 5 32.5 5 63c0 17.5 8.1 33.1 20.8 43.2-6.8-8.7-10.8-19.6-10.8-31.5 0-26.2 20.2-47.5 45-47.5s45 21.3 45 47.5c0 11.9-4 22.8-10.8 31.5C106.9 96.1 115 80.5 115 63 115 32.5 90.5 8 60 8z" fill="#ffffff"/>' +
-        '<path d="M60 28C39.6 28 23 44.6 23 65c0 14.3 8.1 26.7 20 32.9-5.6-6.2-9-14.4-9-23.4 0-17.9 11.7-32.5 26-32.5s26 14.6 26 32.5c0 9-3.4 17.2-9 23.4 11.9-6.2 20-18.6 20-32.9 0-20.4-16.6-37-37-37z" fill="#ffffff"/>' +
-        '<path d="M60 46c-13.2 0-24 10.8-24 24s10.8 24 24 24 24-10.8 24-24-10.8-24-24-24zm0 37c-7.7 0-14-6.3-14-14s6.3-14 14-14 14 6.3 14 14-6.3 14-14 14z" fill="#ffffff"/>' +
-        '<circle cx="60" cy="69" r="10.5" fill="#ffffff"/>' +
+      '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M 54.69 186.24 A 91.50 91.50 0 1 1 145.31 186.24 A 81.50 81.50 0 1 0 54.69 186.24 Z" fill="#ffffff"/>' +
+        '<path d="M 36.39 146.86 A 69.75 69.75 0 1 1 163.61 146.86 A 65.00 65.00 0 1 0 36.39 146.86 Z" fill="#ffffff"/>' +
+        '<path d="M 62.88 97.30 A 51.50 51.50 0 1 0 137.12 97.30 A 43.25 43.25 0 1 1 62.88 97.30 Z" fill="#ffffff"/>' +
+        '<circle cx="100" cy="119.75" r="30.00" fill="#ffffff"/>' +
       '</svg>'
     );
   }
@@ -13980,7 +13993,10 @@
       if ($('#ru-torsher-splash').length) return;
       var snap = (typeof captureLampaWelcomeGeometry === 'function') ? captureLampaWelcomeGeometry() : null;
 
-      var lampaSvgHtml = (snap && snap.svgHtml) ? snap.svgHtml : getLampaLogoSvgMarkup();
+      var liveHeadSvg = (!snap || !snap.svgHtml) && typeof document !== 'undefined' && document.querySelector
+        ? document.querySelector('.head__logo-icon svg, .head__logo svg')
+        : null;
+      var lampaSvgHtml = (snap && snap.svgHtml) ? snap.svgHtml : (liveHeadSvg ? liveHeadSvg.outerHTML : getLampaLogoSvgMarkup());
       var torsherSvg =
         '<svg class="ru-splash-svg" viewBox="0 0 160 200" fill="none" xmlns="http://www.w3.org/2000/svg">' +
           '<defs>' +
@@ -14995,51 +15011,11 @@
       var presets = buildQuickPickPresets(movie, lastParserTorrentResults, 0);
       if (!presets.length) return;
 
-      var bgPosterUrl = (typeof resolveTmdbPosterUrl === 'function') ? resolveTmdbPosterUrl(movie) : '';
       var tSeason = presets[0].targetSeason || 0;
       var headSub = (isCardTv(movie) && tSeason > 0) ? ('Сезон ' + tSeason) : (lastParserTorrentResults.length + ' раздач');
-
-      var $wrap = $('<div class="ru-tor-quick-wrap"></div>');
+      var $wrap = buildQuickPickRowElement(movie, presets, headSub);
+      if (!$wrap) return;
       $wrap.attr('data-ru-qsig', sig);
-      $wrap.append('<div class="ru-tor-quick-head"><span>⚡ Быстрый выбор Торшера</span><span class="ru-tor-quick-sub">· ' + escSvgText(headSub) + '</span></div>');
-      var $row = $('<div class="ru-tor-quick-row"></div>');
-
-      presets.forEach(function (pr) {
-        var svgUri = buildTorrentPosterSvg(pr.item, pr, !!bgPosterUrl);
-        var $card = $('<div class="ru-tor-quick-card selector"><img alt=""/></div>');
-        $card.find('img').attr('src', svgUri);
-        if (bgPosterUrl) {
-          $card.css('background-image', 'url("' + bgPosterUrl + '")');
-        }
-        $card.on('hover:enter click', function (ev) {
-          if (ev && ev.stopPropagation) ev.stopPropagation();
-          var rawT = pr.item;
-          var cleanTitle = String(rawT.Title || rawT.title || 'Торрент');
-          var resolved = resolveTorrentMagnetAndFile(rawT, movie);
-          var normTor = Object.assign({}, rawT, {
-            Title: cleanTitle,
-            title: cleanTitle,
-            MagnetUri: resolved.magnet || rawT.MagnetUri || rawT.magnet || '',
-            Link: resolved.magnet || resolved.fileUrl || rawT.Link || rawT.link || '',
-            Hash: resolved.hash || rawT.Hash || rawT.hash || ''
-          });
-          var launchNow = function (readyCard) {
-            var tc = readyCard || movie;
-            if (tc && tc.id && typeof addToWatching === 'function') addToWatching(tc, normTor);
-            openSavedTorrent(normTor, tc);
-          };
-          if (typeof enrichTvCardBeforeTorrentStart === 'function' && isCardTv(movie) && movie.id) {
-            enrichTvCardBeforeTorrentStart(movie, launchNow);
-          } else {
-            launchNow(movie);
-          }
-        });
-        $card.on('hover:long', function () {
-          openDownloadChoiceMenu(pr.item, movie, false);
-        });
-        $row.append($card);
-      });
-      $wrap.append($row);
 
       var $anchor = $render.find('.torrent-item').first();
       if ($anchor.length) {
@@ -15050,6 +15026,153 @@
       }
     } catch (e) {
       logWarn('injectQuickPickRowIntoTorrentsScreen', e);
+    }
+  }
+
+  function buildQuickPickRowElement(movie, presets, headSub) {
+    if (!presets || !presets.length || typeof window.$ !== 'function') return null;
+    var bgPosterUrl = (typeof resolveTmdbPosterUrl === 'function') ? resolveTmdbPosterUrl(movie) : '';
+    var $wrap = $('<div class="ru-tor-quick-wrap"></div>');
+    $wrap.append('<div class="ru-tor-quick-head"><span>⚡ Быстрый выбор Торшера</span><span class="ru-tor-quick-sub">· ' + escSvgText(headSub || '') + '</span></div>');
+    var $row = $('<div class="ru-tor-quick-row"></div>');
+
+    presets.forEach(function (pr) {
+      var svgUri = buildTorrentPosterSvg(pr.item, pr, !!bgPosterUrl);
+      var $card = $('<div class="ru-tor-quick-card selector"><img alt=""/></div>');
+      $card.find('img').attr('src', svgUri);
+      if (bgPosterUrl) {
+        $card.css('background-image', 'url("' + bgPosterUrl + '")');
+      }
+      var launchBusy = false;
+      $card.on('hover:enter click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (launchBusy) return;
+        launchBusy = true;
+        setTimeout(function () { launchBusy = false; }, 600);
+        var rawT = pr.item;
+        var cleanTitle = String(rawT.Title || rawT.title || 'Торрент');
+        var resolved = resolveTorrentMagnetAndFile(rawT, movie);
+        var normTor = Object.assign({}, rawT, {
+          Title: cleanTitle,
+          title: cleanTitle,
+          MagnetUri: resolved.magnet || rawT.MagnetUri || rawT.magnet || '',
+          Link: resolved.magnet || resolved.fileUrl || rawT.Link || rawT.link || '',
+          Hash: resolved.hash || rawT.Hash || rawT.hash || ''
+        });
+        var launchNow = function (readyCard) {
+          var tc = readyCard || movie;
+          if (tc && tc.id && typeof addToWatching === 'function') addToWatching(tc, normTor);
+          openSavedTorrent(normTor, tc);
+        };
+        if (typeof enrichTvCardBeforeTorrentStart === 'function' && isCardTv(movie) && movie.id) {
+          enrichTvCardBeforeTorrentStart(movie, launchNow);
+        } else {
+          launchNow(movie);
+        }
+      });
+      $card.on('hover:long', function () {
+        openDownloadChoiceMenu(pr.item, movie, false);
+      });
+      $row.append($card);
+    });
+    $wrap.append($row);
+    return $wrap;
+  }
+
+  var cardQuickTorrentsCache = {};
+  var CARD_QUICK_CACHE_TTL_MS = 10 * 60 * 1000;
+
+  function pruneCardQuickCache() {
+    var keys = Object.keys(cardQuickTorrentsCache);
+    if (keys.length <= 30) return;
+    keys.sort(function (a, b) { return (cardQuickTorrentsCache[a].ts || 0) - (cardQuickTorrentsCache[b].ts || 0); });
+    for (var i = 0; i < keys.length - 24; i++) delete cardQuickTorrentsCache[keys[i]];
+  }
+
+  function injectQuickPickRowIntoMovieCard($render, $buttons, card) {
+    try {
+      if (!getBool('torrents_quick_picks', true)) return;
+      if (!$render || !$render.length || !$buttons || !$buttons.length || !card) return;
+      if ($render.find('.ru-card-quick-torrents').length) return;
+      if (!window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function') return;
+
+      var cKey = getCardKey(card) || String(card.id || card.title || card.name || '');
+      if (!cKey) return;
+
+      var $host = $('<div class="ru-card-quick-torrents"></div>');
+      $buttons.after($host);
+
+      function renderFromResults(results) {
+        try {
+          if (!$host[0] || (typeof document !== 'undefined' && document.body && !document.body.contains($host[0]))) return;
+          var list = Array.isArray(results) ? results : [];
+          if (!list.length) {
+            $host.remove();
+            return;
+          }
+          var presets = buildQuickPickPresets(card, list, 0);
+          if (!presets.length) {
+            $host.remove();
+            return;
+          }
+          var tSeason = presets[0].targetSeason || 0;
+          var headSub = (isCardTv(card) && tSeason > 0) ? ('Сезон ' + tSeason) : (list.length + ' раздач');
+          var $wrap = buildQuickPickRowElement(card, presets, headSub);
+          if (!$wrap) {
+            $host.remove();
+            return;
+          }
+          $host.empty().append($wrap);
+        } catch (eR) {
+          $host.remove();
+        }
+      }
+
+      var cached = cardQuickTorrentsCache[cKey];
+      if (cached && (Date.now() - cached.ts) < CARD_QUICK_CACHE_TTL_MS) {
+        renderFromResults(cached.results);
+        return;
+      }
+
+      $host.html('<div class="ru-card-quick-loading">⚡ Торшер подбирает лучшие торренты…</div>');
+
+      setTimeout(function () {
+        try {
+          if (!$host[0] || (typeof document !== 'undefined' && document.body && !document.body.contains($host[0]))) return;
+          ensureParserConfigured();
+          var safeCard = Object.assign({}, card);
+          if (isCardTv(safeCard) && !safeCard.number_of_seasons) {
+            safeCard.number_of_seasons = Number(safeCard.watched_seasons || 1) || 1;
+          }
+          var qTitle = safeCard.title || safeCard.name || safeCard.original_title || safeCard.original_name || '';
+          if (!qTitle) {
+            $host.remove();
+            return;
+          }
+          Lampa.Parser.get(
+            {
+              search: qTitle,
+              search_one: safeCard.title || safeCard.name || '',
+              search_two: safeCard.original_title || safeCard.original_name || '',
+              movie: safeCard,
+              page: 1
+            },
+            function (data) {
+              var res = data && Array.isArray(data.Results) ? data.Results : [];
+              cardQuickTorrentsCache[cKey] = { ts: Date.now(), results: res };
+              pruneCardQuickCache();
+              renderFromResults(res);
+            },
+            function () {
+              try { $host.remove(); } catch (eRm) {}
+            }
+          );
+        } catch (eQ) {
+          try { $host.remove(); } catch (eRm2) {}
+        }
+      }, 240);
+    } catch (e) {
+      logWarn('injectQuickPickRowIntoMovieCard', e);
     }
   }
 
