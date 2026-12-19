@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.95';
-  var PLUGIN_VER_NUM = 95;
+  var PLUGIN_VER = 'v0.96';
+  var PLUGIN_VER_NUM = 96;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -11455,6 +11455,109 @@
     }
   }
 
+  var tmdbSearchHintsCache = {};
+
+  function resolveTmdbSearchHints(queryText, onDone) {
+    var q = String(queryText || '').trim();
+    var key = q.toLowerCase();
+    if (!q || q.length < 2) { onDone([]); return; }
+    if (tmdbSearchHintsCache[key] && (Date.now() - tmdbSearchHintsCache[key].ts) < 15 * 60 * 1000) {
+      onDone(tmdbSearchHintsCache[key].hints);
+      return;
+    }
+    if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb || typeof Lampa.Api.sources.tmdb.get !== 'function') {
+      onDone([]);
+      return;
+    }
+    var settled = false;
+    var guard = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      onDone([]);
+    }, 2200);
+
+    function finish(hints) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(guard);
+      var arr = Array.isArray(hints) ? hints : [];
+      if (arr.length) tmdbSearchHintsCache[key] = { ts: Date.now(), hints: arr };
+      onDone(arr);
+    }
+
+    try {
+      Lampa.Api.sources.tmdb.get(
+        'search/multi?query=' + encodeURIComponent(q),
+        { page: 1 },
+        function (json) {
+          try {
+            var raw = (json && Array.isArray(json.results)) ? json.results : [];
+            var media = raw.filter(function (it) {
+              if (!it || it.media_type === 'person') return false;
+              return !!(it.title || it.name || it.original_title || it.original_name);
+            });
+            var qLow = q.toLowerCase();
+            media.sort(function (a, b) {
+              var at = String(a.title || a.name || '').toLowerCase();
+              var bt = String(b.title || b.name || '').toLowerCase();
+              var aPref = at.indexOf(qLow) === 0 ? 2 : (at.indexOf(qLow) !== -1 ? 1 : 0);
+              var bPref = bt.indexOf(qLow) === 0 ? 2 : (bt.indexOf(qLow) !== -1 ? 1 : 0);
+              if (bPref !== aPref) return bPref - aPref;
+              return (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
+            });
+            var hints = [];
+            var seenT = {};
+            for (var i = 0; i < media.length && hints.length < 2; i++) {
+              var m = media[i];
+              var mTitle = String(m.title || m.name || '').trim();
+              var mOrig = String(m.original_title || m.original_name || mTitle).trim();
+              var dateStr = String(m.release_date || m.first_air_date || '');
+              var ym = dateStr.match(/^(\d{4})/);
+              var mYear = ym ? ym[1] : '';
+              var isTv = m.media_type === 'tv' || !!m.first_air_date || !!m.name && !m.title;
+              var sig = (mTitle.toLowerCase() + '|' + mYear);
+              if (!mTitle || seenT[sig]) continue;
+              seenT[sig] = true;
+              hints.push({
+                title: mTitle,
+                original_title: mOrig,
+                year: mYear,
+                is_serial: isTv ? 2 : 1
+              });
+            }
+            finish(hints);
+          } catch (eParse) {
+            finish([]);
+          }
+        },
+        function () { finish([]); }
+      );
+    } catch (eReq) {
+      finish([]);
+    }
+  }
+
+  function dedupeAndSortTorrentResults(list) {
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (!t || typeof t !== 'object') continue;
+      var mag = String(t.MagnetUri || t.magnet || '').trim().toLowerCase();
+      var hm = mag.match(/btih:([a-f0-9]{32,40})/i);
+      var hash = String(t.Hash || t.hash || (hm ? hm[1] : '')).trim().toLowerCase();
+      var titleKey = String(t.Title || t.title || '').trim().toLowerCase() + '|' + String(t.Size || t.size || '');
+      var k = hash || mag || String(t.Guid || t.Link || '') || titleKey;
+      if (!k || seen[k]) continue;
+      seen[k] = true;
+      out.push(t);
+    }
+    out.sort(function (a, b) {
+      return (Number(b.Seeders || b.seeders || 0) || 0) - (Number(a.Seeders || a.seeders || 0) || 0);
+    });
+    return out;
+  }
+
   function queryFreeTextTorrentsFromParsers(queryText, onSuccess, onFail) {
     try {
       var q = String(queryText || '').trim();
@@ -11467,65 +11570,113 @@
       }
       if (!chain.length) { if (typeof onFail === 'function') onFail(); return; }
 
-      var net = (window.Lampa && typeof Lampa.Reguest === 'function') ? new Lampa.Reguest() : null;
-
-      function tryParserIdx(idx) {
-        if (idx >= chain.length) {
-          if (typeof onFail === 'function') onFail();
-          return;
+      function fetchJsonArray(u, cb) {
+        var doneCalled = false;
+        function finishArr(arr) {
+          if (doneCalled) return;
+          doneCalled = true;
+          cb(Array.isArray(arr) ? arr : []);
         }
-        var p = chain[idx];
-        var base = String((p && p.url) || '').trim().replace(/\/+$/, '');
-        if (!base) { tryParserIdx(idx + 1); return; }
-        if (!/^https?:\/\//i.test(base)) base = 'https://' + base;
-        var apiKey = String((p && p.key) || customKey || '').trim();
-        // Сначала полноценный Jackett/JacRed v2.0 (возвращает все раздачи во всех качествах — 4K, 1080p, 720p, фильмы и сериалы),
-        // и только если v2.0 пуст — резервный v1.0
-        var urls = [
-          base + '/api/v2.0/indexers/all/results?apikey=' + encodeURIComponent(apiKey) + '&Query=' + encodeURIComponent(q),
-          base + '/api/v1.0/torrents?search=' + encodeURIComponent(q) + '&exact=false'
-        ];
-
-        function tryUrl(uIdx) {
-          if (uIdx >= urls.length) {
-            if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, false, 0);
-            tryParserIdx(idx + 1);
+        var tmr = setTimeout(function () { finishArr([]); }, 6500);
+        function handleRaw(rawText) {
+          clearTimeout(tmr);
+          try {
+            var parsed = typeof rawText === 'string' ? JSON.parse(rawText) : rawText;
+            var arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.Results) ? parsed.Results : []);
+            finishArr(arr);
+            return;
+          } catch (eP) {}
+          finishArr([]);
+        }
+        try {
+          if (window.Lampa && typeof Lampa.Reguest === 'function') {
+            var req = new Lampa.Reguest();
+            req.silent(u, handleRaw, function () { clearTimeout(tmr); finishArr([]); }, false, { dataType: 'text' });
             return;
           }
-          var u = urls[uIdx];
-          var reqStart = Date.now();
-          function handleRaw(rawText) {
-            try {
-              var parsed = typeof rawText === 'string' ? JSON.parse(rawText) : rawText;
-              var arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.Results) ? parsed.Results : []);
-              if (arr.length) {
-                if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, true, Date.now() - reqStart);
-                var payload = { Results: arr };
-                captureParserTorrentResults(payload);
-                if (typeof onSuccess === 'function') onSuccess(payload, p);
-                return;
-              }
-            } catch (eP) {}
-            tryUrl(uIdx + 1);
-          }
-          if (net && typeof net.silent === 'function') {
-            net.silent(u, handleRaw, function () { tryUrl(uIdx + 1); }, false, { dataType: 'text' });
-          } else {
-            var xhr = new XMLHttpRequest();
-            xhr.open('GET', u, true);
-            xhr.timeout = 8000;
-            xhr.onload = function () {
-              if (xhr.status >= 200 && xhr.status < 300) handleRaw(xhr.responseText || '{}');
-              else tryUrl(uIdx + 1);
-            };
-            xhr.onerror = function () { tryUrl(uIdx + 1); };
-            xhr.ontimeout = function () { tryUrl(uIdx + 1); };
-            xhr.send();
-          }
+          var xhr = new XMLHttpRequest();
+          xhr.open('GET', u, true);
+          xhr.timeout = 6500;
+          xhr.onload = function () {
+            if (xhr.status >= 200 && xhr.status < 300) handleRaw(xhr.responseText || '{}');
+            else { clearTimeout(tmr); finishArr([]); }
+          };
+          xhr.onerror = function () { clearTimeout(tmr); finishArr([]); };
+          xhr.ontimeout = function () { clearTimeout(tmr); finishArr([]); };
+          xhr.send();
+        } catch (eF) {
+          clearTimeout(tmr);
+          finishArr([]);
         }
-        tryUrl(0);
       }
-      tryParserIdx(0);
+
+      // Обогащаем короткий запрос («Слово пацана») полным названием из TMDB («Слово пацана. Кровь на асфальте», год, тип),
+      // т.к. JacRed/FileDB индексирует раздачи по полному каноническому названию и на короткий текст отдаёт 0–1 случайную запись.
+      resolveTmdbSearchHints(q, function (hints) {
+        function tryParserIdx(idx) {
+          if (idx >= chain.length) {
+            if (typeof onFail === 'function') onFail();
+            return;
+          }
+          var p = chain[idx];
+          var base = String((p && p.url) || '').trim().replace(/\/+$/, '');
+          if (!base) { tryParserIdx(idx + 1); return; }
+          if (!/^https?:\/\//i.test(base)) base = 'https://' + base;
+          var apiKey = String((p && p.key) || customKey || '').trim();
+          var reqStart = Date.now();
+
+          var primaryUrls = [];
+          for (var hIdx = 0; hIdx < hints.length; hIdx++) {
+            var h = hints[hIdx];
+            var cardUrl = base + '/api/v2.0/indexers/all/results?apikey=' + encodeURIComponent(apiKey) +
+              '&Query=' + encodeURIComponent(h.title) +
+              '&title=' + encodeURIComponent(h.title) +
+              (h.original_title ? '&title_original=' + encodeURIComponent(h.original_title) : '') +
+              (h.year ? '&year=' + encodeURIComponent(h.year) : '') +
+              (h.is_serial ? '&is_serial=' + encodeURIComponent(String(h.is_serial)) : '');
+            primaryUrls.push(cardUrl);
+          }
+          // Всегда добавляем и прямой текстовый запрос (для концертов, докфильмов и раздач вне TMDB)
+          primaryUrls.push(
+            base + '/api/v2.0/indexers/all/results?apikey=' + encodeURIComponent(apiKey) +
+            '&Query=' + encodeURIComponent(q) + '&query=' + encodeURIComponent(q)
+          );
+
+          var collected = [];
+          var pending = primaryUrls.length;
+          primaryUrls.forEach(function (u) {
+            fetchJsonArray(u, function (arr) {
+              if (arr.length) collected = collected.concat(arr);
+              pending -= 1;
+              if (pending <= 0) {
+                var merged = dedupeAndSortTorrentResults(collected);
+                if (merged.length) {
+                  if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, true, Date.now() - reqStart);
+                  var payload = { Results: merged };
+                  captureParserTorrentResults(payload);
+                  if (typeof onSuccess === 'function') onSuccess(payload, p);
+                  return;
+                }
+                // Резервный Native API v1.0, если v2.0 ничего не вернул
+                var v1Url = base + '/api/v1.0/torrents?search=' + encodeURIComponent(q) + '&exact=false';
+                fetchJsonArray(v1Url, function (v1Arr) {
+                  var v1Merged = dedupeAndSortTorrentResults(v1Arr);
+                  if (v1Merged.length) {
+                    if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, true, Date.now() - reqStart);
+                    var payload2 = { Results: v1Merged };
+                    captureParserTorrentResults(payload2);
+                    if (typeof onSuccess === 'function') onSuccess(payload2, p);
+                    return;
+                  }
+                  if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, false, 0);
+                  tryParserIdx(idx + 1);
+                });
+              }
+            });
+          });
+        }
+        tryParserIdx(0);
+      });
     } catch (e) {
       logWarn('queryFreeTextTorrentsFromParsers', e);
       if (typeof onFail === 'function') onFail();
