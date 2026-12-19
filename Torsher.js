@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.4';
-  var PLUGIN_VER_NUM = 994;
+  var PLUGIN_VER = 'v0.99.5';
+  var PLUGIN_VER_NUM = 995;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -16,15 +16,15 @@
       if (typeof document === 'undefined' || !document.querySelector) return lampaWelcomeSnapshot;
       var wEl = document.querySelector('.welcome');
       if (!wEl) return lampaWelcomeSnapshot;
+      var cs = (typeof window.getComputedStyle === 'function') ? window.getComputedStyle(wEl) : null;
+      var bgColor = (cs && cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)') ? cs.backgroundColor : '#1d1f20';
+      var bgImage = (cs && cs.backgroundImage && cs.backgroundImage !== 'none') ? cs.backgroundImage : '';
       var logoEl = wEl.querySelector('svg') || wEl.querySelector('.welcome__logo, .welcome__icon, img');
       var rect = logoEl && typeof logoEl.getBoundingClientRect === 'function' ? logoEl.getBoundingClientRect() : null;
-      var cs = (typeof window.getComputedStyle === 'function') ? window.getComputedStyle(wEl) : null;
+      var headSvg = document.querySelector('.head__logo-icon svg, .head__logo svg');
       if (rect && rect.width > 20 && rect.height > 20) {
         var svgNode = logoEl.tagName && String(logoEl.tagName).toLowerCase() === 'svg' ? logoEl : (logoEl.querySelector ? logoEl.querySelector('svg') : null);
-        if (!svgNode) {
-          var headSvg = document.querySelector('.head__logo-icon svg, .head__logo svg');
-          if (headSvg) svgNode = headSvg;
-        }
+        if (!svgNode && headSvg) svgNode = headSvg;
         lampaWelcomeSnapshot = {
           left: rect.left,
           top: rect.top,
@@ -33,9 +33,35 @@
           cx: rect.left + rect.width / 2,
           cy: rect.top + rect.height / 2,
           svgHtml: svgNode ? svgNode.outerHTML : '',
-          bgColor: (cs && cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)') ? cs.backgroundColor : '#1d1f20',
-          bgImage: (cs && cs.backgroundImage && cs.backgroundImage !== 'none') ? cs.backgroundImage : ''
+          bgColor: bgColor,
+          bgImage: bgImage
         };
+      } else {
+        // Lampa .welcome часто рисует логотип через CSS background-size / ::before (без вложенного svg)
+        var vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 0;
+        var vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 0;
+        var measuredW = 0;
+        if (cs && cs.backgroundSize) {
+          var bsMatch = String(cs.backgroundSize).match(/([0-9]+(?:\.[0-9]+)?)px/);
+          if (bsMatch) {
+            var pxVal = parseFloat(bsMatch[1]);
+            if (pxVal >= 40 && pxVal <= Math.min(vw || 9999, vh || 9999) * 0.75) measuredW = pxVal;
+          }
+        }
+        if (vw > 0 && vh > 0) {
+          var estW = measuredW || (vh > vw ? vw * 0.40 : vh * 0.223);
+          lampaWelcomeSnapshot = {
+            left: (vw - estW) / 2,
+            top: (vh - estW) / 2,
+            width: estW,
+            height: estW,
+            cx: vw / 2,
+            cy: vh / 2,
+            svgHtml: headSvg ? headSvg.outerHTML : '',
+            bgColor: bgColor,
+            bgImage: bgImage
+          };
+        }
       }
     } catch (eCapW) {}
     return lampaWelcomeSnapshot;
@@ -908,7 +934,7 @@
         '}' +
         '.ru-sp-lampa-logo svg { width: 100% !important; height: 100% !important; display: block; }' +
         '.ru-sp-lampa-logo svg path, .ru-sp-lampa-logo svg circle, .ru-sp-lampa-logo svg ellipse { fill: #ffffff; transition: fill 0.36s ease; }' +
-        '.ru-splash-overlay.is-running .ru-sp-lampa-logo { animation: ruSpLogoMorph 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.10s forwards; }' +
+        '.ru-splash-overlay.is-running .ru-sp-lampa-logo { animation: ruSpLogoMorph 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both; }' +
         '.ru-splash-overlay.is-lit .ru-sp-lampa-logo { filter: drop-shadow(0 0 14px rgba(250,204,21,0.92)); }' +
         '.ru-splash-overlay.is-lit .ru-sp-lampa-logo svg path, .ru-splash-overlay.is-lit .ru-sp-lampa-logo svg circle, .ru-splash-overlay.is-lit .ru-sp-lampa-logo svg ellipse { fill: #fde047 !important; }' +
         '.ru-sp-stand { opacity: 0; transform-origin: 80px 92px; }' +
@@ -5862,11 +5888,14 @@
     return false;
   }
 
+  var lastDirtyReloadAt = 0;
+
   function applyDirtySettings(includeWatchingRow) {
     var needReload = settingsDirty || startModeDirty || (!!includeWatchingRow && watchingRowDirty);
     if (!needReload) return;
     try {
       if (isBlockingOverlayActive()) return;
+      if (Date.now() - lastDirtyReloadAt < 850) return;
       var active = Lampa.Activity && typeof Lampa.Activity.active === 'function'
         ? Lampa.Activity.active()
         : null;
@@ -5898,6 +5927,7 @@
             if (includeWatchingRow && hadWatching) watchingRowDirty = true;
             return;
           }
+          lastDirtyReloadAt = Date.now();
           reloadMain(targetMode, false);
         }, 150);
       }
@@ -7017,20 +7047,42 @@
         Lampa.Listener.follow('activity', function (e) {
           try {
             var comp = (e && e.component) || (e && e.object && e.object.component) || '';
-            if (e && (e.type === 'start' || e.type === 'back' || e.type === 'complite') && comp === 'main') {
-              setTimeout(syncMainHeaderTitle, 60);
-              setTimeout(syncMainHeaderTitle, 320);
-              var sm = getStartMode();
-              if (settingsDirty || startModeDirty || watchingRowDirty) {
-                applyDirtySettings(true);
-              } else if (e.type !== 'complite' && sm !== 'ask' && sm !== 'standard') {
-                setTimeout(ensureCustomMainIfNeeded, 200);
+            var evType = e && e.type ? String(e.type) : '';
+            var isReturnEv = evType === 'back' || evType === 'backward' || evType === 'active' || evType === 'resume' || evType === 'destroy';
+            if (e && (evType === 'start' || evType === 'complite' || isReturnEv)) {
+              var checkMainReturn = function () {
+                try {
+                  var act = Lampa.Activity && typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
+                  var isMainNow = (act && act.component === 'main') || (!act && comp === 'main');
+                  if (!isMainNow) return;
+                  setTimeout(syncMainHeaderTitle, 60);
+                  setTimeout(syncMainHeaderTitle, 320);
+                  var sm = getStartMode();
+                  if (settingsDirty || startModeDirty || watchingRowDirty) {
+                    applyDirtySettings(true);
+                  } else if (evType !== 'complite' && sm !== 'ask' && sm !== 'standard') {
+                    setTimeout(ensureCustomMainIfNeeded, 200);
+                  }
+                } catch (eChk) {}
+              };
+              if (comp === 'main' && (evType === 'start' || evType === 'complite')) {
+                checkMainReturn();
+              } else {
+                // При возврате (back/backward/destroy) Lampa обновляет Activity.active() чуть позже события
+                setTimeout(checkMainReturn, 80);
+                setTimeout(checkMainReturn, 300);
               }
             }
           } catch (err) {
             logWarn('activityListener', err);
           }
         });
+        if (Lampa.Player && Lampa.Player.listener && typeof Lampa.Player.listener.follow === 'function') {
+          Lampa.Player.listener.follow('destroy', function () {
+            setTimeout(function () { applyDirtySettings(true); }, 320);
+            setTimeout(function () { applyDirtySettings(true); }, 750);
+          });
+        }
         Lampa.Listener.follow('settings', function (e) {
           if (e && e.type === 'open') {
             setTimeout(reorderLampaSettingsMenu, 40);
@@ -7083,7 +7135,7 @@
             if (e && e.name === 'menu' && !isModalOpen) {
               scheduleMenuCheck();
             }
-            if ((!settingsDirty && !startModeDirty) || !e || !e.name) return;
+            if ((!settingsDirty && !startModeDirty && !watchingRowDirty) || !e || !e.name) return;
             var cn = String(e.name).toLowerCase();
             var stayInOverlay =
               cn === 'settings' ||
@@ -7097,8 +7149,16 @@
               cn === 'files' ||
               cn === 'loading' ||
               cn === 'input' ||
-              cn === 'search';
-            if (!stayInOverlay && !isBlockingOverlayActive()) applyDirtySettings(false);
+              cn === 'search' ||
+              cn === 'menu';
+            if (!stayInOverlay) {
+              if (!isBlockingOverlayActive()) {
+                applyDirtySettings(true);
+              } else {
+                // Повторная проверка после завершения анимации закрытия модалки/меню/плеера
+                setTimeout(function () { applyDirtySettings(true); }, 280);
+              }
+            }
           } catch (err) {
             logWarn('controllerToggle', err);
           }
@@ -13961,7 +14021,7 @@
   function getLampaLogoSvgMarkup() {
     // Точная векторная копия официальной эмблемы Lampa (2 верхних полумесяца + нижний перевёрнутый полумесяц + круг)
     return (
-      '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">' +
+      '<svg viewBox="8.5 15.25 183 169.5" xmlns="http://www.w3.org/2000/svg">' +
         '<path d="M 54.69 186.24 A 91.50 91.50 0 1 1 145.31 186.24 A 81.50 81.50 0 1 0 54.69 186.24 Z" fill="#ffffff"/>' +
         '<path d="M 36.39 146.86 A 69.75 69.75 0 1 1 163.61 146.86 A 65.00 65.00 0 1 0 36.39 146.86 Z" fill="#ffffff"/>' +
         '<path d="M 62.88 97.30 A 51.50 51.50 0 1 0 137.12 97.30 A 43.25 43.25 0 1 1 62.88 97.30 Z" fill="#ffffff"/>' +
@@ -14047,19 +14107,27 @@
       // Точный FLIP-расчёт: ставим нашу иконку Lampa пиксел-в-пиксел на место родной иконки .welcome
       try {
         var logoEl = $ov.find('.ru-sp-lampa-logo')[0];
-        if (snap && logoEl && typeof logoEl.getBoundingClientRect === 'function') {
+        if (logoEl && typeof logoEl.getBoundingClientRect === 'function') {
           logoEl.style.transform = 'none';
           var targetRect = logoEl.getBoundingClientRect();
           logoEl.style.transform = '';
           if (targetRect && targetRect.width > 8) {
-            var tCx = targetRect.left + targetRect.width / 2;
-            var tCy = targetRect.top + targetRect.height / 2;
-            var dx = Math.round((snap.cx - tCx) * 10) / 10;
-            var dy = Math.round((snap.cy - tCy) * 10) / 10;
-            var sc = Math.max(1.1, Math.min(6.0, snap.width / targetRect.width));
-            $ov[0].style.setProperty('--ru-sp-dx', dx + 'px');
-            $ov[0].style.setProperty('--ru-sp-dy', dy + 'px');
-            $ov[0].style.setProperty('--ru-sp-scale', sc.toFixed(3));
+            var vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 0;
+            var vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 0;
+            var srcCx = (snap && snap.cx > 0) ? snap.cx : (vw / 2);
+            var srcCy = (snap && snap.cy > 0) ? snap.cy : (vh / 2);
+            // Если DOM .welcome уже закрыт — калибровка по реальному экрану Lampa (40% vw портрет, 22.3% vh альбом)
+            var srcW = (snap && snap.width > 20) ? snap.width : (vh > vw ? vw * 0.40 : vh * 0.223);
+            if (srcW > 20) {
+              var tCx = targetRect.left + targetRect.width / 2;
+              var tCy = targetRect.top + targetRect.height / 2;
+              var dx = Math.round((srcCx - tCx) * 10) / 10;
+              var dy = Math.round((srcCy - tCy) * 10) / 10;
+              var sc = Math.max(1.1, Math.min(10.0, srcW / targetRect.width));
+              $ov[0].style.setProperty('--ru-sp-dx', dx + 'px');
+              $ov[0].style.setProperty('--ru-sp-dy', dy + 'px');
+              $ov[0].style.setProperty('--ru-sp-scale', sc.toFixed(3));
+            }
           }
         }
       } catch (eFlip) {}
