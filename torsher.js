@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.94';
-  var PLUGIN_VER_NUM = 94;
+  var PLUGIN_VER = 'v0.95';
+  var PLUGIN_VER_NUM = 95;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -10895,8 +10895,81 @@
   ];
 
   var parserHealthMap = {};
+  var PARSER_HEALTH_CACHE_KEY = PLUGIN_ID + '_parser_health_cache';
+  var PARSER_HEALTH_TTL_MS = 30 * 60 * 1000;
   var PARSER_FAIL_COOLDOWN_MS = 10 * 60 * 1000;
   var PARSER_CHECK_TIMEOUT_MS = 4000;
+  var _gentleParserWarmupRunning = false;
+
+  function loadParserHealthCache() {
+    try {
+      if (!window.Lampa || !Lampa.Storage) return;
+      var raw = Lampa.Storage.get(PARSER_HEALTH_CACHE_KEY, '');
+      var parsed = typeof raw === 'string' ? (raw ? JSON.parse(raw) : null) : raw;
+      if (!parsed || typeof parsed !== 'object') return;
+      var now = Date.now();
+      Object.keys(parsed).forEach(function (id) {
+        var r = parsed[id];
+        if (!r || typeof r !== 'object' || !r.checkedAt) return;
+        if ((now - Number(r.checkedAt)) <= PARSER_HEALTH_TTL_MS && r.status !== 'checking') {
+          parserHealthMap[id] = {
+            status: String(r.status || 'unknown'),
+            ms: Number(r.ms) || 0,
+            checkedAt: Number(r.checkedAt) || now,
+            failUntil: Number(r.failUntil) || 0
+          };
+        }
+      });
+    } catch (e) {}
+  }
+
+  function saveParserHealthCache() {
+    try {
+      if (!window.Lampa || !Lampa.Storage) return;
+      var out = {};
+      var now = Date.now();
+      Object.keys(parserHealthMap).forEach(function (id) {
+        var r = parserHealthMap[id];
+        if (!r || r.status === 'checking' || !r.checkedAt) return;
+        if ((now - Number(r.checkedAt)) <= PARSER_HEALTH_TTL_MS) {
+          out[id] = {
+            status: r.status,
+            ms: r.ms || 0,
+            checkedAt: r.checkedAt,
+            failUntil: r.failUntil || 0
+          };
+        }
+      });
+      Lampa.Storage.set(PARSER_HEALTH_CACHE_KEY, JSON.stringify(out));
+    } catch (e) {}
+  }
+
+  function isParserHealthFresh(id) {
+    var r = parserHealthMap[id];
+    if (!r || !r.checkedAt || r.status === 'checking') return false;
+    return (Date.now() - Number(r.checkedAt)) <= PARSER_HEALTH_TTL_MS;
+  }
+
+  function markParserHealth(id, ok, ms) {
+    if (!id) return;
+    var latency = Math.max(1, Number(ms) || 0);
+    var now = Date.now();
+    parserHealthMap[id] = {
+      status: ok ? (latency > 2500 ? 'slow' : 'ok') : 'fail',
+      ms: latency || (ok ? 200 : 0),
+      checkedAt: now,
+      failUntil: ok ? 0 : (now + PARSER_FAIL_COOLDOWN_MS)
+    };
+    saveParserHealthCache();
+  }
+
+  function isPlayerCurrentlyActive() {
+    try {
+      return !!(window.Lampa && Lampa.Player && typeof Lampa.Player.opened === 'function' && Lampa.Player.opened());
+    } catch (e) {
+      return false;
+    }
+  }
   var PARSER_SEARCH_TIMEOUT_MS = 7000;
 
   function isPlayDirectTorrentsEnabled() {
@@ -11199,6 +11272,7 @@
         failUntil: ok ? 0 : (Date.now() + PARSER_FAIL_COOLDOWN_MS)
       };
       parserHealthMap[parserObj.id] = rec;
+      saveParserHealthCache();
       if (cb) cb(rec);
     }
 
@@ -11264,15 +11338,58 @@
     });
   }
 
+  function runGentleParsersWarmup(forceAll, onDone) {
+    if (_gentleParserWarmupRunning) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    var queue = [];
+    for (var i = 0; i < PUBLIC_PARSERS.length; i++) {
+      var p = PUBLIC_PARSERS[i];
+      if (!p) continue;
+      if (forceAll || !isParserHealthFresh(p.id)) {
+        queue.push(p);
+      }
+    }
+    if (!queue.length) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    _gentleParserWarmupRunning = true;
+    function step(idx) {
+      if (idx >= queue.length) {
+        _gentleParserWarmupRunning = false;
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+      // Не мешаем воспроизведению: если открыт плеер — откладываем оставшиеся проверки
+      if (!forceAll && isPlayerCurrentlyActive()) {
+        _gentleParserWarmupRunning = false;
+        return;
+      }
+      var cur = queue[idx];
+      if (!forceAll && isParserHealthFresh(cur.id)) {
+        step(idx + 1);
+        return;
+      }
+      checkParserHealth(cur, function () {
+        setTimeout(function () { step(idx + 1); }, 350);
+      });
+    }
+    step(0);
+  }
+
 // === MODULE: 06_torrents_parser.js — Единый перехватчик Parser.get, автовыбор торрента, меню «Действие», клиенты ===
   function initPublicParsers() {
     try {
+      loadParserHealthCache();
       ensureParserConfigured();
       ensureTorrserverConfigured();
-      // Тихая фоновая проверка основного парсера после старта: если мёртв — автоподбор первого живого запасного
+      // 1) Тихая проверка основного парсера (только если кэш устарел или пуст): если мёртв — автоподбор живого запасного
       setTimeout(function () {
+        if (isPlayerCurrentlyActive()) return;
         var primary = getPrimaryParser();
-        checkParserHealth(primary, function (rec) {
+        function handlePrimaryResult(rec) {
           if (rec && (rec.status === 'ok' || rec.status === 'slow')) return;
           if (!isParserAutoFallbackEnabled()) return;
           var backups = getBackupParserIds();
@@ -11289,8 +11406,20 @@
             });
           }
           tryNextBackup(0);
-        });
+        }
+        if (primary && isParserHealthFresh(primary.id)) {
+          handlePrimaryResult(parserHealthMap[primary.id]);
+        } else {
+          checkParserHealth(primary, handlePrimaryResult);
+        }
       }, 2800);
+
+      // 2) Щадящий последовательный фоновый прогрев остальных парсеров через 10 с (по 1 запросу, пропуск при открытом плеере, TTL 30 мин)
+      setTimeout(function () {
+        if (!isPlayerCurrentlyActive()) {
+          runGentleParsersWarmup(false);
+        }
+      }, 10000);
     } catch (e) {
       logWarn('initPublicParsers', e);
     }
@@ -11350,24 +11479,27 @@
         if (!base) { tryParserIdx(idx + 1); return; }
         if (!/^https?:\/\//i.test(base)) base = 'https://' + base;
         var apiKey = String((p && p.key) || customKey || '').trim();
+        // Сначала полноценный Jackett/JacRed v2.0 (возвращает все раздачи во всех качествах — 4K, 1080p, 720p, фильмы и сериалы),
+        // и только если v2.0 пуст — резервный v1.0
         var urls = [
-          base + '/api/v1.0/torrents?search=' + encodeURIComponent(q) + '&exact=false',
-          base + '/api/v2.0/indexers/all/results?apikey=' + encodeURIComponent(apiKey) + '&Query=' + encodeURIComponent(q)
+          base + '/api/v2.0/indexers/all/results?apikey=' + encodeURIComponent(apiKey) + '&Query=' + encodeURIComponent(q),
+          base + '/api/v1.0/torrents?search=' + encodeURIComponent(q) + '&exact=false'
         ];
 
         function tryUrl(uIdx) {
           if (uIdx >= urls.length) {
-            if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, false);
+            if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, false, 0);
             tryParserIdx(idx + 1);
             return;
           }
           var u = urls[uIdx];
+          var reqStart = Date.now();
           function handleRaw(rawText) {
             try {
               var parsed = typeof rawText === 'string' ? JSON.parse(rawText) : rawText;
               var arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.Results) ? parsed.Results : []);
               if (arr.length) {
-                if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, true);
+                if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, true, Date.now() - reqStart);
                 var payload = { Results: arr };
                 captureParserTorrentResults(payload);
                 if (typeof onSuccess === 'function') onSuccess(payload, p);
@@ -11402,6 +11534,10 @@
 
   function openInlineParserPicker(onPicked) {
     if (!window.Lampa || !Lampa.Select) return;
+    // Если остались непроверенные парсеры — тихо допроверим их в фоне
+    if (typeof runGentleParsersWarmup === 'function' && !_gentleParserWarmupRunning) {
+      runGentleParsersWarmup(false);
+    }
     var activeId = getPrimaryParserId();
     var items = PUBLIC_PARSERS.map(function (p) {
       var isCur = p.id === activeId;
@@ -11411,11 +11547,23 @@
         parser: p
       };
     });
+    items.push({
+      title: '🔄 Проверить все парсеры сейчас',
+      subtitle: 'Обновить статус доступности и скорость ответа',
+      _action: 'recheck_all'
+    });
     Lampa.Select.show({
       title: 'Выбор парсера торрентов',
       _ru_custom_select: true,
       items: items,
       onSelect: function (a) {
+        if (a && a._action === 'recheck_all') {
+          if (Lampa.Noty) Lampa.Noty.show('Проверяю все парсеры…');
+          checkAllParsersHealth(function () {
+            openInlineParserPicker(onPicked);
+          });
+          return;
+        }
         if (a && a.parser) {
           setPrimaryParserId(a.parser.id);
           applyParserToLampa(a.parser);
@@ -13875,15 +14023,18 @@
           return (Number(b.Seeders || b.seeders || 0) || 0) - (Number(a.Seeders || a.seeders || 0) || 0);
         });
         var mapped = list.map(function (t, idx) {
+          var rawTitle = String(t.Title || t.title || 'Торрент');
           var sz = t.Size ? formatSizeGb(t.Size) : '';
           var sd = Number(t.Seeders || t.seeders || 0) || 0;
           var meta = (sz ? sz + ' · ' : '') + sd + ' сид.' + (t.Tracker ? (' · ' + t.Tracker) : '');
+          var yearMatch = rawTitle.match(/\b(19\d{2}|20\d{2})\b/) || String(t.PublishDate || t.createTime || '').match(/\b(19\d{2}|20\d{2})\b/);
+          var yr = yearMatch ? yearMatch[1] : '';
           return {
             id: 910000000 + idx,
-            title: String(t.Title || t.title || 'Торрент'),
-            name: String(t.Title || t.title || 'Торрент'),
+            title: rawTitle,
+            name: rawTitle,
             original_title: meta,
-            release_date: sz || '',
+            release_date: yr,
             img: torrentPosterSvg,
             poster: torrentPosterSvg,
             poster_path: '',
@@ -13908,7 +14059,7 @@
               title: '🔍 Открыть все торренты: ' + q,
               name: '🔍 Открыть все торренты: ' + q,
               original_title: 'Полный список раздач с фильтрами Lampa',
-              release_date: 'Торренты',
+              release_date: '',
               img: torrentPosterSvg,
               poster: torrentPosterSvg,
               poster_path: '',
@@ -13928,7 +14079,7 @@
           title: '⚡ Выбор парсера (' + pName + ')',
           name: '⚡ Выбор парсера (' + pName + ')',
           original_title: 'Переключить парсер и повторить поиск',
-          release_date: 'Парсер',
+          release_date: '',
           img: torrentPosterSvg,
           poster: torrentPosterSvg,
           poster_path: '',
@@ -13942,7 +14093,7 @@
           title: '🔍 Все торренты: ' + q,
           name: '🔍 Все торренты: ' + q,
           original_title: 'Открыть полный список с фильтрами',
-          release_date: 'Поиск',
+          release_date: '',
           img: torrentPosterSvg,
           poster: torrentPosterSvg,
           poster_path: '',
@@ -13950,12 +14101,7 @@
         };
         var parserCard = makeParserPickerSearchCard(q);
         if (!Array.isArray(groups) || !groups.length) {
-          var fb = buildFallbackActionGroup(q);
-          if (fb[0] && Array.isArray(fb[0].results)) {
-            fb[0].results.push(parserCard);
-            fb[0].total = fb[0].results.length;
-          }
-          return fb;
+          return buildFallbackActionGroup(q);
         }
         if (Array.isArray(groups[0].results)) {
           groups[0].results.unshift(parserCard);
@@ -13977,8 +14123,8 @@
           var base = rawUrl.replace(/\/+$/, '');
           if (!/^https?:\/\//i.test(base)) base = 'https://' + base;
           var urls = [
-            base + '/api/v1.0/torrents?search=' + encodeURIComponent(q) + '&exact=false',
-            base + '/api/v2.0/indexers/all/results?apikey=' + encodeURIComponent(apiKey) + '&Query=' + encodeURIComponent(q)
+            base + '/api/v2.0/indexers/all/results?apikey=' + encodeURIComponent(apiKey) + '&Query=' + encodeURIComponent(q),
+            base + '/api/v1.0/torrents?search=' + encodeURIComponent(q) + '&exact=false'
           ];
 
           if (torrentSearchNet && typeof torrentSearchNet.clear === 'function') {
