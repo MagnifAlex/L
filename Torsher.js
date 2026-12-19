@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99';
-  var PLUGIN_VER_NUM = 99;
+  var PLUGIN_VER = 'v0.99.1';
+  var PLUGIN_VER_NUM = 991;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -406,6 +406,39 @@
             pushDiagEntry('ERROR', 'promise', rm);
           } catch (e2) {}
         });
+      }
+      // Перехват window.onerror (на случай если Lampa гасит всплытие через return true)
+      var prevOnError = window.onerror;
+      if (!prevOnError || !prevOnError._ruWrappedOnError) {
+        var wrappedOnError = function (msg, url, line, col, errObj) {
+          try {
+            var m2 = (errObj && errObj.message) ? String(errObj.message) : String(msg || 'Script error');
+            var src2 = url ? String(url).split('/').pop().split('?')[0] : '';
+            var loc2 = src2 ? (' @ ' + src2 + (line ? (':' + line) : '')) : '';
+            pushDiagEntry('ERROR', 'onerror', m2 + loc2);
+          } catch (e3) {}
+          if (typeof prevOnError === 'function') {
+            return prevOnError.apply(this, arguments);
+          }
+          return false;
+        };
+        wrappedOnError._ruWrappedOnError = true;
+        window.onerror = wrappedOnError;
+      }
+      // Перехват Lampa.Noty.show — зелёный тост ошибок Lampa («Error: ...», «TypeError: ...») часто вызывается из try/catch ядра
+      if (window.Lampa && Lampa.Noty && typeof Lampa.Noty.show === 'function' && !Lampa.Noty.show._ruDiagWrapped) {
+        var origNotyShow = Lampa.Noty.show;
+        var wrappedNotyShow = function (text) {
+          try {
+            var s = String(text == null ? '' : text).trim();
+            if (s && (/^(Error:|TypeError|ReferenceError|SyntaxError|RangeError|Message:\s*Script error)/i.test(s) || /TypeError:|Cannot read propert/i.test(s))) {
+              pushDiagEntry('ERROR', 'lampa.noty', s.replace(/\s+/g, ' ').slice(0, 280));
+            }
+          } catch (e4) {}
+          return origNotyShow.apply(this, arguments);
+        };
+        wrappedNotyShow._ruDiagWrapped = true;
+        Lampa.Noty.show = wrappedNotyShow;
       }
     } catch (eCap) {}
   }
@@ -1322,6 +1355,14 @@
       var tvSt = String(card.tv_status || card.status || '');
       // Обязательно сохраняем number_of_seasons для сериалов, иначе Lampa считает торрент фильмом и ставит один хэш таймлайна на все серии
       res.number_of_seasons = wSeas > 0 ? wSeas : 1;
+      if (Array.isArray(card.seasons) && card.seasons.length) {
+        res.seasons = card.seasons.slice(0, 30).map(function (s) {
+          return {
+            season_number: Number(s && s.season_number) || 0,
+            episode_count: Number(s && s.episode_count) || 0
+          };
+        });
+      }
       if (wEps > 0) res.number_of_episodes = wEps;
       if (wSeas > 0) res.watched_seasons = wSeas;
       if (wEps > 0) res.watched_episodes = wEps;
@@ -2383,6 +2424,12 @@
         safeCard.original_name = safeCard.original_name || safeCard.original_title || safeCard.name || ('tv_' + safeCard.id);
         // Lampa torrent.js хэширует [season, episode, movie.original_title] — без original_title все сериалы получают один общий хэш "19"!
         safeCard.original_title = safeCard.original_name;
+        if (!Array.isArray(safeCard.seasons) || !safeCard.seasons.length) {
+          safeCard.seasons = [];
+          for (var si = 1; si <= Math.min(safeCard.number_of_seasons, 20); si++) {
+            safeCard.seasons.push({ season_number: si, episode_count: 1 });
+          }
+        }
         delete safeCard.title;
       } else if (safeCard) {
         safeCard.title = safeCard.title || safeCard.name || safeCard.original_title || '';
@@ -11964,6 +12011,73 @@
     }
   }
 
+  function patchSafeTmdbSeasons() {
+    try {
+      function sanitizeSeasonsPayload(data, requestedList) {
+        var out = (data && typeof data === 'object') ? data : {};
+        var keys = Object.keys(out);
+        for (var i = 0; i < keys.length; i++) {
+          var k = keys[i];
+          var val = out[k];
+          if (!val || typeof val !== 'object') {
+            out[k] = { season_number: Number(k) || 1, episodes: [] };
+          } else if (!Array.isArray(val.episodes)) {
+            val.episodes = [];
+          }
+        }
+        if (Array.isArray(requestedList)) {
+          for (var j = 0; j < requestedList.length; j++) {
+            var sn = String(requestedList[j]);
+            if (!out[sn] || typeof out[sn] !== 'object') {
+              out[sn] = { season_number: Number(sn) || 1, episodes: [] };
+            } else if (!Array.isArray(out[sn].episodes)) {
+              out[sn].episodes = [];
+            }
+          }
+        }
+        return out;
+      }
+
+      function wrapSeasonsFn(holder, label) {
+        if (!holder || typeof holder.seasons !== 'function' || holder.seasons._ruSafeSeasonsWrapped) return;
+        var origSeasons = holder.seasons;
+        var wrapped = function (tv, from, oncomplite) {
+          var safeTv = tv;
+          if (tv && typeof tv === 'object' && (!Array.isArray(tv.seasons) || !tv.seasons.length)) {
+            safeTv = Object.assign({}, tv);
+            var ns = Number(safeTv.number_of_seasons || 1) || 1;
+            safeTv.seasons = [];
+            for (var sIdx = 1; sIdx <= Math.min(ns, 20); sIdx++) {
+              safeTv.seasons.push({ season_number: sIdx, episode_count: 1 });
+            }
+          }
+          var safeCb = typeof oncomplite === 'function'
+            ? function (data) {
+                try {
+                  return oncomplite.call(this, sanitizeSeasonsPayload(data, from));
+                } catch (eCb) {
+                  logWarn('safeSeasons:' + label, eCb);
+                  throw eCb;
+                }
+              }
+            : oncomplite;
+          return origSeasons.call(this, safeTv, from, safeCb);
+        };
+        wrapped._ruSafeSeasonsWrapped = true;
+        holder.seasons = wrapped;
+      }
+
+      if (window.Lampa && Lampa.Api) {
+        wrapSeasonsFn(Lampa.Api, 'api');
+        if (Lampa.Api.sources && Lampa.Api.sources.tmdb) {
+          wrapSeasonsFn(Lampa.Api.sources.tmdb, 'tmdb');
+        }
+      }
+    } catch (e) {
+      logWarn('patchSafeTmdbSeasons', e);
+    }
+  }
+
   function patchParserFallback() {
     try {
       if (!window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function' || Lampa.Parser.get._ruUnifiedPatched) return;
@@ -15895,6 +16009,7 @@
       loadSeasonMetaCacheFromStorage();
       hookTimelineGoldenHighlight();
       initPublicParsers();
+      patchSafeTmdbSeasons();
       patchParserFallback();
       registerTorrentSearchTab();
       installTorsherSettingsBackGuard();
