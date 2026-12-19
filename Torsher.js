@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.11';
-  var PLUGIN_VER_NUM = 9911;
+  var PLUGIN_VER = 'v0.99.12';
+  var PLUGIN_VER_NUM = 9912;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -5882,10 +5882,32 @@
         ? Lampa.Activity.active()
         : null;
 
-      if (!pushNew && active && active.component === 'main' && typeof Lampa.Activity.replace === 'function') {
-        Lampa.Activity.replace(activityParams);
-      } else if (Lampa.Activity && typeof Lampa.Activity.push === 'function') {
+      if (Lampa.Activity && typeof Lampa.Activity.push === 'function') {
+        var hadPrevMain = !pushNew && !!(active && active.component === 'main');
+        var prevMainObj = hadPrevMain ? active : null;
         Lampa.Activity.push(activityParams);
+        if (hadPrevMain && prevMainObj) {
+          // Удаляем старый экземпляр main из стека и DOM, чтобы Back не возвращал на него,
+          // при этом новый main создаётся с чистого листа (как по кнопке «Домик»), без багов скролла от Activity.replace()
+          setTimeout(function () {
+            try {
+              var all = typeof Lampa.Activity.all === 'function' ? Lampa.Activity.all() : null;
+              if (Array.isArray(all) && all.length >= 2) {
+                var idx = all.indexOf(prevMainObj);
+                if (idx >= 0 && idx < all.length - 1) {
+                  try { if (prevMainObj.activity && typeof prevMainObj.activity.destroy === 'function') prevMainObj.activity.destroy(); } catch (eD) {}
+                  try {
+                    var $oldDom = prevMainObj.activity && typeof prevMainObj.activity.render === 'function' ? prevMainObj.activity.render() : null;
+                    if ($oldDom && $oldDom.length) $oldDom.remove();
+                  } catch (eR) {}
+                  all.splice(idx, 1);
+                }
+              }
+            } catch (eTrim) {}
+          }, 80);
+        }
+      } else if (!pushNew && active && active.component === 'main' && typeof Lampa.Activity.replace === 'function') {
+        Lampa.Activity.replace(activityParams);
       }
     } catch (e) {
       logWarn('reloadMain', e);
@@ -6024,7 +6046,7 @@
           stopDirtyHomeWatcher();
           if (typeof clearBoolCache === 'function') clearBoolCache();
           reloadMain(targetMode, false);
-        }, 150);
+        }, 260);
       }
     } catch (e) {
       logWarn('applyDirtySettings', e);
