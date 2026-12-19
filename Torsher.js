@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.98';
-  var PLUGIN_VER_NUM = 98;
+  var PLUGIN_VER = 'v0.99';
+  var PLUGIN_VER_NUM = 99;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -338,8 +338,28 @@
   }
 
   var DIAG_LOG_MAX = 50;
+  var DIAG_LOG_STORAGE_KEY = PLUGIN_ID + '_diag_log';
   var torsherDiagLog = [];
   var uiTaskTimers = {};
+  var _ruGlobalErrorCaptureInstalled = false;
+
+  function loadDiagLogFromStorage() {
+    try {
+      if (!window.Lampa || !Lampa.Storage) return;
+      var raw = Lampa.Storage.get(DIAG_LOG_STORAGE_KEY, '');
+      var parsed = typeof raw === 'string' ? (raw ? JSON.parse(raw) : null) : raw;
+      if (Array.isArray(parsed) && parsed.length) {
+        torsherDiagLog = parsed.slice(-DIAG_LOG_MAX);
+      }
+    } catch (e) {}
+  }
+
+  function saveDiagLogToStorage() {
+    try {
+      if (!window.Lampa || !Lampa.Storage) return;
+      Lampa.Storage.set(DIAG_LOG_STORAGE_KEY, JSON.stringify(torsherDiagLog.slice(-DIAG_LOG_MAX)));
+    } catch (e) {}
+  }
 
   function pushDiagEntry(level, ctx, detail) {
     try {
@@ -357,12 +377,37 @@
         ts: hh + ':' + mm + ':' + ss,
         level: level || 'WARN',
         ctx: String(ctx || 'general'),
-        msg: msg.slice(0, 180)
+        msg: msg.slice(0, 280)
       });
       if (torsherDiagLog.length > DIAG_LOG_MAX) {
         torsherDiagLog.splice(0, torsherDiagLog.length - DIAG_LOG_MAX);
       }
+      saveDiagLogToStorage();
     } catch (eLog) {}
+  }
+
+  function installGlobalErrorCapture() {
+    if (_ruGlobalErrorCaptureInstalled) return;
+    _ruGlobalErrorCaptureInstalled = true;
+    try {
+      if (typeof window.addEventListener === 'function') {
+        window.addEventListener('error', function (ev) {
+          try {
+            var m = (ev && (ev.message || (ev.error && ev.error.message))) || 'Script error';
+            var src = (ev && ev.filename) ? String(ev.filename).split('/').pop().split('?')[0] : '';
+            var loc = src ? (' @ ' + src + (ev.lineno ? (':' + ev.lineno) : '')) : '';
+            pushDiagEntry('ERROR', 'window.error', String(m) + loc);
+          } catch (e1) {}
+        });
+        window.addEventListener('unhandledrejection', function (ev) {
+          try {
+            var r = ev && ev.reason;
+            var rm = (r && typeof r === 'object' && r.message) ? String(r.message) : String(r || 'Unhandled promise rejection');
+            pushDiagEntry('ERROR', 'promise', rm);
+          } catch (e2) {}
+        });
+      }
+    } catch (eCap) {}
   }
 
   function scheduleUiTask(key, fn, delayMs) {
@@ -460,6 +505,7 @@
             if (Lampa.Noty) Lampa.Noty.show('Лог диагностики скопирован');
           } else if (a.action === 'clear') {
             torsherDiagLog = [];
+            saveDiagLogToStorage();
             if (Lampa.Noty) Lampa.Noty.show('Лог диагностики очищен');
             openDiagnosticsMenu();
             return;
@@ -4816,6 +4862,14 @@
       out = out.filter(function (item) {
         var key = getCardKey(item);
         return !key || !watchedMap[key];
+      });
+    }
+
+    if (getBool('hide_watching', true)) {
+      var watchingMap = getWatchingMap();
+      out = out.filter(function (item) {
+        var key = getCardKey(item);
+        return !key || !watchingMap[key];
       });
     }
 
@@ -11607,6 +11661,71 @@
     }
   }
 
+  var tmdbFullTvCache = {};
+
+  function enrichTvCardBeforeTorrentStart(card, onReady) {
+    try {
+      if (!card || !card.id || !isCardTv(card)) {
+        onReady(card);
+        return;
+      }
+      if (Array.isArray(card.seasons) && card.seasons.length > 0) {
+        onReady(card);
+        return;
+      }
+      var cid = String(card.id);
+      if (tmdbFullTvCache[cid]) {
+        onReady(Object.assign({}, card, tmdbFullTvCache[cid]));
+        return;
+      }
+      if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb || typeof Lampa.Api.sources.tmdb.get !== 'function') {
+        var safeNoApi = Object.assign({}, card);
+        safeNoApi.seasons = Array.isArray(safeNoApi.seasons) ? safeNoApi.seasons : [];
+        onReady(safeNoApi);
+        return;
+      }
+      var settled = false;
+      var guard = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        var fb = Object.assign({}, card);
+        fb.seasons = Array.isArray(fb.seasons) ? fb.seasons : [];
+        onReady(fb);
+      }, 2500);
+
+      Lampa.Api.sources.tmdb.get(
+        'tv/' + cid,
+        {},
+        function (json) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(guard);
+          if (json && json.id) {
+            var full = Object.assign({}, card, json, { source: 'tmdb', media_type: 'tv' });
+            if (!Array.isArray(full.seasons)) full.seasons = [];
+            tmdbFullTvCache[cid] = full;
+            onReady(Object.assign({}, full));
+          } else {
+            var fb2 = Object.assign({}, card);
+            fb2.seasons = Array.isArray(fb2.seasons) ? fb2.seasons : [];
+            onReady(fb2);
+          }
+        },
+        function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(guard);
+          var fb3 = Object.assign({}, card);
+          fb3.seasons = Array.isArray(fb3.seasons) ? fb3.seasons : [];
+          onReady(fb3);
+        }
+      );
+    } catch (e) {
+      logWarn('enrichTvCardBeforeTorrentStart', e);
+      onReady(card);
+    }
+  }
+
   function dedupeAndSortTorrentResults(list) {
     var out = [];
     var seen = {};
@@ -14742,11 +14861,19 @@
                 openDirectTorrentSearch(buildNativeSearchCard(item._ru_search_query || cleanTitle));
                 return;
               }
-              // Сохраняем реальную карточку (с постером TMDB и выбранным торрентом) в «Смотрю сейчас»
-              if (typeof addToWatching === 'function') {
-                addToWatching(realCard, normTor);
+              // Дозагружаем полную карточку сериала (с массивом seasons из tv/<id>), чтобы Lampa.Torrent.start не падал в list$2
+              var doLaunch = function (readyCard) {
+                var targetCard = readyCard || realCard;
+                if (typeof addToWatching === 'function') {
+                  addToWatching(targetCard, normTor);
+                }
+                openSavedTorrent(normTor, targetCard);
+              };
+              if (typeof enrichTvCardBeforeTorrentStart === 'function' && isCardTv(realCard) && realCard.id) {
+                enrichTvCardBeforeTorrentStart(realCard, doLaunch);
+              } else {
+                doLaunch(realCard);
               }
-              openSavedTorrent(normTor, realCard);
             }
           } catch (e) {
             logWarn('torrentSearchOnSelect', e);
@@ -15498,6 +15625,19 @@
 
       Lampa.SettingsApi.addParam({
         component: COMP_LISTS,
+        param: { name: PLUGIN_ID + '_hide_watching', type: 'trigger', default: true },
+        field: {
+          name: 'Скрывать «Смотрю сейчас» из подборок',
+          description: 'Не дублировать фильмы и сериалы из «Смотрю сейчас» в остальных рядах главной'
+        },
+        onChange: function (value) {
+          setBool('hide_watching', value === true || value === 'true');
+          settingsDirty = true;
+        }
+      });
+
+      Lampa.SettingsApi.addParam({
+        component: COMP_LISTS,
         param: { name: PLUGIN_ID + '_auto_unfav_on_watched', type: 'trigger', default: false },
         field: {
           name: 'Убирать из «Избранного» при отметке «Просмотрено»',
@@ -15726,6 +15866,8 @@
     initialized = true;
 
     try {
+      loadDiagLogFromStorage();
+      installGlobalErrorCapture();
       injectStyles();
       applyTorsherVisualPrefs();
       playTorsherStartupAnimation();
