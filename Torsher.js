@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.5';
-  var PLUGIN_VER_NUM = 995;
+  var PLUGIN_VER = 'v0.99.6';
+  var PLUGIN_VER_NUM = 996;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1704,6 +1704,7 @@
   function removeFromWatching(card) {
     var r = watchingStore.removeCard(card);
     watchingRowDirty = true;
+    if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
     return r;
   }
   function removeFromWatched(card) { return watchedStore.removeCard(card); }
@@ -1794,6 +1795,8 @@
   var lastHiddenCard = null;
 
   function toggleHidden(card) {
+    settingsDirty = true;
+    if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
     var clean = compactCard(card, null, true);
     if (!clean) return false;
     var key = getCardKey(clean);
@@ -1865,6 +1868,7 @@
     if (list.length > 30) list = list.slice(0, 30);
     setWatchingList(list);
     watchingRowDirty = true;
+    if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
   }
 
   function toggleWatching(card) {
@@ -1883,6 +1887,8 @@
   }
 
   function toggleWatched(card) {
+    settingsDirty = true;
+    if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
     var clean = compactCard(card, null, true);
     if (!clean) return false;
     var key = getCardKey(clean);
@@ -2451,6 +2457,8 @@
   }
 
   function toggleFavorite(card) {
+    settingsDirty = true;
+    if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
     var clean = compactCard(card, null, false);
     if (!clean) return false;
     var key = getCardKey(clean);
@@ -5889,6 +5897,43 @@
   }
 
   var lastDirtyReloadAt = 0;
+  var dirtyHomeWatcherTimer = null;
+  var dirtyHomeWatcherTicks = 0;
+
+  function stopDirtyHomeWatcher() {
+    if (dirtyHomeWatcherTimer) {
+      clearInterval(dirtyHomeWatcherTimer);
+      dirtyHomeWatcherTimer = null;
+    }
+    dirtyHomeWatcherTicks = 0;
+  }
+
+  function ensureDirtyHomeWatcher() {
+    try {
+      if (!(settingsDirty || startModeDirty || watchingRowDirty)) {
+        stopDirtyHomeWatcher();
+        return;
+      }
+      dirtyHomeWatcherTicks = 0;
+      if (dirtyHomeWatcherTimer) return;
+      dirtyHomeWatcherTimer = setInterval(function () {
+        try {
+          dirtyHomeWatcherTicks += 1;
+          if (!(settingsDirty || startModeDirty || watchingRowDirty) || dirtyHomeWatcherTicks > 240) {
+            stopDirtyHomeWatcher();
+            return;
+          }
+          if (isBlockingOverlayActive()) return;
+          var act = window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function'
+            ? Lampa.Activity.active()
+            : null;
+          if (!act || act.component === 'main') {
+            applyDirtySettings(true);
+          }
+        } catch (eW) {}
+      }, 450);
+    } catch (e) {}
+  }
 
   function applyDirtySettings(includeWatchingRow) {
     var needReload = settingsDirty || startModeDirty || (!!includeWatchingRow && watchingRowDirty);
@@ -5928,6 +5973,8 @@
             return;
           }
           lastDirtyReloadAt = Date.now();
+          stopDirtyHomeWatcher();
+          if (typeof clearBoolCache === 'function') clearBoolCache();
           reloadMain(targetMode, false);
         }, 150);
       }
@@ -7022,26 +7069,65 @@
 
       function patchActivityBackGuard() {
         try {
-          if (!window.Lampa || !Lampa.Activity || typeof Lampa.Activity.back !== 'function' || Lampa.Activity.back._ruBackGuarded) return;
-          var origBack = Lampa.Activity.back;
-          var guardedBack = function () {
-            try {
-              var active = typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
-              var all = typeof Lampa.Activity.all === 'function' ? Lampa.Activity.all() : null;
-              if (active && active.component && active.component !== 'main' && Array.isArray(all) && all.length <= 1) {
-                reloadMain(currentMode || getTargetStartMode(), false);
-                return;
-              }
-            } catch (e) {}
-            return origBack.apply(this, arguments);
-          };
-          guardedBack._ruBackGuarded = true;
-          Lampa.Activity.back = guardedBack;
+          if (!window.Lampa || !Lampa.Activity) return;
+          function wrapNavBack(methodName) {
+            if (typeof Lampa.Activity[methodName] !== 'function' || Lampa.Activity[methodName]._ruBackGuarded) return;
+            var origFn = Lampa.Activity[methodName];
+            var guardedFn = function () {
+              try {
+                var active = typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
+                var all = typeof Lampa.Activity.all === 'function' ? Lampa.Activity.all() : null;
+                if (active && active.component && active.component !== 'main' && Array.isArray(all) && all.length <= 1) {
+                  reloadMain(currentMode || getTargetStartMode(), false);
+                  return;
+                }
+              } catch (e) {}
+              var res = origFn.apply(this, arguments);
+              try {
+                if (settingsDirty || startModeDirty || watchingRowDirty) {
+                  if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
+                  setTimeout(function () { applyDirtySettings(true); }, 140);
+                  setTimeout(function () { applyDirtySettings(true); }, 420);
+                }
+              } catch (eAfter) {}
+              return res;
+            };
+            guardedFn._ruBackGuarded = true;
+            Lampa.Activity[methodName] = guardedFn;
+          }
+          wrapNavBack('back');
+          wrapNavBack('backward');
         } catch (e) {
           logWarn('patchActivityBackGuard', e);
         }
       }
       patchActivityBackGuard();
+
+      function patchControllerToggleHook() {
+        try {
+          if (!window.Lampa || !Lampa.Controller || typeof Lampa.Controller.toggle !== 'function' || Lampa.Controller.toggle._ruToggleWrapped) return;
+          var origToggle = Lampa.Controller.toggle;
+          var wrappedToggle = function (name) {
+            var res = origToggle.apply(this, arguments);
+            try {
+              var cn = String(name || '').toLowerCase();
+              if (cn === 'menu' && !isModalOpen) {
+                scheduleMenuCheck();
+              } else if (cn === 'content' && (settingsDirty || startModeDirty || watchingRowDirty)) {
+                if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
+                setTimeout(function () { applyDirtySettings(true); }, 180);
+                setTimeout(function () { applyDirtySettings(true); }, 520);
+              }
+            } catch (eTog) {}
+            return res;
+          };
+          wrappedToggle._ruToggleWrapped = true;
+          Lampa.Controller.toggle = wrappedToggle;
+        } catch (e) {
+          logWarn('patchControllerToggleHook', e);
+        }
+      }
+      patchControllerToggleHook();
 
       if (window.Lampa && Lampa.Listener) {
         Lampa.Listener.follow('activity', function (e) {
@@ -7107,6 +7193,9 @@
           torsherSettingsVisited = false;
           if (wasTorsher) {
             settingsDirty = true;
+          }
+          if (settingsDirty || startModeDirty || watchingRowDirty) {
+            if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
           }
           // Lampa переключает контроллер с 'settings' на 'content' ПОСЛЕ события close — ждём 220мс (и контрольный повтор через 650мс)
           setTimeout(function () { applyDirtySettings(true); }, 220);
