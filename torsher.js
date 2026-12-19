@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.92';
-  var PLUGIN_VER_NUM = 92;
+  var PLUGIN_VER = 'v0.93';
+  var PLUGIN_VER_NUM = 93;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -735,7 +735,9 @@
         '.settings-folder[data-component="' + PLUGIN_ID + '_maint"] { display: none !important; }' +
         '.full-start-new__buttons .button--options, .full-start__buttons .button--options,' +
         '.full-start-new__buttons .button--reaction, .full-start__buttons .button--reaction,' +
-        '.full-start-new__buttons .button--reactions, .full-start__buttons .button--reactions { display: none !important; }' +
+        '.full-start-new__buttons .button--reactions, .full-start__buttons .button--reactions,' +
+        '.full-start-new__buttons .button--subscribe, .full-start__buttons .button--subscribe,' +
+        '.full-start-new__buttons .view--subscribe, .full-start__buttons .view--subscribe { display: none !important; }' +
         '.full-start-new__buttons > .full-start__button > span, .full-start__buttons > .full-start__button > span { display: none !important; }' +
         '.full-start-new__buttons > .full-start__button > svg, .full-start__buttons > .full-start__button > svg { margin: 0 !important; }' +
         '.search-source[data-source="ai"], .search-sources .ru-hide-ai-tab { display: none !important; }' +
@@ -4752,11 +4754,17 @@
     }
 
     if (getBool('kids_mode', false)) {
+      var kidsBlockedGenres = { 27: 1, 53: 1, 80: 1, 10752: 1, 10768: 1 };
+      var kidsSafeGenres = { 16: 1, 10751: 1, 12: 1, 35: 1, 14: 1, 878: 1, 10762: 1, 10765: 1 };
       base = base.filter(function (item) {
         if (!item || item.adult) return false;
         var g = Array.isArray(item.genre_ids) ? item.genre_ids : [];
-        if (g.indexOf(27) !== -1 || g.indexOf(80) !== -1 || g.indexOf(53) !== -1 || g.indexOf(10752) !== -1) return false;
-        return true;
+        var hasSafe = false;
+        for (var gi = 0; gi < g.length; gi++) {
+          if (kidsBlockedGenres[g[gi]]) return false;
+          if (kidsSafeGenres[g[gi]]) hasSafe = true;
+        }
+        return g.length === 0 || hasSafe;
       });
     }
 
@@ -4980,7 +4988,16 @@
   }
 
   function fetchTmdbEndpoint(cleanEndpoint, params, onOk, onErr) {
-    Lampa.Api.sources.tmdb.get(cleanEndpoint, params, onOk, onErr);
+    var ep = String(cleanEndpoint || '');
+    if (getBool('kids_mode', false) && ep.indexOf('discover/') === 0) {
+      var sep = ep.indexOf('?') === -1 ? '?' : '&';
+      if (ep.indexOf('include_adult=') === -1) { ep += sep + 'include_adult=false'; sep = '&'; }
+      if (ep.indexOf('without_genres=') === -1) { ep += sep + 'without_genres=27,53,80,10752,10768'; sep = '&'; }
+      if (ep.indexOf('certification_country=') === -1 && ep.indexOf('discover/movie') === 0) {
+        ep += sep + 'certification_country=RU&certification.lte=12%2B';
+      }
+    }
+    Lampa.Api.sources.tmdb.get(ep, params, onOk, onErr);
   }
 
   function fetchRowPages(task, page, collected, seenKeys, onComplete) {
@@ -6249,7 +6266,7 @@
       if ($book.length) {
         $book.removeClass('selector').addClass('hide').css('display', 'none').off();
       }
-      var $opts = $buttons.find('.button--options, .button--reaction, .button--reactions');
+      var $opts = $buttons.find('.button--options, .button--reaction, .button--reactions, .button--subscribe, .view--subscribe');
       if ($opts.length) {
         $opts.removeClass('selector').addClass('hide').css('display', 'none').off();
       }
@@ -9741,6 +9758,53 @@
     });
   }
 
+  function openTorsherSettingsPanel(subComponent) {
+    try {
+      var targetComp = subComponent || PLUGIN_ID;
+      closeSelectOnly();
+      setTimeout(function () {
+        try {
+          if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
+            Lampa.Controller.toggle('settings');
+          }
+          setTimeout(function () {
+            try {
+              if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+                Lampa.Settings.create(targetComp);
+              } else if (typeof window.$ === 'function') {
+                var $folder = $('.settings-folder[data-component="' + targetComp + '"]').first();
+                if ($folder.length) $folder.trigger('hover:enter');
+              }
+            } catch (e2) { logWarn('openTorsherSettingsPanel.create', e2); }
+          }, 90);
+        } catch (e1) { logWarn('openTorsherSettingsPanel.toggle', e1); }
+      }, 60);
+    } catch (err) {
+      logWarn('openTorsherSettingsPanel', err);
+    }
+  }
+
+  function openSyncServerInput(onSaved) {
+    promptTextValue('Сервер синхронизации (https://...)', getSyncDefaultServer(), function (val) {
+      var norm = setSyncDefaultServer(val);
+      updateHeaderAccountIcon();
+      if (Lampa.Noty) Lampa.Noty.show(norm ? ('Сервер сохранён: ' + norm) : 'Сервер синхронизации очищен');
+      if (typeof onSaved === 'function') onSaved(norm);
+    });
+  }
+
+  function openSyncKeyInput(acc, onSaved) {
+    var targetAcc = acc || getActiveAccount();
+    if (!targetAcc) return;
+    promptTextValue('Ключ синхронизации для «' + (targetAcc.name || 'Основной') + '»', targetAcc.key || '', function (val) {
+      var cleanKey = String(val || '').trim();
+      updateAccountRecord(targetAcc.id, { key: cleanKey });
+      updateHeaderAccountIcon();
+      if (Lampa.Noty) Lampa.Noty.show(cleanKey ? 'Ключ синхронизации обновлён' : 'Ключ синхронизации очищен');
+      if (typeof onSaved === 'function') onSaved(cleanKey);
+    });
+  }
+
   function openAccountQuickMenu() {
     try {
       if (!window.Lampa || !Lampa.Select) return;
@@ -9782,26 +9846,7 @@
           if (a.action === 'switch' && a.accId) {
             switchAccount(a.accId, { force: true });
           } else if (a.action === 'open_settings') {
-            try {
-              closeSelectOnly();
-              setTimeout(function () {
-                try {
-                  if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
-                    Lampa.Controller.toggle('settings');
-                  }
-                  setTimeout(function () {
-                    try {
-                      if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
-                        Lampa.Settings.create(PLUGIN_ID);
-                      } else if (typeof window.$ === 'function') {
-                        var $folder = $('.settings-folder[data-component="' + PLUGIN_ID + '"]').first();
-                        if ($folder.length) $folder.trigger('hover:enter');
-                      }
-                    } catch (e2) { logWarn('openTorsherSettings.create', e2); }
-                  }, 90);
-                } catch (e1) { logWarn('openTorsherSettings.toggle', e1); }
-              }, 60);
-            } catch (err) { logWarn('openTorsherSettings', err); }
+            openTorsherSettingsPanel(PLUGIN_ID);
           } else if (a.action === 'sync_now') {
             syncAllAccounts({ reason: 'manual', manual: true });
           } else if (a.action === 'add') {
@@ -11424,14 +11469,16 @@
       if (isCardTv(safeCard) && !safeCard.number_of_seasons) {
         safeCard.number_of_seasons = Number(safeCard.watched_seasons || 1) || 1;
       }
+      var isFreeSearch = !safeCard.id || Number(safeCard.id) === 0;
       if (window.Lampa && Lampa.Activity && typeof Lampa.Activity.push === 'function') {
         Lampa.Activity.push({
           url: '',
           title: 'Торренты' + (title ? ' — ' + title : ''),
           component: 'torrents',
           search: title,
-          search_one: card.title || card.name || '',
-          search_two: card.original_title || card.original_name || '',
+          search_one: isFreeSearch ? title : (card.title || card.name || ''),
+          search_two: isFreeSearch ? '' : (card.original_title || card.original_name || ''),
+          clarification: isFreeSearch ? true : undefined,
           movie: safeCard,
           page: 1
         });
@@ -11923,12 +11970,7 @@
       var key = getCardKey(card);
       if (!key) return 0;
 
-      // 1. Проверяем уведомления tv_updates (сериал вернулся из-за нового сезона)
-      var updates = typeof getTvUpdates === 'function' ? getTvUpdates() : null;
-      if (updates && updates[key] && updates[key].type === 'season') {
-        var updS = Number(updates[key].latestSeason || updates[key].season || 0) || 0;
-        if (updS > 0) return updS;
-      }
+      // Проверяем список «Просмотрено» на наличие нового сезона
 
       // 2. Проверяем список «Просмотрено» на наличие нового сезона
       var watchedList = getWatchedList();
@@ -12015,7 +12057,7 @@
           var summary = buildBestTorrentSummaryLine(best);
           if (isDownload) {
             if (actionMode === 'copy_magnet') {
-              var cpInfo = extractDownloadInfoFromTorrent(best.item, safeCard);
+              var cpInfo = resolveTorrentMagnetAndFile(best.item, safeCard);
               var cpUri = (cpInfo && (cpInfo.magnet || cpInfo.fileUrl)) || '';
               if (cpUri && copyTextToClipboardSafe(cpUri)) {
                 if (Lampa.Noty) Lampa.Noty.show('📋 Magnet скопирован: ' + summary);
@@ -13199,7 +13241,7 @@
         } else if (kind === 'client') {
           downloadTorrentItem(torrentItem, card);
         } else if (kind === 'copy') {
-          var info = extractDownloadInfoFromTorrent(torrentItem, card);
+          var info = resolveTorrentMagnetAndFile(torrentItem, card);
           var uri = (info && (info.magnet || info.fileUrl)) || '';
           if (uri && copyTextToClipboardSafe(uri)) {
             if (Lampa.Noty) Lampa.Noty.show('Magnet-ссылка скопирована в буфер');
@@ -13623,9 +13665,7 @@
             backToController('content');
             reloadMain(m, false);
           } else if (a.action === 'open_settings') {
-            if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
-              Lampa.Settings.create(PLUGIN_ID);
-            }
+            openTorsherSettingsPanel(PLUGIN_ID);
           }
         },
         onBack: function () { backToController('content'); }
@@ -13885,7 +13925,21 @@
             if (item && item._ru_raw_torrent) {
               if (typeof close === 'function') close();
               ensureTorrserverConfigured();
-              openSavedTorrent(item._ru_raw_torrent, { title: item.title, original_title: item.title });
+              var rawT = item._ru_raw_torrent;
+              var resolved = resolveTorrentMagnetAndFile(rawT, { title: item.title, original_title: item.title });
+              var normTor = Object.assign({}, rawT, {
+                Title: String(rawT.Title || rawT.title || item.title || 'Торрент'),
+                title: String(rawT.Title || rawT.title || item.title || 'Торрент'),
+                MagnetUri: resolved.magnet || rawT.MagnetUri || rawT.magnet || '',
+                Link: resolved.magnet || resolved.fileUrl || rawT.Link || rawT.link || '',
+                Hash: resolved.hash || rawT.Hash || rawT.hash || ''
+              });
+              if (!normTor.MagnetUri && !normTor.Link) {
+                if (Lampa.Noty) Lampa.Noty.show('У этой раздачи нет magnet/ссылки — открываю общий список');
+                openDirectTorrentSearch({ id: 0, title: item.title, original_title: item.title, release_date: '' });
+                return;
+              }
+              openSavedTorrent(normTor, { id: 0, title: item.title, original_title: item.title });
             }
           } catch (e) {
             logWarn('torrentSearchOnSelect', e);
@@ -14643,9 +14697,15 @@
           description: 'Фильтровать взрослый контент и оставлять семейные подборки'
         },
         onChange: function (value) {
-          setBool('kids_mode', value === true || value === 'true');
+          var enabled = value === true || value === 'true';
+          setBool('kids_mode', enabled);
           clearCache();
           settingsDirty = true;
+          if (Lampa.Noty) {
+            Lampa.Noty.show(enabled
+              ? 'Детский режим включён: скрыты 18+, ужасы, триллеры и криминал'
+              : 'Детский режим выключен');
+          }
         }
       });
 
