@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.9';
-  var PLUGIN_VER_NUM = 999;
+  var PLUGIN_VER = 'v0.99.10';
+  var PLUGIN_VER_NUM = 9910;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -942,7 +942,7 @@
         '.ru-sp-shade { opacity: 0; transform: translateY(-34px); }' +
         '.ru-splash-overlay.is-running .ru-sp-shade { animation: ruSpShadeDrop 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.56s forwards, ruSpShadeGold 0.35s ease 1.32s forwards; }' +
         '.ru-sp-chain { opacity: 0; transform: translateY(0); }' +
-        '.ru-splash-overlay.is-running .ru-sp-chain { animation: ruSpChainShow 0.22s ease 0.96s forwards, ruSpChainPull 0.44s cubic-bezier(0.4, 0, 0.2, 1) 1.08s forwards; }' +
+        '.ru-splash-overlay.is-running .ru-sp-chain { animation: ruSpChainShow 0.20s ease 0.96s both, ruSpChainPull 0.46s cubic-bezier(0.35, 0, 0.2, 1) 1.10s both; }' +
         '.ru-sp-glow { opacity: 0; transform-origin: 80px 88px; }' +
         '.ru-splash-overlay.is-running .ru-sp-glow { animation: ruSpGlowOn 0.46s ease-out 1.32s forwards; }' +
         '.ru-splash-brand { margin-top: 6px; text-align: center; opacity: 0; transform: translateY(6px); position: relative; z-index: 4; }' +
@@ -953,7 +953,7 @@
         '@keyframes ruSpStandIn { 0% { opacity: 0; transform: scaleY(0.12); } 100% { opacity: 1; transform: scaleY(1); } }' +
         '@keyframes ruSpShadeDrop { 0% { opacity: 0; transform: translateY(-34px) scale(0.92); } 100% { opacity: 1; transform: translateY(0) scale(1); } }' +
         '@keyframes ruSpChainShow { 0% { opacity: 0; } 100% { opacity: 1; } }' +
-        '@keyframes ruSpChainPull { 0% { transform: translateY(0); } 48% { transform: translateY(15px); } 78% { transform: translateY(-2px); } 100% { transform: translateY(0); } }' +
+        '@keyframes ruSpChainPull { 0% { transform: translateY(0); } 46% { transform: translateY(14px); } 78% { transform: translateY(-2px); } 100% { transform: translateY(0); } }' +
         '@keyframes ruSpGlowOn { 0% { opacity: 0; transform: scale(0.85); } 100% { opacity: 1; transform: scale(1); } }' +
         '@keyframes ruSpStrokeGold { 100% { stroke: #f5c518; } }' +
         '@keyframes ruSpShadeGold { 100% { stroke: #facc15; fill: rgba(250,204,21,0.20); } }' +
@@ -7206,6 +7206,7 @@
         });
         if (Lampa.Player && Lampa.Player.listener && typeof Lampa.Player.listener.follow === 'function') {
           Lampa.Player.listener.follow('destroy', function () {
+            isUserTouching = false;
             setTimeout(function () { applyDirtySettings(true); }, 320);
             setTimeout(function () { applyDirtySettings(true); }, 750);
           });
@@ -14198,13 +14199,18 @@
               '<stop offset="55%" stop-color="#f5c518" stop-opacity="0.18"/>' +
               '<stop offset="100%" stop-color="#f5c518" stop-opacity="0"/>' +
             '</radialGradient>' +
+            '<clipPath id="ruSpChainClip">' +
+              '<rect x="86" y="86" width="36" height="68"/>' +
+            '</clipPath>' +
           '</defs>' +
           '<polygon class="ru-sp-glow" points="44,86 116,86 150,190 10,190" fill="url(#ruSpLightCone)"/>' +
           '<path class="ru-sp-stand" d="M80 90 V176 M52 176 H108" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>' +
           '<path class="ru-sp-shade" d="M50 42 H110 L122 86 H38 Z" stroke="#e2e8f0" stroke-width="4.5" stroke-linejoin="round" fill="rgba(255,255,255,0.06)"/>' +
-          '<g class="ru-sp-chain">' +
-            '<line x1="104" y1="86" x2="104" y2="114" stroke="#facc15" stroke-width="2.2" stroke-dasharray="2.5 2.5"/>' +
-            '<circle cx="104" cy="118" r="4.2" fill="#facc15"/>' +
+          '<g clip-path="url(#ruSpChainClip)">' +
+            '<g class="ru-sp-chain">' +
+              '<line x1="104" y1="62" x2="104" y2="114" stroke="#facc15" stroke-width="2.2" stroke-dasharray="2.5 2.5"/>' +
+              '<circle cx="104" cy="118" r="4.2" fill="#facc15"/>' +
+            '</g>' +
           '</g>' +
         '</svg>';
 
