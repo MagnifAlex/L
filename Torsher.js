@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.13';
-  var PLUGIN_VER_NUM = 9913;
+  var PLUGIN_VER = 'v0.99.14';
+  var PLUGIN_VER_NUM = 9914;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -89,6 +89,8 @@
   var settingsDirty = false;
   var startModeDirty = false;
   var watchingRowDirty = false;
+  var listDataRev = 1;
+  var timelineDataRev = 1;
   var isReorderingMenu = false;
   var menuObserver = null;
   var menuObserverTarget = null;
@@ -1512,11 +1514,25 @@
       mapMem = null;
     }
 
+    function buildOrderSig(arr) {
+      if (!Array.isArray(arr) || !arr.length) return '';
+      var out = [];
+      for (var i = 0; i < arr.length; i++) {
+        var k = getCardKey(arr[i]);
+        if (k) out.push(k);
+      }
+      return out.join(',');
+    }
+
     function setList(arr) {
+      var prevArr = listMem || readStorageArray(storageKey);
+      var prevSig = buildOrderSig(prevArr);
       var copy = Array.isArray(arr) ? arr.slice() : [];
+      var nextSig = buildOrderSig(copy);
       listMem = copy;
       rebuildMap();
       writeStorageArray(storageKey, copy);
+      if (prevSig !== nextSig) listDataRev += 1;
       if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
       if (!suppressSyncHooks && typeof scheduleSyncPush === 'function') scheduleSyncPush('list');
     }
@@ -1855,6 +1871,8 @@
     var clean = compactCard(card, torrent || existingTorrent, false);
     if (!clean) return;
 
+    var hadInOther = isCardWatched(clean) || isCardHidden(clean) || isCardFavorite(clean);
+    var wasAlreadyFirst = !hadInOther && existingList.length > 0 && getCardKey(existingList[0]) === key;
     removeFromWatched(clean);
     removeFromHidden(clean);
     removeFromFavorites(clean);
@@ -1867,8 +1885,11 @@
     list.unshift(clean);
     if (list.length > 30) list = list.slice(0, 30);
     setWatchingList(list);
-    watchingRowDirty = true;
-    if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
+    if (!wasAlreadyFirst) {
+      watchingRowDirty = true;
+      if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
+    }
+    return !wasAlreadyFirst;
   }
 
   function toggleWatching(card) {
@@ -5431,6 +5452,17 @@
     } catch (e) {}
   }
 
+  function patchVisibleTimelineBadges() {
+    try {
+      if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
+      decorateVisibleCardBadges(false);
+      var act = (window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function') ? Lampa.Activity.active() : null;
+      if (act && (act.component === 'main' || (act.component === 'category_full' && act.source === PLUGIN_ID))) {
+        act._ru_tl_rev = timelineDataRev;
+      }
+    } catch (e) {}
+  }
+
   function executeTask(task) {
     var finished = false;
     function done(cleaned, totalPages, cancelled) {
@@ -5875,33 +5907,35 @@
         source: 'tmdb',
         page: 1,
         ru_mode: mode,
-        ru_ts: Date.now()
+        ru_ts: Date.now(),
+        _ru_list_rev: listDataRev,
+        _ru_tl_rev: timelineDataRev
       };
 
       var active = Lampa.Activity && typeof Lampa.Activity.active === 'function'
         ? Lampa.Activity.active()
         : null;
 
-      if (Lampa.Activity && typeof Lampa.Activity.push === 'function') {
-        // Всегда создаём свежую активность main точно так же, как кнопка «Домик» (без мутации внутреннего стека Lampa)
-        Lampa.Activity.push(activityParams);
-        setTimeout(function () {
-          try {
-            if (window.Lampa && Lampa.Layer && typeof Lampa.Layer.update === 'function') {
-              Lampa.Layer.update();
-            }
-          } catch (eLay) {}
-        }, 160);
-        try {
-          var allCnt = typeof Lampa.Activity.all === 'function' && Array.isArray(Lampa.Activity.all()) ? Lampa.Activity.all().length : -1;
-          var modCnt = typeof window.$ === 'function' ? $('.modal').length : -1;
-          if (typeof pushDiagEntry === 'function') {
-            pushDiagEntry('INFO', 'reloadMain', 'mode=' + mode + ' pushNew=' + (!!pushNew) + ' stack=' + allCnt + ' modals=' + modCnt);
-          }
-        } catch (eDiagR) {}
-      } else if (!pushNew && active && active.component === 'main' && typeof Lampa.Activity.replace === 'function') {
+      var useReplace = !pushNew && active && active.component === 'main' && Lampa.Activity && typeof Lampa.Activity.replace === 'function';
+      if (useReplace) {
         Lampa.Activity.replace(activityParams);
+      } else if (Lampa.Activity && typeof Lampa.Activity.push === 'function') {
+        Lampa.Activity.push(activityParams);
       }
+      setTimeout(function () {
+        try {
+          if (window.Lampa && Lampa.Layer && typeof Lampa.Layer.update === 'function') {
+            Lampa.Layer.update();
+          }
+        } catch (eLay) {}
+      }, 160);
+      try {
+        var allCnt = Lampa.Activity && typeof Lampa.Activity.all === 'function' && Array.isArray(Lampa.Activity.all()) ? Lampa.Activity.all().length : -1;
+        var modCnt = typeof window.$ === 'function' ? $('.modal').length : -1;
+        if (typeof pushDiagEntry === 'function') {
+          pushDiagEntry('INFO', 'reloadMain', 'mode=' + mode + ' replace=' + (!!useReplace) + ' pushNew=' + (!!pushNew) + ' stack=' + allCnt + ' modals=' + modCnt);
+        }
+      } catch (eDiagR) {}
     } catch (e) {
       logWarn('reloadMain', e);
     }
@@ -6005,6 +6039,8 @@
         lastDirtyReloadAt = Date.now();
         stopDirtyHomeWatcher();
         if (typeof clearBoolCache === 'function') clearBoolCache();
+        active._ru_list_rev = listDataRev;
+        active._ru_tl_rev = timelineDataRev;
         setTimeout(function () { refreshCurrentGrid(active); }, 100);
         return;
       }
@@ -6043,6 +6079,45 @@
       }
     } catch (e) {
       logWarn('applyDirtySettings', e);
+    }
+  }
+
+  function syncActiveScreenRevision() {
+    try {
+      if (isBlockingOverlayActive()) return;
+      var active = Lampa.Activity && typeof Lampa.Activity.active === 'function'
+        ? Lampa.Activity.active()
+        : null;
+      if (!active) return;
+
+      if (active.component === 'main') {
+        var actListRev = Number(active._ru_list_rev || 0);
+        var actTlRev = Number(active._ru_tl_rev || 0);
+        if (settingsDirty || startModeDirty || watchingRowDirty || (actListRev > 0 && actListRev !== listDataRev)) {
+          watchingRowDirty = true;
+          applyDirtySettings(true);
+          return;
+        }
+        if (actTlRev > 0 && actTlRev !== timelineDataRev) {
+          patchVisibleTimelineBadges();
+        }
+        return;
+      }
+
+      if (active.component === 'category_full' && active.source === PLUGIN_ID) {
+        var gridListRev = Number(active._ru_list_rev || 0);
+        var gridTlRev = Number(active._ru_tl_rev || 0);
+        if (settingsDirty || watchingRowDirty || (gridListRev > 0 && gridListRev !== listDataRev)) {
+          watchingRowDirty = true;
+          applyDirtySettings(true);
+          return;
+        }
+        if (gridTlRev > 0 && gridTlRev !== timelineDataRev) {
+          patchVisibleTimelineBadges();
+        }
+      }
+    } catch (e) {
+      logWarn('syncActiveScreenRevision', e);
     }
   }
 
@@ -6095,8 +6170,10 @@
         if (params && typeof params === 'object' && !params.ru_mode) {
           params.ru_mode = mode;
         }
-        if (active && active.component === 'main' && !active.ru_mode) {
-          active.ru_mode = mode;
+        if (active && active.component === 'main') {
+          if (!active.ru_mode) active.ru_mode = mode;
+          active._ru_list_rev = listDataRev;
+          active._ru_tl_rev = timelineDataRev;
         }
 
         var wrappedComplite = function () {
@@ -6531,9 +6608,9 @@
         ? Lampa.Activity.active()
         : null;
 
-      if (lastHiddenAt > 0 && (Date.now() - lastHiddenAt >= 5 * 60 * 1000)) {
+      if (lastHiddenAt > 0 && (Date.now() - lastHiddenAt >= 30 * 1000)) {
         if (typeof syncAllAccounts === 'function') {
-          setTimeout(function () { syncAllAccounts({ reason: 'resume', manual: false }); }, 600);
+          setTimeout(function () { syncAllAccounts({ reason: 'resume', manual: false }); }, 400);
         }
       }
       if (active && active.component !== 'main') return;
@@ -6563,6 +6640,9 @@
       if (!e || !e.data || !e.data.movie || !e.object || !e.object.activity) return;
       var card = e.data.movie;
       lastOpenedCard = card;
+      if (typeof requestBackgroundPull === 'function') {
+        requestBackgroundPull('open_card', 20000);
+      }
 
       var $render = e.object.activity.render();
       if (!$render || !$render.length || $render.find('.button--ru-watched').length) return;
@@ -6812,8 +6892,9 @@
     try {
       var card = resolveCurrentCard(candidate, !!torrent);
       if (card && card.id) {
-        addToWatching(card, torrent);
-        watchingRowDirty = true;
+        var listChanged = addToWatching(card, torrent);
+        if (listChanged) watchingRowDirty = true;
+        else timelineDataRev += 1;
       }
     } catch (err) {
       logWarn('markCardAsWatching', err);
@@ -6997,6 +7078,16 @@
             logWarn('playerStart', err);
           }
         });
+        var lastPauseSyncAt = 0;
+        Lampa.Player.listener.follow('pause', function () {
+          try {
+            var nowP = Date.now();
+            if (nowP - lastPauseSyncAt < 10000) return;
+            lastPauseSyncAt = nowP;
+            if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
+            if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_pause', true);
+          } catch (eP) {}
+        });
         var lastFilesModalRecoveryAt = 0;
         Lampa.Player.listener.follow('destroy', function () {
           try {
@@ -7004,8 +7095,12 @@
               clearInterval(timelineCheckTimer);
               timelineCheckTimer = null;
             }
-            watchingRowDirty = true;
+            timelineDataRev += 1;
             if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
+            scheduleUiTask('player_destroy_sync', function () {
+              if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
+              if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop', true);
+            }, 300);
             var recoveredThisDestroy = false;
             function recoverTimedOutFilesModalIfNeeded() {
               try {
@@ -7047,14 +7142,20 @@
             isUserTouching = false;
             lastScrollAt = 0;
             scheduleUiTask('player_destroy_850', function () {
-              if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop');
+              if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
+              if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop', true);
               if (recoverTimedOutFilesModalIfNeeded()) return;
               isUserTouching = false;
               var act = (window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function') ? Lampa.Activity.active() : null;
               if ((!act || act.component === 'main') && !isBlockingOverlayActive()) {
                 activeTorrentSessionCard = null;
-                // Запускаем одно чистое обновление главной ПОСЛЕ полного закрытия плеера (без наложения decorateVisibleCardBadges)
-                applyDirtySettings(true);
+                if (settingsDirty || startModeDirty || watchingRowDirty) {
+                  applyDirtySettings(true);
+                } else if (typeof patchVisibleTimelineBadges === 'function') {
+                  patchVisibleTimelineBadges();
+                }
+              } else if (typeof patchVisibleTimelineBadges === 'function') {
+                patchVisibleTimelineBadges();
               } else if (typeof scheduleCardBadges === 'function') {
                 scheduleCardBadges(false);
               }
@@ -7154,9 +7255,15 @@
               try {
                 if (settingsDirty || startModeDirty || watchingRowDirty) {
                   if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
-                  setTimeout(function () { applyDirtySettings(true); }, 140);
-                  setTimeout(function () { applyDirtySettings(true); }, 420);
                 }
+                setTimeout(function () {
+                  if (typeof syncActiveScreenRevision === 'function') syncActiveScreenRevision();
+                  else applyDirtySettings(true);
+                }, 140);
+                setTimeout(function () {
+                  if (typeof syncActiveScreenRevision === 'function') syncActiveScreenRevision();
+                  else applyDirtySettings(true);
+                }, 420);
               } catch (eAfter) {}
               return res;
             };
@@ -7184,11 +7291,17 @@
             try {
               if (cn === 'menu' && !isModalOpen) {
                 scheduleMenuCheck();
-              } else if (cn === 'content' && (settingsDirty || startModeDirty || watchingRowDirty)) {
+              } else if (cn === 'content') {
                 var fromModal = prev === 'modal' || prev === 'player' || prev.indexOf('player') === 0;
-                if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
-                setTimeout(function () { applyDirtySettings(true); }, fromModal ? 600 : 200);
-                setTimeout(function () { applyDirtySettings(true); }, fromModal ? 1100 : 540);
+                if (settingsDirty || startModeDirty || watchingRowDirty) {
+                  if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
+                  setTimeout(function () { applyDirtySettings(true); }, fromModal ? 600 : 200);
+                  setTimeout(function () { applyDirtySettings(true); }, fromModal ? 1100 : 540);
+                } else {
+                  setTimeout(function () {
+                    if (typeof syncActiveScreenRevision === 'function') syncActiveScreenRevision();
+                  }, fromModal ? 600 : 180);
+                }
               }
             } catch (eTog) {}
             return res;
@@ -7218,8 +7331,11 @@
                   var sm = getStartMode();
                   if (settingsDirty || startModeDirty || watchingRowDirty) {
                     applyDirtySettings(true);
-                  } else if (evType !== 'complite' && sm !== 'ask' && sm !== 'standard') {
-                    setTimeout(ensureCustomMainIfNeeded, 200);
+                  } else {
+                    if (typeof syncActiveScreenRevision === 'function') syncActiveScreenRevision();
+                    if (evType !== 'complite' && sm !== 'ask' && sm !== 'standard') {
+                      setTimeout(ensureCustomMainIfNeeded, 200);
+                    }
                   }
                 } catch (eChk) {}
               };
@@ -8021,7 +8137,17 @@
 
       // Формируем целевой список: Главная -> все пункты Торшера -> История -> Торренты
       var desiredEls = [];
-      if ($anchor && $anchor.length) desiredEls.push($anchor);
+      if ($anchor && $anchor.length) {
+        if (!$anchor.attr('data-ru-sync-bound')) {
+          $anchor.attr('data-ru-sync-bound', '1');
+          $anchor.on('hover:enter click', function () {
+            if (typeof requestBackgroundPull === 'function') {
+              setTimeout(function () { requestBackgroundPull('home_btn', 5000); }, 120);
+            }
+          });
+        }
+        desiredEls.push($anchor);
+      }
 
       var missingAny = false;
       for (var i = 0; i < defs.length; i++) {
@@ -9310,8 +9436,8 @@
     return {};
   }
 
-  function captureLocalTimeline(markNewChanges) {
-    var fv = readLampaFileView();
+  function captureLocalTimeline(markNewChanges, forceFresh) {
+    var fv = readLampaFileView(!!forceFresh);
     var tsMap = getTimelineTsMap();
     var tsDirty = false;
     var anyChanged = false;
@@ -9355,17 +9481,20 @@
       keptTs[e.k] = e._ts;
     }
     if (tsDirty) saveTimelineTsMap(keptTs);
+    if (anyChanged) timelineDataRev += 1;
     return { map: out, changed: anyChanged };
   }
 
-  function syncTimelineIfChanged(reason) {
+  function syncTimelineIfChanged(reason, immediate) {
     try {
-      var cap = captureLocalTimeline(true);
+      var cap = captureLocalTimeline(true, true);
       if (cap.changed) {
-        scheduleSyncPush(reason || 'timeline');
+        scheduleSyncPush(reason || 'timeline', immediate ? 300 : 1200);
       }
     } catch (e) {}
   }
+
+  var RECENT_PROGRESS_WINDOW_MS = 72 * 60 * 60 * 1000; // 72 часа: больший прогресс не затирается меньшим с другого устройства
 
   function mergeTimelineMaps(localTl, remoteTl) {
     var out = {};
@@ -9381,8 +9510,26 @@
         var ts = Math.max(0, Number(v._ts) || 0);
         if (time <= 0 && percent <= 0) continue;
         var prev = out[k];
-        if (!prev || ts > prev._ts || (ts === prev._ts && (percent > prev.percent || time > prev.time))) {
+        if (!prev) {
           out[k] = { time: time, duration: duration, percent: percent, _ts: ts };
+        } else {
+          var curAhead = (percent > prev.percent) || (percent === prev.percent && time > prev.time);
+          var prevAhead = (prev.percent > percent) || (prev.percent === percent && prev.time > time);
+          var tsDiff = Math.abs(ts - prev._ts);
+          var maxTs = Math.max(ts, prev._ts);
+          if (curAhead) {
+            if (ts >= prev._ts || tsDiff <= RECENT_PROGRESS_WINDOW_MS) {
+              out[k] = { time: time, duration: duration || prev.duration, percent: percent, _ts: maxTs };
+            }
+          } else if (prevAhead) {
+            if (ts > prev._ts && tsDiff > RECENT_PROGRESS_WINDOW_MS) {
+              out[k] = { time: time, duration: duration, percent: percent, _ts: ts };
+            } else {
+              out[k] = { time: prev.time, duration: prev.duration, percent: prev.percent, _ts: maxTs };
+            }
+          } else if (ts > prev._ts) {
+            out[k] = { time: time, duration: duration || prev.duration, percent: percent, _ts: ts };
+          }
         }
       }
     }
@@ -9399,7 +9546,7 @@
   function applyTimelineToLampa(mergedTl) {
     if (!mergedTl || typeof mergedTl !== 'object') return;
     try {
-      var fv = readLampaFileView();
+      var fv = readLampaFileView(true);
       var tsMap = getTimelineTsMap();
       var fvChanged = false;
       var tsChanged = false;
@@ -9410,13 +9557,23 @@
         var cur = fv[k];
         var curTs = Number(tsMap[k]) || 0;
         var incTs = Number(inc._ts) || 0;
-        var needApply = !cur || incTs > curTs || (incTs === curTs && ((Number(inc.percent) || 0) > (Number(cur.percent) || 0) || (Number(inc.time) || 0) > (Number(cur.time) || 0)));
+        var curPct = cur ? (Number(cur.percent) || 0) : 0;
+        var curTime = cur ? (Number(cur.time) || 0) : 0;
+        var incPct = Number(inc.percent) || 0;
+        var incTime = Number(inc.time) || 0;
+        var incAhead = (incPct > curPct) || (incPct === curPct && incTime > curTime);
+        var curAhead = (curPct > incPct) || (curPct === incPct && curTime > incTime);
+        var tsDiff = Math.abs(incTs - curTs);
+        var needApply = !cur
+          || (incAhead && (incTs >= curTs || tsDiff <= RECENT_PROGRESS_WINDOW_MS))
+          || (curAhead && incTs > curTs && tsDiff > RECENT_PROGRESS_WINDOW_MS)
+          || (!incAhead && !curAhead && incTs > curTs);
         if (needApply) {
           var nextObj = Object.assign({}, cur || {}, {
             hash: k,
-            time: Math.max(0, Math.round(Number(inc.time) || 0)),
+            time: Math.max(0, Math.round(incTime)),
             duration: Math.max(0, Math.round(Number(inc.duration) || 0)),
-            percent: Math.max(0, Math.min(100, Math.round(Number(inc.percent) || 0)))
+            percent: Math.max(0, Math.min(100, Math.round(incPct)))
           });
           if (!cur || cur.time !== nextObj.time || cur.percent !== nextObj.percent || cur.duration !== nextObj.duration) {
             fv[k] = nextObj;
@@ -9431,6 +9588,8 @@
       }
       if (fvChanged) {
         Lampa.Storage.set('file_view', fv);
+        invalidateFileViewCache();
+        timelineDataRev += 1;
         if (window.Lampa && Lampa.Timeline && typeof Lampa.Timeline.read === 'function') {
           try { Lampa.Timeline.read(); } catch (e) {}
         }
@@ -9591,6 +9750,36 @@
     }
   }
 
+  function listsDigest(snap) {
+    try {
+      if (!snap || typeof snap !== 'object') return '';
+      return JSON.stringify({
+        w: (snap.watching_list || []).map(getCardKey),
+        f: (snap.favorites_list || []).map(getCardKey),
+        d: (snap.watched_list || []).map(getCardKey),
+        h: (snap.hidden_list || []).map(getCardKey)
+      });
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function timelineDigest(snap) {
+    try {
+      var tlObj = snap && snap.timeline && typeof snap.timeline === 'object' ? snap.timeline : {};
+      var tlKeys = Object.keys(tlObj).sort();
+      var out = [];
+      for (var i = 0; i < tlKeys.length; i++) {
+        var tk = tlKeys[i];
+        var tv = tlObj[tk];
+        if (tv) out.push(tk + ':' + (Number(tv.time) || 0) + ':' + (Number(tv.percent) || 0));
+      }
+      return out.join('|');
+    } catch (e) {
+      return '';
+    }
+  }
+
   function applySnapshotToLive(snap) {
     if (!snap || typeof snap !== 'object') return;
     suppressSyncHooks = true;
@@ -9727,6 +9916,27 @@
     updateHeaderAccountIcon();
   }
 
+  var lastSyncPullAt = 0;
+  var syncPushTimerTargetAt = 0;
+
+  function requestBackgroundPull(reason, minIntervalMs) {
+    try {
+      if (syncInProgress) return false;
+      if (window.Lampa && Lampa.Player && typeof Lampa.Player.opened === 'function' && Lampa.Player.opened()) return false;
+      var acc = getActiveAccount();
+      if (!acc) return false;
+      var server = getEffectiveServerUrl(acc);
+      var key = String(acc.key || '').trim();
+      if (!server || !key) return false;
+      var minMs = typeof minIntervalMs === 'number' ? minIntervalMs : 20000;
+      if (Date.now() - lastSyncPullAt < minMs) return false;
+      syncActiveAccount({ reason: reason || 'pull', manual: false });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function syncActiveAccount(opts) {
     opts = opts || {};
     var acc = getActiveAccount();
@@ -9772,30 +9982,47 @@
         return;
       }
 
+      lastSyncPullAt = Date.now();
       var hasRemote = status === 200 && remoteData && typeof remoteData === 'object' && remoteData.plugin === 'torsher';
       var merged = hasRemote ? mergeProfileSnapshots(localSnap, remoteData) : localSnap;
       var mergedDig = snapshotDigest(merged);
       var remoteDig = hasRemote ? snapshotDigest(remoteData) : '';
 
       var settingsChangedRemotely = settingsDigest(merged.settings) !== settingsDigest(localSnap.settings);
+      var listsChangedRemotely = listsDigest(merged) !== listsDigest(localSnap);
+      var timelineChangedRemotely = timelineDigest(merged) !== timelineDigest(localSnap);
       if (mergedDig !== localDig) {
         applySnapshotToLive(merged);
         saveActiveProfileLocalSnapshot();
         if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
-        if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 300);
-        if (settingsChangedRemotely && !isBlockingOverlayActive()) {
+        if (settingsChangedRemotely || listsChangedRemotely) {
+          listDataRev += 1;
+          if (timelineChangedRemotely) timelineDataRev += 1;
           try {
             var activeAct = Lampa.Activity && typeof Lampa.Activity.active === 'function' ? Lampa.Activity.active() : null;
-            if (!activeAct || activeAct.component === 'main') {
+            if (!isBlockingOverlayActive() && (!activeAct || activeAct.component === 'main')) {
               settingsDirty = false;
               startModeDirty = false;
               watchingRowDirty = false;
               if (typeof stopDirtyHomeWatcher === 'function') stopDirtyHomeWatcher();
-              reloadMain(currentMode, false);
-              setTimeout(addLeftMenuButtons, 250);
+              reloadMain((activeAct && activeAct.ru_mode) || currentMode, false);
+              if (settingsChangedRemotely) setTimeout(addLeftMenuButtons, 250);
+            } else {
+              watchingRowDirty = true;
+              if (settingsChangedRemotely) settingsDirty = true;
+              if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
             }
           } catch (re) {}
+        } else if (timelineChangedRemotely) {
+          timelineDataRev += 1;
+          if (typeof patchVisibleTimelineBadges === 'function') {
+            setTimeout(patchVisibleTimelineBadges, 80);
+          } else if (typeof decorateVisibleCardBadges === 'function') {
+            setTimeout(function () { decorateVisibleCardBadges(false); }, 80);
+          }
         }
+      } else if (opts.manual && typeof patchVisibleTimelineBadges === 'function') {
+        setTimeout(patchVisibleTimelineBadges, 80);
       }
 
       if (!hasRemote || mergedDig !== remoteDig || acc.dirty) {
@@ -9961,9 +10188,17 @@
       if (syncPushTimer) {
         clearTimeout(syncPushTimer);
         syncPushTimer = null;
+        syncPushTimerTargetAt = 0;
       }
       var active = getActiveAccount();
-      if (active && active.dirty) saveActiveProfileLocalSnapshot();
+      if (active) {
+        var capFlush = captureLocalTimeline(true, true);
+        if (capFlush && capFlush.changed) {
+          updateAccountRecord(active.id, { dirty: true });
+          active = getActiveAccount();
+        }
+        if (active && active.dirty) saveActiveProfileLocalSnapshot();
+      }
 
       var list = getAccountsList();
       for (var i = 0; i < list.length; i++) {
@@ -10001,7 +10236,7 @@
     } catch (e) {}
   }
 
-  function scheduleSyncPush(reason) {
+  function scheduleSyncPush(reason, delayMs) {
     if (suppressSyncHooks) return;
     try {
       var acc = getActiveAccount();
@@ -10012,11 +10247,18 @@
       if (!server || !key) return;
 
       updateAccountRecord(acc.id, { dirty: true });
+      var delay = (typeof delayMs === 'number' && delayMs >= 0) ? delayMs : 1200;
+      var targetAt = Date.now() + delay;
+      if (syncPushTimer && syncPushTimerTargetAt > 0 && syncPushTimerTargetAt <= targetAt) {
+        return;
+      }
       if (syncPushTimer) clearTimeout(syncPushTimer);
+      syncPushTimerTargetAt = targetAt;
       syncPushTimer = setTimeout(function () {
         syncPushTimer = null;
+        syncPushTimerTargetAt = 0;
         syncActiveAccount({ reason: reason || 'auto', manual: false });
-      }, 4000);
+      }, delay);
     } catch (e) {}
   }
 
@@ -16078,6 +16320,7 @@
           settingsDirty = false;
           startModeDirty = false;
           clearCache();
+          if (typeof requestBackgroundPull === 'function') requestBackgroundPull('refresh_main', 2000);
           if (currentMode === 'standard') {
             Lampa.Activity.replace({
               url: '',
@@ -16805,6 +17048,7 @@
           settingsDirty = false;
           startModeDirty = false;
           clearCache();
+          if (typeof requestBackgroundPull === 'function') requestBackgroundPull('refresh_main', 2000);
           if (currentMode === 'standard') {
             Lampa.Activity.replace({
               url: '',
@@ -16902,6 +17146,13 @@
         scheduleIdleWhenNotTouching(function () { checkWatchedSeriesForUpdates(false); }, 15000);
         scheduleIdleWhenNotTouching(checkWatchingNextEpisodes, 26000);
       }
+      setInterval(function () {
+        try {
+          if (document.hidden || isUserTouching || (Date.now() - lastScrollAt < 1000)) return;
+          if (isBlockingOverlayActive()) return;
+          if (typeof requestBackgroundPull === 'function') requestBackgroundPull('periodic_idle', 180000);
+        } catch (ePer) {}
+      }, 4 * 60 * 1000);
 
       function continueAfterAccountPick() {
         var sm = getStartMode();
