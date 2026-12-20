@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.49';
-  var PLUGIN_VER_NUM = 9949;
+  var PLUGIN_VER = 'v0.99.50';
+  var PLUGIN_VER_NUM = 9950;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -929,8 +929,15 @@
           'transition: background 0.15s ease, color 0.15s ease;' +
         '}' +
         '.ru-combo-cfg-banner.focus, .ru-combo-cfg-banner:hover { background: #facc15; color: #111318; border-color: #facc15; }' +
-        '.ru-head-cfg { position: relative; color: #fef08a; }' +
-        '.ru-head-cfg svg { width: 1.32em; height: 1.32em; display: block; }' +
+        '.ru-head-cfg { position: relative; color: #facc15; }' +
+        '.ru-head-cfg svg { width: 1.55em; height: 1.55em; display: block; }' +
+        '.card.ru-card-dimmed .card__view, .card.ru-card-dimmed .card__title, .card.ru-card-dimmed .card__age { opacity: 0.34 !important; transition: opacity 0.2s ease; }' +
+        '.ru-card-status-ribbon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; padding: 0.32em 0.72em; border-radius: 999px; font-size: 0.78em; font-weight: 800; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,0.7); }' +
+        '.ru-card-status-ribbon--watched { background: rgba(22, 163, 74, 0.94); color: #ffffff; border: 1px solid rgba(134, 239, 172, 0.75); }' +
+        '.ru-card-status-ribbon--hidden { background: rgba(220, 38, 38, 0.94); color: #ffffff; border: 1px solid rgba(252, 165, 165, 0.75); }' +
+        'body.ru-kb-open .selectbox { display: none !important; pointer-events: none !important; }' +
+        'body.ru-kb-open .settings { visibility: hidden !important; pointer-events: none !important; }' +
+        'body.ru-kb-open .modal, body.ru-kb-open .simple-keyboard, body.ru-kb-open .hg-theme-default { z-index: 99990 !important; }' +
         '.ru-head-cfg.ru-head-cfg--hidden { display: none !important; }' +
         '.ru-card-q-badge {' +
           'position: absolute; top: 0.38em; left: 0.38em; z-index: 6;' +
@@ -1908,62 +1915,89 @@
   function showSideCountdownToast(opts) {
     try {
       dismissSideCountdownToast();
-      if (typeof window.$ !== 'function' || !opts) return;
+      if (!opts) return;
       var sec = Math.max(1, Number(opts.seconds) || 4);
       var title = String(opts.title || '');
       var sub = String(opts.subtitle || '');
       var actLabel = String(opts.actionLabel || 'Отменить');
-      var startedAt = Date.now();
-      var totalMs = sec * 1000;
+      var hasTimeoutAction = typeof opts.onTimeout === 'function';
       var done = false;
+      var leftSec = sec;
 
-      var $t = $(
-        '<div class="ru-side-toast">' +
-          '<div class="ru-side-toast__row">' +
-            '<div>' +
-              '<div class="ru-side-toast__title"></div>' +
-              (sub ? '<div class="ru-side-toast__sub"></div>' : '') +
-            '</div>' +
-            '<div class="ru-side-toast__act"></div>' +
-          '</div>' +
-          '<div class="ru-side-toast__bar"><div class="ru-side-toast__fill"></div></div>' +
-        '</div>'
-      );
-      $t.find('.ru-side-toast__title').text(title);
-      if (sub) $t.find('.ru-side-toast__sub').text(sub);
-      var $act = $t.find('.ru-side-toast__act');
-      var $fill = $t.find('.ru-side-toast__fill');
-      $act.text(actLabel + ' (' + sec + 'с)');
+      function stopTimers() {
+        if (sideToastTimer) { clearTimeout(sideToastTimer); sideToastTimer = null; }
+        if (sideToastInterval) { clearInterval(sideToastInterval); sideToastInterval = null; }
+      }
 
-      $t.on('click', function (ev) {
-        if (done) return;
-        done = true;
-        try { ev.stopPropagation(); } catch (e) {}
-        dismissSideCountdownToast();
-        if (typeof opts.onAction === 'function') opts.onAction();
-      });
+      if (window.Lampa && Lampa.Select && typeof Lampa.Select.show === 'function') {
+        var items = [
+          {
+            title: (hasTimeoutAction ? '☰ ' : '↩ ') + actLabel,
+            subtitle: sub || (hasTimeoutAction ? 'Открыть выбор вручную' : 'Вернуть обратно'),
+            act: 'action'
+          },
+          {
+            title: hasTimeoutAction ? '▶ Запустить сейчас' : '✓ Готово',
+            subtitle: hasTimeoutAction ? 'Не ждать таймер' : 'Закрыть окно',
+            act: 'confirm'
+          }
+        ];
+        Lampa.Select.show({
+          title: title + ' (' + leftSec + 'с)',
+          _ru_custom_select: true,
+          items: items,
+          onSelect: function (sel) {
+            if (done) return;
+            done = true;
+            stopTimers();
+            if (sel && sel.act === 'action') {
+              if (typeof opts.onAction === 'function') opts.onAction();
+              else if (typeof backToController === 'function') backToController('content');
+            } else if (sel && sel.act === 'confirm' && hasTimeoutAction) {
+              opts.onTimeout();
+            } else {
+              if (typeof backToController === 'function') backToController('content');
+            }
+          },
+          onBack: function () {
+            if (done) return;
+            done = true;
+            stopTimers();
+            if (typeof backToController === 'function') backToController('content');
+          }
+        });
 
-      $('body').append($t);
-      sideToastEl = $t;
-      setTimeout(function () { try { $t.addClass('is-open'); } catch (e) {} }, 20);
+        sideToastInterval = setInterval(function () {
+          if (done) { stopTimers(); return; }
+          leftSec--;
+          if (leftSec <= 0) {
+            done = true;
+            stopTimers();
+            try { if (typeof closeSelectOnly === 'function') closeSelectOnly(); } catch (eCl) {}
+            if (hasTimeoutAction) {
+              opts.onTimeout();
+            } else {
+              if (typeof backToController === 'function') backToController('content');
+            }
+            return;
+          }
+          try {
+            if (typeof window.$ === 'function') {
+              $('.selectbox__title').text(title + ' (' + leftSec + 'с)');
+            }
+          } catch (eT) {}
+        }, 1000);
+        return;
+      }
 
-      sideToastInterval = setInterval(function () {
-        var elapsed = Date.now() - startedAt;
-        var leftMs = Math.max(0, totalMs - elapsed);
-        var leftSec = Math.max(1, Math.ceil(leftMs / 1000));
-        var pct = Math.max(0, Math.min(100, (leftMs / totalMs) * 100));
-        try {
-          $act.text(actLabel + ' (' + leftSec + 'с)');
-          $fill.css('width', pct + '%');
-        } catch (e) {}
-      }, 180);
-
-      sideToastTimer = setTimeout(function () {
-        if (done) return;
-        done = true;
-        dismissSideCountdownToast();
-        if (typeof opts.onTimeout === 'function') opts.onTimeout();
-      }, totalMs);
+      if (typeof noty === 'function') noty(title + (sub ? (': ' + sub) : ''));
+      if (hasTimeoutAction) {
+        sideToastTimer = setTimeout(function () {
+          if (done) return;
+          done = true;
+          opts.onTimeout();
+        }, sec * 1000);
+      }
     } catch (e) {
       logWarn('showSideCountdownToast', e);
     }
@@ -2009,8 +2043,8 @@
           removeFromHidden(clean);
           settingsDirty = true;
           if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
-          if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 100);
           noty('Возвращено из скрытых: ' + getCardTitle(clean));
+          setTimeout(function () { updateCardInPlaceOnPage(clean, 'toggle_hidden'); }, 40);
         }
       });
       return true;
@@ -3177,6 +3211,92 @@
     }
   }
 
+  // v0.99.50: Гибрид 1+2 — обновление карточки прямо на месте без сброса скролла
+  function updateCardInPlaceOnPage(card, action) {
+    try {
+      if (!card || typeof window.$ !== 'function') {
+        if (typeof backToController === 'function') backToController('content');
+        return;
+      }
+      var targetKey = getCardKey(card);
+      if (!targetKey) {
+        if (typeof backToController === 'function') backToController('content');
+        return;
+      }
+      var active = getActiveAct();
+      var $scope = $('.activity--active');
+      if (!$scope.length) $scope = $(document.body);
+      var $matches = [];
+      $scope.find('.card').each(function () {
+        var el = this;
+        var data = el.card_data || $(el).data('item');
+        if (data && getCardKey(data) === targetKey) $matches.push($(el));
+      });
+
+      var isPersonalGrid = !!(active && active.component === 'category_full' && active.source === PLUGIN_ID && typeof isPersonalListGrid === 'function' && isPersonalListGrid(active));
+      var removedFromPersonal = false;
+      if (isPersonalGrid && active && active.url) {
+        var u = String(active.url);
+        if (u === 'watching' && !isCardWatching(card)) removedFromPersonal = true;
+        else if ((u === 'favorites' || u === 'favorites_movie' || u === 'favorites_tv') && !isCardFavorite(card)) removedFromPersonal = true;
+        else if ((u === 'watched' || u === 'watched_movie' || u === 'watched_tv') && !isCardWatched(card)) removedFromPersonal = true;
+        else if (u === 'hidden' && !isCardHidden(card)) removedFromPersonal = true;
+      }
+
+      if (removedFromPersonal && $matches.length) {
+        var $neighbor = null;
+        for (var i = 0; i < $matches.length; i++) {
+          var $c = $matches[i];
+          if (!$neighbor) {
+            var $nx = $c.next('.card');
+            var $pr = $c.prev('.card');
+            if ($nx.length) $neighbor = $nx;
+            else if ($pr.length) $neighbor = $pr;
+          }
+          $c.remove();
+        }
+        if (!$scope.find('.card').length) {
+          refreshCurrentGrid(active);
+          return;
+        }
+        if ($neighbor && $neighbor.length) {
+          try {
+            if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.focus === 'function') {
+              Lampa.Controller.focus($neighbor[0]);
+            }
+          } catch (eFoc) {}
+        }
+        if (typeof backToController === 'function') backToController('content');
+        return;
+      }
+
+      var isHid = isCardHidden(card);
+      var isWat = isCardWatched(card);
+      var hideWat = getBool('hide_watched', true);
+      for (var j = 0; j < $matches.length; j++) {
+        var $cardEl = $matches[j];
+        $cardEl.find('.ru-card-status-ribbon').remove();
+        var $view = $cardEl.find('.card__view').first();
+        if (isHid) {
+          $cardEl.addClass('ru-card-dimmed');
+          if ($view.length) $view.append('<div class="ru-card-status-ribbon ru-card-status-ribbon--hidden">🗑 Скрыто</div>');
+        } else if (isWat && hideWat) {
+          $cardEl.addClass('ru-card-dimmed');
+          if ($view.length) $view.append('<div class="ru-card-status-ribbon ru-card-status-ribbon--watched">✓ Просмотрено</div>');
+        } else {
+          $cardEl.removeClass('ru-card-dimmed');
+        }
+      }
+
+      if (typeof decorateVisibleCardBadges === 'function') {
+        decorateVisibleCardBadges(false);
+      }
+      if (typeof backToController === 'function') backToController('content');
+    } catch (e) {
+      logWarn('updateCardInPlaceOnPage', e);
+    }
+  }
+
   function closeSelectOnly() {
     try {
       if (Lampa.Select && typeof Lampa.Select.close === 'function') {
@@ -3764,25 +3884,29 @@
                     } else if (item._ru_grid_action === 'search_torrents') {
                       openTorrentSearchForCard(item._ru_card);
                     } else if (item._ru_grid_action === 'toggle_watched') {
-                      toggleWatched(item._ru_card);
+                      var lpCardW = item._ru_card;
+                      toggleWatched(lpCardW);
                       settingsDirty = true;
                       closeSelectOnly();
-                      setTimeout(refreshActiveWatchingView, 60);
+                      setTimeout(function () { updateCardInPlaceOnPage(lpCardW, 'toggle_watched'); }, 40);
                     } else if (item._ru_grid_action === 'toggle_favorite') {
-                      toggleFavorite(item._ru_card);
+                      var lpCardF = item._ru_card;
+                      toggleFavorite(lpCardF);
                       settingsDirty = true;
                       closeSelectOnly();
-                      setTimeout(refreshActiveWatchingView, 60);
+                      setTimeout(function () { updateCardInPlaceOnPage(lpCardF, 'toggle_favorite'); }, 40);
                     } else if (item._ru_grid_action === 'toggle_watching') {
-                      toggleWatching(item._ru_card);
+                      var lpCardWt = item._ru_card;
+                      toggleWatching(lpCardWt);
                       settingsDirty = true;
                       closeSelectOnly();
-                      setTimeout(refreshActiveWatchingView, 60);
+                      setTimeout(function () { updateCardInPlaceOnPage(lpCardWt, 'toggle_watching'); }, 40);
                     } else if (item._ru_grid_action === 'toggle_hidden') {
-                      toggleHidden(item._ru_card);
-                      settingsDirty = true;
+                      var lpCardH = item._ru_card;
                       closeSelectOnly();
-                      setTimeout(refreshActiveWatchingView, 60);
+                      toggleHidden(lpCardH);
+                      settingsDirty = true;
+                      setTimeout(function () { updateCardInPlaceOnPage(lpCardH, 'toggle_hidden'); }, 40);
                     } else if (item._ru_grid_action === 'open_card') {
                       openCardFullForced(item._ru_card);
                     }
@@ -7417,18 +7541,7 @@
         syncCardStateButtons();
         settingsDirty = true;
         if (nowW) {
-          showSideCountdownToast({
-            title: 'Отмечено просмотренным',
-            subtitle: getCardTitle(card),
-            actionLabel: 'Отменить',
-            seconds: 4,
-            onAction: function () {
-              removeFromWatched(card);
-              syncCardStateButtons();
-              settingsDirty = true;
-              noty('Отметка «Просмотрено» отменена');
-            }
-          });
+          noty('✓ Отмечено просмотренным');
         }
       }
 
@@ -11448,14 +11561,36 @@
     return 'Готов к синхронизации';
   }
 
-  function isTorsherTvMode() {
+  function getTvKeyboardMode() {
     try {
-      // Специальная D-pad клавиатура Торшера (для поиска и полей ввода) выключена по умолчанию
-      // и включается пользователем локально в настройках нужного устройства.
-      return getBool('tv_keyboard_enabled', false);
+      var m = String(getStr('tv_keyboard_mode', '') || '').trim();
+      if (m === 'off' || m === 'fields' || m === 'all') return m;
+      return getBool('tv_keyboard_enabled', false) ? 'all' : 'off';
     } catch (e) {
-      return false;
+      return 'off';
     }
+  }
+
+  function isTorsherTvKeyboardForFields() {
+    var m = getTvKeyboardMode();
+    return m === 'fields' || m === 'all';
+  }
+
+  function isTorsherTvKeyboardForSearch() {
+    return getTvKeyboardMode() === 'all';
+  }
+
+  function isTorsherTvMode() {
+    return isTorsherTvKeyboardForFields();
+  }
+
+  function setKeyboardOpenBodyGuard(isOpen) {
+    try {
+      if (document && document.body && document.body.classList) {
+        if (isOpen) document.body.classList.add('ru-kb-open');
+        else document.body.classList.remove('ru-kb-open');
+      }
+    } catch (eKbCls) {}
   }
 
   function installTorsherSearchKeyboardHook() {
@@ -11466,7 +11601,7 @@
       var wrappedSearchOpen = function (params) {
         try {
           var p = (params && typeof params === 'object') ? params : {};
-          if (isTorsherTvMode() && !p.input && !p._ru_from_tvkb && typeof openTorsherTvKeyboard === 'function') {
+          if (isTorsherTvKeyboardForSearch() && !p.input && !p._ru_from_tvkb && typeof openTorsherTvKeyboard === 'function') {
             openTorsherTvKeyboard('Поиск фильмов, сериалов и торрентов', '', function (q) {
               var cleanQ = String(q || '').trim();
               if (!cleanQ) return;
@@ -11486,6 +11621,29 @@
 
   function openNativeLampaInput(title, currentValue, onDone) {
     if (window.Lampa && Lampa.Input && typeof Lampa.Input.edit === 'function') {
+      var prevCtrl = (Lampa.Controller && typeof Lampa.Controller.enabled === 'function' && Lampa.Controller.enabled())
+        ? Lampa.Controller.enabled().name
+        : 'content';
+      var finished = false;
+      var watchTimer = null;
+
+      function finishGuard(restoreCtrl) {
+        if (finished) return;
+        finished = true;
+        if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+        setKeyboardOpenBodyGuard(false);
+        if (restoreCtrl && prevCtrl && prevCtrl !== 'input' && prevCtrl !== 'select') {
+          try {
+            if (Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
+              Lampa.Controller.toggle(prevCtrl);
+            }
+          } catch (eRc) {}
+        }
+      }
+
+      try { if (typeof closeSelectOnly === 'function') closeSelectOnly(); } catch (eCs) {}
+      setKeyboardOpenBodyGuard(true);
+
       setTimeout(function () {
         try {
           Lampa.Input.edit({
@@ -11494,10 +11652,50 @@
             free: true,
             nosave: true
           }, function (newVal) {
+            finishGuard(false);
             if (typeof newVal === 'string') onDone(newVal.trim());
           });
-        } catch (eEd) {}
-      }, 180);
+
+          function rescueInputFocus() {
+            if (finished) return;
+            try {
+              if (Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
+                var cur = (typeof Lampa.Controller.enabled === 'function' && Lampa.Controller.enabled()) ? Lampa.Controller.enabled().name : '';
+                if (cur && cur !== 'input') Lampa.Controller.toggle('input');
+              }
+              if (typeof window.$ === 'function') {
+                var $kbRoot = $('.simple-keyboard, .modal').last();
+                if ($kbRoot.length && !$kbRoot.find('.focus').length) {
+                  var $firstKey = $kbRoot.find('.hg-button, .selector').first();
+                  if ($firstKey.length) {
+                    $firstKey.addClass('focus');
+                    if (Lampa.Controller && typeof Lampa.Controller.collectionFocus === 'function') {
+                      Lampa.Controller.collectionFocus($firstKey[0], $kbRoot[0]);
+                    }
+                  }
+                }
+              }
+            } catch (eResc) {}
+          }
+          setTimeout(rescueInputFocus, 90);
+          setTimeout(rescueInputFocus, 260);
+
+          var polls = 0;
+          watchTimer = setInterval(function () {
+            polls++;
+            if (finished || polls > 480) { finishGuard(false); return; }
+            try {
+              var curN = (Lampa.Controller && typeof Lampa.Controller.enabled === 'function' && Lampa.Controller.enabled()) ? Lampa.Controller.enabled().name : '';
+              var hasKbDom = typeof window.$ === 'function' && ($('.simple-keyboard').length > 0 || $('.modal .input').length > 0);
+              if (polls >= 3 && curN !== 'input' && !hasKbDom) {
+                finishGuard(true);
+              }
+            } catch (ePol) {}
+          }, 250);
+        } catch (eEd) {
+          finishGuard(true);
+        }
+      }, 140);
     } else if (typeof window.prompt === 'function') {
       var v = window.prompt(title, String(currentValue || ''));
       if (v !== null) onDone(String(v).trim());
@@ -11548,6 +11746,7 @@
       '</div>'
     );
     $ov.find('.ru-tvkb-title').text(title || 'Ввод текста');
+    setKeyboardOpenBodyGuard(true);
     $('body').append($ov);
 
     var gridModel = [];
@@ -11617,6 +11816,7 @@
       if (closed) return;
       closed = true;
       try { $(document).off('keydown.ruTvKb'); } catch (eOff) {}
+      setKeyboardOpenBodyGuard(false);
       try { $ov.remove(); } catch (eRm) {}
       if (restoreCtrl && window.Lampa && Lampa.Controller) {
         try { Lampa.Controller.toggle(prevCtrl || 'content'); } catch (eCt) {}
@@ -12376,8 +12576,12 @@
         return;
       }
       var gearSvg = svg24(
-        '<circle cx="12" cy="12" r="3"></circle>' +
-        '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>'
+        '<line x1="4" y1="6" x2="20" y2="6"></line>' +
+        '<line x1="4" y1="12" x2="20" y2="12"></line>' +
+        '<line x1="4" y1="18" x2="20" y2="18"></line>' +
+        '<circle cx="9" cy="6" r="2.2" fill="currentColor"></circle>' +
+        '<circle cx="15" cy="12" r="2.2" fill="currentColor"></circle>' +
+        '<circle cx="10" cy="18" r="2.2" fill="currentColor"></circle>'
       );
       var $btn = $('<div class="head__action selector ru-head-cfg ru-head-cfg--hidden">' + gearSvg + '</div>');
       var lastTap = 0;
@@ -22420,6 +22624,7 @@
     local_home_per_device: true,
     splash_mode: true,
     tv_keyboard_enabled: true,
+    tv_keyboard_mode: true,
     dl_action_mode: true,
     sync_ask_account: true,
     sync_hide_lampa_profile: true
@@ -22718,7 +22923,7 @@
       addSettingsTrigger(COMP_UI, 'local_home_per_device', 'Своя главная страница для этого устройства', 'По умолчанию главная страница профиля синхронизируется между устройствами. Включите, чтобы задавать свой стартовый экран отдельно', false);
       addSettingsSelect(COMP_UI, 'start_timer_sec', 'Таймер стартового окна', 'Через сколько секунд автоматически открыть последний режим', { '0': 'Выкл (без автозапуска)', '5': '5 секунд', '8': '8 секунд', '12': '12 секунд' }, '8');
       addSettingsSelect(COMP_UI, 'splash_mode', 'Анимация Торшера при запуске', 'Золотая заставка с версией ' + PLUGIN_VER + ' (автоотключение в лайт-режиме)', { splash: 'Заставка (абажур + цепочка)', icon: 'Только свечение иконки', off: 'Выкл' }, 'splash');
-      addSettingsTrigger(COMP_UI, 'tv_keyboard_enabled', 'Специальная клавиатура Торшера (поиск и ввод с пульта)', 'Заменяет штатную клавиатуру в поиске и полях ввода на D-pad клавиатуру Торшера (по умолчанию выкл, локально для устройства)', false);
+      addSettingsSelect(COMP_UI, 'tv_keyboard_mode', 'Клавиатура Торшера (Android TV)', 'Выберите, где использовать D-pad клавиатуру Торшера вместо штатной (локально для устройства)', { off: 'Выкл (штатная Lampa)', fields: 'Только поля Торшера (сервер, профиль, ключ)', all: 'Везде (включая поиск)' }, getTvKeyboardMode());
       addSettingsTrigger(COMP_UI, 'gold_accent', 'Золотой стиль Торшера', 'Золотистые акценты иконки, прогресс-баров и активных элементов', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'hide_head_dots', 'Скрыть 3-точечный индикатор в шапке', 'Убирает узкую вертикальную иконку из 3 точек рядом с иконкой Торшера', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'lite_mode', 'Режим слабого устройства (Android TV)', 'Отключает заставку, фоновый опрос и облегчает ряды (локально для устройства)', false, markDirty);
