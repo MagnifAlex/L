@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.22';
-  var PLUGIN_VER_NUM = 9922;
+  var PLUGIN_VER = 'v0.99.23';
+  var PLUGIN_VER_NUM = 9923;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -742,6 +742,8 @@
           'display: none !important;' +
         '}' +
         '.ru-settings-hidden { display: none !important; }' +
+        '.ru-picker-disable-btn { display:inline-block; margin-top:16px; padding:10px 18px; border-radius:999px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:rgba(255,255,255,0.85); font-size:0.95em; cursor:pointer; transition:all .15s ease; }' +
+        '.ru-picker-disable-btn.focus, .ru-picker-disable-btn:hover { background:#f5c518; color:#111; border-color:#f5c518; transform:scale(1.04); }' +
         '.button--ru-watching.ru-is-active {' +
           'background-color: rgba(56, 189, 248, 0.22) !important;' +
           'box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.8) !important;' +
@@ -1310,6 +1312,16 @@
     }
     boolCache[key] = res;
     return res;
+  }
+
+  function getStr(key, defaultVal) {
+    try {
+      var val = Lampa.Storage.get(PLUGIN_ID + '_' + key, defaultVal);
+      if (val === undefined || val === null || val === '') return defaultVal !== undefined ? String(defaultVal) : '';
+      return String(val);
+    } catch (e) {
+      return defaultVal !== undefined ? String(defaultVal) : '';
+    }
   }
 
   function isLiteMode() {
@@ -8133,7 +8145,7 @@
 
   function openEastAsiaMenuSelect() {
     if (!window.Lampa || !Lampa.Select) {
-      openSection('east_asia', 'Восток и Азия');
+      reloadMain('east_asia', true);
       return;
     }
     Lampa.Select.show({
@@ -8147,7 +8159,7 @@
       ],
       onSelect: function (a) {
         if (!a) return;
-        if (a.act === 'all') openSection('east_asia', 'Восток и Азия');
+        if (a.act === 'all') reloadMain('east_asia', true);
         else if (a.act === 'tr') openTrMenuSelect();
         else if (a.act === 'kr') openKrMenuSelect();
         else if (a.act === 'anime') openAnimeMenuSelect();
@@ -9643,8 +9655,47 @@
     } catch (e) {}
   }
 
+  function cleanupGhostDefaultAccount(list) {
+    try {
+      if (!Array.isArray(list) || list.length < 2) return list;
+      var hasOtherReal = false;
+      var ghostIdx = -1;
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        if (!a) continue;
+        if (
+          a.id === 'acc_default' &&
+          !a.key &&
+          !a.token &&
+          !a.isKids &&
+          !a.lastSyncAt &&
+          (!a.name || a.name === 'Основной')
+        ) {
+          var snap = null;
+          try { snap = loadProfileLocalSnapshot('acc_default'); } catch (eSn) {}
+          var hasItems = !!(snap && ((snap.watching_list && snap.watching_list.length) || (snap.favorites_list && snap.favorites_list.length) || (snap.watched_list && snap.watched_list.length)));
+          if (!hasItems) ghostIdx = i;
+        } else {
+          hasOtherReal = true;
+        }
+      }
+      if (ghostIdx !== -1 && hasOtherReal) {
+        var cleaned = list.filter(function (_, idx) { return idx !== ghostIdx; });
+        saveAccountsList(cleaned);
+        try {
+          var curAct = String(Lampa.Storage.get(PLUGIN_ID + '_active_account', '') || '');
+          if (!curAct || curAct === 'acc_default') {
+            Lampa.Storage.set(PLUGIN_ID + '_active_account', cleaned[0].id);
+          }
+        } catch (eAct) {}
+        return cleaned;
+      }
+    } catch (eCl) {}
+    return list;
+  }
+
   function ensureDefaultAccount() {
-    var list = getAccountsList();
+    var list = cleanupGhostDefaultAccount(getAccountsList());
     if (!list.length) {
       var defAcc = {
         id: 'acc_default',
@@ -10255,6 +10306,7 @@
   }
 
   function switchAccount(accId, opts) {
+    try {
     opts = opts || {};
     var list = getAccountsList();
     var target = null;
@@ -10322,6 +10374,10 @@
       setTimeout(addLeftMenuButtons, 200);
     }
     return true;
+    } catch (eSw) {
+      logWarn('switchAccount', eSw);
+      return false;
+    }
   }
 
   function httpJsonRequest(method, url, key, bodyObj, timeoutMs, cb) {
@@ -18076,7 +18132,8 @@
       var badge = isKids
         ? '<div class="ru-picker-badge ru-picker-badge--kids">🧸 Детский</div>'
         : (hasPin ? '<div class="ru-picker-badge ru-picker-badge--pin">🔒 PIN</div>' : '');
-      var cardCls = 'ru-picker-card selector' + (isKids ? ' is-kids' : ' is-adult');
+      // Без класса .selector, чтобы нативный тач-фокус app.min.js не падал после закрытия оверлея
+      var cardCls = 'ru-picker-card' + (isKids ? ' is-kids' : ' is-adult');
       var cardStyle = isKids
         ? (' style="--ru-pet-accent:' + escapeHtmlSimple(acc.kidsColor || '#f59e0b') + '"')
         : '';
@@ -18088,65 +18145,130 @@
         '</div>';
     }
 
+    var askEnabled = getBool('sync_ask_account', true);
+    var disableBtnHtml = askEnabled
+      ? '<div class="ru-picker-disable-btn" data-role="disable_ask">🔕 Не спрашивать при запуске</div>'
+      : '';
+
     var $ov = $(
       '<div class="ru-picker-overlay">' +
         '<div class="ru-picker-inner">' +
           '<div class="ru-picker-heading">Кто смотрит?</div>' +
           '<div class="ru-picker-grid">' + cardsHtml + '</div>' +
           '<div class="ru-picker-hint">Выберите профиль · Назад — остаться в текущем</div>' +
+          disableBtnHtml +
         '</div>' +
       '</div>'
     );
     $('body').append($ov);
 
+    var picked = false;
+    var focusOnDisable = false;
+
     function setFocus(idx) {
+      focusOnDisable = false;
       focusIdx = (idx + list.length) % list.length;
-      $ov.find('.ru-picker-card').removeClass('focus');
+      $ov.find('.ru-picker-card, .ru-picker-disable-btn').removeClass('focus');
       $ov.find('.ru-picker-card[data-idx="' + focusIdx + '"]').addClass('focus');
     }
 
-    function finishPicker() {
+    function setFocusDisableBtn() {
+      var $btn = $ov.find('.ru-picker-disable-btn');
+      if (!$btn.length) return;
+      focusOnDisable = true;
+      $ov.find('.ru-picker-card').removeClass('focus');
+      $btn.addClass('focus');
+    }
+
+    function closeOverlayOnly(cb) {
       profilePickerOpen = false;
-      $ov.remove();
-      try {
-        if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
-          Lampa.Controller.toggle('content');
+      setTimeout(function () {
+        try { $ov.remove(); } catch (eRm) {}
+        try {
+          if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
+            Lampa.Controller.toggle('content');
+          }
+        } catch (eCt) {}
+        if (typeof cb === 'function') {
+          try { cb(); } catch (eCb) { logWarn('profilePickerCb', eCb); }
         }
-      } catch (e) {}
-      if (typeof onDone === 'function') onDone();
+      }, 0);
+    }
+
+    function finishPicker() {
+      if (picked) return;
+      picked = true;
+      closeOverlayOnly(onDone);
+    }
+
+    function disableStartupAskAndClose() {
+      try {
+        setBool('sync_ask_account', false);
+        noty('Выбор профиля при запуске отключён. Включить: Настройки → Профили и синхронизация');
+      } catch (eDis) {}
+      finishPicker();
     }
 
     function selectProfile(idx) {
-      var target = list[idx];
-      if (!target) { finishPicker(); return; }
+      if (picked) return;
+      try {
+        var target = list[idx];
+        if (!target) { finishPicker(); return; }
 
-      var proceedSwitch = function () {
-        if (target.isKids) {
-          // 0.5-секундная радостная анимация входа в детский профиль
-          var $card = $ov.find('.ru-picker-card[data-idx="' + idx + '"]');
-          $card.addClass('is-celebrating');
-          $ov.find('.ru-picker-heading').html('✨ Привет, ' + escapeHtmlSimple(target.name) + '! ✨');
-          setTimeout(function () {
-            finishPicker();
-            switchAccount(target.id, { force: true, skipPinCheck: true });
-          }, 520);
+        var isDifferent = !active || target.id !== active.id;
+        var runActualSwitch = function () {
+          picked = true;
+          closeOverlayOnly(function () {
+            if (isDifferent) {
+              switchAccount(target.id, {
+                force: true,
+                skipPinCheck: true,
+                skipReload: !!onDone,
+                skipSync: !!onDone && getStartMode() === 'ask'
+              });
+            }
+            if (typeof onDone === 'function') onDone();
+          });
+        };
+
+        var proceedSwitch = function () {
+          if (target.isKids) {
+            picked = true;
+            var $card = $ov.find('.ru-picker-card[data-idx="' + idx + '"]');
+            $card.addClass('is-celebrating');
+            $ov.find('.ru-picker-heading').html('✨ Привет, ' + escapeHtmlSimple(target.name) + '! ✨');
+            setTimeout(function () {
+              closeOverlayOnly(function () {
+                if (isDifferent) {
+                  switchAccount(target.id, {
+                    force: true,
+                    skipPinCheck: true,
+                    skipReload: !!onDone,
+                    skipSync: !!onDone && getStartMode() === 'ask'
+                  });
+                }
+                if (typeof onDone === 'function') onDone();
+              });
+            }, 520);
+          } else {
+            runActualSwitch();
+          }
+        };
+
+        if (!target.isKids && isAccountProtectedByPin(target)) {
+          $ov.hide();
+          requireParentPinIfNeeded('enter_profile', target, function () {
+            proceedSwitch();
+          }, function () {
+            $ov.show();
+            try { Lampa.Controller.toggle('ru_profile_picker'); } catch (e) {}
+          });
         } else {
-          finishPicker();
-          switchAccount(target.id, { force: true, skipPinCheck: true });
-        }
-      };
-
-      if (!target.isKids && isAccountProtectedByPin(target)) {
-        // Спрашиваем PIN перед входом во взрослый профиль
-        $ov.hide();
-        requireParentPinIfNeeded('enter_profile', target, function () {
           proceedSwitch();
-        }, function () {
-          $ov.show();
-          try { Lampa.Controller.toggle('ru_profile_picker'); } catch (e) {}
-        });
-      } else {
-        proceedSwitch();
+        }
+      } catch (eSel) {
+        logWarn('selectProfile', eSel);
+        finishPicker();
       }
     }
 
@@ -18157,17 +18279,31 @@
       selectProfile(idx);
     });
 
+    $ov.find('.ru-picker-disable-btn').on('click', function (ev) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      disableStartupAskAndClose();
+    });
+
     setFocus(focusIdx);
 
     try {
       if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
         Lampa.Controller.add('ru_profile_picker', {
-          toggle: function () { setFocus(focusIdx); },
+          toggle: function () { if (focusOnDisable) setFocusDisableBtn(); else setFocus(focusIdx); },
           left: function () { setFocus(focusIdx - 1); },
           right: function () { setFocus(focusIdx + 1); },
-          up: function () { setFocus(focusIdx - 1); },
-          down: function () { setFocus(focusIdx + 1); },
-          enter: function () { selectProfile(focusIdx); },
+          up: function () {
+            if (focusOnDisable) setFocus(focusIdx);
+            else setFocus(focusIdx - 1);
+          },
+          down: function () {
+            if (!focusOnDisable && $ov.find('.ru-picker-disable-btn').length) setFocusDisableBtn();
+            else setFocus(focusIdx + 1);
+          },
+          enter: function () {
+            if (focusOnDisable) disableStartupAskAndClose();
+            else selectProfile(focusIdx);
+          },
           back: function () { finishPicker(); }
         });
         Lampa.Controller.toggle('ru_profile_picker');
@@ -18731,6 +18867,7 @@
     var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
     var hasPin = isAccountProtectedByPin(acc);
     var liteOn = getBool('lite_mode', false);
+    var askOn = getBool('sync_ask_account', true);
 
     Lampa.Select.show({
       title: '⚙️ Дополнительно',
@@ -18738,6 +18875,7 @@
       items: [
         { title: '🎯 Лучший выбор торрентов: ' + presetName, subtitle: 'По умолчанию — наш FullHD (1080p, без DV)', act: 'preset' },
         { title: hasPin ? '🔒 Изменить PIN-код взрослого' : '🔒 Задать 4-значный PIN-код', subtitle: 'Защита взрослого профиля и настроек', act: 'pin' },
+        { title: '👥 Спрашивать профиль при запуске: ' + (askOn ? 'ВКЛ' : 'ВЫКЛ'), subtitle: 'Выключите, если второй или детский профиль нужен только иногда', act: 'ask_profile' },
         { title: '⚡ Облегчённый режим: ' + (liteOn ? 'ВКЛ' : 'ВЫКЛ'), subtitle: 'Меньше эффектов — быстрее на слабых ТВ-приставках', act: 'lite' },
         { title: '← Назад к выбору стартового экрана', act: 'back' }
       ],
@@ -18773,6 +18911,10 @@
             },
             onCancel: function () { openOnboardingAdvancedMenu(onBack); }
           });
+        } else if (sel.act === 'ask_profile') {
+          setBool('sync_ask_account', !askOn);
+          noty('Выбор профиля при запуске: ' + (!askOn ? 'ВКЛ' : 'ВЫКЛ'));
+          openOnboardingAdvancedMenu(onBack);
         } else if (sel.act === 'lite') {
           setBool('lite_mode', !liteOn);
           if (typeof applyLiteModeClass === 'function') applyLiteModeClass();
@@ -20214,14 +20356,14 @@
         { id: 'sync_server_btn', name: 'Сервер синхронизации', desc: 'URL вашего сервера (например, https://nas.example.ts.net:8787)', onChange: function () {
           openSyncServerInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
-        { id: 'sync_login_btn', name: 'Войти по логину и паролю (v8)', desc: 'Авторизация для синхронизации, друзей и рекомендаций', onChange: function () { if (typeof openLoginWithPasswordFlow === 'function') openLoginWithPasswordFlow(getActiveAccount()); } },
+        { id: 'sync_login_btn', name: '🔑 Войти по ключу (v8)', desc: 'Авторизация по ключу доступа для синхронизации, друзей и рекомендаций', onChange: function () { if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(getActiveAccount()); } },
         { id: 'sync_key_btn', name: 'Ключ синхронизации (legacy)', desc: 'Секретный ключ для связки устройств одного профиля', onChange: function () {
           var acc = getActiveAccount();
           if (acc) openSyncKeyInput(acc.id, function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
         { id: 'accounts_manage_btn', name: 'Аккаунты Торшера', desc: 'Создать, переключить или настроить профили семьи', onChange: openAccountQuickMenu }
       ]);
-      addSettingsTrigger(COMP_SYNC, 'sync_ask_account', 'Выбор аккаунта при запуске', 'Спрашивать профиль при старте, если создано 2 и более аккаунтов', true);
+      addSettingsTrigger(COMP_SYNC, 'sync_ask_account', 'Спрашивать профиль при запуске Lampa', 'Если выключить — Lampa сразу откроется в последнем профиле (удобно, если детский профиль нужен только иногда)', true);
       addSettingsTrigger(COMP_SYNC, 'sync_hide_lampa_profile', 'Иконка аккаунта Торшера вместо профиля Lampa', 'Скрывать стандартную иконку профиля Lampa в шапке', true, updateHeaderAccountIcon);
       addSettingsButton(COMP_SYNC, 'sync_now_btn', 'Синхронизировать сейчас', 'Запустить обмен списками, просмотрами и таймкодами с сервером', function () {
         syncAllAccounts({ reason: 'manual', manual: true });
