@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.27';
-  var PLUGIN_VER_NUM = 9927;
+  var PLUGIN_VER = 'v0.99.28';
+  var PLUGIN_VER_NUM = 9928;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -6012,7 +6012,9 @@
   var lastReloadMainAt = 0;
   var lastReloadMainMode = '';
 
+  var lastReloadMainAt = 0;
   function reloadMain(mode, pushNew) {
+    lastReloadMainAt = Date.now();
     try {
       var nowR = Date.now();
       if (!pushNew && mode && mode === lastReloadMainMode && (nowR - lastReloadMainAt) < 1200) {
@@ -16348,6 +16350,62 @@
   }
 
   // --- Всплывающее уведомление о новых советах при запуске (1-3 совета) ---
+  var startupRecsWaitTimer = null;
+
+  function isLampaReadyForStartupPopup() {
+    try {
+      if (isBlockingOverlayActive()) return false;
+      var active = getActiveAct();
+      if (active && active.component === 'player') return false;
+      if (typeof lastReloadMainAt === 'number' && lastReloadMainAt > 0 && (Date.now() - lastReloadMainAt) < 1200) {
+        return false;
+      }
+      if (typeof document !== 'undefined' && document.querySelector) {
+        var wel = document.querySelector('.welcome');
+        if (wel) {
+          var cs = (typeof window.getComputedStyle === 'function') ? window.getComputedStyle(wel) : null;
+          if (!cs || (cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity || 1) > 0.05)) {
+            return false;
+          }
+        }
+        // Ждём, пока главная страница реально отрисует хотя бы одну карточку
+        if (!document.querySelector('.items-line .card')) {
+          return false;
+        }
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function waitUntilLampaReadyForRecsPopup(onReady) {
+    if (startupRecsWaitTimer) {
+      clearTimeout(startupRecsWaitTimer);
+      startupRecsWaitTimer = null;
+    }
+    var attempts = 0;
+    var maxAttempts = 55; // ~25 секунд ожидания загрузки Lampa
+    function tick() {
+      startupRecsWaitTimer = null;
+      if (isLampaReadyForStartupPopup()) {
+        onReady();
+        return;
+      }
+      attempts++;
+      if (attempts >= maxAttempts) return;
+      startupRecsWaitTimer = setTimeout(tick, 450);
+    }
+    if (isLampaReadyForStartupPopup()) {
+      startupRecsWaitTimer = setTimeout(function () {
+        startupRecsWaitTimer = null;
+        if (isLampaReadyForStartupPopup()) onReady();
+      }, 150);
+    } else {
+      startupRecsWaitTimer = setTimeout(tick, 450);
+    }
+  }
+
   function openSingleRecActionModal(entry, onNext) {
     if (!entry || !entry.card || !window.Lampa || !Lampa.Select) {
       if (onNext) onNext();
@@ -16365,15 +16423,57 @@
     var items = [
       { title: '▶ Смотреть сейчас', subtitle: subtitleParts.join(' · ') || 'Перенести в «Смотрю сейчас» и открыть карточку', action: 'watching' },
       { title: '★ Добавить в Избранное', subtitle: 'Перенести из рекомендаций в Избранное', action: 'favorite' },
-      { title: '📌 Оставить на полке «Друзья рекомендуют»', subtitle: 'Сохранить на полке на потом', action: 'save' },
-      { title: '✕ Отклонить (неинтересно)', subtitle: 'Убрать рекомендацию со всех полок', action: 'dismiss' }
+      { title: '📌 Оставить на полке «Друзья рекомендуют»', subtitle: 'Сохранить на полке на потом', action: 'save' }
     ];
 
+    var countdown = null;
+    var finished = false;
+    var timerPaused = false;
+    var openedAt = Date.now();
+    var boundPauseEl = null;
+
+    function detachPauseListeners() {
+      try {
+        if (boundPauseEl && typeof window.$ === 'function') {
+          $(boundPauseEl).off('.ruRecTimer');
+          $(boundPauseEl).find('.selectbox-item').off('.ruRecTimer');
+        }
+      } catch (eD) {}
+      boundPauseEl = null;
+    }
+
+    function stopTimer() {
+      if (countdown) {
+        countdown.stop();
+        countdown = null;
+      }
+      detachPauseListeners();
+    }
+
+    function pauseRecTimer() {
+      if (timerPaused || finished) return;
+      timerPaused = true;
+      stopTimer();
+      try {
+        if (typeof window.$ === 'function') {
+          $('.selectbox__title').text(headTitle);
+        }
+      } catch (eT) {}
+    }
+
+    function markShown() {
+      if (entry && entry.cardKey) friendsPopupShownKeys[entry.cardKey] = true;
+    }
+
     Lampa.Select.show({
-      title: headTitle,
+      title: headTitle + ' (5с)',
       _ru_custom_select: true,
       items: items,
       onSelect: function (it) {
+        if (finished) return;
+        finished = true;
+        stopTimer();
+        markShown();
         if (!it) return;
         if (it.action === 'watching') {
           addToWatching(entry.card);
@@ -16388,45 +16488,103 @@
         } else if (it.action === 'save') {
           notifyRecConsumed(entry.card, 'save');
           noty('Оставлено на полке «Друзья рекомендуют»');
-        } else if (it.action === 'dismiss') {
-          notifyRecConsumed(entry.card, 'dismiss');
-          noty('Рекомендация скрыта');
         }
         if (onNext) setTimeout(onNext, 120);
       },
       onBack: function () {
+        if (finished) return;
+        finished = true;
+        stopTimer();
+        markShown();
+        notifyRecConsumed(entry.card, 'save');
         if (onNext) onNext();
         else backToController('content');
       }
     });
+
+    // Автопауза умного таймера при касании экрана или перемещении фокуса пультом
+    setTimeout(function () {
+      if (finished || timerPaused) return;
+      try {
+        if (typeof window.$ === 'function') {
+          var $sb = $('.selectbox').last();
+          if ($sb.length) {
+            boundPauseEl = $sb[0];
+            $sb.on('touchstart.ruRecTimer mousedown.ruRecTimer keydown.ruRecTimer', function () {
+              pauseRecTimer();
+            });
+            $sb.find('.selectbox-item').on('hover:focus.ruRecTimer', function () {
+              if (Date.now() - openedAt > 350) pauseRecTimer();
+            });
+          }
+        }
+      } catch (eB) {}
+    }, 80);
+
+    countdown = createCountdown(
+      5,
+      function (left) {
+        if (finished || timerPaused) return;
+        try {
+          if (typeof window.$ === 'function') {
+            $('.selectbox__title').text(headTitle + ' (' + left + 'с)');
+          }
+        } catch (eTick) {}
+      },
+      function () {
+        if (finished || timerPaused) return;
+        finished = true;
+        stopTimer();
+        markShown();
+        closeSelectOnly();
+        notifyRecConsumed(entry.card, 'save');
+        noty('📌 Совет оставлен на полке «Друзья рекомендуют»');
+        if (onNext) setTimeout(onNext, 120);
+        else backToController('content');
+      },
+      function () {
+        return !finished && !timerPaused && (typeof window.$ !== 'function' || $('.selectbox').length > 0);
+      },
+      function () {
+        detachPauseListeners();
+      }
+    );
   }
 
   function maybeShowStartupRecsPopup() {
     try {
       var mode = getStr('friends_startup_notify', 'popup_badge');
       if (mode !== 'popup_badge') return;
-      if (isBlockingOverlayActive()) return;
-      var active = getActiveAct();
-      if (active && active.component === 'player') return;
 
-      var st = loadFriendsCacheForActive();
-      var srvUnread = Array.isArray(st.unread) ? st.unread : [];
-      var locUnread = (typeof getLocalRecsUnreadForActive === 'function') ? getLocalRecsUnreadForActive() : [];
-      var unread = srvUnread.concat(locUnread);
-      var fresh = unread.filter(function (e) { return e && e.cardKey && !friendsPopupShownKeys[e.cardKey]; });
-      if (!fresh.length || fresh.length > 3) return;
+      var st0 = loadFriendsCacheForActive();
+      var srv0 = Array.isArray(st0.unread) ? st0.unread : [];
+      var loc0 = (typeof getLocalRecsUnreadForActive === 'function') ? getLocalRecsUnreadForActive() : [];
+      var fresh0 = srv0.concat(loc0).filter(function (e) { return e && e.cardKey && !friendsPopupShownKeys[e.cardKey]; });
+      if (!fresh0.length || fresh0.length > 3) return;
 
-      fresh.forEach(function (e) { friendsPopupShownKeys[e.cardKey] = true; });
-      var idx = 0;
-      function showNext() {
-        if (idx >= fresh.length) {
-          backToController('content');
-          return;
+      waitUntilLampaReadyForRecsPopup(function () {
+        try {
+          if (getStr('friends_startup_notify', 'popup_badge') !== 'popup_badge') return;
+          var st = loadFriendsCacheForActive();
+          var srvUnread = Array.isArray(st.unread) ? st.unread : [];
+          var locUnread = (typeof getLocalRecsUnreadForActive === 'function') ? getLocalRecsUnreadForActive() : [];
+          var fresh = srvUnread.concat(locUnread).filter(function (e) { return e && e.cardKey && !friendsPopupShownKeys[e.cardKey]; });
+          if (!fresh.length || fresh.length > 3) return;
+
+          var idx = 0;
+          function showNext() {
+            if (idx >= fresh.length) {
+              backToController('content');
+              return;
+            }
+            var cur = fresh[idx++];
+            openSingleRecActionModal(cur, showNext);
+          }
+          showNext();
+        } catch (eIn) {
+          logWarn('maybeShowStartupRecsPopup:ready', eIn);
         }
-        var cur = fresh[idx++];
-        openSingleRecActionModal(cur, showNext);
-      }
-      showNext();
+      });
     } catch (e) {
       logWarn('maybeShowStartupRecsPopup', e);
     }
