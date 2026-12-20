@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.40';
-  var PLUGIN_VER_NUM = 9940;
+  var PLUGIN_VER = 'v0.99.41';
+  var PLUGIN_VER_NUM = 9941;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -979,7 +979,7 @@
         '}' +
         '.ru-head-account.ru-icon-anim { animation: ruIconGlowPulse 1.15s ease-out 1; }' +
         '.ru-splash-overlay {' +
-          'position: fixed; inset: 0; z-index: 999999; background-color: #1d1f20;' +
+          'position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; z-index: 999999; background-color: #1d1f20;' +
           'display: flex; flex-direction: column; align-items: center; justify-content: center;' +
           'opacity: 1; transition: opacity 0.42s ease; pointer-events: auto; overflow: hidden;' +
         '}' +
@@ -1200,7 +1200,7 @@
         '.ru-pet-svg .ru-pet-tail { transform-box: fill-box; transform-origin: bottom left; animation: ruPetTail var(--ru-tail-dur, 2.4s) infinite ease-in-out; animation-delay: var(--ru-tail-del, 0s); }' +
         '.ru-pet-svg .ru-pet-ears { transform-box: fill-box; transform-origin: center bottom; animation: ruPetEars var(--ru-ears-dur, 3.6s) infinite ease-in-out; animation-delay: var(--ru-ears-del, 0s); }' +
         '.ru-pet-svg--mini { width: 1.45em; height: 1.45em; }' +
-        '.ru-picker-overlay { position: fixed; inset: 0; z-index: 99990; background: radial-gradient(circle at 50% 25%, #1e293b 0%, #0b0f19 72%); display: flex; align-items: center; justify-content: center; padding: 2em; }' +
+        '.ru-picker-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; z-index: 99990; background: radial-gradient(circle at 50% 25%, #1e293b 0%, #0b0f19 72%); display: flex; align-items: center; justify-content: center; padding: 2em; }' +
         '.ru-picker-inner { max-width: 960px; width: 100%; text-align: center; }' +
         '.ru-picker-heading { font-size: 2.1em; font-weight: 800; color: #f8fafc; margin-bottom: 1.2em; letter-spacing: 0.01em; }' +
         '.ru-picker-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4em; }' +
@@ -1217,7 +1217,7 @@
         '.ru-picker-badge--kids { background: rgba(250, 204, 21, 0.2); color: #fde047; }' +
         '.ru-picker-badge--pin { background: rgba(148, 163, 184, 0.22); color: #cbd5e1; }' +
         '.ru-picker-hint { margin-top: 1.8em; font-size: 0.9em; color: #94a3b8; }' +
-        '.ru-pin-overlay { position: fixed; inset: 0; z-index: 99995; background: rgba(8, 12, 22, 0.88); display: flex; align-items: center; justify-content: center; padding: 1.5em; }' +
+        '.ru-pin-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; z-index: 99995; background: rgba(8, 12, 22, 0.88); display: flex; align-items: center; justify-content: center; padding: 1.5em; }' +
         '.ru-pin-box { width: 22em; max-width: 94vw; background: #141a26; border: 1px solid rgba(148,163,184,0.25); border-radius: 1.2em; padding: 1.5em 1.4em; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }' +
         '.ru-pin-title { font-size: 1.25em; font-weight: 700; color: #f8fafc; margin-bottom: 0.3em; }' +
         '.ru-pin-sub { font-size: 0.88em; color: #94a3b8; min-height: 1.2em; margin-bottom: 1em; }' +
@@ -6782,14 +6782,20 @@
                   ],
                   onSelect: function (sel) {
                     if (!sel) return;
+                    if (typeof closeSelectOnly === 'function') closeSelectOnly();
                     if (sel.act === 'best') {
-                      runBestTorrentSearch(cardRef, reqSeason, 'watch', {
-                        autoPlayEpisodeNum: reqEp,
-                        autoPlaySeason: reqSeason,
-                        sidePreview: false
-                      });
+                      if (typeof pauseWatchingQualityPrefetch === 'function') pauseWatchingQualityPrefetch();
+                      setTimeout(function () {
+                        runBestTorrentSearch(cardRef, reqSeason, 'watch', {
+                          autoPlayEpisodeNum: reqEp,
+                          autoPlaySeason: reqSeason,
+                          sidePreview: false
+                        });
+                      }, 180);
                     } else if (sel.act === 'keep') {
-                      openSavedTorrent(mismatchTor, cardRef, { autoPlayEpisode: true, skipDeviceCache: true });
+                      setTimeout(function () {
+                        openSavedTorrent(mismatchTor, cardRef, { autoPlayEpisode: true, skipDeviceCache: true });
+                      }, 180);
                     }
                   },
                   onBack: function () { backToController('content'); }
@@ -11257,14 +11263,26 @@
       if (typeof pinModalOpen !== 'undefined') pinModalOpen = false;
     } catch (eClrOv) {}
     if (window.Lampa && Lampa.Input && typeof Lampa.Input.edit === 'function') {
-      Lampa.Input.edit({
-        title: title,
-        value: String(currentValue || ''),
-        free: true,
-        nosave: true
-      }, function (newVal) {
-        if (typeof newVal === 'string') onDone(newVal.trim());
-      });
+      // Пауза 180мс позволяет Lampa.Select полностью закрыться до открытия клавиатуры,
+      // чтобы на Android TV фокус пульта не уходил обратно с экранной клавиатуры!
+      setTimeout(function () {
+        try {
+          Lampa.Input.edit({
+            title: title,
+            value: String(currentValue || ''),
+            free: true,
+            nosave: true
+          }, function (newVal) {
+            if (typeof newVal === 'string') onDone(newVal.trim());
+          });
+          setTimeout(function () {
+            try { if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('input'); } catch (eIn1) {}
+          }, 120);
+          setTimeout(function () {
+            try { if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('input'); } catch (eIn2) {}
+          }, 280);
+        } catch (eEd) {}
+      }, 180);
     } else if (typeof window.prompt === 'function') {
       var v = window.prompt(title, String(currentValue || ''));
       if (v !== null) onDone(String(v).trim());
@@ -14121,6 +14139,7 @@
   function openDirectTorrentSearch(card) {
     try {
       if (!card) return;
+      if (typeof pauseWatchingQualityPrefetch === 'function') pauseWatchingQualityPrefetch();
       ensureParserConfigured();
       var title = card.title || card.name || card.original_title || card.original_name || '';
       var safeCard = Object.assign({}, card);
@@ -14917,7 +14936,19 @@
     } catch (e) {}
   }
 
+  function pauseWatchingQualityPrefetch() {
+    try {
+      if (watchingPrefetchTimer) {
+        clearTimeout(watchingPrefetchTimer);
+        watchingPrefetchTimer = null;
+      }
+      watchingPrefetchQueue = [];
+      watchingPrefetchActive = false;
+    } catch (e) {}
+  }
+
   function runBestTorrentSearch(card, targetSeason, actionMode, searchOpts) {
+    pauseWatchingQualityPrefetch();
     var isDownload = actionMode === 'download' || actionMode === 'copy_magnet';
     var minEpReq = Number(searchOpts && searchOpts.minEpisode) || 0;
     var autoPlayEpNum = Number(searchOpts && searchOpts.autoPlayEpisodeNum) || 0;
