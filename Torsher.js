@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.46';
-  var PLUGIN_VER_NUM = 9946;
+  var PLUGIN_VER = 'v0.99.47';
+  var PLUGIN_VER_NUM = 9947;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -927,7 +927,8 @@
         '.full-start-new__buttons > .full-start__button > span, .full-start__buttons > .full-start__button > span { display: none !important; }' +
         '.full-start-new__buttons > .full-start__button > svg, .full-start__buttons > .full-start__button > svg { margin: 0 !important; }' +
         '.full-start-new__buttons, .full-start__buttons { flex-wrap: wrap !important; row-gap: 0.55em !important; }' +
-        '.full-start-new__buttons.ru-buttons-two-rows, .full-start__buttons.ru-buttons-two-rows { display: flex !important; flex-wrap: wrap !important; row-gap: 0.55em !important; }' +
+        '.full-start-new__buttons.ru-buttons-one-row-6, .full-start__buttons.ru-buttons-one-row-6 { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 0.42em !important; row-gap: 0 !important; max-width: 100% !important; }' +
+        '.full-start-new__buttons.ru-buttons-one-row-6 > .full-start__button, .full-start__buttons.ru-buttons-one-row-6 > .full-start__button { flex: 1 1 0 !important; min-width: 0 !important; margin: 0 !important; padding-left: 0.45em !important; padding-right: 0.45em !important; justify-content: center !important; }' +
         '.search-source[data-source="ai"], .search-sources .ru-hide-ai-tab { display: none !important; }' +
         '.ru-combo-cfg-banner {' +
           'display: inline-flex; align-items: center; gap: 0.45em; margin: 0.25em 0 0.75em 1.5em;' +
@@ -1085,6 +1086,7 @@
         '.ru-more-dot--green { display: block; background: #46d369; }' +
         '.ru-more-dot--red { display: block; background: #ef4444; }' +
         '.ru-more-dot--purple { display: block; background: #a855f7; }' +
+        '.ru-more-dot--gold { display: block; background: #f5c518; }' +
         '.ru-btn-overflow-hidden { display: none !important; }' +
         '.ru-head-friends { position: relative; }' +
         '.ru-head-friends svg { width: 1.35em; height: 1.35em; display: block; }' +
@@ -7336,8 +7338,14 @@
             $btnHidden.after($btnFavorite);
             $btnFavorite.after($btnWatching);
             $btnWatching.after($btnWatched);
-            $btnWatched.after($btnMore);
+            if ($btnCol && $btnCol.length) {
+              $btnWatched.after($btnCol);
+              $btnCol.after($btnMore);
+            } else {
+              $btnWatched.after($btnMore);
+            }
           }
+          if (typeof layoutAdaptiveCardButtons === 'function') layoutAdaptiveCardButtons();
 
 
         } catch (pe) {
@@ -7379,11 +7387,13 @@
 
       function updateMoreDotIndicator() {
         var $dot = $btnMore.find('.ru-more-dot');
-        $dot.removeClass('ru-more-dot--blue ru-more-dot--green ru-more-dot--red ru-more-dot--purple');
+        $dot.removeClass('ru-more-dot--blue ru-more-dot--green ru-more-dot--red ru-more-dot--purple ru-more-dot--gold');
         if (overflowHiddenIds.indexOf('watching') !== -1 && isCardWatching(card)) {
           $dot.addClass('ru-more-dot--blue');
         } else if (overflowHiddenIds.indexOf('watched') !== -1 && isCardWatched(card)) {
           $dot.addClass('ru-more-dot--green');
+        } else if (overflowHiddenIds.indexOf('favorite') !== -1 && isCardFavorite(card)) {
+          $dot.addClass('ru-more-dot--gold');
         } else if (overflowHiddenIds.indexOf('hidden') !== -1 && isCardHidden(card)) {
           $dot.addClass('ru-more-dot--red');
         }
@@ -7455,12 +7465,56 @@
       $btnWatched.on('hover:enter', doToggleWatched);
       $btnHidden.on('hover:enter', doToggleHidden);
 
+      var $btnCol = null;
+      var colNameLabel = '';
+      function openCollectionModal() {
+        if (!card.belongs_to_collection || !card.belongs_to_collection.id) return;
+        var colId = card.belongs_to_collection.id;
+        var colName = card.belongs_to_collection.name || 'Вся серия';
+        fetchTmdbEndpoint('collection/' + colId, {}, function (colData) {
+          var parts = (colData && Array.isArray(colData.parts)) ? colData.parts.slice() : [];
+          if (!parts.length) {
+            noty('Коллекция пуста');
+            return;
+          }
+          parts.sort(function (a, b) {
+            return String(a.release_date || '9999').localeCompare(String(b.release_date || '9999'));
+          });
+          var wMap = getWatchedMap();
+          var items = parts.map(function (p) {
+            var k = getCardKey(p);
+            var yr = String(p.release_date || '').slice(0, 4);
+            var rt = p.vote_average ? Number(p.vote_average).toFixed(1) : '';
+            var done = !!(k && wMap[k]);
+            return {
+              title: (done ? '✓ ' : '') + getCardTitle(p) + (yr ? ' (' + yr + ')' : ''),
+              subtitle: (done ? 'Просмотрено · ' : '') + (rt ? '★ ' + rt : 'Открыть карточку'),
+              card: p,
+              selected: String(p.id) === String(card.id)
+            };
+          });
+          Lampa.Select.show({
+            title: colName + ' (' + parts.length + ')',
+            _ru_custom_select: true,
+            items: items,
+            onSelect: function (it) { if (it && it.card) openCardFullForced(it.card); },
+            onBack: function () { backToController('full_start'); }
+          });
+        }, function () {
+          noty('Не удалось загрузить коллекцию');
+        });
+      }
+
+      if (!isCardTv(card) && card.belongs_to_collection && card.belongs_to_collection.id) {
+        colNameLabel = card.belongs_to_collection.name || 'Вся серия';
+        var colIcon = svg24('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>');
+        $btnCol = $('<div class="full-start__button selector button--ru-collection">' + colIcon + '<span>Вся серия</span></div>');
+        $btnCol.on('hover:enter', openCollectionModal);
+      }
+
       $btnMore.on('hover:enter', function () {
         if (!window.Lampa || !Lampa.Select) return;
         var mItems = [];
-        if (overflowHiddenIds.indexOf('recommend') !== -1) {
-          mItems.push({ title: '✈ Посоветовать другу / группе', subtitle: 'Отправить в «Друзья рекомендуют»', act: 'recommend' });
-        }
         if (overflowHiddenIds.indexOf('watching') !== -1) {
           mItems.push({
             title: isCardWatching(card) ? '👁 Смотрю сейчас — в списке (убрать)' : '👁 Добавить в «Смотрю сейчас»',
@@ -7473,11 +7527,26 @@
             act: 'watched'
           });
         }
+        if (overflowHiddenIds.indexOf('collection') !== -1 && $btnCol) {
+          mItems.push({
+            title: '📚 Вся серия' + (colNameLabel && colNameLabel !== 'Вся серия' ? ' — ' + colNameLabel : ''),
+            act: 'collection'
+          });
+        }
+        if (overflowHiddenIds.indexOf('favorite') !== -1) {
+          mItems.push({
+            title: isCardFavorite(card) ? '★ Избранное — в списке (убрать)' : '☆ Добавить в «Избранное»',
+            act: 'favorite'
+          });
+        }
         if (overflowHiddenIds.indexOf('hidden') !== -1) {
           mItems.push({
             title: isCardHidden(card) ? '🗑 Скрыто — вернуть из скрытых' : '🗑 Скрыть фильм…',
             act: 'hidden'
           });
+        }
+        if (overflowHiddenIds.indexOf('recommend') !== -1) {
+          mItems.push({ title: '✈ Посоветовать другу / группе', subtitle: 'Отправить в «Друзья рекомендуют»', act: 'recommend' });
         }
         if (!mItems.length) return;
         Lampa.Select.show({
@@ -7487,9 +7556,11 @@
           onSelect: function (sel) {
             if (!sel) return;
             if (sel.act === 'recommend' && typeof openRecommendCardMenu === 'function') openRecommendCardMenu(card);
+            else if (sel.act === 'favorite') doToggleFavorite();
             else if (sel.act === 'watching') doToggleWatching();
             else if (sel.act === 'watched') doToggleWatched();
             else if (sel.act === 'hidden') doToggleHidden();
+            else if (sel.act === 'collection') openCollectionModal();
           },
           onBack: function () { backToController('full_start'); }
         });
@@ -7502,18 +7573,29 @@
         $btnHidden.after($btnFavorite);
         $btnFavorite.after($btnWatching);
         $btnWatching.after($btnWatched);
-        $btnWatched.after($btnMore);
+        if ($btnCol) {
+          $btnWatched.after($btnCol);
+          $btnCol.after($btnMore);
+        } else {
+          $btnWatched.after($btnMore);
+        }
       } else {
-        $buttons.append($btnRecommend, $btnHidden, $btnFavorite, $btnWatching, $btnWatched, $btnMore);
+        $buttons.append($btnRecommend, $btnHidden, $btnFavorite, $btnWatching, $btnWatched);
+        if ($btnCol) $buttons.append($btnCol);
+        $buttons.append($btnMore);
       }
 
-      // Адаптивное сворачивание лишних кнопок в «⋯» на узких экранах (смартфон)
-      var overflowOrder = [
-        { id: 'hidden', $el: $btnHidden },
+      // v0.99.47: 1 ряд — если все кнопки влезают (ТВ / горизонтальный экран / большой планшет), «⋯» скрыта.
+      // Если не влезают — ровно 1 ряд из 6 компактных кнопок (после 5-й «Избранное» идёт 6-я «⋯», всё остальное внутри «⋯»).
+      var overflowOrder = [];
+      if ($btnCol) overflowOrder.push({ id: 'collection', $el: $btnCol });
+      overflowOrder.push(
         { id: 'watched', $el: $btnWatched },
         { id: 'watching', $el: $btnWatching },
+        { id: 'favorite', $el: $btnFavorite },
+        { id: 'hidden', $el: $btnHidden },
         { id: 'recommend', $el: $btnRecommend }
-      ];
+      );
 
       function layoutAdaptiveCardButtons() {
         try {
@@ -7521,7 +7603,7 @@
           if (!box || !box.clientWidth) return;
           overflowOrder.forEach(function (o) { o.$el.removeClass('ru-btn-overflow-hidden'); });
           $btnMore.addClass('ru-btn-overflow-hidden');
-          $buttons.removeClass('ru-buttons-two-rows');
+          $buttons.removeClass('ru-buttons-one-row-6');
           overflowHiddenIds = [];
 
           var maxW = box.clientWidth;
@@ -7530,7 +7612,6 @@
             var children = box.children;
             var count = 0;
             var rowTops = [];
-            var maxBtnW = 0;
             for (var i = 0; i < children.length; i++) {
               var ch = children[i];
               if (!ch || ch.classList.contains('ru-btn-overflow-hidden')) continue;
@@ -7540,9 +7621,7 @@
               if (!w) continue;
               var mr = st ? (parseFloat(st.marginRight) || 0) : 0;
               var ml = st ? (parseFloat(st.marginLeft) || 0) : 0;
-              var fullW = w + ml + mr;
-              total += fullW;
-              if (fullW > maxBtnW) maxBtnW = fullW;
+              total += w + ml + mr;
               count++;
               var topVal = Math.round((ch.offsetTop || 0) / 10);
               if (rowTops.indexOf(topVal) === -1) rowTops.push(topVal);
@@ -7550,39 +7629,42 @@
             var boxSt = window.getComputedStyle ? window.getComputedStyle(box) : null;
             var gap = boxSt ? (parseFloat(boxSt.columnGap || boxSt.gap) || 0) : 0;
             if (count > 1 && gap > 0) total += gap * (count - 1);
-            var perRowCap = maxBtnW > 0 ? Math.max(1, Math.floor((maxW + gap + 4) / (maxBtnW + gap))) : 4;
-            var estRows = Math.max(rowTops.length || 1, Math.ceil(count / Math.min(4, perRowCap)));
-            return { total: total, count: count, rows: rowTops.length || estRows, estRows: estRows };
+            return { total: total, count: count, rows: rowTops.length || 1 };
           }
 
           var m0 = measureVisibleLayout();
           // 1. Все кнопки помещаются в 1 ряд — показываем всё без «⋯»
-          if (m0.total <= maxW + 4) {
+          if (m0.total <= maxW + 4 && m0.rows <= 1) {
             updateMoreDotIndicator();
             return;
           }
 
-          // 2. Не влезают в 1 ряд — включаем 2 ряда (до 4 иконок в ряд = до 8 кнопок всего)
-          $buttons.addClass('ru-buttons-two-rows');
-          var m2 = measureVisibleLayout();
-          if (m2.count <= 8 && m2.rows <= 2 && m2.estRows <= 2) {
-            updateMoreDotIndicator();
-            return;
-          }
-
-          // 3. Не влезают даже в 2 ряда по 4 — прячем лишние в «⋯»
+          // 2. Не влезают в 1 ряд — включаем компактный 1 ряд из 6 кнопок:
+          // [Торренты, Скачать, Рекомендовать, Скрыть, Избранное, «⋯»], остальное прячется в «⋯»
+          $buttons.addClass('ru-buttons-one-row-6');
           $btnMore.removeClass('ru-btn-overflow-hidden');
           for (var k = 0; k < overflowOrder.length; k++) {
-            overflowOrder[k].$el.addClass('ru-btn-overflow-hidden');
-            overflowHiddenIds.push(overflowOrder[k].id);
-            var mk = measureVisibleLayout();
-            if (mk.count <= 8 && mk.rows <= 2 && mk.estRows <= 2) break;
+            var oid = overflowOrder[k].id;
+            if (oid === 'collection' || oid === 'watched' || oid === 'watching') {
+              overflowOrder[k].$el.addClass('ru-btn-overflow-hidden');
+              overflowHiddenIds.push(oid);
+            }
+          }
+          // Если из-за сторонних кнопок видимых всё ещё > 6, допрячем следующие в overflowOrder до ровно 6
+          if (measureVisibleLayout().count > 6) {
+            for (var k2 = 0; k2 < overflowOrder.length; k2++) {
+              var oid2 = overflowOrder[k2].id;
+              if (overflowHiddenIds.indexOf(oid2) !== -1) continue;
+              overflowOrder[k2].$el.addClass('ru-btn-overflow-hidden');
+              overflowHiddenIds.push(oid2);
+              if (measureVisibleLayout().count <= 6) break;
+            }
           }
           updateMoreDotIndicator();
         } catch (eLay) {}
       }
 
-      // Лёгкий наблюдатель только за контейнером кнопок карточки (пересчитывает 2 ряда, если другой плагин добавил кнопку позже)
+      // Лёгкий наблюдатель за контейнером кнопок карточки + пересчёт при повороте экрана
       try {
         if (typeof MutationObserver === 'function' && $buttons[0] && !$buttons[0]._ruBtnObs) {
           var btnBoxEl = $buttons[0];
@@ -7602,6 +7684,27 @@
           btnBoxEl._ruBtnObs = btnObs;
           setTimeout(function () { try { btnObs.disconnect(); } catch (eD2) {} }, 15000);
         }
+        if (typeof window !== 'undefined' && window.addEventListener && $buttons[0] && !$buttons[0]._ruBtnResize) {
+          var btnResizeEl = $buttons[0];
+          var btnResizeTimer = null;
+          var onCardBtnResize = function () {
+            if (!document.body || !document.body.contains(btnResizeEl)) {
+              try {
+                window.removeEventListener('resize', onCardBtnResize);
+                window.removeEventListener('orientationchange', onCardBtnResize);
+              } catch (eR) {}
+              return;
+            }
+            if (btnResizeTimer) clearTimeout(btnResizeTimer);
+            btnResizeTimer = setTimeout(function () {
+              btnResizeTimer = null;
+              layoutAdaptiveCardButtons();
+            }, 120);
+          };
+          window.addEventListener('resize', onCardBtnResize);
+          window.addEventListener('orientationchange', onCardBtnResize);
+          btnResizeEl._ruBtnResize = onCardBtnResize;
+        }
       } catch (eBtnObs) {}
 
       if (typeof injectCardRecBanner === 'function') {
@@ -7609,48 +7712,6 @@
       }
       setTimeout(layoutAdaptiveCardButtons, 40);
       setTimeout(layoutAdaptiveCardButtons, 260);
-
-      if (!isCardTv(card) && card.belongs_to_collection && card.belongs_to_collection.id) {
-        var colId = card.belongs_to_collection.id;
-        var colName = card.belongs_to_collection.name || 'Вся серия';
-        var colIcon = svg24('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>');
-        var $btnCol = $('<div class="full-start__button selector button--ru-collection">' + colIcon + '<span>Вся серия</span></div>');
-        $btnCol.on('hover:enter', function () {
-          fetchTmdbEndpoint('collection/' + colId, {}, function (colData) {
-            var parts = (colData && Array.isArray(colData.parts)) ? colData.parts.slice() : [];
-            if (!parts.length) {
-              noty('Коллекция пуста');
-              return;
-            }
-            parts.sort(function (a, b) {
-              return String(a.release_date || '9999').localeCompare(String(b.release_date || '9999'));
-            });
-            var wMap = getWatchedMap();
-            var items = parts.map(function (p) {
-              var k = getCardKey(p);
-              var yr = String(p.release_date || '').slice(0, 4);
-              var rt = p.vote_average ? Number(p.vote_average).toFixed(1) : '';
-              var done = !!(k && wMap[k]);
-              return {
-                title: (done ? '✓ ' : '') + getCardTitle(p) + (yr ? ' (' + yr + ')' : ''),
-                subtitle: (done ? 'Просмотрено · ' : '') + (rt ? '★ ' + rt : 'Открыть карточку'),
-                card: p,
-                selected: String(p.id) === String(card.id)
-              };
-            });
-            Lampa.Select.show({
-              title: colName + ' (' + parts.length + ')',
-              _ru_custom_select: true,
-              items: items,
-              onSelect: function (it) { if (it && it.card) openCardFullForced(it.card); },
-              onBack: function () { backToController('full_start'); }
-            });
-          }, function () {
-            noty('Не удалось загрузить коллекцию');
-          });
-        });
-        $buttons.append($btnCol);
-      }
 
       if (typeof injectQuickPickRowIntoMovieCard === 'function') {
         injectQuickPickRowIntoMovieCard($render, $buttons, card);
