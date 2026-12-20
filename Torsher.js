@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.39';
-  var PLUGIN_VER_NUM = 9939;
+  var PLUGIN_VER = 'v0.99.40';
+  var PLUGIN_VER_NUM = 9940;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -6742,7 +6742,8 @@
                 return;
               }
               var devEntry = typeof getDeviceLocalTorrentForCard === 'function' ? getDeviceLocalTorrentForCard(params.card) : null;
-              if (devEntry && devEntry.torrent) {
+              var devMatches = !!(devEntry && devEntry.torrent && (typeof doesTorrentMatchDevicePreset !== 'function' || doesTorrentMatchDevicePreset(devEntry.torrent, params.card)));
+              if (devEntry && devEntry.torrent && devMatches) {
                 if (openSavedTorrent(devEntry.torrent, params.card, { autoPlayEpisode: true, autoMatched: true })) {
                   return;
                 }
@@ -6752,17 +6753,50 @@
                 syncedTor &&
                 (typeof doesTorrentMatchDevicePreset !== 'function' || doesTorrentMatchDevicePreset(syncedTor, params.card))
               );
-              if (syncedTor && syncedMatchesDevice) {
+              if (syncedTor && syncedMatchesDevice && !devEntry) {
                 if (openSavedTorrent(syncedTor, params.card, { autoPlayEpisode: true, autoMatched: true })) {
                   return;
                 }
               }
-              // Если на этом устройстве ещё нет подходящего торрента или синхронизированный торрент с другого устройства не подходит под пресет качества —
-              // подбираем лучший торрент строго под настройки ЭТОГО устройства!
+              var mismatchTor = (devEntry && devEntry.torrent) ? devEntry.torrent : syncedTor;
+              var stProg = typeof resolveWatchingCardProgress === 'function' ? resolveWatchingCardProgress(params.card) : null;
+              var reqSeason = isCardTv(params.card) ? ((stProg && stProg.season) || Number(mismatchTor && mismatchTor._season) || 1) : 0;
+              var reqEp = isCardTv(params.card) ? ((stProg && stProg.episode) || 0) : 0;
+
+              // Если сохранённый торрент (с другого устройства или выбранный вручную) не совпадает с пресетом этого устройства —
+              // предлагаем выбор: подобрать лучший под это устройство или запустить текущий.
+              if (mismatchTor && window.Lampa && Lampa.Select && typeof Lampa.Select.show === 'function' && typeof runBestTorrentSearch === 'function') {
+                var savedBadge = typeof extractQualityBadgeFromTorrent === 'function' ? extractQualityBadgeFromTorrent(mismatchTor, params.card) : null;
+                var savedQLabel = (savedBadge && savedBadge.text) ? savedBadge.text : 'другое качество';
+                var devCfgNow = typeof getBestTorrentConfig === 'function' ? getBestTorrentConfig() : { resolution: '1080', dvMode: 'exclude' };
+                var targetQLabel = devCfgNow.resolution === '2160'
+                  ? (devCfgNow.dvMode === 'prefer' ? '4K · DV' : '4K')
+                  : (devCfgNow.resolution ? (devCfgNow.resolution + 'p') : 'авто');
+                var cardRef = params.card;
+                Lampa.Select.show({
+                  title: 'Качество торрента отличается (' + savedQLabel + ')',
+                  _ru_custom_select: true,
+                  items: [
+                    { title: '🎯 Подобрать лучший под это устройство (' + targetQLabel + ')', subtitle: 'Найти и запустить торрент по настройкам этого устройства', act: 'best' },
+                    { title: '▶ Запустить сохранённый (' + savedQLabel + ')', subtitle: 'Открыть торрент без переподбора', act: 'keep' }
+                  ],
+                  onSelect: function (sel) {
+                    if (!sel) return;
+                    if (sel.act === 'best') {
+                      runBestTorrentSearch(cardRef, reqSeason, 'watch', {
+                        autoPlayEpisodeNum: reqEp,
+                        autoPlaySeason: reqSeason,
+                        sidePreview: false
+                      });
+                    } else if (sel.act === 'keep') {
+                      openSavedTorrent(mismatchTor, cardRef, { autoPlayEpisode: true, skipDeviceCache: true });
+                    }
+                  },
+                  onBack: function () { backToController('content'); }
+                });
+                return;
+              }
               if (typeof runBestTorrentSearch === 'function') {
-                var stProg = typeof resolveWatchingCardProgress === 'function' ? resolveWatchingCardProgress(params.card) : null;
-                var reqSeason = isCardTv(params.card) ? ((stProg && stProg.season) || Number(syncedTor && syncedTor._season) || 1) : 0;
-                var reqEp = isCardTv(params.card) ? ((stProg && stProg.episode) || 0) : 0;
                 noty('Торшер: подбираю качество под это устройство…');
                 runBestTorrentSearch(params.card, reqSeason, 'watch', {
                   autoPlayEpisodeNum: reqEp,
@@ -14642,7 +14676,7 @@
   }
 
   // --- v0.99.37: Локальный кэш качества торрентов устройства и тихий предподбор для «Смотрю сейчас» ---
-  var DEVICE_WATCHING_TORRENTS_KEY = PLUGIN_ID + '_device_watching_torrents_v1';
+  var DEVICE_WATCHING_TORRENTS_KEY = PLUGIN_ID + '_device_watching_torrents_v2';
   var watchingPrefetchQueue = [];
   var watchingPrefetchActive = false;
   var watchingPrefetchTimer = null;
@@ -14763,6 +14797,7 @@
       var entry = map[key];
       if (!entry || !entry.torrent) return null;
       if (entry.presetSig !== getCurrentTorrentPresetSig()) return null;
+      if (!entry.manualPick && !doesTorrentMatchDevicePreset(entry.torrent, card)) return null;
       var ttl = isCardTv(card) ? (6 * 3600 * 1000) : (24 * 3600 * 1000);
       if ((Date.now() - (entry.ts || 0)) > ttl) return null;
       return entry;
@@ -19361,24 +19396,26 @@
   }
 
   // --- Полноэкранное окно выбора профиля «Кто смотрит?» (Вариант 2) ---
-  function openProfilePickerOverlay(onDone) {
+  function openProfilePickerOverlay(onDone, opts) {
+    var isForced = !!(opts && opts.force);
     var list = typeof getAccountsList === 'function' ? getAccountsList() : [];
     if (list.length < 2 || typeof window.$ !== 'function') {
       if (typeof onDone === 'function') onDone();
       return;
     }
-    // Не перекрываем активную экранную клавиатуру ввода текста (переименование профиля и т.д.)
-    try {
-      var curCtrl = window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
-      var curName = curCtrl && curCtrl.name ? String(curCtrl.name).toLowerCase() : '';
-      var kbEl = typeof document !== 'undefined' ? document.querySelector('.simple-keyboard, .input-values') : null;
-      var kbVis = !!(kbEl && kbEl.offsetWidth > 0 && kbEl.offsetHeight > 0);
-      if (curName === 'input' || kbVis) {
-        if (typeof onDone === 'function') onDone();
-        return;
-      }
-    } catch (eKb) {}
-    if (profilePickerOpen && $('.ru-picker-overlay').length) return;
+    // Не перекрываем активный контроллер ввода текста (переименование профиля),
+    // но НЕ проверяем .simple-keyboard.offsetWidth — на Android TV клавиатура всегда смонтирована в DOM!
+    if (!isForced) {
+      try {
+        var curCtrl = window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
+        var curName = curCtrl && curCtrl.name ? String(curCtrl.name).toLowerCase() : '';
+        if (curName === 'input') {
+          if (typeof onDone === 'function') onDone();
+          return;
+        }
+      } catch (eKb) {}
+    }
+    if (!isForced && profilePickerOpen && $('.ru-picker-overlay').length) return;
     profilePickerOpen = true;
 
     var active = getActiveAccount();
@@ -20676,7 +20713,7 @@
         label: '👥 Сменить пользователя',
         subtitle: 'Переключиться на другой профиль',
         run: function () {
-          if (typeof openProfilePickerOverlay === 'function') openProfilePickerOverlay();
+          if (typeof openProfilePickerOverlay === 'function') openProfilePickerOverlay(null, { force: true });
         }
       };
     }
@@ -20815,7 +20852,7 @@
                   if (sel.act === 'switch') {
                     closeSelectOnly();
                     setTimeout(function () {
-                      if (typeof openProfilePickerOverlay === 'function') openProfilePickerOverlay();
+                      if (typeof openProfilePickerOverlay === 'function') openProfilePickerOverlay(null, { force: true });
                     }, 180);
                     return;
                   }
