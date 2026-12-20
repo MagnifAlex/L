@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.24';
-  var PLUGIN_VER_NUM = 9924;
+  var PLUGIN_VER = 'v0.99.25';
+  var PLUGIN_VER_NUM = 9925;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -742,7 +742,6 @@
           'display: none !important;' +
         '}' +
         '.ru-settings-hidden { display: none !important; }' +
-        'body.ru-simplify-settings .settings-folder:not([data-component="' + PLUGIN_ID + '_ui"]):not([data-component="' + PLUGIN_ID + '_torrents"]):not([data-component="' + PLUGIN_ID + '_lists"]):not([data-component="' + PLUGIN_ID + '_sync"]):not([data-component="' + PLUGIN_ID + '_maint"]):not([data-component="' + PLUGIN_ID + '_settings_other"]):not([data-component="server"]):not([data-component="plugins"]) { display: none !important; }' +
         '.ru-picker-disable-btn { display:inline-block; margin-top:16px; padding:10px 18px; border-radius:999px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:rgba(255,255,255,0.85); font-size:0.95em; cursor:pointer; transition:all .15s ease; }' +
         '.ru-picker-disable-btn.focus, .ru-picker-disable-btn:hover { background:#f5c518; color:#111; border-color:#f5c518; transform:scale(1.04); }' +
         '.button--ru-watching.ru-is-active {' +
@@ -14304,21 +14303,61 @@
 
   // --- Скачивание торрентов: локальный клиент, Transmission RPC, qBittorrent WebUI, .torrent-файл ---
 
+  function normalizeTransmissionRpcUrl(url, rpcPath) {
+    var base = String(url || '').trim().replace(/\/+$/, '');
+    if (!base) return '';
+    if (!/^https?:\/\//i.test(base)) base = 'http://' + base;
+    var p = String(rpcPath || '').trim();
+    if (!p) p = '/transmission/rpc';
+    if (p.charAt(0) !== '/') p = '/' + p;
+    // Если пользователь уже ввёл полный RPC-путь в URL — не дублируем его
+    if (base.toLowerCase().slice(-p.length) === p.toLowerCase()) return base;
+    if (/\/transmission\/rpc$/i.test(base) && p.toLowerCase() === '/transmission/rpc') return base;
+    return base + p;
+  }
+
   function getDownloadClientConfig() {
-    var def = { mode: 'local', url: '', user: '', pass: '', dirMovie: '', dirTv: '' };
+    var defTr = { url: '', rpcPath: '/transmission/rpc', user: '', pass: '', dirMovie: '', dirTv: '' };
+    var defQb = { url: '', user: '', pass: '', dirMovie: '', dirTv: '' };
+    var def = { mode: 'local', transmission: defTr, qbittorrent: defQb };
     try {
       var raw = Lampa.Storage.get(PLUGIN_ID + '_dl_client_cfg', null);
       if (typeof raw === 'string') {
         try { raw = JSON.parse(raw); } catch (e) { raw = null; }
       }
       if (raw && typeof raw === 'object') {
+        var mode = String(raw.mode || 'local');
+        var trRaw = (raw.transmission && typeof raw.transmission === 'object') ? raw.transmission : null;
+        var qbRaw = (raw.qbittorrent && typeof raw.qbittorrent === 'object') ? raw.qbittorrent : null;
+        // Мягкая миграция со старого общего формата v0.99.24 -> независимые настройки клиентов
+        if (!trRaw && !qbRaw && (raw.url || raw.user || raw.pass || raw.dirMovie || raw.dirTv)) {
+          var legacy = {
+            url: String(raw.url || '').trim(),
+            user: String(raw.user || '').trim(),
+            pass: String(raw.pass || ''),
+            dirMovie: String(raw.dirMovie || '').trim(),
+            dirTv: String(raw.dirTv || '').trim()
+          };
+          if (mode === 'qbittorrent') qbRaw = legacy;
+          else trRaw = Object.assign({ rpcPath: '/transmission/rpc' }, legacy);
+        }
         return {
-          mode: String(raw.mode || 'local'),
-          url: String(raw.url || '').trim(),
-          user: String(raw.user || '').trim(),
-          pass: String(raw.pass || ''),
-          dirMovie: String(raw.dirMovie || '').trim(),
-          dirTv: String(raw.dirTv || '').trim()
+          mode: mode,
+          transmission: {
+            url: String((trRaw && trRaw.url) || '').trim(),
+            rpcPath: String((trRaw && trRaw.rpcPath) || '/transmission/rpc').trim() || '/transmission/rpc',
+            user: String((trRaw && trRaw.user) || '').trim(),
+            pass: String((trRaw && trRaw.pass) || ''),
+            dirMovie: String((trRaw && trRaw.dirMovie) || '').trim(),
+            dirTv: String((trRaw && trRaw.dirTv) || '').trim()
+          },
+          qbittorrent: {
+            url: String((qbRaw && qbRaw.url) || '').trim(),
+            user: String((qbRaw && qbRaw.user) || '').trim(),
+            pass: String((qbRaw && qbRaw.pass) || ''),
+            dirMovie: String((qbRaw && qbRaw.dirMovie) || '').trim(),
+            dirTv: String((qbRaw && qbRaw.dirTv) || '').trim()
+          }
         };
       }
     } catch (e) {}
@@ -14337,6 +14376,14 @@
     var next = Object.assign({}, getDownloadClientConfig(), patch);
     saveDownloadClientConfig(next);
     return next;
+  }
+
+  function updateNetworkClientProfile(clientKey, patch) {
+    var cfg = getDownloadClientConfig();
+    var sub = Object.assign({}, cfg[clientKey] || {}, patch);
+    cfg[clientKey] = sub;
+    saveDownloadClientConfig(cfg);
+    return cfg;
   }
 
   function getDownloadClientShortLabel() {
@@ -14534,19 +14581,18 @@
   }
 
   function sendToTransmission(cfg, info, card, onResult) {
-    var base = String(cfg.url || '').trim().replace(/\/+$/, '');
-    if (!base) {
+    var tCfg = (cfg && cfg.transmission) ? cfg.transmission : (cfg || {});
+    var rpcUrl = normalizeTransmissionRpcUrl(tCfg.url, tCfg.rpcPath);
+    if (!rpcUrl) {
       noty('Укажите адрес Transmission в настройках Торшера');
       if (onResult) onResult(false, 'Не указан URL');
       return;
     }
-    if (!/^https?:\/\//i.test(base)) base = 'http://' + base;
-    var rpcUrl = /\/transmission\/rpc$/i.test(base) ? base : (base + '/transmission/rpc');
     var args = { filename: info.uri };
-    var dir = (card && isCardTv(card)) ? cfg.dirTv : cfg.dirMovie;
+    var dir = (card && isCardTv(card)) ? tCfg.dirTv : tCfg.dirMovie;
     if (dir) args['download-dir'] = dir;
     var payload = JSON.stringify({ method: 'torrent-add', arguments: args });
-    var auth = makeBasicAuthHeader(cfg.user, cfg.pass);
+    var auth = makeBasicAuthHeader(tCfg.user, tCfg.pass);
 
     function doPost(sessionId, attempt) {
       try {
@@ -14604,7 +14650,8 @@
   }
 
   function sendToQBittorrent(cfg, info, card, onResult) {
-    var base = String(cfg.url || '').trim().replace(/\/+$/, '');
+    var qCfg = (cfg && cfg.qbittorrent) ? cfg.qbittorrent : (cfg || {});
+    var base = String(qCfg.url || '').trim().replace(/\/+$/, '');
     if (!base) {
       noty('Укажите адрес qBittorrent в настройках Торшера');
       if (onResult) onResult(false, 'Не указан URL');
@@ -14620,7 +14667,7 @@
         xhr.withCredentials = true;
         var fd = new FormData();
         fd.append('urls', info.uri);
-        var dir = (card && isCardTv(card)) ? cfg.dirTv : cfg.dirMovie;
+        var dir = (card && isCardTv(card)) ? qCfg.dirTv : qCfg.dirMovie;
         if (dir) {
           if (dir.indexOf('/') !== -1 || dir.indexOf('\\') !== -1) fd.append('savepath', dir);
           else fd.append('category', dir);
@@ -14653,7 +14700,7 @@
       }
     }
 
-    if (cfg.user) {
+    if (qCfg.user) {
       try {
         var loginXhr = new XMLHttpRequest();
         loginXhr.open('POST', base + '/api/v2/auth/login', true);
@@ -14674,7 +14721,7 @@
           noty('qBittorrent: ошибка сети / CORS');
           if (onResult) onResult(false, 'Ошибка сети / CORS');
         };
-        loginXhr.send('username=' + encodeURIComponent(cfg.user) + '&password=' + encodeURIComponent(cfg.pass || ''));
+        loginXhr.send('username=' + encodeURIComponent(qCfg.user) + '&password=' + encodeURIComponent(qCfg.pass || ''));
       } catch (e) {
         addTorrent();
       }
@@ -14683,26 +14730,26 @@
     }
   }
 
-  function testDownloadClientConnection(cfg) {
-    if (cfg.mode !== 'transmission' && cfg.mode !== 'qbittorrent') {
+  function testDownloadClientConnection(cfg, forcedClient) {
+    var target = forcedClient || (cfg && cfg.mode) || '';
+    if (target !== 'transmission' && target !== 'qbittorrent') {
       noty('Проверка нужна только для сетевых клиентов (Transmission / qBittorrent)');
       return;
     }
-    var base = String(cfg.url || '').trim().replace(/\/+$/, '');
-    if (!base) {
-      noty('Сначала укажите URL сетевого торрент-клиента');
-      return;
-    }
-    if (!/^https?:\/\//i.test(base)) base = 'http://' + base;
-    noty('Проверяю подключение к ' + base + '…');
 
-    if (cfg.mode === 'transmission') {
-      var rpcUrl = /\/transmission\/rpc$/i.test(base) ? base : (base + '/transmission/rpc');
-      var auth = makeBasicAuthHeader(cfg.user, cfg.pass);
+    if (target === 'transmission') {
+      var tCfg = (cfg && cfg.transmission) ? cfg.transmission : {};
+      var rpcUrl = normalizeTransmissionRpcUrl(tCfg.url, tCfg.rpcPath);
+      if (!rpcUrl) {
+        noty('Сначала укажите URL Transmission');
+        return;
+      }
+      noty('Проверяю ' + rpcUrl + '…');
+      var auth = makeBasicAuthHeader(tCfg.user, tCfg.pass);
       function pingTr(sid, attempt) {
         var xhr = new XMLHttpRequest();
         xhr.open('POST', rpcUrl, true);
-        xhr.timeout = 5000;
+        xhr.timeout = 6000;
         xhr.setRequestHeader('Content-Type', 'application/json');
         if (sid) xhr.setRequestHeader('X-Transmission-Session-Id', sid);
         if (auth) xhr.setRequestHeader('Authorization', auth);
@@ -14713,20 +14760,32 @@
             if (nextSid) { pingTr(nextSid, 1); return; }
           }
           if (xhr.status >= 200 && xhr.status < 300) {
-            noty('🟢 Transmission доступен и отвечает');
+            noty('🟢 Transmission доступен и отвечает (' + rpcUrl + ')');
+          } else if (xhr.status === 401) {
+            noty('🟡 Transmission отвечает, но неверный логин или пароль (HTTP 401)');
+          } else if (xhr.status === 0) {
+            noty('🔴 Transmission: блокировка CORS или недоступен ' + rpcUrl);
           } else {
-            noty('🔴 Transmission не отвечает (HTTP ' + xhr.status + ' / CORS)');
+            noty('🔴 Transmission: HTTP ' + xhr.status + ' (' + rpcUrl + ')');
           }
         };
-        xhr.onerror = function () { noty('🔴 Transmission: ошибка сети или CORS'); };
-        xhr.ontimeout = function () { noty('🔴 Transmission: таймаут'); };
+        xhr.onerror = function () { noty('🔴 Transmission: ошибка сети или блокировка CORS (' + rpcUrl + ')'); };
+        xhr.ontimeout = function () { noty('🔴 Transmission: таймаут (' + rpcUrl + ')'); };
         xhr.send(JSON.stringify({ method: 'session-get' }));
       }
       pingTr('', 0);
     } else {
+      var qCfg = (cfg && cfg.qbittorrent) ? cfg.qbittorrent : {};
+      var base = String(qCfg.url || '').trim().replace(/\/+$/, '');
+      if (!base) {
+        noty('Сначала укажите URL qBittorrent');
+        return;
+      }
+      if (!/^https?:\/\//i.test(base)) base = 'http://' + base;
+      noty('Проверяю ' + base + '…');
       var qxhr = new XMLHttpRequest();
       qxhr.open('GET', base + '/api/v2/app/version', true);
-      qxhr.timeout = 5000;
+      qxhr.timeout = 6000;
       qxhr.withCredentials = true;
       qxhr.onreadystatechange = function () {
         if (qxhr.readyState !== 4) return;
@@ -14734,11 +14793,13 @@
           noty('🟢 qBittorrent доступен (' + String(qxhr.responseText || '').trim() + ')');
         } else if (qxhr.status === 403) {
           noty('🟡 qBittorrent отвечает (требуется логин/пароль)');
+        } else if (qxhr.status === 0) {
+          noty('🔴 qBittorrent: ошибка сети или CORS (' + base + ')');
         } else {
-          noty('🔴 qBittorrent не отвечает (HTTP ' + qxhr.status + ' / CORS)');
+          noty('🔴 qBittorrent: HTTP ' + qxhr.status);
         }
       };
-      qxhr.onerror = function () { noty('🔴 qBittorrent: ошибка сети или CORS'); };
+      qxhr.onerror = function () { noty('🔴 qBittorrent: ошибка сети или CORS (' + base + ')'); };
       qxhr.ontimeout = function () { noty('🔴 qBittorrent: таймаут'); };
       qxhr.send();
     }
@@ -14760,8 +14821,8 @@
           _ru_custom_select: true,
           items: [
             { title: '📱 Локальный клиент (magnet)', subtitle: 'Flud, LibreTorrent, µTorrent и др.', mode: 'local' },
-            { title: '🌐 Transmission (сетевой)', subtitle: cfg.url || 'Настроить адрес в Торшере', mode: 'transmission' },
-            { title: '🌐 qBittorrent (сетевой)', subtitle: cfg.url || 'Настроить адрес в Торшере', mode: 'qbittorrent' },
+            { title: '🌐 Transmission (сетевой)', subtitle: (cfg.transmission && cfg.transmission.url) ? normalizeTransmissionRpcUrl(cfg.transmission.url, cfg.transmission.rpcPath) : 'Настроить адрес в Торшере', mode: 'transmission' },
+            { title: '🌐 qBittorrent (сетевой)', subtitle: (cfg.qbittorrent && cfg.qbittorrent.url) || 'Настроить адрес в Торшере', mode: 'qbittorrent' },
             { title: '📋 Скопировать magnet-ссылку', subtitle: 'Скопировать magnet в буфер обмена', mode: 'copy' }
           ],
           onSelect: function (a) {
@@ -14791,28 +14852,93 @@
     }
   }
 
+  function openNetworkClientConfigMenu(clientKey, onReturn) {
+    if (!window.Lampa || !Lampa.Select) return;
+    var cfg = getDownloadClientConfig();
+    var isTr = clientKey === 'transmission';
+    var sub = isTr ? cfg.transmission : cfg.qbittorrent;
+    var titleName = isTr ? 'Настройка Transmission' : 'Настройка qBittorrent';
+    var fullRpc = isTr ? normalizeTransmissionRpcUrl(sub.url, sub.rpcPath) : sub.url;
+
+    var items = [
+      { title: '⚙ Адрес сервера (URL): ' + (sub.url || 'не указан'), subtitle: isTr ? 'Например: http://192.168.1.10:9091' : 'Например: http://192.168.1.10:8080', action: 'url' }
+    ];
+    if (isTr) {
+      items.push({ title: '🛣 RPC-путь: ' + (sub.rpcPath || '/transmission/rpc'), subtitle: 'Например: /transmission/rpc или transmission/rpc (итог: ' + (fullRpc || '—') + ')', action: 'rpc_path' });
+    }
+    items.push({ title: '👤 Логин: ' + (sub.user || 'не задан'), subtitle: 'Если включена авторизация ' + (isTr ? 'RPC' : 'WebUI'), action: 'user' });
+    items.push({ title: '🔑 Пароль: ' + (sub.pass ? '••••••••' : 'не задан'), subtitle: 'Пароль для ' + (isTr ? 'Transmission RPC' : 'qBittorrent WebUI'), action: 'pass' });
+    items.push({ title: '🎬 Папка / категория фильмов: ' + (sub.dirMovie || 'по умолчанию'), subtitle: isTr ? 'Путь на NAS (например /downloads/movies)' : 'Путь (/downloads/movies) или категория qBittorrent', action: 'dir_movie' });
+    items.push({ title: '📺 Папка / категория сериалов: ' + (sub.dirTv || 'по умолчанию'), subtitle: isTr ? 'Путь на NAS (например /downloads/tv)' : 'Путь (/downloads/tv) или категория qBittorrent', action: 'dir_tv' });
+    items.push({ title: '🔌 Проверить подключение', subtitle: 'Тест связи с ' + (fullRpc || 'сервером'), action: 'test' });
+    items.push({ title: '← Назад к выбору клиента', action: 'back' });
+
+    function reopenSub() { setTimeout(function () { openNetworkClientConfigMenu(clientKey, onReturn); }, 60); }
+
+    Lampa.Select.show({
+      title: titleName,
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function (a) {
+        if (!a || a.action === 'back') { if (onReturn) onReturn(); return; }
+        if (a.action === 'url') {
+          promptTextValue(isTr ? 'URL Transmission (например http://192.168.1.10:9091)' : 'URL qBittorrent (например http://192.168.1.10:8080)', sub.url, function (val) {
+            updateNetworkClientProfile(clientKey, { url: String(val || '').trim() });
+            reopenSub();
+          });
+        } else if (a.action === 'rpc_path' && isTr) {
+          promptTextValue('RPC-путь Transmission (по умолчанию /transmission/rpc)', sub.rpcPath || '/transmission/rpc', function (val) {
+            var v = String(val || '').trim();
+            if (!v) v = '/transmission/rpc';
+            if (v.charAt(0) !== '/') v = '/' + v;
+            updateNetworkClientProfile('transmission', { rpcPath: v });
+            reopenSub();
+          });
+        } else if (a.action === 'user') {
+          promptTextValue('Логин ' + (isTr ? 'Transmission' : 'qBittorrent'), sub.user, function (val) {
+            updateNetworkClientProfile(clientKey, { user: String(val || '').trim() });
+            reopenSub();
+          });
+        } else if (a.action === 'pass') {
+          promptTextValue('Пароль ' + (isTr ? 'Transmission' : 'qBittorrent'), sub.pass, function (val) {
+            updateNetworkClientProfile(clientKey, { pass: String(val || '') });
+            reopenSub();
+          });
+        } else if (a.action === 'dir_movie') {
+          promptTextValue('Папка или категория для фильмов', sub.dirMovie, function (val) {
+            updateNetworkClientProfile(clientKey, { dirMovie: String(val || '').trim() });
+            reopenSub();
+          });
+        } else if (a.action === 'dir_tv') {
+          promptTextValue('Папка или категория для сериалов', sub.dirTv, function (val) {
+            updateNetworkClientProfile(clientKey, { dirTv: String(val || '').trim() });
+            reopenSub();
+          });
+        } else if (a.action === 'test') {
+          testDownloadClientConnection(getDownloadClientConfig(), clientKey);
+          reopenSub();
+        }
+      },
+      onBack: function () { if (onReturn) onReturn(); }
+    });
+  }
+
   function openDownloadClientSettingsMenu(onBack) {
     if (!window.Lampa || !Lampa.Select) return;
     var cfg = getDownloadClientConfig();
     var curMode = cfg.mode === 'file' ? 'copy' : (cfg.mode || 'local');
-    var isNet = curMode === 'transmission' || curMode === 'qbittorrent';
+    var trSub = cfg.transmission.url ? normalizeTransmissionRpcUrl(cfg.transmission.url, cfg.transmission.rpcPath) : 'не настроен';
+    var qbSub = cfg.qbittorrent.url || 'не настроен';
 
     var items = [
       { title: (curMode === 'local' ? '✓ ' : '') + '📱 Локальный торрент-клиент (magnet)', subtitle: 'Android-приложение (Flud, LibreTorrent, µTorrent и др.)', action: 'set_mode', val: 'local' },
-      { title: (curMode === 'transmission' ? '✓ ' : '') + '🌐 Transmission (по сети / NAS)', subtitle: 'Удалённая загрузка через Transmission RPC', action: 'set_mode', val: 'transmission' },
-      { title: (curMode === 'qbittorrent' ? '✓ ' : '') + '🌐 qBittorrent (по сети / NAS)', subtitle: 'Удалённая загрузка через qBittorrent WebUI API v2', action: 'set_mode', val: 'qbittorrent' },
+      { title: (curMode === 'transmission' ? '✓ ' : '') + '🌐 Transmission (по умолчанию)', subtitle: 'RPC: ' + trSub, action: 'set_mode', val: 'transmission' },
+      { title: (curMode === 'qbittorrent' ? '✓ ' : '') + '🌐 qBittorrent (по умолчанию)', subtitle: 'WebUI: ' + qbSub, action: 'set_mode', val: 'qbittorrent' },
       { title: (curMode === 'copy' ? '✓ ' : '') + '📋 Копировать magnet-ссылку', subtitle: 'Копировать ссылку в буфер обмена без открытия клиента', action: 'set_mode', val: 'copy' },
-      { title: (curMode === 'ask' ? '✓ ' : '') + '❓ Спрашивать каждый раз', subtitle: 'Выбор клиента при каждом скачивании', action: 'set_mode', val: 'ask' }
+      { title: (curMode === 'ask' ? '✓ ' : '') + '❓ Спрашивать каждый раз', subtitle: 'Выбирать между локальным, Transmission и qBittorrent при скачивании', action: 'set_mode', val: 'ask' },
+      { title: '⚙ Настройки Transmission…', subtitle: 'Адрес, RPC-путь, логин, пароль, папки (' + trSub + ')', action: 'cfg_tr' },
+      { title: '⚙ Настройки qBittorrent…', subtitle: 'Адрес, логин, пароль, категории/папки (' + qbSub + ')', action: 'cfg_qb' }
     ];
-
-    if (isNet) {
-      items.push({ title: '⚙ Адрес сервера (URL): ' + (cfg.url || 'не указан'), subtitle: curMode === 'transmission' ? 'Например: http://192.168.1.10:9091' : 'Например: http://192.168.1.10:8080', action: 'url' });
-      items.push({ title: '👤 Логин: ' + (cfg.user || 'не задан'), subtitle: 'Если включена авторизация WebUI', action: 'user' });
-      items.push({ title: '🔑 Пароль: ' + (cfg.pass ? '••••••••' : 'не задан'), subtitle: 'Пароль для WebUI / RPC', action: 'pass' });
-      items.push({ title: '🎬 Папка / категория фильмов: ' + (cfg.dirMovie || 'по умолчанию'), subtitle: 'Путь (/downloads/movies) или категория qBittorrent', action: 'dir_movie' });
-      items.push({ title: '📺 Папка / категория сериалов: ' + (cfg.dirTv || 'по умолчанию'), subtitle: 'Путь (/downloads/tv) или категория qBittorrent', action: 'dir_tv' });
-      items.push({ title: '🔌 Проверить подключение', subtitle: 'Тест связи с ' + (cfg.url || 'сервером'), action: 'test' });
-    }
 
     function reopen() { setTimeout(function () { openDownloadClientSettingsMenu(onBack); }, 60); }
 
@@ -14825,34 +14951,10 @@
         if (a.action === 'set_mode' && a.val) {
           updateDownloadClientField({ mode: a.val });
           reopen();
-        } else if (a.action === 'url') {
-          promptTextValue('URL клиента (например http://192.168.1.10:9091)', cfg.url, function (val) {
-            updateDownloadClientField({ url: String(val || '').trim() });
-            reopen();
-          });
-        } else if (a.action === 'user') {
-          promptTextValue('Логин торрент-клиента', cfg.user, function (val) {
-            updateDownloadClientField({ user: String(val || '').trim() });
-            reopen();
-          });
-        } else if (a.action === 'pass') {
-          promptTextValue('Пароль торрент-клиента', cfg.pass, function (val) {
-            updateDownloadClientField({ pass: String(val || '') });
-            reopen();
-          });
-        } else if (a.action === 'dir_movie') {
-          promptTextValue('Папка или категория для фильмов', cfg.dirMovie, function (val) {
-            updateDownloadClientField({ dirMovie: String(val || '').trim() });
-            reopen();
-          });
-        } else if (a.action === 'dir_tv') {
-          promptTextValue('Папка или категория для сериалов', cfg.dirTv, function (val) {
-            updateDownloadClientField({ dirTv: String(val || '').trim() });
-            reopen();
-          });
-        } else if (a.action === 'test') {
-          testDownloadClientConnection(cfg);
-          reopen();
+        } else if (a.action === 'cfg_tr') {
+          openNetworkClientConfigMenu('transmission', reopen);
+        } else if (a.action === 'cfg_qb') {
+          openNetworkClientConfigMenu('qbittorrent', reopen);
         }
       },
       onBack: function () {
@@ -19773,10 +19875,10 @@
       var simplifyOn = getBool('simplify_lampa_menus', true);
       var orderList = getTopLevelRightSettingsOrder();
 
-      // Мгновенный CSS-класс на body — скрывает лишние пункты с 0-го кадра без мигания
+      // Чистим устаревший класс с body на случай обновления с v0.99.24
       try {
         if (document && document.body && document.body.classList) {
-          document.body.classList.toggle('ru-simplify-settings', !!simplifyOn);
+          document.body.classList.remove('ru-simplify-settings');
         }
       } catch (eBodyCls) {}
 
@@ -19867,13 +19969,32 @@
           }
         }
 
-        // Идемпотентная сортировка: перемещаем узлы в DOM ТОЛЬКО если порядок реально нарушен (убирает мигание!)
+        // Идемпотентная сортировка (по data-component ИЛИ по тексту заголовка): перемещаем узлы ТОЛЬКО если порядок реально нарушен
+        var titleByKey = {};
+        titleByKey[PLUGIN_ID + '_ui'] = 'главная и интерфейс';
+        titleByKey[PLUGIN_ID + '_torrents'] = 'торренты и парсеры';
+        titleByKey[PLUGIN_ID + '_lists'] = 'списки и просмотры';
+        titleByKey[PLUGIN_ID + '_sync'] = 'профили и синхронизация';
+        titleByKey[PLUGIN_ID + '_maint'] = 'обслуживание';
+        titleByKey['server'] = 'torrserver';
+        titleByKey['plugins'] = 'расширения';
+        titleByKey[otherCompId] = 'прочее';
+
         var desiredDom = [];
         for (var oIdx = 0; oIdx < orderList.length; oIdx++) {
           var compKey = orderList[oIdx];
           if (compKey === otherCompId && hiddenCount <= 0) continue;
-          var $el = $container.children('.settings-folder[data-component="' + compKey + '"]').first();
-          if ($el.length) desiredDom.push($el[0]);
+          var foundNode = null;
+          $container.children('.settings-folder').each(function () {
+            if (foundNode) return;
+            var $c = $(this);
+            var dc = String($c.attr('data-component') || '').toLowerCase().trim();
+            var dt = $.trim($c.find('.settings-folder__name').text() || $c.text() || '').toLowerCase();
+            if ((dc && dc === compKey.toLowerCase()) || (titleByKey[compKey] && dt === titleByKey[compKey])) {
+              foundNode = this;
+            }
+          });
+          if (foundNode && desiredDom.indexOf(foundNode) === -1) desiredDom.push(foundNode);
         }
         var currentVisibleDom = [];
         $container.children('.settings-folder').each(function () {
