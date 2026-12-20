@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.45';
-  var PLUGIN_VER_NUM = 9945;
+  var PLUGIN_VER = 'v0.99.46';
+  var PLUGIN_VER_NUM = 9946;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -904,7 +904,7 @@
           'box-shadow: inset 0 0 0 1.5px #f87171 !important;' +
           'color: #ffffff !important;' +
         '}' +
-        '.button--ru-hidden.ru-is-active svg, .button--ru-hidden.ru-is-active svg line {' +
+        '.button--ru-hidden.ru-is-active svg, .button--ru-hidden.ru-is-active svg line, .button--ru-hidden.ru-is-active svg path, .button--ru-hidden.ru-is-active svg polyline {' +
           'color: #ffffff !important;' +
           'stroke: #ffffff !important;' +
         '}' +
@@ -913,7 +913,7 @@
           'box-shadow: 0 0 0 2.5px #ffffff, inset 0 0 0 1px rgba(255, 255, 255, 0.35) !important;' +
           'color: #ffffff !important;' +
         '}' +
-        '.button--ru-hidden.ru-is-active.focus svg, .button--ru-hidden.ru-is-active.focus svg line {' +
+        '.button--ru-hidden.ru-is-active.focus svg, .button--ru-hidden.ru-is-active.focus svg line, .button--ru-hidden.ru-is-active.focus svg path, .button--ru-hidden.ru-is-active.focus svg polyline {' +
           'color: #ffffff !important;' +
           'stroke: #ffffff !important;' +
         '}' +
@@ -7328,6 +7328,16 @@
             else if ($playBtns.length) $playBtns.first().after($btnDownload);
             else $buttons.prepend($btnDownload);
           }
+          // Гарантируем порядок сразу после «Скачать»: Рекомендовать → Скрыть → Избранное → Смотрю сейчас → Просмотрено → Ещё
+          var $dlAnchor = $buttons.find('.button--ru-download').first();
+          if ($dlAnchor.length && $btnRecommend && $btnRecommend.length) {
+            $dlAnchor.after($btnRecommend);
+            $btnRecommend.after($btnHidden);
+            $btnHidden.after($btnFavorite);
+            $btnFavorite.after($btnWatching);
+            $btnWatching.after($btnWatched);
+            $btnWatched.after($btnMore);
+          }
 
 
         } catch (pe) {
@@ -7354,12 +7364,15 @@
       var moreIcon = svg24('<circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"></circle><circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none"></circle>');
       var $btnRecommend = $('<div class="full-start__button selector button--ru-recommend">' + sendIcon + '<span>Посоветовать</span></div>');
       var $btnWatching = $('<div class="full-start__button selector button--ru-watching">' + eyeIcon + '<span></span></div>');
-      var crossIcon =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
-        '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+      var trashIcon =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+        '<polyline points="3 6 5 6 21 6"></polyline>' +
+        '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>' +
+        '<path d="M10 11v6"></path><path d="M14 11v6"></path>' +
+        '<path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
 
       var $btnWatched = $('<div class="full-start__button selector button--ru-watched">' + checkIcon + '<span></span></div>');
-      var $btnHidden = $('<div class="full-start__button selector button--ru-hidden">' + crossIcon + '<span></span></div>');
+      var $btnHidden = $('<div class="full-start__button selector button--ru-hidden">' + trashIcon + '<span></span></div>');
       var $btnMore = $('<div class="full-start__button selector button--ru-more ru-btn-overflow-hidden">' + moreIcon + '<span class="ru-more-dot"></span><span>Ещё</span></div>');
 
       var overflowHiddenIds = [];
@@ -7380,7 +7393,7 @@
         updateToggleBtn($btnFavorite, isCardFavorite(card), 'Избранное ✓', 'Избранное');
         updateToggleBtn($btnWatching, isCardWatching(card), 'Смотрю ✓', 'Смотрю');
         updateToggleBtn($btnWatched, isCardWatched(card), 'Просмотрено ✓', 'Просмотрено');
-        updateToggleBtn($btnHidden, isCardHidden(card), 'Скрыто ✕', 'Скрыть');
+        updateToggleBtn($btnHidden, isCardHidden(card), 'Скрыто 🗑', 'Скрыть');
         updateMoreDotIndicator();
       }
 
@@ -7462,7 +7475,7 @@
         }
         if (overflowHiddenIds.indexOf('hidden') !== -1) {
           mItems.push({
-            title: isCardHidden(card) ? '✕ Скрыто — вернуть из скрытых' : '✕ Скрыть фильм…',
+            title: isCardHidden(card) ? '🗑 Скрыто — вернуть из скрытых' : '🗑 Скрыть фильм…',
             act: 'hidden'
           });
         }
@@ -7484,14 +7497,14 @@
 
       var $firstBook = $book.first();
       if ($firstBook.length) {
-        $firstBook.after($btnFavorite);
-        $btnFavorite.after($btnRecommend);
-        $btnRecommend.after($btnWatching);
+        $firstBook.after($btnRecommend);
+        $btnRecommend.after($btnHidden);
+        $btnHidden.after($btnFavorite);
+        $btnFavorite.after($btnWatching);
         $btnWatching.after($btnWatched);
-        $btnWatched.after($btnHidden);
-        $btnHidden.after($btnMore);
+        $btnWatched.after($btnMore);
       } else {
-        $buttons.append($btnFavorite, $btnRecommend, $btnWatching, $btnWatched, $btnHidden, $btnMore);
+        $buttons.append($btnRecommend, $btnHidden, $btnFavorite, $btnWatching, $btnWatched, $btnMore);
       }
 
       // Адаптивное сворачивание лишних кнопок в «⋯» на узких экранах (смартфон)
@@ -19066,7 +19079,7 @@
       title: 'Скрыть «' + getCardTitle(card) + '»?',
       _ru_custom_select: true,
       items: [
-        { title: '✕ Да, скрыть из всех списков и подборок', confirm: true },
+        { title: '🗑 Да, скрыть из всех списков и подборок', confirm: true },
         { title: 'Отмена', confirm: false }
       ],
       onSelect: function (ch) {
