@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.17';
-  var PLUGIN_VER_NUM = 9917;
+  var PLUGIN_VER = 'v0.99.18';
+  var PLUGIN_VER_NUM = 9918;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1244,6 +1244,7 @@
       val === 'tr' || val === 'tr_tv' || val === 'tr_movies' ||
       val === 'kr' || val === 'kr_movies' || val === 'kr_tv' ||
       val === 'anime' || val === 'anime_tv' || val === 'anime_movies' || val === 'anime_action' ||
+      val === 'east_asia' || val === 'kids_home' ||
       val === 'shows' || val === 'shows_genres' || val === 'standard'
     ) return true;
     if (typeof val === 'string' && val.indexOf('combo_') === 0) {
@@ -4724,6 +4725,28 @@
     return parts;
   }
 
+
+  function buildPartsForEastAsia(gen) {
+    var index = getAllRowsIndex();
+    var batch = createScreenBatch(gen);
+    var parts = [];
+    if (shouldShowWatchingRow()) parts.push(makeWatchingNowPart());
+    if (typeof shouldShowFriendsRecsRow === 'function' && shouldShowFriendsRecsRow()) parts.push(makeFriendsRecsPart());
+    if (shouldShowFavoritesRow()) parts.push(makeFavoritesPart());
+
+    var ids = [
+      'tr_new_tv', 'tr_best_tv', 'tr_best_movies',
+      'kr_new_tv', 'kr_best_tv', 'kr_best_movies',
+      'a_new_tv', 'a_best_tv', 'a_best_movies'
+    ];
+    var rows = collectLabeledRowsByIds(ids, index, false);
+    rows = prepareRowsForScreen(rows);
+    for (var i = 0; i < rows.length; i++) {
+      parts.push(makeTmdbPart(rows[i], batch));
+    }
+    return parts;
+  }
+
   function buildPartsForAnimeAction(gen) {
     var today = ensureDayCache();
     var recentFrom3Y = (new Date().getFullYear() - 3) + '-01-01';
@@ -5921,6 +5944,8 @@
       'anime_tv': 'Японское аниме: Сериалы (жанры)',
       'anime_movies': 'Японское аниме: Фильмы (жанры)',
       'anime_action': 'Японское аниме: Экшен и приключения',
+      'east_asia': 'Восток и Азия',
+      'kids_home': 'Детский экран',
       'shows': 'ТВ-шоу (РФ)',
       'shows_genres': 'ТВ-шоу (РФ): По направлениям',
       'standard': 'Главная'
@@ -6283,6 +6308,7 @@
         else if (mode === 'all_cartoons_tv') parts = buildPartsForCartoons('tv', gen);
         else if (mode === 'ru_soviet_kids') parts = buildPartsForCartoons('soviet_kids', gen);
         else if (mode === 'anime_action') parts = buildPartsForAnimeAction(gen);
+        else if (mode === 'east_asia') parts = buildPartsForEastAsia(gen);
         else if (mode === 'ru_movies') parts = buildPartsForScope('ru', 'movies', gen);
         else if (mode === 'ru_tv') parts = buildPartsForScope('ru', 'tv', gen);
         else if (mode === 'ru_cartoons') parts = buildPartsForScope('ru', 'cartoons', gen);
@@ -8099,6 +8125,32 @@
     }
   }
 
+
+  function openEastAsiaMenuSelect() {
+    if (!window.Lampa || !Lampa.Select) {
+      openSection('east_asia', 'Восток и Азия');
+      return;
+    }
+    Lampa.Select.show({
+      title: 'Восток и Азия',
+      _ru_custom_select: true,
+      items: [
+        { title: '✨ Всё вместе (Восток и Азия)', subtitle: 'Лучшее из Турции, Кореи и Японского аниме на одном экране', act: 'all' },
+        { title: '🇹🇷 Турецкое', subtitle: 'Сериалы и фильмы Турции', act: 'tr' },
+        { title: '🇰🇷 Корейское', subtitle: 'Дорамы и корейское кино', act: 'kr' },
+        { title: '🇯🇵 Японское аниме', subtitle: 'Аниме-сериалы, фильмы и экшен', act: 'anime' }
+      ],
+      onSelect: function (a) {
+        if (!a) return;
+        if (a.act === 'all') openSection('east_asia', 'Восток и Азия');
+        else if (a.act === 'tr') openTrMenuSelect();
+        else if (a.act === 'kr') openKrMenuSelect();
+        else if (a.act === 'anime') openAnimeMenuSelect();
+      },
+      onBack: function () { backToController('menu'); }
+    });
+  }
+
   function buildTorsherMenuDefs() {
     var icons = getTorsherIconMap();
     return [
@@ -8139,6 +8191,14 @@
         onEnter: openWorldMenuSelect
       },
       {
+        id: PLUGIN_ID + '_menu_shows',
+        title: 'ТВ-шоу (РФ)',
+        ico: icons.shows,
+        onEnter: openShowsMenuSelect
+      },
+      // Вариант 3Г: по умолчанию единый пункт «Восток и Азия», либо 3 раздельных пункта по настройке
+      ].concat(getBool('split_east_asia_menu', false) ? [
+      {
         id: PLUGIN_ID + '_menu_tr',
         title: 'Турецкое',
         ico: icons.tr,
@@ -8155,13 +8215,15 @@
         title: 'Японское аниме',
         ico: icons.anime,
         onEnter: openAnimeMenuSelect
-      },
+      }
+      ] : [
       {
-        id: PLUGIN_ID + '_menu_shows',
-        title: 'ТВ-шоу (РФ)',
-        ico: icons.shows,
-        onEnter: openShowsMenuSelect
-      },
+        id: PLUGIN_ID + '_menu_east_asia',
+        title: 'Восток и Азия',
+        ico: icons.anime || icons.world,
+        onEnter: openEastAsiaMenuSelect
+      }
+      ]).concat([
       {
         id: PLUGIN_ID + '_menu_watching',
         title: 'Смотрю сейчас',
@@ -8200,7 +8262,7 @@
         countFn: function () { return getHiddenList().length; },
         onEnter: openHiddenMenuSelect
       }
-    ];
+    ]);
   }
 
   function updateMenuBadges() {
@@ -8332,7 +8394,11 @@
       $('body').toggleClass('ru-kids-profile', kidsActive);
       var defs = buildTorsherMenuDefs();
       if (kidsActive) {
-        var kidsAllowed = { ru_watching: 1, ru_friends_recs: 1, ru_favorites: 1, ru_cartoons: 1, ru_soviet: 1, ru_soviet_kids: 1 };
+        var kidsAllowed = {};
+        kidsAllowed[PLUGIN_ID + '_menu_watching'] = 1;
+        kidsAllowed[PLUGIN_ID + '_menu_friends_recs'] = 1;
+        kidsAllowed[PLUGIN_ID + '_menu_favorites'] = 1;
+        kidsAllowed[PLUGIN_ID + '_menu_all_cartoons'] = 1;
         defs = defs.filter(function (d) { return !!kidsAllowed[d.id]; });
       }
       syncMenuSortOnce(defs);
@@ -10080,7 +10146,8 @@
     // 2. Переключаем активный ID
     try { Lampa.Storage.set(PLUGIN_ID + '_active_account', target.id); } catch (e) {}
 
-    // 3. Загружаем локальный снэпшот нового аккаунта (или чистый профиль, если новый)
+    // 3. Изолируем локальный file_view и загружаем снэпшот нового аккаунта
+    try { Lampa.Storage.set('file_view', {}); } catch (eFvClr) {}
     var snap = loadProfileLocalSnapshot(target.id);
     if (snap) {
       applySnapshotToLive(snap);
@@ -10110,6 +10177,8 @@
       syncAllAccounts({ reason: 'switch', manual: false });
     }
     if (typeof refreshFriendsAndRecs === 'function') refreshFriendsAndRecs({ force: true, allowPopup: false });
+    if (typeof updateHeaderFriendsBadge === 'function') updateHeaderFriendsBadge();
+    if (typeof maybeShowStartupRecsPopup === 'function') setTimeout(function () { maybeShowStartupRecsPopup(); }, 850);
     if (!opts.skipReload) {
       var m = getTargetStartMode();
       currentMode = m;
@@ -10610,29 +10679,64 @@
       requireParentPinIfNeeded('add_account', null, function () { openAddAccountFlow(true); });
       return;
     }
-    promptTextValue('Имя нового аккаунта', '', function (name) {
-      if (!name) return;
-      promptTextValue('Ключ синхронизации (можно оставить пустым)', '', function (key) {
-        var list = getAccountsList();
-        var col = ACCOUNT_COLORS[list.length % ACCOUNT_COLORS.length].hex;
-        var newAcc = {
-          id: 'acc_' + Date.now(),
-          name: name,
-          server: '',
-          key: key || '',
-          color: col,
-          lastSyncAt: 0,
-          lastSyncStatus: key ? 'offline' : 'local',
-          dirty: false
-        };
-        list.push(newAcc);
-        saveAccountsList(list);
-        switchAccount(newAcc.id, { force: true, skipPinCheck: true });
-        noty('Аккаунт добавлен: ' + name);
-        if (newAcc.key && typeof promptLinkNewProfileAsFriend === 'function') {
-          setTimeout(function () { promptLinkNewProfileAsFriend(name); }, 500);
+    if (!window.Lampa || !Lampa.Select) return;
+    Lampa.Select.show({
+      title: 'Добавить профиль',
+      _ru_custom_select: true,
+      items: [
+        { title: '🧸 Детский профиль (локально, без сервера)', subtitle: 'Быстрый мастер: имя, возраст, питомец и цвет', kind: 'local_kids' },
+        { title: '👤 Взрослый профиль (локально или по ключу)', subtitle: 'Автономный профиль на этом устройстве', kind: 'local_adult' },
+        { title: '🔑 Войти в аккаунт на сервере (логин/пароль)', subtitle: 'Привязать существующий аккаунт с сервера', kind: 'server_login' }
+      ],
+      onSelect: function (sel) {
+        if (!sel) return;
+        if (sel.kind === 'local_kids' && typeof openCreateLocalKidsWizard === 'function') {
+          openCreateLocalKidsWizard();
+        } else if (sel.kind === 'server_login') {
+          var listS = getAccountsList();
+          var colS = ACCOUNT_COLORS[listS.length % ACCOUNT_COLORS.length].hex;
+          var tempAcc = {
+            id: 'acc_' + Date.now(),
+            name: 'Новый профиль',
+            server: '',
+            key: '',
+            color: colS,
+            lastSyncAt: 0,
+            lastSyncStatus: 'local',
+            dirty: false
+          };
+          listS.push(tempAcc);
+          saveAccountsList(listS);
+          switchAccount(tempAcc.id, { force: true, skipPinCheck: true, skipReload: true });
+          if (typeof openLoginWithPasswordFlow === 'function') openLoginWithPasswordFlow(tempAcc);
+        } else {
+          promptTextValue('Имя нового профиля', '', function (name) {
+            if (!name) return;
+            promptTextValue('Ключ синхронизации (оставьте пустым для локального)', '', function (key) {
+              var list = getAccountsList();
+              var col = ACCOUNT_COLORS[list.length % ACCOUNT_COLORS.length].hex;
+              var newAcc = {
+                id: 'acc_' + Date.now(),
+                name: name,
+                server: '',
+                key: key || '',
+                color: col,
+                lastSyncAt: 0,
+                lastSyncStatus: key ? 'offline' : 'local',
+                dirty: false
+              };
+              list.push(newAcc);
+              saveAccountsList(list);
+              switchAccount(newAcc.id, { force: true, skipPinCheck: true });
+              noty('Профиль добавлен: ' + name);
+              if (newAcc.key && typeof promptLinkNewProfileAsFriend === 'function') {
+                setTimeout(function () { promptLinkNewProfileAsFriend(name); }, 500);
+              }
+            });
+          });
         }
-      });
+      },
+      onBack: function () { openAccountQuickMenu(); }
     });
   }
 
@@ -16057,7 +16161,21 @@
 
   function getFriendsRecsShelfCards(filterOpts) {
     var st = loadFriendsCacheForActive();
-    var shelf = Array.isArray(st.shelf) ? st.shelf : [];
+    var srvShelf = Array.isArray(st.shelf) ? st.shelf : [];
+    var locShelf = (typeof getLocalRecEntriesForActive === 'function') ? getLocalRecEntriesForActive() : [];
+    var shelf = srvShelf.slice();
+    var seenCk = {};
+    for (var si = 0; si < shelf.length; si++) { if (shelf[si] && shelf[si].cardKey) seenCk[shelf[si].cardKey] = shelf[si]; }
+    for (var li = 0; li < locShelf.length; li++) {
+      var le = locShelf[li];
+      if (!le || !le.cardKey) continue;
+      if (seenCk[le.cardKey]) {
+        seenCk[le.cardKey].recommenders = (seenCk[le.cardKey].recommenders || []).concat(le.recommenders || []);
+        if (le.hasNew) seenCk[le.cardKey].hasNew = true;
+      } else {
+        shelf.push(le);
+      }
+    }
     if (!shelf.length) return [];
 
     var f = filterOpts || null;
@@ -16096,6 +16214,12 @@
     for (var i = 0; i < shelf.length; i++) {
       if (shelf[i] && shelf[i].cardKey === ck) return shelf[i];
     }
+    if (typeof getLocalRecEntriesForActive === 'function') {
+      var locArr = getLocalRecEntriesForActive();
+      for (var j = 0; j < locArr.length; j++) {
+        if (locArr[j] && locArr[j].cardKey === ck) return locArr[j];
+      }
+    }
     return null;
   }
 
@@ -16132,6 +16256,12 @@
     try {
       var ck = getCardKey(card);
       if (!ck) return;
+      var localChanged = (typeof consumeLocalRecForActive === 'function') ? consumeLocalRecForActive(ck, action) : false;
+      if (localChanged) {
+        if (action !== 'save') listDataRev += 1;
+        updateHeaderFriendsBadge();
+        if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
+      }
       var st = loadFriendsCacheForActive();
       var prevLen = Array.isArray(st.shelf) ? st.shelf.length : 0;
       if (!prevLen) return;
@@ -16327,7 +16457,8 @@
       var $btn = $('.head__actions .ru-head-friends');
       if (!$btn.length) return;
       var st = loadFriendsCacheForActive();
-      var total = (st && st.counts && st.counts.totalBadge) ? Number(st.counts.totalBadge) : 0;
+      var localUnreadCnt = (typeof getLocalRecsUnreadForActive === 'function') ? getLocalRecsUnreadForActive().length : 0;
+      var total = ((st && st.counts && st.counts.totalBadge) ? Number(st.counts.totalBadge) : 0) + localUnreadCnt;
       var $badge = $btn.find('.ru-head-friends__badge');
       if (total > 0) {
         $badge.text(total > 99 ? '99+' : String(total)).show();
@@ -16429,7 +16560,9 @@
       if (active && active.component === 'player') return;
 
       var st = loadFriendsCacheForActive();
-      var unread = Array.isArray(st.unread) ? st.unread : [];
+      var srvUnread = Array.isArray(st.unread) ? st.unread : [];
+      var locUnread = (typeof getLocalRecsUnreadForActive === 'function') ? getLocalRecsUnreadForActive() : [];
+      var unread = srvUnread.concat(locUnread);
       var fresh = unread.filter(function (e) { return e && e.cardKey && !friendsPopupShownKeys[e.cardKey]; });
       if (!fresh.length || fresh.length > 3) return;
 
@@ -16453,15 +16586,27 @@
   function openFriendsMainMenu() {
     if (!window.Lampa || !Lampa.Select) return;
     if (!isSocialConfigured()) {
+      var locShelfCnt = getFriendsRecsShelfCards().length;
+      var locSentCnt = (typeof getLocalRecsSentByActive === 'function') ? getLocalRecsSentByActive().length : 0;
+      var hasMultiLocal = (typeof getAccountsList === 'function' && getAccountsList().length >= 2);
+      var offItems = [];
+      if (hasMultiLocal || locShelfCnt > 0) {
+        var shelfTitleOff = (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) ? 'Советы от семьи' : 'Друзья рекомендуют';
+        offItems.push({ title: '💜 Полка «' + shelfTitleOff + '» (' + locShelfCnt + ')', subtitle: 'Локальные рекомендации между профилями на этом устройстве', action: 'open_shelf' });
+        offItems.push({ title: '📤 Мои отправленные советы (' + locSentCnt + ')', subtitle: 'Статусы рекомендаций локальным профилям', action: 'sent_recs' });
+      }
+      if (!(typeof isActiveProfileKids === 'function' && isActiveProfileKids())) {
+        offItems.push({ title: '🔑 Войти по логину и паролю', subtitle: 'Подключиться к серверу для друзей и синхронизации', action: 'login' });
+        offItems.push({ title: '⚙️ Настроить сервер синхронизации', subtitle: getSyncDefaultServer() || 'Адрес не задан', action: 'server' });
+      }
       Lampa.Select.show({
-        title: 'Друзья Торшера',
-        items: [
-          { title: '🔑 Войти по логину и паролю', subtitle: 'Подключиться к серверу для друзей и синхронизации', action: 'login' },
-          { title: '⚙️ Настроить сервер синхронизации', subtitle: getSyncDefaultServer() || 'Адрес не задан', action: 'server' }
-        ],
+        title: (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) ? 'Советы от семьи' : 'Друзья и семья Торшера',
+        items: offItems,
         onSelect: function (it) {
           if (!it) return;
-          if (it.action === 'login') openLoginWithPasswordFlow(getActiveAccount());
+          if (it.action === 'open_shelf') openFullScreenList('friends_recs', (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) ? 'Советы от семьи' : 'Друзья рекомендуют');
+          else if (it.action === 'sent_recs') openSentRecsMenu();
+          else if (it.action === 'login') openLoginWithPasswordFlow(getActiveAccount());
           else if (it.action === 'server') openSyncServerInput(function () { openFriendsMainMenu(); });
         },
         onBack: function () { backToController('content'); }
@@ -16864,7 +17009,8 @@
 
   function openSentRecsMenu() {
     var st = loadFriendsCacheForActive();
-    var sent = st.sent || [];
+    var locSent = (typeof getLocalRecsSentByActive === 'function') ? getLocalRecsSentByActive() : [];
+    var sent = locSent.concat(st.sent || []);
     if (!sent.length) {
       noty('Вы ещё не отправляли рекомендаций');
       openFriendsMainMenu();
@@ -16897,20 +17043,31 @@
   // --- Кнопка «Посоветовать другу» в карточке фильма ---
   function openRecommendCardMenu(card) {
     if (!card || !window.Lampa || !Lampa.Select) return;
-    if (!isSocialConfigured()) {
-      noty('Войдите в аккаунт синхронизации, чтобы советовать фильмы друзьям');
-      return;
-    }
-    var st = loadFriendsCacheForActive();
+    var socialOn = isSocialConfigured();
+    var st = socialOn ? loadFriendsCacheForActive() : { friends: [], groups: [] };
     var friends = st.friends || [];
     var groups = st.groups || [];
-    if (!friends.length && !groups.length) {
-      noty('Сначала добавьте хотя бы одного друга в меню «Друзья»');
-      openAddFriendMenu();
+    var localTargets = (typeof getLocalRecTargets === 'function') ? getLocalRecTargets(getActiveAccount(), friends) : [];
+    if (!friends.length && !groups.length && !localTargets.length) {
+      if (socialOn) {
+        noty('Сначала добавьте друга в меню «Друзья» или создайте второй профиль на устройстве');
+        openAddFriendMenu();
+      } else {
+        noty('Добавьте второй профиль на устройстве или войдите на сервер, чтобы отправлять советы');
+      }
       return;
     }
 
     var targets = [];
+    localTargets.forEach(function (la) {
+      targets.push({
+        title: (la.isKids ? '🧸 ' : '👤 ') + la.name,
+        subtitle: '📱 На этом устройстве' + (la.isKids ? ' · Детский профиль' : ''),
+        targetType: 'local',
+        targetId: la.id,
+        targetName: la.name
+      });
+    });
     groups.forEach(function (g) {
       targets.push({
         title: '🎬 Группа: ' + g.name,
@@ -16937,6 +17094,14 @@
       onSelect: function (sel) {
         if (!sel) return;
         function sendWithTagAndNote(tag, note) {
+          if (sel.targetType === 'local' && typeof sendLocalRecToAccount === 'function') {
+            if (sendLocalRecToAccount(sel.targetId, card, tag, note)) {
+              noty('Совет отправлен → ' + sel.targetName + ' (на этом устройстве)');
+            } else {
+              noty('Не удалось сохранить локальный совет');
+            }
+            return;
+          }
           var payload = {
             card: compactCard(card, null, false) || card,
             tag: tag || '',
@@ -18133,6 +18298,209 @@
       openCardFullForced(card);
     }
   }
+
+  // --- Вариант 1А: Быстрый мастер создания локального детского профиля (без сервера) ---
+  function openCreateLocalKidsWizard() {
+    promptTextValue('Имя ребёнка (название профиля)', '', function (name) {
+      if (!name) return;
+      Lampa.Select.show({
+        title: 'Возрастная группа для «' + name + '»',
+        _ru_custom_select: true,
+        items: [
+          { title: '👶 Малыши (0–6 лет)', subtitle: 'Только мультфильмы, мультсериалы и советские мультики', val: '0_6' },
+          { title: '🎒 Школьники (7–12 лет)', subtitle: 'Мультфильмы + семейное кино, сказки и доброе аниме', val: '7_12' }
+        ],
+        onSelect: function (ageSel) {
+          if (!ageSel) return;
+          Lampa.Select.show({
+            title: 'Выберите анимированного питомца',
+            _ru_custom_select: true,
+            items: KIDS_AVATARS.map(function (av) { return { title: av.emoji + ' ' + av.name, val: av.id }; }),
+            onSelect: function (avSel) {
+              if (!avSel) return;
+              Lampa.Select.show({
+                title: 'Выберите цвет питомца',
+                _ru_custom_select: true,
+                items: KIDS_COLORS.map(function (cl) { return { title: cl.name, val: cl.hex }; }),
+                onSelect: function (colSel) {
+                  if (!colSel) return;
+                  var list = getAccountsList();
+                  var newAcc = {
+                    id: 'acc_' + Date.now(),
+                    name: name,
+                    server: '',
+                    key: '',
+                    color: colSel.val,
+                    isKids: true,
+                    kidsAge: ageSel.val,
+                    kidsAvatar: avSel.val,
+                    kidsColor: colSel.val,
+                    pinHash: '',
+                    lastSyncAt: 0,
+                    lastSyncStatus: 'local',
+                    dirty: false
+                  };
+                  list.push(newAcc);
+                  saveAccountsList(list);
+                  switchAccount(newAcc.id, { force: true, skipPinCheck: true });
+                  noty('🧸 Детский профиль «' + name + '» создан!');
+                },
+                onBack: function () { backToController('content'); }
+              });
+            },
+            onBack: function () { backToController('content'); }
+          });
+        },
+        onBack: function () { backToController('content'); }
+      });
+    });
+  }
+
+  // --- Вариант 2А: Локальные рекомендации между профилями на одном устройстве (гибрид с сервером) ---
+  var LOCAL_RECS_STORAGE_KEY = PLUGIN_ID + '_local_recs_v1';
+
+  function getLocalRecsStore() {
+    try {
+      var raw = Lampa.Storage.get(LOCAL_RECS_STORAGE_KEY, []);
+      if (typeof raw === 'string') raw = JSON.parse(raw);
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveLocalRecsStore(arr) {
+    try {
+      var clean = Array.isArray(arr) ? arr.slice(0, 80) : [];
+      Lampa.Storage.set(LOCAL_RECS_STORAGE_KEY, clean);
+    } catch (e) {}
+  }
+
+  function getLocalRecTargets(activeAcc, serverFriends) {
+    var list = typeof getAccountsList === 'function' ? getAccountsList() : [];
+    var me = activeAcc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    var srvByLogin = {};
+    var srvById = {};
+    (serverFriends || []).forEach(function (f) {
+      if (f && f.login) srvByLogin[String(f.login).toLowerCase()] = true;
+      if (f && f.id) srvById[String(f.id)] = true;
+    });
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      if (!a || (me && a.id === me.id)) continue;
+      if (a.userId && srvById[String(a.userId)]) continue;
+      if (a.login && srvByLogin[String(a.login).toLowerCase()]) continue;
+      out.push(a);
+    }
+    return out;
+  }
+
+  function sendLocalRecToAccount(toAccId, card, tag, note) {
+    if (!toAccId || !card) return false;
+    var me = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    var list = typeof getAccountsList === 'function' ? getAccountsList() : [];
+    var target = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === toAccId) { target = list[i]; break; }
+    }
+    if (!target) return false;
+    var ck = typeof getCardKey === 'function' ? getCardKey(card) : '';
+    var compact = typeof compactCard === 'function' ? compactCard(card, null, false) : card;
+    if (!ck || !compact) return false;
+
+    var arr = getLocalRecsStore();
+    var rec = {
+      id: 'lrec_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      cardKey: ck,
+      card: compact,
+      title: getCardTitle(compact),
+      fromAccId: me ? me.id : 'local',
+      fromName: me ? me.name : 'Семья',
+      toAccId: target.id,
+      toName: target.name || 'Профиль',
+      tag: String(tag || ''),
+      note: String(note || '').slice(0, 140),
+      status: 'new',
+      createdAt: Date.now()
+    };
+    arr.unshift(rec);
+    saveLocalRecsStore(arr);
+    return true;
+  }
+
+  function getLocalRecEntriesForActive() {
+    var me = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    if (!me) return [];
+    var arr = getLocalRecsStore();
+    var byKey = {};
+    var order = [];
+    for (var i = 0; i < arr.length; i++) {
+      var r = arr[i];
+      if (!r || r.toAccId !== me.id) continue;
+      if (r.status !== 'new' && r.status !== 'saved') continue;
+      if (!byKey[r.cardKey]) {
+        byKey[r.cardKey] = {
+          cardKey: r.cardKey,
+          card: r.card,
+          hasNew: r.status === 'new',
+          isLocal: true,
+          recommenders: []
+        };
+        order.push(r.cardKey);
+      } else if (r.status === 'new') {
+        byKey[r.cardKey].hasNew = true;
+      }
+      byKey[r.cardKey].recommenders.push({
+        userId: 'local_' + r.fromAccId,
+        name: r.fromName || 'Семья',
+        tag: r.tag || '',
+        note: r.note || '',
+        isLocal: true
+      });
+    }
+    return order.map(function (k) { return byKey[k]; });
+  }
+
+  function getLocalRecsUnreadForActive() {
+    return getLocalRecEntriesForActive().filter(function (e) { return e && e.hasNew; });
+  }
+
+  function getLocalRecsSentByActive() {
+    var me = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    if (!me) return [];
+    var arr = getLocalRecsStore();
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var r = arr[i];
+      if (!r || r.fromAccId !== me.id) continue;
+      out.push({
+        title: r.title || (r.card && (r.card.title || r.card.name)) || 'Фильм',
+        to: { name: (r.toName || 'Профиль') + ' (📱)' },
+        status: r.status || 'new',
+        isLocal: true
+      });
+    }
+    return out;
+  }
+
+  function consumeLocalRecForActive(cardKey, action) {
+    if (!cardKey) return false;
+    var me = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    if (!me) return false;
+    var arr = getLocalRecsStore();
+    var changed = false;
+    var nextStatus = action === 'save' ? 'saved' : (action || 'dismissed');
+    for (var i = 0; i < arr.length; i++) {
+      var r = arr[i];
+      if (r && r.toAccId === me.id && r.cardKey === cardKey && (r.status === 'new' || r.status === 'saved')) {
+        r.status = nextStatus;
+        changed = true;
+      }
+    }
+    if (changed) saveLocalRecsStore(arr);
+    return changed;
+  }
 // === MODULE: 07_search_settings_init.js — Вкладка поиска «Торренты», настройки (декларативные хелперы) и init() ===
   function registerTorrentSearchTab() {
     try {
@@ -18975,6 +19343,7 @@
       addSettingsTrigger(COMP_LISTS, 'hide_watched', 'Скрывать просмотренное с главной', 'Убирать отмеченные как просмотренные фильмы и сериалы из подборок', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'hide_watching', 'Скрывать «Смотрю сейчас» из подборок', 'Не дублировать фильмы и сериалы из «Смотрю сейчас» в остальных рядах главной', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'auto_unfav_on_watched', 'Убирать из «Избранного» при отметке «Просмотрено»', 'Автоматически удалять фильм/сериал из избранного после просмотра', false);
+      addSettingsTrigger(COMP_LISTS, 'split_east_asia_menu', 'Разделять «Восток и Азия» на 3 пункта в меню', 'Вынести Турецкое, Корейское и Аниме отдельными пунктами в левом меню', false, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
       addSettingsTrigger(COMP_LISTS, 'kids_mode', 'Детский / Семейный режим профиля', 'Фильтровать взрослый контент и оставлять семейные подборки', false, function (enabled) {
         clearCache();
         settingsDirty = true;
@@ -19058,7 +19427,7 @@
       setTimeout(addLeftMenuButtons, 1600);
       setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 600);
       setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 1800);
-      setTimeout(function () { if (typeof refreshFriendsAndRecs === 'function') refreshFriendsAndRecs({ allowPopup: true }); }, 2600);
+      setTimeout(function () { if (typeof refreshFriendsAndRecs === 'function') refreshFriendsAndRecs({ allowPopup: true }); if (typeof isSocialConfigured === 'function' && !isSocialConfigured() && typeof maybeShowStartupRecsPopup === 'function') maybeShowStartupRecsPopup(); }, 2600);
       setTimeout(function () { if (typeof linkDeviceAccountsOnServer === 'function' && getAccountsList().length >= 2) linkDeviceAccountsOnServer(); }, 4500);
       setTimeout(function () { tagThreeDotHeaderIndicator(); syncMainHeaderTitle(); }, 1200);
       setTimeout(function () { tagThreeDotHeaderIndicator(); syncMainHeaderTitle(); }, 3200);
