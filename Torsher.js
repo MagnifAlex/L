@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.32';
-  var PLUGIN_VER_NUM = 9932;
+  var PLUGIN_VER = 'v0.99.33';
+  var PLUGIN_VER_NUM = 9933;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -9658,12 +9658,20 @@
   // АККАУНТЫ И ТИХАЯ ЛОКАЛЬНО-ПЕРВАЯ СИНХРОНИЗАЦИЯ С СЕРВЕРОМ (v57)
   // =========================================================================
   var ACCOUNT_COLORS = [
-    { name: 'Золотой', hex: '#f5c518' },
-    { name: 'Голубой', hex: '#38bdf8' },
-    { name: 'Изумрудный', hex: '#46d369' },
-    { name: 'Коралловый', hex: '#fb7185' },
-    { name: 'Фиолетовый', hex: '#a78bfa' },
-    { name: 'Белый', hex: '#ffffff' }
+    { name: '🟡 Золотой', hex: '#f5c518' },
+    { name: '🟠 Янтарный', hex: '#f59e0b' },
+    { name: '🍊 Оранжевый', hex: '#f97316' },
+    { name: '🔴 Рубиновый', hex: '#ef4444' },
+    { name: '🪸 Коралловый', hex: '#fb7185' },
+    { name: '🌺 Малиновый', hex: '#ec4899' },
+    { name: '🟣 Фиолетовый', hex: '#a78bfa' },
+    { name: '🌌 Индиго', hex: '#818cf8' },
+    { name: '🔵 Синий', hex: '#3b82f6' },
+    { name: '🩵 Голубой', hex: '#38bdf8' },
+    { name: '🧊 Бирюзовый', hex: '#2dd4bf' },
+    { name: '🟢 Изумрудный', hex: '#46d369' },
+    { name: '🍏 Лаймовый', hex: '#a3e635' },
+    { name: '⚪ Белый', hex: '#ffffff' }
   ];
   var TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
   var syncPushTimer = null;
@@ -10950,7 +10958,7 @@
               updateAccountRecord(acc.id, { kidsAvatar: av.avId });
               if (typeof pushProfileMetaToServer === 'function') pushProfileMetaToServer(getAccountById(acc.id) || acc, { kidsAvatar: av.avId });
               updateHeaderAccountIcon();
-              showNoty('Аватар обновлён: ' + av.title);
+              if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Аватар обновлён: ' + av.title);
               openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true);
             },
             onBack: function () { openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true); }
@@ -10962,7 +10970,7 @@
           Lampa.Select.show({
             title: isKidsAcc ? ('Цвет фона аватара «' + acc.name + '»') : 'Цвет иконки аккаунта',
             items: palette.map(function (c) {
-              return { title: '● ' + c.name, hex: c.hex, selected: String(c.hex || '').toLowerCase() === curHex };
+              return { title: c.name, hex: c.hex, selected: String(c.hex || '').toLowerCase() === curHex };
             }),
             onSelect: function (c) {
               if (!c || !c.hex) return;
@@ -10972,7 +10980,7 @@
                 pushProfileMetaToServer(getAccountById(acc.id) || acc, { kidsColor: c.hex });
               }
               updateHeaderAccountIcon();
-              showNoty('Цвет обновлён: ' + c.title.replace(/^●\s*/, ''));
+              if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Цвет обновлён: ' + c.title);
               openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true);
             },
             onBack: function () { openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true); }
@@ -11121,6 +11129,138 @@
     });
   }
 
+  function isProfileEmptyLocal(acc, activeId) {
+    if (!acc || acc.id === activeId) return false;
+    if (acc.isKids) return false;
+    if (String(acc.token || acc.key || '').trim()) return false;
+    var snap = loadProfileLocalSnapshot(acc.id);
+    if (!snap) return true;
+    var w = Array.isArray(snap.watching) ? snap.watching.length : 0;
+    var f = Array.isArray(snap.favorites) ? snap.favorites.length : 0;
+    var d = Array.isArray(snap.watched) ? snap.watched.length : 0;
+    return (w + f + d) === 0;
+  }
+
+  function openManageProfilesMenu(_pinVerified) {
+    try {
+      if (!window.Lampa || !Lampa.Select) return;
+      var active = getActiveAccount();
+      if (!_pinVerified && typeof isActiveProfileKids === 'function' && isActiveProfileKids() && typeof hasAnyPinProtectedAccount === 'function' && hasAnyPinProtectedAccount()) {
+        requireParentPinIfNeeded('manage_profiles', active, function () { openManageProfilesMenu(true); });
+        return;
+      }
+      var list = getAccountsList();
+      var items = [];
+      var emptyLocals = [];
+
+      for (var i = 0; i < list.length; i++) {
+        var p = list[i];
+        var isAct = active && p.id === active.id;
+        var isEmpty = isProfileEmptyLocal(p, active ? active.id : '');
+        if (isEmpty) emptyLocals.push(p);
+        var ico = p.isKids ? '🧸 ' : '👤 ';
+        var tag = isAct ? ' (активен)' : '';
+        var sub = formatSyncStatusLine(p) + (isEmpty ? ' · Пустой локальный' : '');
+        items.push({
+          title: ico + (p.name || 'Без имени') + tag,
+          subtitle: sub,
+          action: 'pick_profile',
+          accId: p.id
+        });
+      }
+
+      items.push({
+        title: '➕ Добавить профиль',
+        subtitle: 'Новый взрослый или детский профиль',
+        action: 'add_profile'
+      });
+
+      if (emptyLocals.length > 0) {
+        items.push({
+          title: '🧹 Удалить пустые локальные профили (' + emptyLocals.length + ')',
+          subtitle: 'Очистить лишние локальные профили без ключа и списков',
+          action: 'cleanup_empty'
+        });
+      }
+
+      Lampa.Select.show({
+        title: 'Управление профилями (' + list.length + ')',
+        items: items,
+        onSelect: function (sel) {
+          if (!sel) return;
+          if (sel.action === 'add_profile') {
+            openAddAccountFlow();
+            return;
+          }
+          if (sel.action === 'cleanup_empty') {
+            var removeIds = {};
+            for (var k = 0; k < emptyLocals.length; k++) removeIds[emptyLocals[k].id] = true;
+            var kept = getAccountsList().filter(function (x) { return !removeIds[x.id]; });
+            if (!kept.length) return;
+            saveAccountsList(kept);
+            for (var rmId in removeIds) {
+              try { Lampa.Storage.set(PLUGIN_ID + '_profile_data_' + rmId, ''); } catch (eRm) {}
+            }
+            if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Удалено пустых профилей: ' + emptyLocals.length);
+            openManageProfilesMenu(true);
+            return;
+          }
+          if (sel.action === 'pick_profile' && sel.accId) {
+            var target = getAccountById(sel.accId);
+            if (!target) return;
+            var isAct2 = active && target.id === active.id;
+            var subItems = [];
+            if (!isAct2) {
+              subItems.push({ title: '▶ Переключиться на этот профиль', action: 'switch' });
+            }
+            subItems.push({ title: '✏ Настроить профиль', subtitle: 'Имя, аватар, цвет, детский режим и PIN', action: 'edit' });
+            if (getAccountsList().length > 1) {
+              subItems.push({ title: '🗑 Удалить профиль с этого устройства', subtitle: 'Данные на сервере не удаляются', action: 'delete' });
+            }
+            Lampa.Select.show({
+              title: (target.isKids ? '🧸 ' : '👤 ') + (target.name || 'Профиль'),
+              items: subItems,
+              onSelect: function (act) {
+                if (!act) return;
+                if (act.action === 'switch') {
+                  switchAccount(target.id, { force: true });
+                } else if (act.action === 'edit') {
+                  openEditAccountMenu(target, true);
+                } else if (act.action === 'delete') {
+                  Lampa.Select.show({
+                    title: 'Удалить профиль «' + target.name + '» с устройства?',
+                    items: [
+                      { title: 'Да, удалить локально', confirm: true },
+                      { title: 'Отмена', confirm: false }
+                    ],
+                    onSelect: function (c) {
+                      if (!c || !c.confirm) { openManageProfilesMenu(true); return; }
+                      var rest = getAccountsList().filter(function (x) { return x.id !== target.id; });
+                      if (!rest.length) return;
+                      saveAccountsList(rest);
+                      try { Lampa.Storage.set(PLUGIN_ID + '_profile_data_' + target.id, ''); } catch (eDel) {}
+                      if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Профиль «' + target.name + '» удалён');
+                      if (isAct2 && rest.length) {
+                        switchAccount(rest[0].id, { force: true, skipPinCheck: true });
+                      } else {
+                        openManageProfilesMenu(true);
+                      }
+                    },
+                    onBack: function () { openManageProfilesMenu(true); }
+                  });
+                }
+              },
+              onBack: function () { openManageProfilesMenu(true); }
+            });
+          }
+        },
+        onBack: function () { openAccountQuickMenu(); }
+      });
+    } catch (e) {
+      logWarn('openManageProfilesMenu', e);
+    }
+  }
+
   function openDevicesAndServerSubmenu(active) {
     try {
       if (!window.Lampa || !Lampa.Select) return;
@@ -11229,11 +11369,11 @@
           action: 'devices_server'
         });
 
-        // 6. Добавление профиля
+        // 6. Управление профилями (добавить, настроить или удалить любой профиль на устройстве)
         items.push({
-          title: '➕ Добавить профиль',
-          subtitle: 'Новый взрослый или детский профиль',
-          action: 'add'
+          title: '🛠 Управление профилями (' + list.length + ')',
+          subtitle: 'Добавить, настроить или удалить лишние профили на устройстве',
+          action: 'manage_profiles'
         });
 
         // 7. Настройки Торшера
@@ -11261,6 +11401,8 @@
             openDevicesAndServerSubmenu(getActiveAccount());
           } else if (a.action === 'open_settings') {
             openTorsherSettingsPanel(PLUGIN_ID);
+          } else if (a.action === 'manage_profiles') {
+            openManageProfilesMenu();
           } else if (a.action === 'add') {
             openAddAccountFlow();
           } else if (a.action === 'edit_active') {
@@ -17637,12 +17779,22 @@
   ];
 
   var KIDS_COLORS = [
-    { name: 'Солнечный', hex: '#f59e0b' },
-    { name: 'Небесный', hex: '#38bdf8' },
-    { name: 'Розовый', hex: '#f472b6' },
-    { name: 'Мятный', hex: '#34d399' },
-    { name: 'Лавандовый', hex: '#a78bfa' },
-    { name: 'Коралловый', hex: '#fb7185' }
+    { name: '🟡 Солнечный жёлтый', hex: '#f59e0b' },
+    { name: '💛 Лимонный', hex: '#eab308' },
+    { name: '🟠 Мандариновый', hex: '#f97316' },
+    { name: '🔴 Клубничный', hex: '#ef4444' },
+    { name: '🪸 Коралловый', hex: '#fb7185' },
+    { name: '🩷 Розовый', hex: '#f472b6' },
+    { name: '🌺 Малиновый', hex: '#ec4899' },
+    { name: '🔮 Сиреневый', hex: '#c084fc' },
+    { name: '🟣 Лавандовый', hex: '#a78bfa' },
+    { name: '💜 Фиолетовый', hex: '#8b5cf6' },
+    { name: '🌌 Индиго', hex: '#6366f1' },
+    { name: '🩵 Небесный', hex: '#38bdf8' },
+    { name: '🔵 Лазурный', hex: '#0ea5e9' },
+    { name: '🧊 Бирюзовый', hex: '#2dd4bf' },
+    { name: '🟢 Мятный', hex: '#34d399' },
+    { name: '🍏 Лаймовый', hex: '#84cc16' }
   ];
 
   function pickDistinctProfileColor(existingList, isKids) {
@@ -21061,7 +21213,7 @@
           var acc = getActiveAccount();
           if (acc) openSyncKeyInput(acc.id, function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
-        { id: 'accounts_manage_btn', name: 'Аккаунты Торшера', desc: 'Создать, переключить или настроить профили семьи', onChange: openAccountQuickMenu }
+        { id: 'accounts_manage_btn', name: 'Управление профилями Торшера', desc: 'Добавить, настроить, переключить или удалить профили на устройстве', onChange: function () { if (typeof openManageProfilesMenu === 'function') openManageProfilesMenu(); else openAccountQuickMenu(); } }
       ]);
       addSettingsTrigger(COMP_SYNC, 'sync_ask_account', 'Спрашивать профиль при запуске Lampa', 'Если выключить — Lampa сразу откроется в последнем профиле (удобно, если детский профиль нужен только иногда)', true);
       addSettingsTrigger(COMP_SYNC, 'sync_hide_lampa_profile', 'Иконка аккаунта Торшера вместо профиля Lampa', 'Скрывать стандартную иконку профиля Lampa в шапке', true, updateHeaderAccountIcon);
