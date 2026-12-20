@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.29';
-  var PLUGIN_VER_NUM = 9929;
+  var PLUGIN_VER = 'v0.99.30';
+  var PLUGIN_VER_NUM = 9930;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1125,6 +1125,8 @@
         '.ru-pin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.65em; }' +
         '.ru-pin-key { padding: 0.78em 0; border-radius: 0.75em; background: #1e293b; color: #f8fafc; font-size: 1.3em; font-weight: 700; border: 2px solid transparent; cursor: pointer; user-select: none; }' +
         '.ru-pin-key.focus, .ru-pin-key:hover { background: #facc15; color: #0f172a; border-color: #fef08a; transform: scale(1.04); }' +
+        '.ru-pin-forgot-btn { margin-top: 0.9em; padding: 0.52em 0.9em; border-radius: 0.65em; font-size: 0.88em; color: #94a3b8; background: rgba(148,163,184,0.08); border: 2px solid transparent; cursor: pointer; user-select: none; transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease; }' +
+        '.ru-pin-forgot-btn.focus, .ru-pin-forgot-btn:hover { background: rgba(250,204,21,0.18); color: #fef08a; border-color: #facc15; }' +
         'body.ru-kids-profile .full-start__button.view--torrent, body.ru-kids-profile .ru-hide-btn, body.ru-kids-profile .ru-card-quick-torrents { display: none !important; }';
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
@@ -1760,10 +1762,11 @@
     var r = watchingStore.removeCard(card);
     watchingRowDirty = true;
     if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
+    if (r && typeof syncRecStatusFromLists === 'function') syncRecStatusFromLists(card);
     return r;
   }
-  function removeFromWatched(card) { return watchedStore.removeCard(card); }
-  function removeFromFavorites(card) { return favoritesStore.removeCard(card); }
+  function removeFromWatched(card) { var r = watchedStore.removeCard(card); if (r && typeof syncRecStatusFromLists === 'function') syncRecStatusFromLists(card); return r; }
+  function removeFromFavorites(card) { var r = favoritesStore.removeCard(card); if (r && typeof syncRecStatusFromLists === 'function') syncRecStatusFromLists(card); return r; }
   function removeFromHidden(card) { return hiddenStore.removeCard(card); }
 
   var sideToastTimer = null;
@@ -1863,6 +1866,7 @@
       if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
       if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 100);
       noty('Возвращено из скрытых: ' + getCardTitle(clean));
+      if (typeof syncRecStatusFromLists === 'function') syncRecStatusFromLists(clean);
       return false;
     } else {
       removeFromWatching(clean);
@@ -10895,7 +10899,7 @@
           openCreateLocalKidsWizard();
         } else if (sel.kind === 'server_login') {
           var listS = getAccountsList();
-          var colS = ACCOUNT_COLORS[listS.length % ACCOUNT_COLORS.length].hex;
+          var colS = typeof pickDistinctProfileColor === 'function' ? pickDistinctProfileColor(listS, false) : ACCOUNT_COLORS[listS.length % ACCOUNT_COLORS.length].hex;
           var tempAcc = {
             id: 'acc_' + Date.now(),
             name: 'Новый профиль',
@@ -10915,7 +10919,7 @@
             if (!name) return;
             promptTextValue('Ключ синхронизации (оставьте пустым для локального)', '', function (key) {
               var list = getAccountsList();
-              var col = ACCOUNT_COLORS[list.length % ACCOUNT_COLORS.length].hex;
+              var col = typeof pickDistinctProfileColor === 'function' ? pickDistinctProfileColor(list, false) : ACCOUNT_COLORS[list.length % ACCOUNT_COLORS.length].hex;
               var newAcc = {
                 id: 'acc_' + Date.now(),
                 name: name,
@@ -16057,7 +16061,61 @@
     };
   }
 
+  var knownIncomingRecKeys = {};
+  var recStatusSyncTimers = {};
+
+  function rememberIncomingRecKey(ck) {
+    if (ck) knownIncomingRecKeys[String(ck)] = true;
+  }
+
+  function isKnownIncomingRecCard(card) {
+    var ck = getCardKey(card);
+    if (!ck) return false;
+    if (knownIncomingRecKeys[ck]) return true;
+    try {
+      var st = loadFriendsCacheForActive();
+      var all = (Array.isArray(st.shelf) ? st.shelf : []).concat(Array.isArray(st.unread) ? st.unread : []);
+      for (var i = 0; i < all.length; i++) {
+        if (all[i] && all[i].cardKey === ck) { knownIncomingRecKeys[ck] = true; return true; }
+      }
+      if (typeof getLocalRecsStore === 'function') {
+        var me = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+        var loc = getLocalRecsStore();
+        for (var j = 0; j < loc.length; j++) {
+          if (loc[j] && loc[j].cardKey === ck && (!me || loc[j].toId === me.id)) {
+            knownIncomingRecKeys[ck] = true;
+            return true;
+          }
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function computeRecStatusFromLocalLists(card) {
+    if (!card) return 'removed';
+    if (typeof isCardWatched === 'function' && isCardWatched(card)) return 'watched';
+    if (typeof isCardHidden === 'function' && isCardHidden(card)) return 'dismiss';
+    if (typeof isCardWatching === 'function' && isCardWatching(card)) return 'watching';
+    if (typeof isCardFavorite === 'function' && isCardFavorite(card)) return 'favorite';
+    return 'removed';
+  }
+
+  function syncRecStatusFromLists(card) {
+    try {
+      var ck = getCardKey(card);
+      if (!ck || !isKnownIncomingRecCard(card)) return;
+      if (recStatusSyncTimers[ck]) clearTimeout(recStatusSyncTimers[ck]);
+      recStatusSyncTimers[ck] = setTimeout(function () {
+        delete recStatusSyncTimers[ck];
+        var nextAction = computeRecStatusFromLocalLists(card);
+        notifyRecConsumed(card, nextAction);
+      }, 90);
+    } catch (e) {}
+  }
+
   function notifyRecConsumed(card, action) {
+    rememberIncomingRecKey(getCardKey(card));
     try {
       var ck = getCardKey(card);
       if (!ck) return;
@@ -16165,6 +16223,10 @@
             st.counts.newRecs = st.unread.length;
             st.counts.totalBadge = (st.counts.incomingFriends || 0) + (st.counts.incomingGroups || 0) + st.counts.newRecs;
           }
+          try {
+            var allR = (Array.isArray(recData.shelf) ? recData.shelf : []).concat(Array.isArray(recData.unread) ? recData.unread : []);
+            for (var rk = 0; rk < allR.length; rk++) { if (allR[rk] && allR[rk].cardKey) rememberIncomingRecKey(allR[rk].cardKey); }
+          } catch (eRk) {}
           saveFriendsCacheForActive();
 
           var nextShelfSig = getFriendsRecsShelfCards().map(function (c) { return getCardKey(c); }).join(',');
@@ -16236,6 +16298,8 @@
         if (u.kidsAge) patch.kidsAge = u.kidsAge;
         if (u.kidsAvatar) patch.kidsAvatar = u.kidsAvatar;
         if (u.kidsColor) patch.kidsColor = u.kidsColor;
+        else if (patch.isKids && typeof pickDistinctProfileColor === 'function') patch.kidsColor = pickDistinctProfileColor(getAccountsList(), true);
+        if (patch.isKids && patch.kidsColor) patch.color = patch.kidsColor;
         if (typeof u.pinHash === 'string') patch.pinHash = u.pinHash;
 
         updateAccountRecord(targetAcc.id, patch);
@@ -16244,8 +16308,152 @@
         noty('Вход выполнен: ' + (patch.name || '@' + patch.login));
         syncAllAccounts({ reason: 'login', manual: true });
         refreshFriendsAndRecs({ force: true, allowPopup: true });
-        if (typeof getAccountsList === 'function' && getAccountsList().length >= 2 && typeof promptLinkNewProfileAsFriend === 'function') {
+        if (typeof syncLinkedProfilesToServer === 'function') {
+          setTimeout(function () { syncLinkedProfilesToServer(); }, 600);
+        }
+        var linkedList = (!patch.isKids && Array.isArray(data.linkedProfiles)) ? data.linkedProfiles : [];
+        if (linkedList.length && typeof promptClaimLinkedProfiles === 'function') {
+          var updatedAcc = getAccountsList().filter(function (x) { return x.id === targetAcc.id; })[0] || targetAcc;
+          setTimeout(function () { promptClaimLinkedProfiles(updatedAcc, linkedList); }, 500);
+        } else if (patch.isKids && typeof maybeOfferAdultPinSetup === 'function') {
+          setTimeout(function () { maybeOfferAdultPinSetup(); }, 600);
+        } else if (typeof getAccountsList === 'function' && getAccountsList().length >= 2 && typeof promptLinkNewProfileAsFriend === 'function') {
           setTimeout(function () { promptLinkNewProfileAsFriend(patch.name || targetAcc.name); }, 700);
+        }
+      }, targetAcc);
+    });
+  }
+
+  // --- v0.99.30: Одноразовый 6-значный код входа на ТВ ---
+  function openIssueTvCodeModal(acc) {
+    var targetAcc = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!targetAcc) return;
+    var srv = getEffectiveServerUrl(targetAcc);
+    var tok = String((targetAcc.token || targetAcc.key) || '').trim();
+    if (!srv || !tok) {
+      noty('Сначала войдите в сетевой аккаунт на этом устройстве');
+      return;
+    }
+    noty('Создаю одноразовый код для ТВ…');
+    friendsApiRequest('POST', '/api/auth/tv-code', {}, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok || !data.code) {
+        noty('Не удалось создать код (обновите сервер до v8.6)');
+        return;
+      }
+      var codeStr = String(data.code);
+      var pretty = codeStr.slice(0, 3) + ' ' + codeStr.slice(3);
+      if (typeof copyTextToClipboardSafe === 'function') copyTextToClipboardSafe(codeStr);
+      if (window.Lampa && Lampa.Select) {
+        Lampa.Select.show({
+          title: '📺 Код для ТВ: ' + pretty,
+          _ru_custom_select: true,
+          items: [
+            { title: 'Код: ' + pretty + ' (действует 5 мин)', subtitle: 'Введите эти 6 цифр на ТВ в «Профили → Войти по коду ТВ»', act: 'copy' },
+            { title: '📋 Скопировать код', subtitle: 'Скопировать ' + codeStr + ' в буфер обмена', act: 'copy' },
+            { title: 'Готово', act: 'close' }
+          ],
+          onSelect: function (a) {
+            if (a && a.act === 'copy' && typeof copyTextToClipboardSafe === 'function') {
+              copyTextToClipboardSafe(codeStr);
+              noty('Код скопирован: ' + pretty);
+            }
+            backToController('content');
+          },
+          onBack: function () { backToController('content'); }
+        });
+      } else {
+        noty('Код для ТВ (5 мин): ' + pretty);
+      }
+    }, targetAcc);
+  }
+
+  function openTvCodeLoginFlow(acc, onDone) {
+    var targetAcc = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    var srv = getEffectiveServerUrl(targetAcc);
+    if (!srv) {
+      if (typeof openSyncServerInput === 'function') {
+        openSyncServerInput(function () { openTvCodeLoginFlow(targetAcc, onDone); });
+      } else {
+        noty('Сначала укажите адрес сервера синхронизации');
+      }
+      return;
+    }
+    promptTextValue('Введите 6-значный код с телефона или админки', '', function (rawCode) {
+      var code = String(rawCode || '').replace(/\D/g, '');
+      if (code.length !== 6) {
+        noty('Код должен состоять из 6 цифр');
+        return;
+      }
+      var devName = 'Lampa TV';
+      try {
+        if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function') {
+          if (Lampa.Platform.is('android')) devName = 'Lampa Android TV';
+          else if (Lampa.Platform.is('tizen')) devName = 'Lampa Samsung TV';
+          else if (Lampa.Platform.is('webos')) devName = 'Lampa LG TV';
+          else devName = 'Lampa Browser';
+        }
+      } catch (e) {}
+
+      friendsApiRequest('POST', '/api/auth/tv-code-login', {
+        code: code,
+        deviceName: devName
+      }, function (err, status, data) {
+        if (err || status !== 200 || !data || !data.ok || !data.token) {
+          if (status === 429) noty('Слишком много попыток. Попробуйте позже');
+          else noty('Неверный или истёкший код (действует 5 минут)');
+          return;
+        }
+        var u = data.user || {};
+        var list = getAccountsList();
+        var useAcc = targetAcc;
+        if (!useAcc) {
+          var isK = !!u.isKids;
+          var col = typeof pickDistinctProfileColor === 'function' ? pickDistinctProfileColor(list, isK) : '#38bdf8';
+          useAcc = {
+            id: 'acc_' + Date.now(),
+            name: u.name || 'Профиль',
+            server: srv,
+            key: '',
+            color: col,
+            lastSyncAt: 0,
+            lastSyncStatus: 'ok',
+            dirty: false
+          };
+          list.push(useAcc);
+          saveAccountsList(list);
+          switchAccount(useAcc.id, { force: true, skipPinCheck: true, skipReload: true });
+        }
+        var patch = {
+          token: data.token,
+          login: u.login || '',
+          userId: u.id || '',
+          name: u.name || useAcc.name,
+          isKids: !!u.isKids,
+          kidsAge: u.kidsAge || '0_6',
+          kidsAvatar: u.kidsAvatar || (typeof pickDistinctKidsAvatar === 'function' ? pickDistinctKidsAvatar(list) : 'cat'),
+          kidsColor: u.kidsColor || (typeof pickDistinctProfileColor === 'function' ? pickDistinctProfileColor(list, true) : '#38bdf8'),
+          pinHash: typeof u.pinHash === 'string' ? u.pinHash : '',
+          dirty: true
+        };
+        if (patch.isKids && patch.kidsColor) patch.color = patch.kidsColor;
+        updateAccountRecord(useAcc.id, patch);
+        updateHeaderAccountIcon();
+        if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons();
+        noty('📺 Вход по коду выполнен: ' + patch.name);
+        syncAllAccounts({ reason: 'tv_code_login', manual: true });
+        refreshFriendsAndRecs({ force: true, allowPopup: true });
+        if (typeof syncLinkedProfilesToServer === 'function') {
+          setTimeout(function () { syncLinkedProfilesToServer(); }, 600);
+        }
+        var linkedList = (!patch.isKids && Array.isArray(data.linkedProfiles)) ? data.linkedProfiles : [];
+        if (linkedList.length && typeof promptClaimLinkedProfiles === 'function') {
+          var updatedAcc = getAccountsList().filter(function (x) { return x.id === useAcc.id; })[0] || useAcc;
+          setTimeout(function () { promptClaimLinkedProfiles(updatedAcc, linkedList, onDone); }, 450);
+        } else {
+          if (patch.isKids && typeof maybeOfferAdultPinSetup === 'function') {
+            setTimeout(function () { maybeOfferAdultPinSetup(); }, 500);
+          }
+          if (typeof onDone === 'function') onDone(useAcc);
         }
       }, targetAcc);
     });
@@ -17036,7 +17244,8 @@
       watching: '▶ Смотрит сейчас',
       favorite: '★ В Избранном',
       watched: '✓ Посмотрел',
-      dismissed: 'Скрыл'
+      dismissed: 'Скрыл',
+      removed: 'Убрал из списка'
     };
     var items = sent.map(function (s) {
       var who = (s.to ? s.to.name : 'Друг') + (s.groupName ? (' · ' + s.groupName) : '');
@@ -17229,6 +17438,35 @@
     { name: 'Лавандовый', hex: '#a78bfa' },
     { name: 'Коралловый', hex: '#fb7185' }
   ];
+
+  function pickDistinctProfileColor(existingList, isKids) {
+    var list = Array.isArray(existingList) ? existingList : (typeof getAccountsList === 'function' ? getAccountsList() : []);
+    var palette = isKids ? KIDS_COLORS : (typeof ACCOUNT_COLORS !== 'undefined' && Array.isArray(ACCOUNT_COLORS) ? ACCOUNT_COLORS : KIDS_COLORS);
+    var used = {};
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      if (!a) continue;
+      if (a.color) used[String(a.color).toLowerCase()] = true;
+      if (a.kidsColor) used[String(a.kidsColor).toLowerCase()] = true;
+    }
+    for (var j = 0; j < palette.length; j++) {
+      var hex = String(palette[j].hex || '').toLowerCase();
+      if (hex && !used[hex]) return palette[j].hex;
+    }
+    return palette[list.length % palette.length].hex;
+  }
+
+  function pickDistinctKidsAvatar(existingList) {
+    var list = Array.isArray(existingList) ? existingList : (typeof getAccountsList === 'function' ? getAccountsList() : []);
+    var used = {};
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].isKids && list[i].kidsAvatar) used[list[i].kidsAvatar] = true;
+    }
+    for (var j = 0; j < KIDS_AVATARS.length; j++) {
+      if (!used[KIDS_AVATARS[j].id]) return KIDS_AVATARS[j].id;
+    }
+    return KIDS_AVATARS[list.length % KIDS_AVATARS.length].id;
+  }
 
   var KIDS_AGE_LABELS = {
     '0_6': 'Малыши (0–6 лет)',
@@ -17519,6 +17757,16 @@
       var k = keys[i];
       $grid.append('<div class="ru-pin-key selector" data-idx="' + i + '" data-key="' + k + '">' + k + '</div>');
     }
+    var hasForgot = (mode === 'verify' && typeof opts.onForgot === 'function');
+    if (hasForgot) {
+      var $forgot = $('<div class="ru-pin-forgot-btn selector">Забыли PIN?</div>');
+      $forgot.on('click hover:enter', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        closePin(true, null);
+        setTimeout(function () { opts.onForgot(); }, 80);
+      });
+      $ov.find('.ru-pin-box').append($forgot);
+    }
     $('body').append($ov);
 
     function renderDots() {
@@ -17528,9 +17776,14 @@
     }
 
     function setFocus(idx) {
-      focusIdx = Math.max(0, Math.min(keys.length - 1, idx));
-      $ov.find('.ru-pin-key').removeClass('focus');
-      $ov.find('.ru-pin-key[data-idx="' + focusIdx + '"]').addClass('focus');
+      var maxIdx = hasForgot ? keys.length : (keys.length - 1);
+      focusIdx = Math.max(0, Math.min(maxIdx, idx));
+      $ov.find('.ru-pin-key, .ru-pin-forgot-btn').removeClass('focus');
+      if (hasForgot && focusIdx === keys.length) {
+        $ov.find('.ru-pin-forgot-btn').addClass('focus');
+      } else {
+        $ov.find('.ru-pin-key[data-idx="' + focusIdx + '"]').addClass('focus');
+      }
     }
 
     function showErr(msg) {
@@ -17661,11 +17914,32 @@
       if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
         Lampa.Controller.add('ru_pin_pad', {
           toggle: function () { setFocus(focusIdx); },
-          left: function () { setFocus((focusIdx % 3 === 0) ? (focusIdx + 2) : (focusIdx - 1)); },
-          right: function () { setFocus((focusIdx % 3 === 2) ? (focusIdx - 2) : (focusIdx + 1)); },
-          up: function () { setFocus((focusIdx - 3 + 12) % 12); },
-          down: function () { setFocus((focusIdx + 3) % 12); },
-          enter: function () { pressKey(keys[focusIdx]); },
+          left: function () {
+            if (hasForgot && focusIdx === 12) return;
+            setFocus((focusIdx % 3 === 0) ? (focusIdx + 2) : (focusIdx - 1));
+          },
+          right: function () {
+            if (hasForgot && focusIdx === 12) return;
+            setFocus((focusIdx % 3 === 2) ? (focusIdx - 2) : (focusIdx + 1));
+          },
+          up: function () {
+            if (hasForgot && focusIdx === 12) { setFocus(10); return; }
+            if (hasForgot && focusIdx < 3) { setFocus(12); return; }
+            setFocus((focusIdx - 3 + 12) % 12);
+          },
+          down: function () {
+            if (hasForgot && focusIdx === 12) { setFocus(1); return; }
+            if (hasForgot && focusIdx >= 9) { setFocus(12); return; }
+            setFocus((focusIdx + 3) % 12);
+          },
+          enter: function () {
+            if (hasForgot && focusIdx === 12) {
+              closePin(true, null);
+              setTimeout(function () { opts.onForgot(); }, 80);
+              return;
+            }
+            pressKey(keys[focusIdx]);
+          },
           back: function () { closePin(true); }
         });
         Lampa.Controller.toggle('ru_pin_pad');
@@ -17708,8 +17982,158 @@
         return false;
       },
       onSuccess: function () { if (typeof onApproved === 'function') onApproved(); },
-      onCancel: function () { if (typeof onCancel === 'function') onCancel(); }
+      onCancel: function () { if (typeof onCancel === 'function') onCancel(); },
+      onForgot: function () {
+        openForgotPinRecoveryFlow(protectedList, function () {
+          if (typeof onApproved === 'function') onApproved();
+        });
+      }
     });
+  }
+
+  function clearPinOnAccounts(accounts) {
+    for (var i = 0; i < accounts.length; i++) {
+      var a = accounts[i];
+      if (!a || !a.pinHash) continue;
+      updateAccountRecord(a.id, { pinHash: '' });
+      pushProfileMetaToServer(getAccountsList().filter(function (x) { return x.id === a.id; })[0], { pinHash: '' });
+    }
+  }
+
+  function openForgotPinRecoveryFlow(protectedList, onRecovered) {
+    var adults = Array.isArray(protectedList) && protectedList.length ? protectedList : getPinProtectedAccounts();
+    if (!adults.length) {
+      if (typeof onRecovered === 'function') onRecovered();
+      return;
+    }
+    var serverAdults = adults.filter(function (a) { return a && getEffectiveServerUrl(a); });
+
+    function runMathChallenge() {
+      var a = 12 + Math.floor(Math.random() * 8);
+      var b = 4 + Math.floor(Math.random() * 5);
+      var c = 7 + Math.floor(Math.random() * 19);
+      var expected = String(a * b + c);
+      promptTextValue('Родительская проверка для сброса PIN: сколько будет ' + a + ' × ' + b + ' + ' + c + '?', '', function (ans) {
+        if (String(ans || '').replace(/\s+/g, '') === expected) {
+          clearPinOnAccounts(adults);
+          noty('🔓 PIN-код сброшен! При желании задайте новый в настройках');
+          if (typeof onRecovered === 'function') onRecovered();
+        } else {
+          noty('Неверный ответ — PIN не сброшен');
+        }
+      });
+    }
+
+    if (!serverAdults.length || !window.Lampa || !Lampa.Select) {
+      runMathChallenge();
+      return;
+    }
+
+    Lampa.Select.show({
+      title: '🔓 Восстановление доступа (сброс PIN)',
+      _ru_custom_select: true,
+      items: [
+        { title: '🔑 Подтвердить ключом синхронизации', subtitle: 'Введите ключ доступа взрослого аккаунта — PIN сбросится', act: 'key' },
+        { title: '📺 Подтвердить 6-значным кодом ТВ', subtitle: 'Получите код в админке или на другом устройстве', act: 'tv_code' }
+      ],
+      onSelect: function (ch) {
+        if (!ch) return;
+        var sampleAcc = serverAdults[0];
+        if (ch.act === 'key') {
+          promptTextValue('Введите ключ синхронизации взрослого аккаунта', '', function (rawKey) {
+            var k = String(rawKey || '').trim();
+            if (k.length < 4) { noty('Ключ слишком короткий'); return; }
+            friendsApiRequest('POST', '/api/auth/login-key', { key: k, deviceName: 'PIN Recovery' }, function (err, status, data) {
+              if (err || status !== 200 || !data || !data.ok || !data.user) {
+                noty('Неверный ключ доступа');
+                return;
+              }
+              if (data.user.isKids) {
+                noty('Для сброса PIN нужен ключ взрослого аккаунта');
+                return;
+              }
+              var matched = serverAdults.filter(function (x) {
+                return (x.userId && x.userId === data.user.id) || (x.login && x.login === data.user.login) || (x.key && x.key === k);
+              });
+              clearPinOnAccounts(matched.length ? matched : serverAdults);
+              noty('🔓 PIN-код сброшен по ключу!');
+              if (typeof onRecovered === 'function') onRecovered();
+            }, sampleAcc);
+          });
+        } else if (ch.act === 'tv_code') {
+          promptTextValue('Введите 6-значный код взрослого аккаунта', '', function (rawCode) {
+            var c = String(rawCode || '').replace(/\D/g, '');
+            if (c.length !== 6) { noty('Нужно ровно 6 цифр'); return; }
+            friendsApiRequest('POST', '/api/auth/tv-code-login', { code: c, deviceName: 'PIN Recovery' }, function (err, status, data) {
+              if (err || status !== 200 || !data || !data.ok || !data.user) {
+                noty('Неверный или истёкший код');
+                return;
+              }
+              if (data.user.isKids) {
+                noty('Для сброса PIN нужен код взрослого аккаунта');
+                return;
+              }
+              var matched = serverAdults.filter(function (x) {
+                return (x.userId && x.userId === data.user.id) || (x.login && x.login === data.user.login);
+              });
+              clearPinOnAccounts(matched.length ? matched : serverAdults);
+              noty('🔓 PIN-код сброшен по коду!');
+              if (typeof onRecovered === 'function') onRecovered();
+            }, sampleAcc);
+          });
+        }
+      },
+      onBack: function () { backToController('content'); }
+    });
+  }
+
+  function maybeOfferAdultPinSetup(onDone) {
+    try {
+      if (hasAnyPinProtectedAccount()) {
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+      var list = typeof getAccountsList === 'function' ? getAccountsList() : [];
+      var adults = list.filter(function (a) { return a && !a.isKids; });
+      if (!adults.length || !window.Lampa || !Lampa.Select) {
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+      var targetAdult = adults[0];
+      Lampa.Select.show({
+        title: '🔒 Защитить взрослый профиль PIN-кодом?',
+        _ru_custom_select: true,
+        items: [
+          { title: '🔒 Да, задать 4-значный PIN', subtitle: 'Дети не смогут сами переключиться в «' + targetAdult.name + '» и настройки', yes: true },
+          { title: '🔓 Не сейчас (без PIN)', subtitle: 'Свободное переключение; PIN всегда можно включить в настройках', yes: false }
+        ],
+        onSelect: function (sel) {
+          if (sel && sel.yes) {
+            openPinPadModal({
+              mode: 'create',
+              title: 'Задайте 4-значный PIN',
+              subtitle: 'Для профиля «' + targetAdult.name + '»',
+              onSuccess: function (pin) {
+                var h = hashPinSimple(pin);
+                updateAccountRecord(targetAdult.id, { pinHash: h });
+                pushProfileMetaToServer(getAccountsList().filter(function (x) { return x.id === targetAdult.id; })[0], { pinHash: h });
+                noty('🔒 PIN-код установлен');
+                if (typeof onDone === 'function') onDone();
+              },
+              onCancel: function () { if (typeof onDone === 'function') onDone(); }
+            });
+          } else {
+            if (typeof onDone === 'function') onDone();
+          }
+        },
+        onBack: function () {
+          if (typeof onDone === 'function') onDone();
+          else backToController('content');
+        }
+      });
+    } catch (e) {
+      if (typeof onDone === 'function') onDone();
+    }
   }
 
   // --- Синхронизация метаданных профиля (isKids, kidsAvatar, pinHash) на сервер v8.1 ---
@@ -17778,8 +18202,8 @@
           var patch = {
             isKids: nextKids,
             kidsAge: acc.kidsAge || '7_12',
-            kidsAvatar: acc.kidsAvatar || 'cat',
-            kidsColor: acc.kidsColor || '#f59e0b'
+            kidsAvatar: acc.kidsAvatar || pickDistinctKidsAvatar(getAccountsList()),
+            kidsColor: acc.kidsColor || pickDistinctProfileColor(getAccountsList(), true)
           };
           updateAccountRecord(acc.id, patch);
           pushProfileMetaToServer(getAccountsList().filter(function (x) { return x.id === acc.id; })[0], patch);
@@ -18124,6 +18548,249 @@
     });
   }
 
+  // --- v0.99.30: Гибкая связка профилей «многие-ко-многим» (взрослые <-> взрослые и дети, изоляция детей) ---
+  function syncLinkedProfilesToServer(cb) {
+    try {
+      var list = typeof getAccountsList === 'function' ? getAccountsList() : [];
+      if (list.length < 2) { if (cb) cb(0); return; }
+      var active = getActiveAccount();
+      var srv = getEffectiveServerUrl(active);
+      var myTok = String((active && (active.token || active.key)) || '').trim();
+      if (!srv || !myTok || typeof httpJsonRequest !== 'function') { if (cb) cb(0); return; }
+      var profiles = [];
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        var aSrv = getEffectiveServerUrl(a);
+        var aTok = String((a && (a.token || a.key)) || '').trim();
+        if (aSrv === srv && aTok) {
+          profiles.push({
+            token: aTok,
+            isKids: !!a.isKids,
+            kidsAge: a.kidsAge || '0_6',
+            kidsAvatar: a.kidsAvatar || 'cat',
+            kidsColor: a.kidsColor || ''
+          });
+        }
+      }
+      if (profiles.length < 2) { if (cb) cb(0); return; }
+      httpJsonRequest('POST', srv + '/api/family/link-profiles', myTok, { profiles: profiles }, 7000, function (err, status, data) {
+        var cnt = (!err && status === 200 && data && data.ok) ? Number(data.linkedCount || 0) : 0;
+        if (cb) cb(cnt);
+      });
+    } catch (e) {
+      if (cb) cb(0);
+    }
+  }
+
+  function claimSelectedLinkedProfiles(adultAcc, selectedProfiles, onDone) {
+    if (!adultAcc || adultAcc.isKids || !Array.isArray(selectedProfiles) || !selectedProfiles.length) {
+      if (typeof onDone === 'function') onDone(0);
+      return;
+    }
+    var srv = getEffectiveServerUrl(adultAcc);
+    var tok = String((adultAcc.token || adultAcc.key) || '').trim();
+    if (!srv || !tok) { if (typeof onDone === 'function') onDone(0); return; }
+    var ids = selectedProfiles.map(function (p) { return p.id; });
+    var devName = 'Lampa';
+    try {
+      if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function') {
+        if (Lampa.Platform.is('android')) devName = 'Lampa Android';
+        else if (Lampa.Platform.is('tizen')) devName = 'Lampa Samsung TV';
+        else if (Lampa.Platform.is('webos')) devName = 'Lampa LG TV';
+      }
+    } catch (e) {}
+    httpJsonRequest('POST', srv + '/api/family/claim-profiles', tok, { userIds: ids, deviceName: devName }, 8000, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok || !Array.isArray(data.claimed)) {
+        noty('Не удалось подтянуть профили с сервера');
+        if (typeof onDone === 'function') onDone(0);
+        return;
+      }
+      var list = getAccountsList();
+      var added = 0;
+      var addedAnyKids = false;
+      for (var i = 0; i < data.claimed.length; i++) {
+        var c = data.claimed[i];
+        if (!c || !c.token) continue;
+        var exists = list.some(function (x) {
+          return (x.userId && x.userId === c.id) || (x.login && c.login && x.login === c.login);
+        });
+        if (exists) continue;
+        var isK = !!c.isKids;
+        var distinctColor = pickDistinctProfileColor(list, isK);
+        var distinctAv = isK ? pickDistinctKidsAvatar(list) : 'cat';
+        var useCol = (isK && c.kidsColor && c.kidsColor !== '#f97316' && c.kidsColor !== '#f59e0b') ? c.kidsColor : distinctColor;
+        list.push({
+          id: 'acc_' + Date.now() + '_' + i,
+          name: c.name || 'Профиль',
+          login: c.login || '',
+          userId: c.id || '',
+          server: srv,
+          key: '',
+          token: c.token,
+          color: useCol,
+          isKids: isK,
+          kidsAge: c.kidsAge || '0_6',
+          kidsAvatar: (isK && c.kidsAvatar && c.kidsAvatar !== 'cat') ? c.kidsAvatar : distinctAv,
+          kidsColor: isK ? useCol : '',
+          pinHash: typeof c.pinHash === 'string' ? c.pinHash : '',
+          lastSyncAt: 0,
+          lastSyncStatus: 'ok',
+          dirty: false
+        });
+        added++;
+        if (isK) addedAnyKids = true;
+      }
+      if (added > 0) {
+        saveAccountsList(list);
+        updateHeaderAccountIcon();
+        noty('✅ Добавлено профилей: ' + added);
+        syncAllAccounts({ reason: 'claim_linked', manual: false });
+      }
+      if (addedAnyKids) {
+        maybeOfferAdultPinSetup(function () { if (typeof onDone === 'function') onDone(added); });
+      } else {
+        if (typeof onDone === 'function') onDone(added);
+      }
+    });
+  }
+
+  function promptClaimLinkedProfiles(adultAcc, linkedList, onDone) {
+    if (!adultAcc || adultAcc.isKids || !Array.isArray(linkedList) || !linkedList.length || !window.Lampa || !Lampa.Select) {
+      if (typeof onDone === 'function') onDone(0);
+      return;
+    }
+    var list = getAccountsList();
+    var missing = linkedList.filter(function (p) {
+      if (!p || !p.id) return false;
+      return !list.some(function (x) {
+        return (x.userId && x.userId === p.id) || (x.login && p.login && x.login === p.login);
+      });
+    });
+    if (!missing.length) {
+      if (typeof onDone === 'function') onDone(0);
+      return;
+    }
+    var namesPreview = missing.map(function (p) { return (p.isKids ? '🧸 ' : '👤 ') + p.name; }).join(', ');
+    var items = [
+      { title: '✅ Добавить все (' + missing.length + ')', subtitle: namesPreview, act: 'all' }
+    ];
+    if (missing.length > 1) {
+      items.push({ title: '☑ Выбрать нужные вручную…', subtitle: 'Добавить только часть профилей на это устройство', act: 'pick' });
+    }
+    items.push({ title: 'Не сейчас', subtitle: 'Позже можно подтянуть в Настройки → Профили и синхронизация', act: 'skip' });
+
+    Lampa.Select.show({
+      title: 'Найдены связанные профили (' + missing.length + ')',
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function (a) {
+        if (!a || a.act === 'skip') {
+          if (typeof onDone === 'function') onDone(0);
+          return;
+        }
+        if (a.act === 'all') {
+          claimSelectedLinkedProfiles(adultAcc, missing, onDone);
+          return;
+        }
+        if (a.act === 'pick') {
+          var chosenMap = {};
+          missing.forEach(function (p) { chosenMap[p.id] = true; });
+          function openPickStep() {
+            var pItems = missing.map(function (p) {
+              var on = !!chosenMap[p.id];
+              return {
+                title: (on ? '☑ ' : '⬜ ') + (p.isKids ? '🧸 ' : '👤 ') + p.name,
+                subtitle: p.isKids ? 'Детский профиль' : 'Взрослый профиль',
+                toggleId: p.id
+              };
+            });
+            var cnt = missing.filter(function (p) { return chosenMap[p.id]; }).length;
+            pItems.push({ title: '✅ Добавить выбранные (' + cnt + ')', act: 'confirm' });
+            Lampa.Select.show({
+              title: 'Выберите профили для добавления',
+              _ru_custom_select: true,
+              items: pItems,
+              onSelect: function (ch) {
+                if (!ch) return;
+                if (ch.toggleId) {
+                  chosenMap[ch.toggleId] = !chosenMap[ch.toggleId];
+                  setTimeout(openPickStep, 40);
+                  return;
+                }
+                if (ch.act === 'confirm') {
+                  var sel = missing.filter(function (p) { return chosenMap[p.id]; });
+                  claimSelectedLinkedProfiles(adultAcc, sel, onDone);
+                }
+              },
+              onBack: function () { if (typeof onDone === 'function') onDone(0); else backToController('content'); }
+            });
+          }
+          openPickStep();
+        }
+      },
+      onBack: function () { if (typeof onDone === 'function') onDone(0); else backToController('content'); }
+    });
+  }
+
+  function openLinkedProfilesSettingsMenu(acc) {
+    var targetAcc = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!targetAcc) return;
+    if (targetAcc.isKids) {
+      noty('Связанные профили доступны только для взрослых аккаунтов');
+      return;
+    }
+    var srv = getEffectiveServerUrl(targetAcc);
+    var tok = String((targetAcc.token || targetAcc.key) || '').trim();
+    if (!srv || !tok) {
+      noty('Сначала войдите в сетевой аккаунт');
+      return;
+    }
+    noty('Проверяю связанные профили на сервере…');
+    httpJsonRequest('GET', srv + '/api/family/linked-profiles', tok, null, 7000, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok) {
+        noty('Не удалось получить список (обновите сервер до v8.6)');
+        return;
+      }
+      var profs = Array.isArray(data.profiles) ? data.profiles : [];
+      if (!profs.length) {
+        noty('На сервере пока нет связанных профилей для «' + targetAcc.name + '»');
+        return;
+      }
+      var items = [
+        { title: '⬇ Подтянуть недостающие профили на это устройство', subtitle: 'Добавить профили с других ваших устройств без ввода ключей', act: 'pull' }
+      ];
+      profs.forEach(function (p) {
+        items.push({
+          title: '✕ Отвязать: ' + (p.isKids ? '🧸 ' : '👤 ') + p.name,
+          subtitle: 'Больше не предлагать этот профиль при входе на новых устройствах',
+          act: 'unlink',
+          uid: p.id,
+          uname: p.name
+        });
+      });
+      Lampa.Select.show({
+        title: 'Связанные профили (' + profs.length + ')',
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (ch) {
+          if (!ch) return;
+          if (ch.act === 'pull') {
+            promptClaimLinkedProfiles(targetAcc, profs);
+          } else if (ch.act === 'unlink' && ch.uid) {
+            httpJsonRequest('POST', srv + '/api/family/unlink-profile', tok, { userId: ch.uid }, 6000, function (e2, st2, d2) {
+              if (!e2 && st2 === 200 && d2 && d2.ok) {
+                noty('Отвязано: ' + ch.uname);
+              } else {
+                noty('Ошибка отвязки');
+              }
+            });
+          }
+        },
+        onBack: function () { backToController('content'); }
+      });
+    });
+  }
+
   // --- Мультиустройства (Гибрид В): профиль качества устройства + мост таймкодов ---
   function getDeviceQualityTierKey() {
     try {
@@ -18438,7 +19105,9 @@
                   saveAccountsList(list);
                   switchAccount(newAcc.id, { force: true, skipPinCheck: true });
                   noty('🧸 Детский профиль «' + name + '» создан!');
-                  if (typeof onCreated === 'function') onCreated(newAcc);
+                  maybeOfferAdultPinSetup(function () {
+                    if (typeof onCreated === 'function') onCreated(newAcc);
+                  });
                 },
                 onBack: function () { backToController('content'); }
               });
@@ -18585,7 +19254,7 @@
     if (!me) return false;
     var arr = getLocalRecsStore();
     var changed = false;
-    var nextStatus = action === 'save' ? 'saved' : (action || 'dismissed');
+    var nextStatus = action === 'save' ? 'saved' : (action === 'removed' ? 'removed' : (action || 'dismissed'));
     for (var i = 0; i < arr.length; i++) {
       var r = arr[i];
       if (r && r.toAccId === me.id && r.cardKey === cardKey && (r.status === 'new' || r.status === 'saved')) {
@@ -20179,6 +20848,9 @@
           openSyncServerInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
         { id: 'sync_login_btn', name: '🔑 Войти по ключу (v8)', desc: 'Авторизация по ключу доступа для синхронизации, друзей и рекомендаций', onChange: function () { if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(getActiveAccount()); } },
+        { id: 'sync_tv_code_login_btn', name: '📺 Войти по 6-значному коду (ТВ)', desc: 'Быстрый вход на телевизоре по одноразовому коду с телефона или админки', onChange: function () { if (typeof openTvCodeLoginFlow === 'function') openTvCodeLoginFlow(getActiveAccount()); } },
+        { id: 'sync_tv_code_issue_btn', name: '📲 Получить код для входа на ТВ', desc: 'Сгенерировать одноразовый 6-значный код (действует 5 минут)', onChange: function () { if (typeof openIssueTvCodeModal === 'function') openIssueTvCodeModal(getActiveAccount()); } },
+        { id: 'sync_linked_profiles_btn', name: '🔗 Связанные профили (подтянуть / отвязать)', desc: 'Добавить на это устройство профили с других устройств или отвязать лишние (только для взрослых)', onChange: function () { if (typeof openLinkedProfilesSettingsMenu === 'function') openLinkedProfilesSettingsMenu(getActiveAccount()); } },
         { id: 'sync_key_btn', name: 'Ключ синхронизации (legacy)', desc: 'Секретный ключ для связки устройств одного профиля', onChange: function () {
           var acc = getActiveAccount();
           if (acc) openSyncKeyInput(acc.id, function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
@@ -20241,7 +20913,7 @@
       setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 600);
       setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 1800);
       setTimeout(function () { if (typeof refreshFriendsAndRecs === 'function') refreshFriendsAndRecs({ allowPopup: true }); if (typeof isSocialConfigured === 'function' && !isSocialConfigured() && typeof maybeShowStartupRecsPopup === 'function') maybeShowStartupRecsPopup(); }, 2600);
-      setTimeout(function () { if (typeof linkDeviceAccountsOnServer === 'function' && getAccountsList().length >= 2) linkDeviceAccountsOnServer(); }, 4500);
+      setTimeout(function () { if (typeof linkDeviceAccountsOnServer === 'function' && getAccountsList().length >= 2) linkDeviceAccountsOnServer(); if (typeof syncLinkedProfilesToServer === 'function' && getAccountsList().length >= 2) syncLinkedProfilesToServer(); }, 4500);
       setTimeout(function () { tagThreeDotHeaderIndicator(); syncMainHeaderTitle(); }, 1200);
       setTimeout(function () { tagThreeDotHeaderIndicator(); syncMainHeaderTitle(); }, 3200);
       hookAppEvents();
