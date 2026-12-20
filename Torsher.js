@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.23';
-  var PLUGIN_VER_NUM = 9923;
+  var PLUGIN_VER = 'v0.99.24';
+  var PLUGIN_VER_NUM = 9924;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -742,6 +742,7 @@
           'display: none !important;' +
         '}' +
         '.ru-settings-hidden { display: none !important; }' +
+        'body.ru-simplify-settings .settings-folder:not([data-component="' + PLUGIN_ID + '_ui"]):not([data-component="' + PLUGIN_ID + '_torrents"]):not([data-component="' + PLUGIN_ID + '_lists"]):not([data-component="' + PLUGIN_ID + '_sync"]):not([data-component="' + PLUGIN_ID + '_maint"]):not([data-component="' + PLUGIN_ID + '_settings_other"]):not([data-component="server"]):not([data-component="plugins"]) { display: none !important; }' +
         '.ru-picker-disable-btn { display:inline-block; margin-top:16px; padding:10px 18px; border-radius:999px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:rgba(255,255,255,0.85); font-size:0.95em; cursor:pointer; transition:all .15s ease; }' +
         '.ru-picker-disable-btn.focus, .ru-picker-disable-btn:hover { background:#f5c518; color:#111; border-color:#f5c518; transform:scale(1.04); }' +
         '.button--ru-watching.ru-is-active {' +
@@ -19761,14 +19762,25 @@
     } catch (ePop) {}
   }
 
+  var isApplyingRightSettings = false;
+
   function applyRightSettingsMenuSimplifier($rootHint) {
+    if (isApplyingRightSettings) return false;
+    isApplyingRightSettings = true;
     try {
       if (typeof window.$ !== 'function') return false;
       var otherCompId = PLUGIN_ID + '_settings_other';
       var simplifyOn = getBool('simplify_lampa_menus', true);
       var orderList = getTopLevelRightSettingsOrder();
 
-      // Собираем все контейнеры с .settings-folder (включая Lampa.Settings.main().render() и текущий DOM)
+      // Мгновенный CSS-класс на body — скрывает лишние пункты с 0-го кадра без мигания
+      try {
+        if (document && document.body && document.body.classList) {
+          document.body.classList.toggle('ru-simplify-settings', !!simplifyOn);
+        }
+      } catch (eBodyCls) {}
+
+      // Собираем уникальные контейнеры с .settings-folder
       var roots = [];
       if ($rootHint && $rootHint.length) roots.push($rootHint);
       try {
@@ -19783,6 +19795,7 @@
       var $domSettings = $('.settings .settings-main, .settings .settings__body, .settings');
       if ($domSettings.length) roots.push($domSettings);
 
+      var seenContainers = [];
       var touched = false;
       for (var rIdx = 0; rIdx < roots.length; rIdx++) {
         var $r = roots[rIdx];
@@ -19791,16 +19804,19 @@
 
         var $container = $folders.first().parent();
         if (!$container || !$container.length) continue;
+        var domCont = $container[0];
+        if (seenContainers.indexOf(domCont) !== -1) continue;
+        seenContainers.push(domCont);
 
         var $otherRow = $container.find('.settings-folder[data-component="' + otherCompId + '"]');
         var $oldWrapper = $container.find('.settings-folder[data-component="' + PLUGIN_ID + '"]');
-        if ($oldWrapper.length) {
-          $oldWrapper.removeClass('selector').addClass('ru-settings-hidden hide').css('display', 'none');
+        if ($oldWrapper.length && !$oldWrapper.hasClass('ru-settings-hidden')) {
+          $oldWrapper.removeClass('selector').addClass('ru-settings-hidden hide');
         }
 
         if (!simplifyOn) {
-          if ($otherRow.length) {
-            $otherRow.removeClass('selector').addClass('ru-settings-hidden hide').css('display', 'none');
+          if ($otherRow.length && !$otherRow.hasClass('ru-settings-hidden')) {
+            $otherRow.removeClass('selector').addClass('ru-settings-hidden hide');
           }
           $folders.filter('[data-ru-hidden-setting="1"]').each(function () {
             $(this)
@@ -19819,15 +19835,21 @@
           var $f = $(this);
           var comp = String($f.attr('data-component') || '');
           if (comp === PLUGIN_ID) {
-            $f.removeClass('selector').addClass('ru-settings-hidden hide').css('display', 'none');
+            if (!$f.hasClass('ru-settings-hidden')) {
+              $f.removeClass('selector').addClass('ru-settings-hidden hide');
+            }
             return;
           }
           var title = $.trim($f.find('.settings-folder__name').text() || $f.text() || comp);
           if (isAllowedRightSettingsFolder(comp, title)) {
-            $f.removeAttr('data-ru-hidden-setting').removeClass('ru-settings-hidden hide').addClass('selector').css('display', '');
+            if ($f.attr('data-ru-hidden-setting') === '1' || $f.hasClass('ru-settings-hidden') || !$f.hasClass('selector')) {
+              $f.removeAttr('data-ru-hidden-setting').removeClass('ru-settings-hidden hide').addClass('selector').css('display', '');
+            }
             return;
           }
-          $f.attr('data-ru-hidden-setting', '1').removeClass('selector').addClass('ru-settings-hidden hide').css('display', 'none');
+          if ($f.attr('data-ru-hidden-setting') !== '1' || !$f.hasClass('ru-settings-hidden') || $f.hasClass('selector')) {
+            $f.attr('data-ru-hidden-setting', '1').removeClass('selector').addClass('ru-settings-hidden hide');
+          }
           hiddenCount++;
         });
 
@@ -19835,19 +19857,38 @@
 
         if ($otherRow.length) {
           if (hiddenCount > 0) {
-            $otherRow.removeClass('ru-settings-hidden hide').addClass('selector').css('display', '');
+            if ($otherRow.hasClass('ru-settings-hidden') || !$otherRow.hasClass('selector')) {
+              $otherRow.removeClass('ru-settings-hidden hide').addClass('selector').css('display', '');
+            }
           } else {
-            $otherRow.removeClass('selector').addClass('ru-settings-hidden hide').css('display', 'none');
+            if (!$otherRow.hasClass('ru-settings-hidden')) {
+              $otherRow.removeClass('selector').addClass('ru-settings-hidden hide');
+            }
           }
         }
 
-        // Выстраиваем верхний уровень в аккуратном порядке: 5 разделов Торшера -> TorrServer -> Расширения -> Прочее
-        for (var oIdx = orderList.length - 1; oIdx >= 0; oIdx--) {
-          var $ordEl = $container.find('.settings-folder[data-component="' + orderList[oIdx] + '"]');
-          if ($ordEl.length) $container.prepend($ordEl);
+        // Идемпотентная сортировка: перемещаем узлы в DOM ТОЛЬКО если порядок реально нарушен (убирает мигание!)
+        var desiredDom = [];
+        for (var oIdx = 0; oIdx < orderList.length; oIdx++) {
+          var compKey = orderList[oIdx];
+          if (compKey === otherCompId && hiddenCount <= 0) continue;
+          var $el = $container.children('.settings-folder[data-component="' + compKey + '"]').first();
+          if ($el.length) desiredDom.push($el[0]);
         }
-        if ($otherRow.length && hiddenCount > 0) {
-          $container.append($otherRow);
+        var currentVisibleDom = [];
+        $container.children('.settings-folder').each(function () {
+          if (!$(this).hasClass('ru-settings-hidden')) currentVisibleDom.push(this);
+        });
+        var needsReorder = desiredDom.length !== currentVisibleDom.length;
+        if (!needsReorder) {
+          for (var k = 0; k < desiredDom.length; k++) {
+            if (desiredDom[k] !== currentVisibleDom[k]) { needsReorder = true; break; }
+          }
+        }
+        if (needsReorder && desiredDom.length) {
+          for (var mIdx = desiredDom.length - 1; mIdx >= 0; mIdx--) {
+            $container.prepend(desiredDom[mIdx]);
+          }
         }
 
         touched = true;
@@ -19855,6 +19896,8 @@
       return touched;
     } catch (eAp) {
       return false;
+    } finally {
+      setTimeout(function () { isApplyingRightSettings = false; }, 0);
     }
   }
 
@@ -19864,14 +19907,15 @@
       window.__ru_right_settings_simplifier_ver = PLUGIN_VER_NUM;
 
       var scheduleApply = function ($hint) {
-        applyRightSettingsMenuSimplifier($hint);
-        setTimeout(function () { applyRightSettingsMenuSimplifier($hint); }, 60);
-        setTimeout(function () { applyRightSettingsMenuSimplifier($hint); }, 220);
+        var done = applyRightSettingsMenuSimplifier($hint);
+        if (!done) {
+          setTimeout(function () { applyRightSettingsMenuSimplifier($hint); }, 80);
+        }
       };
 
-      // 1) При старте (на случай уже смонтированного DOM настроек)
+      // 1) При старте: сразу выставляем CSS-класс и применяем при наличии DOM
       scheduleApply();
-      setTimeout(function () { applyRightSettingsMenuSimplifier(); }, 1200);
+      setTimeout(function () { applyRightSettingsMenuSimplifier(); }, 1000);
 
       // 2) Хук Lampa.Settings.listener('open') — в т.ч. наполняем нативный экран «Прочее» (Вариант П1)
       if (window.Lampa && Lampa.Settings && Lampa.Settings.listener && typeof Lampa.Settings.listener.follow === 'function') {
@@ -19898,21 +19942,18 @@
         Lampa.Controller.toggle = wrappedCtrlToggle;
       }
 
-      // 4) MutationObserver: перехватывает появление .settings / .settings-folder в любых сборках Lampa (включая Android top.rootu.lampa)
+      // 4) MutationObserver: реагирует только на появление новых необработанных .settings-folder (игнорирует собственные правки)
       if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.body && !window.__ru_settings_mut_obs) {
         var mutTimer = null;
         var obs = new MutationObserver(function (mutations) {
+          if (isApplyingRightSettings) return;
           var relevant = false;
           for (var i = 0; i < mutations.length; i++) {
             var m = mutations[i];
-            if (m.target && m.target.classList && (m.target.classList.contains('settings') || m.target.classList.contains('settings-main') || m.target.classList.contains('settings__body'))) {
-              relevant = true;
-              break;
-            }
             if (m.addedNodes && m.addedNodes.length) {
               for (var j = 0; j < m.addedNodes.length; j++) {
                 var n = m.addedNodes[j];
-                if (n && n.nodeType === 1 && n.classList && (n.classList.contains('settings') || n.classList.contains('settings-folder') || (typeof n.querySelector === 'function' && n.querySelector('.settings-folder')))) {
+                if (n && n.nodeType === 1 && n.classList && (n.classList.contains('settings') || (n.classList.contains('settings-folder') && !n.hasAttribute('data-ru-hidden-setting')) || (typeof n.querySelector === 'function' && n.querySelector('.settings-folder:not([data-ru-hidden-setting])')))) {
                   relevant = true;
                   break;
                 }
@@ -19925,7 +19966,7 @@
           mutTimer = setTimeout(function () {
             mutTimer = null;
             applyRightSettingsMenuSimplifier();
-          }, 40);
+          }, 30);
         });
         obs.observe(document.body, { childList: true, subtree: true });
         window.__ru_settings_mut_obs = obs;
