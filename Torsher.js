@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.41';
-  var PLUGIN_VER_NUM = 9941;
+  var PLUGIN_VER = 'v0.99.42';
+  var PLUGIN_VER_NUM = 9942;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -15722,16 +15722,41 @@
     );
   }
 
+  var torsherSplashRunning = false;
+  var torsherSplashFinished = false;
+  var torsherSplashWaiters = [];
+
+  function notifyTorsherSplashReady() {
+    if (torsherSplashFinished) return;
+    torsherSplashFinished = true;
+    torsherSplashRunning = false;
+    var q = torsherSplashWaiters.slice();
+    torsherSplashWaiters = [];
+    for (var i = 0; i < q.length; i++) {
+      try { q[i](); } catch (eCb) {}
+    }
+  }
+
+  function whenTorsherSplashReady(cb) {
+    if (typeof cb !== 'function') return;
+    if (torsherSplashFinished || !torsherSplashRunning) {
+      cb();
+      return;
+    }
+    torsherSplashWaiters.push(cb);
+  }
+
   function playTorsherStartupAnimation() {
     try {
       if (splashPlayedOnce) return;
       splashPlayedOnce = true;
-      if (isLiteMode()) return;
+      if (isLiteMode()) { notifyTorsherSplashReady(); return; }
       var mode = getSplashAnimMode();
-      if (mode === 'off') return;
-      if (typeof window.$ !== 'function') return;
+      if (mode === 'off') { notifyTorsherSplashReady(); return; }
+      if (typeof window.$ !== 'function') { notifyTorsherSplashReady(); return; }
 
       if (mode === 'icon') {
+        notifyTorsherSplashReady();
         setTimeout(function () {
           var $ico = $('.head__actions .ru-head-account');
           if ($ico.length) {
@@ -15743,38 +15768,7 @@
       }
 
       if ($('#ru-torsher-splash').length) return;
-      // На Android TV дожидаемся скрытия нативного .welcome, чтобы заставка не проигралась «под капотом»
-      var isWelcomeVisibleNow = false;
-      try {
-        var wEl = document.querySelector('.welcome');
-        if (wEl) {
-          var wSt = window.getComputedStyle ? window.getComputedStyle(wEl) : null;
-          if (!wSt || (wSt.display !== 'none' && wSt.visibility !== 'hidden' && parseFloat(wSt.opacity || '1') > 0.1)) {
-            isWelcomeVisibleNow = true;
-          }
-        }
-      } catch (eW) {}
-      if (isWelcomeVisibleNow && !playTorsherStartupAnimation._waited) {
-        playTorsherStartupAnimation._waited = true;
-        splashPlayedOnce = false;
-        var waitStartTs = Date.now();
-        var waitSplashTimer = setInterval(function () {
-          var wEl2 = null;
-          try { wEl2 = document.querySelector('.welcome'); } catch (eW2) {}
-          var stillVis = false;
-          if (wEl2) {
-            try {
-              var st2 = window.getComputedStyle ? window.getComputedStyle(wEl2) : null;
-              stillVis = !st2 || (st2.display !== 'none' && st2.visibility !== 'hidden' && parseFloat(st2.opacity || '1') > 0.1);
-            } catch (eW3) {}
-          }
-          if (!stillVis || (Date.now() - waitStartTs > 2200)) {
-            clearInterval(waitSplashTimer);
-            setTimeout(function () { playTorsherStartupAnimation(); }, 120);
-          }
-        }, 120);
-        return;
-      }
+      torsherSplashRunning = true;
       var snap = (typeof captureLampaWelcomeGeometry === 'function') ? captureLampaWelcomeGeometry() : null;
 
       var liveHeadSvg = (!snap || !snap.svgHtml) && typeof document !== 'undefined' && document.querySelector
@@ -15824,9 +15818,17 @@
       function dismiss() {
         if (dismissed) return;
         dismissed = true;
+        // Монтируем «Кто смотрит?» или мастер настройки СРАЗУ под заставкой Торшера,
+        // чтобы при затухании #ru-torsher-splash не было ни кадра проскакивания главной страницы
+        notifyTorsherSplashReady();
         $ov.addClass('is-hiding');
         setTimeout(function () {
           try { $ov.remove(); } catch (e) {}
+          try {
+            if (typeof document !== 'undefined' && document.querySelector('.ru-picker-overlay') && window.Lampa && Lampa.Controller) {
+              Lampa.Controller.toggle('ru_profile_picker');
+            }
+          } catch (eCtrl) {}
         }, 450);
       }
 
@@ -15879,6 +15881,7 @@
       setTimeout(dismiss, 2350);
     } catch (e) {
       logWarn('playTorsherStartupAnimation', e);
+      notifyTorsherSplashReady();
     }
   }
 
@@ -22249,44 +22252,25 @@
       }
 
       var accs = getAccountsList();
+      var runAfterSplash = function (fn) {
+        if (typeof whenTorsherSplashReady === 'function') {
+          whenTorsherSplashReady(fn);
+        } else {
+          setTimeout(fn, 1100);
+        }
+      };
       if (typeof shouldRunFirstOnboarding === 'function' && shouldRunFirstOnboarding()) {
         startupSyncPending = true;
-        var waitOnbStart = Date.now();
-        var waitAndShowOnboarding = function () {
-          var welcomeVis = false;
-          try {
-            var wEl = typeof document !== 'undefined' ? document.querySelector('.welcome') : null;
-            if (wEl) {
-              var cs = window.getComputedStyle ? window.getComputedStyle(wEl) : null;
-              welcomeVis = !!(cs ? (cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.05) : (wEl.offsetWidth > 0));
-            }
-          } catch (eW) {}
-          if (welcomeVis && (Date.now() - waitOnbStart) < 3500) {
-            setTimeout(waitAndShowOnboarding, 200);
-            return;
-          }
+        runAfterSplash(function () {
           openOnboardingWizard({ mode: 'first_run' });
-        };
-        setTimeout(waitAndShowOnboarding, 1100);
+        });
       } else if (accs.length >= 2 && getBool('sync_ask_account', true)) {
-        if (getStartMode() === 'ask') startupSyncPending = true;
-        var waitPickerStart = Date.now();
-        var waitAndShowProfilePicker = function () {
-          var welcomeVis = false;
-          try {
-            var wEl = typeof document !== 'undefined' ? document.querySelector('.welcome') : null;
-            if (wEl) {
-              var cs = window.getComputedStyle ? window.getComputedStyle(wEl) : null;
-              welcomeVis = !!(cs ? (cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.05) : (wEl.offsetWidth > 0));
-            }
-          } catch (eW) {}
-          if (welcomeVis && (Date.now() - waitPickerStart) < 3500) {
-            setTimeout(waitAndShowProfilePicker, 200);
-            return;
-          }
+        // Не показываем главную и не перебиваем анимацию Торшера:
+        // сразу после .welcome идёт заставка Торшера, а из-под неё бесшовно открывается «Кто смотрит?»
+        startupSyncPending = true;
+        runAfterSplash(function () {
           showAccountStartupModal(continueAfterAccountPick);
-        };
-        setTimeout(waitAndShowProfilePicker, 1100);
+        });
       } else {
         var isKidsBoot = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
         var sm = isKidsBoot ? 'kids_home' : getStartMode();
@@ -22294,7 +22278,9 @@
           // Защита 1: не запускаем фоновую синхронизацию, пока открыто стартовое окно —
           // она стартует тихо сразу ПОСЛЕ выбора режима или истечения таймера.
           startupSyncPending = true;
-          scheduleStartupModeModal(900);
+          runAfterSplash(function () {
+            scheduleStartupModeModal(120);
+          });
         } else {
           if (isKidsBoot) currentMode = 'kids_home';
           if (isKidsBoot || sm !== 'standard') setTimeout(ensureCustomMainIfNeeded, 650);
