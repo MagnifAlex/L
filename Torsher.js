@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.44';
-  var PLUGIN_VER_NUM = 9944;
+  var PLUGIN_VER = 'v0.99.45';
+  var PLUGIN_VER_NUM = 9945;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -719,11 +719,19 @@
       '<path d="M11.4 16.3c1.2 1.4 4 1.4 5.2 0" style="fill:none !important;stroke:#1e293b !important;stroke-width:1.5 !important;stroke-linecap:round !important"/>'
     );
     var catRu = makeCategoryIcon(
-      '<rect x="3" y="4" width="22" height="20" rx="4" style="fill:#1e293b !important;stroke:#94a3b8 !important;stroke-width:1.3 !important"/>' +
-      '<rect x="4.2" y="5.2" width="19.6" height="5.8" rx="2.2" style="fill:#f8fafc !important;stroke:none !important"/>' +
-      '<rect x="4.2" y="11" width="19.6" height="6" style="fill:#2563eb !important;stroke:none !important"/>' +
-      '<rect x="4.2" y="17" width="19.6" height="5.8" rx="2.2" style="fill:#ef4444 !important;stroke:none !important"/>' +
-      '<polygon points="14,8.6 15.5,12.1 19.3,12.4 16.4,14.8 17.3,18.5 14,16.5 10.7,18.5 11.6,14.8 8.7,12.4 12.5,12.1" style="fill:#facc15 !important;stroke:#1e293b !important;stroke-width:0.8 !important;stroke-linejoin:round !important"/>'
+      '<rect x="2.2" y="6.5" width="23.6" height="17" rx="2.4" style="fill:#111827 !important;stroke:#eab308 !important;stroke-width:1.7 !important"/>' +
+      '<rect x="3.8" y="8.8" width="2.1" height="2.6" rx="0.5" style="fill:#facc15 !important;stroke:none !important"/>' +
+      '<rect x="3.8" y="13.7" width="2.1" height="2.6" rx="0.5" style="fill:#facc15 !important;stroke:none !important"/>' +
+      '<rect x="3.8" y="18.6" width="2.1" height="2.6" rx="0.5" style="fill:#facc15 !important;stroke:none !important"/>' +
+      '<rect x="22.1" y="8.8" width="2.1" height="2.6" rx="0.5" style="fill:#facc15 !important;stroke:none !important"/>' +
+      '<rect x="22.1" y="13.7" width="2.1" height="2.6" rx="0.5" style="fill:#facc15 !important;stroke:none !important"/>' +
+      '<rect x="22.1" y="18.6" width="2.1" height="2.6" rx="0.5" style="fill:#facc15 !important;stroke:none !important"/>' +
+      '<polygon points="14,5.4 16.3,11.6 11.7,11.6" style="fill:#d97706 !important;stroke:none !important"/>' +
+      '<rect x="10.4" y="11.4" width="7.2" height="12.2" rx="0.8" style="fill:#b91c1c !important;stroke:#fde68a !important;stroke-width:0.8 !important"/>' +
+      '<rect x="9.1" y="17.8" width="9.8" height="5.8" rx="0.8" style="fill:#991b1b !important;stroke:#fde68a !important;stroke-width:0.8 !important"/>' +
+      '<circle cx="14" cy="14.5" r="2.15" style="fill:#0f172a !important;stroke:#facc15 !important;stroke-width:1.1 !important"/>' +
+      '<path d="M14 14.5V13.3M14 14.5l1 0.6" style="fill:none !important;stroke:#fde047 !important;stroke-width:0.9 !important;stroke-linecap:round !important"/>' +
+      '<polygon points="14,1.2 14.9,3.2 17,3.4 15.4,4.8 15.9,6.8 14,5.7 12.1,6.8 12.6,4.8 11,3.4 13.1,3.2" style="fill:#fde047 !important;stroke:none !important"/>'
     );
     var catWorld = makeCategoryIcon(
       '<circle cx="14" cy="14" r="10.8" style="fill:#0284c7 !important;stroke:#38bdf8 !important;stroke-width:1.4 !important"/>' +
@@ -6755,9 +6763,18 @@
                 return;
               }
               var devEntry = typeof getDeviceLocalTorrentForCard === 'function' ? getDeviceLocalTorrentForCard(params.card) : null;
-              var devMatches = !!(devEntry && devEntry.torrent && (typeof doesTorrentMatchDevicePreset !== 'function' || doesTorrentMatchDevicePreset(devEntry.torrent, params.card)));
+              var devMatches = !!(
+                devEntry &&
+                devEntry.torrent &&
+                (
+                  devEntry.bestAvailable ||
+                  devEntry.userApproved ||
+                  typeof doesTorrentMatchDevicePreset !== 'function' ||
+                  doesTorrentMatchDevicePreset(devEntry.torrent, params.card)
+                )
+              );
               if (devEntry && devEntry.torrent && devMatches) {
-                if (openSavedTorrent(devEntry.torrent, params.card, { autoPlayEpisode: true, autoMatched: true })) {
+                if (openSavedTorrent(devEntry.torrent, params.card, { autoPlayEpisode: true, autoMatched: true, skipDeviceCache: true })) {
                   return;
                 }
               }
@@ -6806,6 +6823,9 @@
                         });
                       }, 180);
                     } else if (sel.act === 'keep') {
+                      if (typeof saveDeviceLocalTorrentForCard === 'function') {
+                        saveDeviceLocalTorrentForCard(cardRef, mismatchTor, { userApproved: true });
+                      }
                       setTimeout(function () {
                         openSavedTorrent(mismatchTor, cardRef, { autoPlayEpisode: true, skipDeviceCache: true });
                       }, 180);
@@ -11346,33 +11366,37 @@
 
   function isTorsherTvMode() {
     try {
-      var modePref = String((window.Lampa && Lampa.Storage && Lampa.Storage.get(PLUGIN_ID + '_tv_keyboard_mode', 'auto')) || 'auto');
-      if (modePref === 'always') return true;
-      if (modePref === 'off') return false;
-
-      if (window.Lampa && Lampa.Platform) {
-        if (typeof Lampa.Platform.tv === 'function' && Lampa.Platform.tv()) return true;
-        if (typeof Lampa.Platform.is === 'function' && (Lampa.Platform.is('tizen') || Lampa.Platform.is('webos') || Lampa.Platform.is('orsay') || Lampa.Platform.is('netcast') || Lampa.Platform.is('apple_tv'))) return true;
-      }
-      var ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? String(navigator.userAgent) : '';
-      if (/\b(TV|BRAVIA|AFT[A-Z0-9]+|MiBOX|MIBOX|AndroidTV|SmartTV|Shield|GoogleTV|Tizen|Web0S|ADT-|Chromecast)\b/i.test(ua)) return true;
-
-      if (typeof document !== 'undefined' && document.body) {
-        if (document.body.classList.contains('true--tv') || document.body.classList.contains('platform--tv')) return true;
-        if (document.body.classList.contains('true--mobile')) return false;
-      }
-      if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.screen === 'function') {
-        if (Lampa.Platform.screen('tv')) return true;
-        if (Lampa.Platform.screen('mobile')) return false;
-      }
-      // На Android TV WebView часто есть 'ontouchstart' и масштабированный viewport 960x540,
-      // но maxTouchPoints === 0 (нет сенсорного экрана), тогда как у телефонов/планшетов maxTouchPoints >= 5.
-      var touchPts = (typeof navigator !== 'undefined' && typeof navigator.maxTouchPoints === 'number') ? navigator.maxTouchPoints : -1;
-      if (touchPts === 0) return true;
-      if (touchPts > 0) return false;
-      return true;
+      // Специальная D-pad клавиатура Торшера (для поиска и полей ввода) выключена по умолчанию
+      // и включается пользователем локально в настройках нужного устройства.
+      return getBool('tv_keyboard_enabled', false);
     } catch (e) {
-      return true;
+      return false;
+    }
+  }
+
+  function installTorsherSearchKeyboardHook() {
+    try {
+      if (!window.Lampa || !Lampa.Search || typeof Lampa.Search.open !== 'function') return;
+      if (Lampa.Search.open._ruTvKbHooked) return;
+      var origSearchOpen = Lampa.Search.open;
+      var wrappedSearchOpen = function (params) {
+        try {
+          var p = (params && typeof params === 'object') ? params : {};
+          if (isTorsherTvMode() && !p.input && !p._ru_from_tvkb && typeof openTorsherTvKeyboard === 'function') {
+            openTorsherTvKeyboard('Поиск фильмов, сериалов и торрентов', '', function (q) {
+              var cleanQ = String(q || '').trim();
+              if (!cleanQ) return;
+              origSearchOpen.call(Lampa.Search, Object.assign({}, p, { input: cleanQ, _ru_from_tvkb: true }));
+            });
+            return;
+          }
+        } catch (eHook) {}
+        return origSearchOpen.apply(this, arguments);
+      };
+      wrappedSearchOpen._ruTvKbHooked = true;
+      Lampa.Search.open = wrappedSearchOpen;
+    } catch (e) {
+      logWarn('installTorsherSearchKeyboardHook', e);
     }
   }
 
@@ -12334,6 +12358,8 @@
 
         var nextOn = !isBest12mEnabled();
         setBest12mEnabled(nextOn);
+        if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+        if (typeof scheduleSyncPush === 'function') scheduleSyncPush('best_12m', 1200);
         if (Lampa.Noty) {
           Lampa.Noty.show(nextOn ? 'Режим «Лучшее за 12 месяцев» включён' : 'Режим «Лучшее за 12 месяцев» выключен');
         }
@@ -15171,6 +15197,8 @@
         badge: badge,
         presetSig: getCurrentTorrentPresetSig(),
         manualPick: !!(saveOpts && saveOpts.manualPick),
+        bestAvailable: !!(saveOpts && saveOpts.bestAvailable),
+        userApproved: !!(saveOpts && saveOpts.userApproved),
         ts: Date.now()
       };
       saveDeviceWatchingTorrentsMap(map);
@@ -15189,7 +15217,7 @@
       var entry = map[key];
       if (!entry || !entry.torrent) return null;
       if (entry.presetSig !== getCurrentTorrentPresetSig()) return null;
-      if (!entry.manualPick && !doesTorrentMatchDevicePreset(entry.torrent, card)) return null;
+      if (!entry.manualPick && !entry.bestAvailable && !entry.userApproved && !doesTorrentMatchDevicePreset(entry.torrent, card)) return null;
       var ttl = isCardTv(card) ? (6 * 3600 * 1000) : (24 * 3600 * 1000);
       if ((Date.now() - (entry.ts || 0)) > ttl) return null;
       return entry;
@@ -15401,7 +15429,7 @@
           if (best && best.item) {
             var winItem = Object.assign({}, best.item);
             if (isTv && targetSeason > 0) winItem._season = targetSeason;
-            saveDeviceLocalTorrentForCard(safeCard, winItem, { manualPick: false });
+            saveDeviceLocalTorrentForCard(safeCard, winItem, { manualPick: false, bestAvailable: true });
           }
         } catch (eP) {}
         doneStep();
@@ -15515,7 +15543,7 @@
           if (Lampa.Noty) {
             Lampa.Noty.show('▶ ' + summary + (best._softFallback ? ' (мягкий подбор)' : ''));
           }
-          saveDeviceLocalTorrentForCard(safeCard, winItem, { manualPick: false });
+          saveDeviceLocalTorrentForCard(safeCard, winItem, { manualPick: false, bestAvailable: true });
           var openOpts = autoPlayEpNum > 0
             ? { autoPlayEpisode: true, autoPlaySeason: autoPlaySNum, autoPlayEpisodeNum: autoPlayEpNum }
             : null;
@@ -16814,10 +16842,16 @@
           } else if (a.action === 'set_start') {
             Lampa.Storage.set(PLUGIN_ID + '_start_mode', m);
             Lampa.Storage.set(PLUGIN_ID + '_last_mode', m);
+            if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+            if ((typeof isLocalHomePerDevice !== 'function' || !isLocalHomePerDevice()) && typeof scheduleSyncPush === 'function') {
+              scheduleSyncPush('start_mode', 1200);
+            }
             noty('Домашняя страница: ' + title);
             backToController('content');
           } else if (a.action === 'toggle_best12m') {
             setBest12mEnabled(!isBest12m);
+            if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+            if (typeof scheduleSyncPush === 'function') scheduleSyncPush('best_12m', 1200);
             backToController('content');
             reloadMain(m, false);
           } else if (a.action === 'toggle_world_first') {
@@ -22298,7 +22332,7 @@
     lite_mode: true,
     local_home_per_device: true,
     splash_mode: true,
-    tv_keyboard_mode: true,
+    tv_keyboard_enabled: true,
     dl_action_mode: true,
     sync_ask_account: true,
     sync_hide_lampa_profile: true
@@ -22597,7 +22631,7 @@
       addSettingsTrigger(COMP_UI, 'local_home_per_device', 'Своя главная страница для этого устройства', 'По умолчанию главная страница профиля синхронизируется между устройствами. Включите, чтобы задавать свой стартовый экран отдельно', false);
       addSettingsSelect(COMP_UI, 'start_timer_sec', 'Таймер стартового окна', 'Через сколько секунд автоматически открыть последний режим', { '0': 'Выкл (без автозапуска)', '5': '5 секунд', '8': '8 секунд', '12': '12 секунд' }, '8');
       addSettingsSelect(COMP_UI, 'splash_mode', 'Анимация Торшера при запуске', 'Золотая заставка с версией ' + PLUGIN_VER + ' (автоотключение в лайт-режиме)', { splash: 'Заставка (абажур + цепочка)', icon: 'Только свечение иконки', off: 'Выкл' }, 'splash');
-      addSettingsSelect(COMP_UI, 'tv_keyboard_mode', 'Экранная клавиатура Торшера (пульт ТВ)', 'Встроенная D-pad клавиатура с быстрыми вставками (локально для устройства)', { auto: 'Авто (на ТВ и без сенсорного экрана)', always: 'Всегда включать на этом устройстве', off: 'Выкл (системная клавиатура Lampa)' }, 'auto');
+      addSettingsTrigger(COMP_UI, 'tv_keyboard_enabled', 'Специальная клавиатура Торшера (поиск и ввод с пульта)', 'Заменяет штатную клавиатуру в поиске и полях ввода на D-pad клавиатуру Торшера (по умолчанию выкл, локально для устройства)', false);
       addSettingsTrigger(COMP_UI, 'gold_accent', 'Золотой стиль Торшера', 'Золотистые акценты иконки, прогресс-баров и активных элементов', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'hide_head_dots', 'Скрыть 3-точечный индикатор в шапке', 'Убирает узкую вертикальную иконку из 3 точек рядом с иконкой Торшера', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'lite_mode', 'Режим слабого устройства (Android TV)', 'Отключает заставку, фоновый опрос и облегчает ряды (локально для устройства)', false, markDirty);
@@ -22751,6 +22785,7 @@
       patchSafeTmdbSeasons();
       patchParserFallback();
       registerTorrentSearchTab();
+      if (typeof installTorsherSearchKeyboardHook === 'function') installTorsherSearchKeyboardHook();
       installTorsherSettingsBackGuard();
       installRightSettingsMenuSimplifier();
       if (typeof installExitModalProfileSwitcher === 'function') installExitModalProfileSwitcher();
