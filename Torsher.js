@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.35';
-  var PLUGIN_VER_NUM = 9935;
+  var PLUGIN_VER = 'v0.99.36';
+  var PLUGIN_VER_NUM = 9936;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1208,6 +1208,9 @@
         '.ru-pin-dots { display: flex; justify-content: center; gap: 0.9em; margin-bottom: 0.75em; }' +
         '.ru-pin-dots span { width: 1em; height: 1em; border-radius: 50%; border: 2px solid #64748b; background: transparent; transition: background 0.12s ease, border-color 0.12s ease; }' +
         '.ru-pin-dots span.is-filled { background: #facc15; border-color: #facc15; }' +
+        '.ru-pin-dots--code { gap: 0.45em; }' +
+        '.ru-pin-dots--code span { width: 1.7em; height: 2.05em; border-radius: 0.45em; display: inline-flex; align-items: center; justify-content: center; font-size: 1.25em; font-weight: 800; color: #facc15; background: rgba(30,41,59,0.85); border: 2px solid #475569; }' +
+        '.ru-pin-dots--code span.is-filled { background: rgba(250,204,21,0.16); border-color: #facc15; color: #fef08a; }' +
         '.ru-pin-err { font-size: 0.84em; color: #fb7185; min-height: 1.25em; margin-bottom: 0.85em; }' +
         '.ru-pin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.65em; }' +
         '.ru-pin-key { padding: 0.78em 0; border-radius: 0.75em; background: #1e293b; color: #f8fafc; font-size: 1.3em; font-weight: 700; border: 2px solid transparent; cursor: pointer; user-select: none; }' +
@@ -4770,19 +4773,18 @@
 
     var ids = isSmall
       ? [
-          'ru_new_cartoons_m', 'ru_new_cartoons_tv',
-          'ru_best_cartoons_m', 'ru_best_cartoons_tv',
-          'soviet_cartoons_movie', 'soviet_cartoons_tv',
-          'w_new_cartoons_m', 'w_new_cartoons_tv',
-          'w_best_cartoons_m', 'w_classic_cartoons'
+          'ru_best_cartoons_tv', 'ru_new_cartoons_tv',
+          'soviet_cartoons_tv', 'soviet_cartoons_movie',
+          'ru_best_cartoons_m', 'ru_new_cartoons_m',
+          'w_best_cartoons_tv', 'w_new_cartoons_tv',
+          'w_classic_cartoons'
         ]
       : [
-          'ru_new_cartoons_m', 'ru_new_cartoons_tv',
-          'w_new_cartoons_m', 'w_best_cartoons_m',
-          'w_new_cartoons_tv', 'w_best_cartoons_tv',
-          'soviet_cartoons_movie', 'soviet_kids',
-          'ru_g_family', 'w_g_family',
-          'w_classic_cartoons', 'a_best_movies'
+          'w_best_cartoons_m', 'w_new_cartoons_m',
+          'w_g_family', 'ru_g_family',
+          'a_best_movies', 'soviet_kids',
+          'w_best_cartoons_tv', 'ru_best_cartoons_m',
+          'w_classic_cartoons', 'ru_new_cartoons_m'
         ];
     var rows = collectLabeledRowsByIds(ids, index, false);
     for (var i = 0; i < rows.length; i++) {
@@ -5188,8 +5190,14 @@
     }
 
     if (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) {
-      var kidsBlockedGenres = { 27: 1, 53: 1, 80: 1, 10752: 1, 10768: 1 };
-      var kidsSafeGenres = { 16: 1, 10751: 1, 12: 1, 35: 1, 14: 1, 878: 1, 10762: 1, 10765: 1 };
+      var kidsAgeCur = (typeof getActiveKidsAge === 'function') ? getActiveKidsAge() : '7_12';
+      var isSmallKid = (kidsAgeCur === '0_6');
+      var kidsBlockedGenres = isSmallKid
+        ? { 99: 1, 27: 1, 53: 1, 80: 1, 10752: 1, 10768: 1, 10763: 1, 10764: 1, 10767: 1, 28: 1, 878: 1, 10759: 1 }
+        : { 99: 1, 27: 1, 53: 1, 80: 1, 10752: 1, 10768: 1, 10763: 1, 10764: 1, 10767: 1 };
+      var kidsSafeGenres = isSmallKid
+        ? { 16: 1, 10751: 1, 10762: 1 }
+        : { 16: 1, 10751: 1, 12: 1, 35: 1, 14: 1, 878: 1, 10762: 1, 10765: 1 };
       base = base.filter(function (item) {
         if (!item || item.adult) return false;
         var g = Array.isArray(item.genre_ids) ? item.genre_ids : [];
@@ -5432,11 +5440,30 @@
   function fetchTmdbEndpoint(cleanEndpoint, params, onOk, onErr) {
     var ep = String(cleanEndpoint || '');
     if ((typeof isActiveProfileKids === 'function' && isActiveProfileKids()) && ep.indexOf('discover/') === 0) {
+      var kidsAgeEp = (typeof getActiveKidsAge === 'function') ? getActiveKidsAge() : '7_12';
+      var isSmallEp = (kidsAgeEp === '0_6');
+      var blockedStr = isSmallEp
+        ? '99,27,53,80,10752,10768,10763,10764,10767,28,878,10759'
+        : '99,27,53,80,10752,10768,10763,10764,10767';
       var sep = ep.indexOf('?') === -1 ? '?' : '&';
       if (ep.indexOf('include_adult=') === -1) { ep += sep + 'include_adult=false'; sep = '&'; }
-      if (ep.indexOf('without_genres=') === -1) { ep += sep + 'without_genres=27,53,80,10752,10768'; sep = '&'; }
-      if (ep.indexOf('certification_country=') === -1 && ep.indexOf('discover/movie') === 0) {
-        ep += sep + 'certification_country=RU&certification.lte=12%2B';
+      if (ep.indexOf('without_genres=') === -1) {
+        ep += sep + 'without_genres=' + blockedStr;
+        sep = '&';
+      } else if (ep.indexOf('99') === -1) {
+        ep = ep.replace(/without_genres=([^&]*)/, 'without_genres=$1,' + blockedStr);
+      }
+      if (ep.indexOf('discover/movie') === 0 && ep.indexOf('certification_country=') === -1) {
+        ep += sep + (isSmallEp ? 'certification_country=US&certification.lte=G' : 'certification_country=US&certification.lte=PG');
+        sep = '&';
+      }
+      if (isSmallEp && ep.indexOf('discover/tv') === 0 && ep.indexOf('10762') === -1) {
+        if (ep.indexOf('with_genres=') !== -1) {
+          ep = ep.replace(/with_genres=([^&]*)/, 'with_genres=$1,10762');
+        } else {
+          ep += sep + 'with_genres=10762';
+          sep = '&';
+        }
       }
     }
     Lampa.Api.sources.tmdb.get(ep, params, onOk, onErr);
@@ -10921,6 +10948,14 @@
   }
 
   function promptTextValue(title, currentValue, onDone) {
+    // Убираем любые оверлеи Торшера, чтобы «Кто смотрит?» / PIN никогда не перекрывали клавиатуру на ТВ
+    try {
+      if (typeof window.$ === 'function') {
+        $('.ru-picker-overlay, .ru-pin-overlay, .ru-side-toast').remove();
+      }
+      if (typeof profilePickerOpen !== 'undefined') profilePickerOpen = false;
+      if (typeof pinModalOpen !== 'undefined') pinModalOpen = false;
+    } catch (eClrOv) {}
     if (window.Lampa && Lampa.Input && typeof Lampa.Input.edit === 'function') {
       Lampa.Input.edit({
         title: title,
@@ -15083,6 +15118,38 @@
       }
 
       if ($('#ru-torsher-splash').length) return;
+      // На Android TV дожидаемся скрытия нативного .welcome, чтобы заставка не проигралась «под капотом»
+      var isWelcomeVisibleNow = false;
+      try {
+        var wEl = document.querySelector('.welcome');
+        if (wEl) {
+          var wSt = window.getComputedStyle ? window.getComputedStyle(wEl) : null;
+          if (!wSt || (wSt.display !== 'none' && wSt.visibility !== 'hidden' && parseFloat(wSt.opacity || '1') > 0.1)) {
+            isWelcomeVisibleNow = true;
+          }
+        }
+      } catch (eW) {}
+      if (isWelcomeVisibleNow && !playTorsherStartupAnimation._waited) {
+        playTorsherStartupAnimation._waited = true;
+        splashPlayedOnce = false;
+        var waitStartTs = Date.now();
+        var waitSplashTimer = setInterval(function () {
+          var wEl2 = null;
+          try { wEl2 = document.querySelector('.welcome'); } catch (eW2) {}
+          var stillVis = false;
+          if (wEl2) {
+            try {
+              var st2 = window.getComputedStyle ? window.getComputedStyle(wEl2) : null;
+              stillVis = !st2 || (st2.display !== 'none' && st2.visibility !== 'hidden' && parseFloat(st2.opacity || '1') > 0.1);
+            } catch (eW3) {}
+          }
+          if (!stillVis || (Date.now() - waitStartTs > 2200)) {
+            clearInterval(waitSplashTimer);
+            setTimeout(function () { playTorsherStartupAnimation(); }, 120);
+          }
+        }, 120);
+        return;
+      }
       var snap = (typeof captureLampaWelcomeGeometry === 'function') ? captureLampaWelcomeGeometry() : null;
 
       var liveHeadSvg = (!snap || !snap.svgHtml) && typeof document !== 'undefined' && document.querySelector
@@ -16779,7 +16846,7 @@
       }
       return;
     }
-    promptTextValue('Введите 6-значный код с телефона или админки', '', function (rawCode) {
+    function submitTvCode(rawCode) {
       var code = String(rawCode || '').replace(/\D/g, '');
       if (code.length !== 6) {
         noty('Код должен состоять из 6 цифр');
@@ -16857,7 +16924,18 @@
           if (typeof onDone === 'function') onDone(useAcc);
         }
       }, targetAcc);
-    });
+    }
+
+    if (typeof openPinPadModal === 'function') {
+      openPinPadModal({
+        mode: 'code6',
+        title: 'Введите 6-значный код с телефона',
+        subtitle: 'Код действует 5 минут · Назад — отмена',
+        onSuccess: function (val) { submitTvCode(val); }
+      });
+    } else {
+      promptTextValue('Введите 6-значный код с телефона или админки', '', submitTvCode);
+    }
   }
 
   // --- Смена @логина пользователем с проверкой уникальности на сервере ---
@@ -18144,11 +18222,13 @@
       if (opts.onCancel) opts.onCancel();
       return;
     }
-    if (pinModalOpen) return;
+    if (pinModalOpen && $('.ru-pin-overlay').length) return;
     pinModalOpen = true;
 
-    var mode = opts.mode || 'verify'; // 'verify' | 'set'
-    var title = opts.title || (mode === 'set' ? 'Задайте 4-значный PIN-код' : 'Введите PIN-код родителя');
+    var mode = opts.mode || 'verify'; // 'verify' | 'set' | 'code6'
+    var isCode6 = (mode === 'code6');
+    var pinLen = isCode6 ? 6 : 4;
+    var title = opts.title || (isCode6 ? 'Введите 6-значный код' : (mode === 'set' ? 'Задайте 4-значный PIN-код' : 'Введите PIN-код родителя'));
     var subtitle = opts.subtitle || '';
     var step = 1;
     var firstPin = '';
@@ -18164,12 +18244,15 @@
     } catch (e) { prevCtrl = 'content'; }
 
     $('.ru-pin-overlay').remove();
+    var dotsHtml = '';
+    for (var d = 0; d < pinLen; d++) dotsHtml += '<span></span>';
+    var dotsCls = 'ru-pin-dots' + (isCode6 ? ' ru-pin-dots--code' : '');
     var $ov = $(
       '<div class="ru-pin-overlay">' +
         '<div class="ru-pin-box">' +
           '<div class="ru-pin-title">' + escapeHtmlSimple(title) + '</div>' +
           '<div class="ru-pin-sub">' + escapeHtmlSimple(subtitle) + '</div>' +
-          '<div class="ru-pin-dots"><span></span><span></span><span></span><span></span></div>' +
+          '<div class="' + dotsCls + '">' + dotsHtml + '</div>' +
           '<div class="ru-pin-err"></div>' +
           '<div class="ru-pin-grid"></div>' +
         '</div>' +
@@ -18195,7 +18278,9 @@
 
     function renderDots() {
       $ov.find('.ru-pin-dots span').each(function (idx) {
-        $(this).toggleClass('is-filled', idx < entered.length);
+        var filled = idx < entered.length;
+        $(this).toggleClass('is-filled', filled);
+        if (isCode6) $(this).text(filled ? entered.charAt(idx) : '');
       });
     }
 
@@ -18231,6 +18316,10 @@
     }
 
     function handleCompletePin() {
+      if (isCode6) {
+        closePin(false, entered);
+        return;
+      }
       if (mode === 'set') {
         if (step === 1) {
           firstPin = entered;
@@ -18301,11 +18390,11 @@
           showErr('Подождите ' + left + ' сек.');
           return;
         }
-        if (entered.length < 4) {
+        if (entered.length < pinLen) {
           entered += k;
           showErr('');
           renderDots();
-          if (entered.length === 4) setTimeout(handleCompletePin, 120);
+          if (entered.length === pinLen) setTimeout(handleCompletePin, 120);
         }
       }
     }
@@ -18719,7 +18808,18 @@
       if (typeof onDone === 'function') onDone();
       return;
     }
-    if (profilePickerOpen) return;
+    // Не перекрываем активную экранную клавиатуру ввода текста (переименование профиля и т.д.)
+    try {
+      var curCtrl = window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
+      var curName = curCtrl && curCtrl.name ? String(curCtrl.name).toLowerCase() : '';
+      var kbEl = typeof document !== 'undefined' ? document.querySelector('.simple-keyboard, .input-values') : null;
+      var kbVis = !!(kbEl && kbEl.offsetWidth > 0 && kbEl.offsetHeight > 0);
+      if (curName === 'input' || kbVis) {
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+    } catch (eKb) {}
+    if (profilePickerOpen && $('.ru-picker-overlay').length) return;
     profilePickerOpen = true;
 
     var active = getActiveAccount();
@@ -18753,39 +18853,25 @@
         '</div>';
     }
 
-    var askEnabled = getBool('sync_ask_account', true);
-    var disableBtnHtml = askEnabled
-      ? '<div class="ru-picker-disable-btn" data-role="disable_ask">🔕 Не спрашивать при запуске</div>'
-      : '';
-
+    // Кнопка отключения перенесена только в Настройки -> Профили и синхронизация,
+    // чтобы на ТВ нельзя было случайно отключить «Кто смотрит?» нажатием Вниз + ОК.
     var $ov = $(
       '<div class="ru-picker-overlay">' +
         '<div class="ru-picker-inner">' +
           '<div class="ru-picker-heading">Кто смотрит?</div>' +
           '<div class="ru-picker-grid">' + cardsHtml + '</div>' +
           '<div class="ru-picker-hint">Выберите профиль · Назад — остаться в текущем</div>' +
-          disableBtnHtml +
         '</div>' +
       '</div>'
     );
     $('body').append($ov);
 
     var picked = false;
-    var focusOnDisable = false;
 
     function setFocus(idx) {
-      focusOnDisable = false;
       focusIdx = (idx + list.length) % list.length;
-      $ov.find('.ru-picker-card, .ru-picker-disable-btn').removeClass('focus');
-      $ov.find('.ru-picker-card[data-idx="' + focusIdx + '"]').addClass('focus');
-    }
-
-    function setFocusDisableBtn() {
-      var $btn = $ov.find('.ru-picker-disable-btn');
-      if (!$btn.length) return;
-      focusOnDisable = true;
       $ov.find('.ru-picker-card').removeClass('focus');
-      $btn.addClass('focus');
+      $ov.find('.ru-picker-card[data-idx="' + focusIdx + '"]').addClass('focus');
     }
 
     function closeOverlayOnly(cb) {
@@ -18809,13 +18895,7 @@
       closeOverlayOnly(onDone);
     }
 
-    function disableStartupAskAndClose() {
-      try {
-        setBool('sync_ask_account', false);
-        noty('Выбор профиля при запуске отключён. Включить: Настройки → Профили и синхронизация');
-      } catch (eDis) {}
-      finishPicker();
-    }
+
 
     function selectProfile(idx) {
       if (picked) return;
@@ -18887,34 +18967,27 @@
       selectProfile(idx);
     });
 
-    $ov.find('.ru-picker-disable-btn').on('click', function (ev) {
-      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-      disableStartupAskAndClose();
-    });
-
     setFocus(focusIdx);
 
     try {
       if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
         Lampa.Controller.add('ru_profile_picker', {
-          toggle: function () { if (focusOnDisable) setFocusDisableBtn(); else setFocus(focusIdx); },
+          toggle: function () { setFocus(focusIdx); },
           left: function () { setFocus(focusIdx - 1); },
           right: function () { setFocus(focusIdx + 1); },
-          up: function () {
-            if (focusOnDisable) setFocus(focusIdx);
-            else setFocus(focusIdx - 1);
-          },
-          down: function () {
-            if (!focusOnDisable && $ov.find('.ru-picker-disable-btn').length) setFocusDisableBtn();
-            else setFocus(focusIdx + 1);
-          },
-          enter: function () {
-            if (focusOnDisable) disableStartupAskAndClose();
-            else selectProfile(focusIdx);
-          },
+          up: function () { setFocus(focusIdx - 1); },
+          down: function () { setFocus(focusIdx + 1); },
+          enter: function () { selectProfile(focusIdx); },
           back: function () { finishPicker(); }
         });
         Lampa.Controller.toggle('ru_profile_picker');
+        // На Android TV Lampa может перехватить контроллер после закрытия Modal/Select — закрепляем фокус
+        setTimeout(function () {
+          try { if (profilePickerOpen && !picked && $('.ru-picker-overlay').length) Lampa.Controller.toggle('ru_profile_picker'); } catch (eF1) {}
+        }, 90);
+        setTimeout(function () {
+          try { if (profilePickerOpen && !picked && $('.ru-picker-overlay').length) Lampa.Controller.toggle('ru_profile_picker'); } catch (eF2) {}
+        }, 240);
       }
     } catch (e) {}
   }
@@ -19068,12 +19141,23 @@
         saveAccountsList(list);
         updateHeaderAccountIcon();
         noty('✅ Добавлено профилей: ' + added);
-        syncAllAccounts({ reason: 'claim_linked', manual: false });
       }
-      if (addedAnyKids) {
-        maybeOfferAdultPinSetup(function () { if (typeof onDone === 'function') onDone(added); });
-      } else {
+      var finishClaim = function () {
+        if (added > 0) {
+          // Откладываем фоновую синхронизацию, чтобы не фризить прокрутку и пульт сразу после добавления
+          setTimeout(function () {
+            try { syncAllAccounts({ reason: 'claim_linked', manual: false }); } catch (eS) {}
+          }, 1500);
+        }
         if (typeof onDone === 'function') onDone(added);
+      };
+      if (addedAnyKids) {
+        // Небольшая пауза даёт Lampa корректно закрыть Select перед открытием диалога PIN (защита кнопки «Назад» на ТВ)
+        setTimeout(function () {
+          maybeOfferAdultPinSetup(finishClaim);
+        }, 180);
+      } else {
+        finishClaim();
       }
     });
   }
@@ -20000,7 +20084,7 @@
                     name: spec.label,
                     onSelect: function () {
                       try { if (Lampa.Modal && typeof Lampa.Modal.close === 'function') Lampa.Modal.close(); } catch (eC) {}
-                      setTimeout(function () { spec.run(); }, 80);
+                      setTimeout(function () { spec.run(); }, 180);
                     }
                   });
                   opts = Object.assign({}, opts, { buttons: btns });
@@ -20037,7 +20121,7 @@
                     onSelect: function (item) {
                       if (item && item._ru_exit_switch) {
                         closeSelectOnly();
-                        setTimeout(function () { spec.run(); }, 80);
+                        setTimeout(function () { spec.run(); }, 180);
                         return;
                       }
                       if (typeof origOnSelect === 'function') return origOnSelect.apply(this, arguments);
@@ -21267,7 +21351,7 @@
         { id: 'sync_server_btn', name: 'Сервер синхронизации', desc: 'URL вашего сервера (например, https://nas.example.ts.net:8787)', onChange: function () {
           openSyncServerInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
-        { id: 'sync_login_btn', name: '🔑 Войти по ключу (v8)', desc: 'Авторизация по ключу доступа для синхронизации, друзей и рекомендаций', onChange: function () { if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(getActiveAccount()); } },
+        { id: 'sync_login_btn', name: '🔑 Войти по ключу', desc: 'Авторизация по ключу доступа для синхронизации, друзей и рекомендаций', onChange: function () { if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(getActiveAccount()); } },
         { id: 'sync_tv_code_login_btn', name: '📺 Войти по 6-значному коду (ТВ)', desc: 'Быстрый вход на телевизоре по одноразовому коду с телефона или админки', onChange: function () { if (typeof openTvCodeLoginFlow === 'function') openTvCodeLoginFlow(getActiveAccount()); } },
         { id: 'sync_tv_code_issue_btn', name: '📲 Получить код для входа на ТВ', desc: 'Сгенерировать одноразовый 6-значный код (действует 5 минут)', onChange: function () { if (typeof openIssueTvCodeModal === 'function') openIssueTvCodeModal(getActiveAccount()); } },
         { id: 'sync_linked_profiles_btn', name: '🔗 Связанные профили (подтянуть / отвязать)', desc: 'Добавить на это устройство профили с других устройств или отвязать лишние (только для взрослых)', onChange: function () { if (typeof openLinkedProfilesSettingsMenu === 'function') openLinkedProfilesSettingsMenu(getActiveAccount()); } },
@@ -21399,9 +21483,23 @@
         }, 1050);
       } else if (accs.length >= 2 && getBool('sync_ask_account', true)) {
         if (getStartMode() === 'ask') startupSyncPending = true;
-        setTimeout(function () {
+        var waitPickerStart = Date.now();
+        var waitAndShowProfilePicker = function () {
+          var welcomeVis = false;
+          try {
+            var wEl = typeof document !== 'undefined' ? document.querySelector('.welcome') : null;
+            if (wEl) {
+              var cs = window.getComputedStyle ? window.getComputedStyle(wEl) : null;
+              welcomeVis = !!(cs ? (cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.05) : (wEl.offsetWidth > 0));
+            }
+          } catch (eW) {}
+          if (welcomeVis && (Date.now() - waitPickerStart) < 3500) {
+            setTimeout(waitAndShowProfilePicker, 200);
+            return;
+          }
           showAccountStartupModal(continueAfterAccountPick);
-        }, 1100);
+        };
+        setTimeout(waitAndShowProfilePicker, 1100);
       } else {
         var isKidsBoot = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
         var sm = isKidsBoot ? 'kids_home' : getStartMode();
