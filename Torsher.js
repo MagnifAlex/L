@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.50';
-  var PLUGIN_VER_NUM = 9950;
+  var PLUGIN_VER = 'v0.99.51';
+  var PLUGIN_VER_NUM = 9951;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -3442,24 +3442,24 @@
             toggleWatching(card);
             settingsDirty = true;
             closeSelectOnly();
-            setTimeout(refreshActiveWatchingView, 60);
+            setTimeout(function () { updateCardInPlaceOnPage(card, 'toggle_watching'); }, 40);
           } else if (item.action === 'watched') {
             toggleWatched(card);
             settingsDirty = true;
             closeSelectOnly();
-            setTimeout(refreshActiveWatchingView, 60);
+            setTimeout(function () { updateCardInPlaceOnPage(card, 'toggle_watched'); }, 40);
           } else if (item.action === 'remove') {
             removeFromWatching(card);
             settingsDirty = true;
             noty('Убрано из «Смотрю сейчас»: ' + baseTitle);
             closeSelectOnly();
-            setTimeout(refreshActiveWatchingView, 60);
+            setTimeout(function () { updateCardInPlaceOnPage(card, 'remove_watching'); }, 40);
           } else if (item.action === 'remove_favorite') {
             removeFromFavorites(card);
             settingsDirty = true;
             noty('Убрано из избранного: ' + baseTitle);
             closeSelectOnly();
-            setTimeout(refreshActiveWatchingView, 60);
+            setTimeout(function () { updateCardInPlaceOnPage(card, 'remove_favorite'); }, 40);
           } else if (item.action === 'card') {
             openCardFullForced(card);
           }
@@ -11310,13 +11310,44 @@
           try {
             var activeAct = getActiveAct();
             if (!isBlockingOverlayActive() && (!activeAct || activeAct.component === 'main')) {
-              settingsDirty = false;
-              startModeDirty = false;
-              watchingRowDirty = false;
-              if (typeof stopDirtyHomeWatcher === 'function') stopDirtyHomeWatcher();
-              var targetReloadMode = (settingsChangedRemotely && !isLocalHomePerDevice() && !(typeof isActiveProfileKids === 'function' && isActiveProfileKids()) && currentMode) ? currentMode : ((activeAct && activeAct.ru_mode) || currentMode);
-              reloadMain(targetReloadMode, false);
-              if (settingsChangedRemotely) setTimeout(addLeftMenuButtons, 250);
+              var onlyListsChanged = listsChangedRemotely && !settingsChangedRemotely;
+              var userHasScrolledMain = false;
+              try {
+                if (typeof window.$ === 'function') {
+                  var $sc = $('.activity--active .scroll__body').first();
+                  if ($sc.length) {
+                    var tr = String($sc.css('transform') || '');
+                    var st = $sc[0] ? ($sc[0].scrollTop || 0) : 0;
+                    if (st > 40 || (tr && tr !== 'none' && !/matrix\([^,]+,[^,]+,[^,]+,[^,]+,[^,]+,\s*0\)/.test(tr))) {
+                      userHasScrolledMain = true;
+                    }
+                  }
+                }
+              } catch (eSc) {}
+
+              if (onlyListsChanged || userHasScrolledMain) {
+                // v0.99.51: Не сбрасываем скролл главной страницы при фоновой синхронизации списков
+                // (обновляем значки на месте и помечаем ряд для пересчёта при следующем заходе).
+                watchingRowDirty = true;
+                if (settingsChangedRemotely) {
+                  settingsDirty = true;
+                  setTimeout(addLeftMenuButtons, 250);
+                }
+                if (typeof decorateVisibleCardBadges === 'function') {
+                  setTimeout(function () { decorateVisibleCardBadges(false); }, 80);
+                }
+                if (typeof patchVisibleTimelineBadges === 'function') {
+                  setTimeout(patchVisibleTimelineBadges, 120);
+                }
+              } else {
+                settingsDirty = false;
+                startModeDirty = false;
+                watchingRowDirty = false;
+                if (typeof stopDirtyHomeWatcher === 'function') stopDirtyHomeWatcher();
+                var targetReloadMode = (settingsChangedRemotely && !isLocalHomePerDevice() && !(typeof isActiveProfileKids === 'function' && isActiveProfileKids()) && currentMode) ? currentMode : ((activeAct && activeAct.ru_mode) || currentMode);
+                reloadMain(targetReloadMode, false);
+                if (settingsChangedRemotely) setTimeout(addLeftMenuButtons, 250);
+              }
             } else {
               watchingRowDirty = true;
               if (settingsChangedRemotely) settingsDirty = true;
