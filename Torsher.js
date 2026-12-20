@@ -2,13 +2,22 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.21';
-  var PLUGIN_VER_NUM = 9921;
+  var PLUGIN_VER = 'v0.99.22';
+  var PLUGIN_VER_NUM = 9922;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
     }
     window.__ru_only_main_loaded_ver = PLUGIN_VER_NUM;
+  }
+
+  function escapeHtmlSimple(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
   var lampaWelcomeSnapshot = null;
   function captureLampaWelcomeGeometry() {
@@ -816,12 +825,7 @@
           'stroke: #ffffff !important;' +
         '}' +
         'body.ru-hide-lampa-profile .head__action.open--profile { display: none !important; }' +
-        '.settings-folder[data-component="account"], .settings-folder[data-component="sync"],' +
-        '.settings-folder[data-component="' + PLUGIN_ID + '_ui"],' +
-        '.settings-folder[data-component="' + PLUGIN_ID + '_torrents"],' +
-        '.settings-folder[data-component="' + PLUGIN_ID + '_lists"],' +
-        '.settings-folder[data-component="' + PLUGIN_ID + '_sync"],' +
-        '.settings-folder[data-component="' + PLUGIN_ID + '_maint"] { display: none !important; }' +
+        '.settings-folder[data-component="' + PLUGIN_ID + '"] { display: none !important; }' +
         '.full-start-new__buttons .button--options, .full-start__buttons .button--options,' +
         '.full-start-new__buttons .button--reaction, .full-start__buttons .button--reaction,' +
         '.full-start-new__buttons .button--reactions, .full-start__buttons .button--reactions,' +
@@ -16739,7 +16743,7 @@
 
   function maybeShowStartupRecsPopup() {
     try {
-      var mode = getSetting('friends_startup_notify', 'popup_badge');
+      var mode = getStr('friends_startup_notify', 'popup_badge');
       if (mode !== 'popup_badge') return;
       if (isBlockingOverlayActive()) return;
       var active = getActiveAct();
@@ -18949,43 +18953,62 @@
     return false;
   }
 
+  function getExitProfileActionSpec() {
+    var accs = typeof getAccountsList === 'function' ? getAccountsList() : [];
+    if (accs.length >= 2) {
+      return {
+        label: '👥 Сменить пользователя',
+        subtitle: 'Переключиться на другой профиль',
+        run: function () {
+          if (typeof openProfilePickerOverlay === 'function') openProfilePickerOverlay();
+        }
+      };
+    }
+    return {
+      label: '➕ Добавить профиль',
+      subtitle: 'Создать новый или детский профиль',
+      run: function () {
+        if (typeof openOnboardingWizard === 'function') {
+          openOnboardingWizard({ mode: 'add_user' });
+        } else if (typeof openAddAccountFlow === 'function') {
+          openAddAccountFlow();
+        }
+      }
+    };
+  }
+
   function installExitModalProfileSwitcher() {
     try {
       if (window.__ru_exit_modal_switcher_ver && window.__ru_exit_modal_switcher_ver >= PLUGIN_VER_NUM) return;
       window.__ru_exit_modal_switcher_ver = PLUGIN_VER_NUM;
 
-      // 1) Перехват Lampa.Modal.open (основной диалог выхода Lampa на ТВ/Android/Web)
+      // 1) Перехват Lampa.Modal.open (основной диалог выхода Lampa на ТВ/Android/Web — Вариант 1Б)
       if (window.Lampa && Lampa.Modal && typeof Lampa.Modal.open === 'function' && !Lampa.Modal.open._ruExitSwitcherVer) {
         var origModalOpen = Lampa.Modal.open;
         var wrappedModalOpen = function (opts) {
           try {
             if (opts && typeof opts === 'object' && !opts._ru_custom_modal) {
-              var accs = typeof getAccountsList === 'function' ? getAccountsList() : [];
-              if (accs.length >= 2) {
-                var bodyTxt = '';
-                try {
-                  if (opts.html) {
-                    bodyTxt = (typeof opts.html === 'string')
-                      ? opts.html.replace(/<[^>]+>/g, ' ')
-                      : (typeof opts.html.text === 'function' ? opts.html.text() : String(opts.html.textContent || ''));
-                  }
-                } catch (eT) {}
-                if (isExitDialogContext(opts.title, bodyTxt, opts.buttons)) {
-                  var btns = Array.isArray(opts.buttons) ? opts.buttons.slice() : [];
-                  var alreadyHas = btns.some(function (b) { return b && /сменить пользователя/i.test(String(b.name || '')); });
-                  if (!alreadyHas && btns.length) {
-                    var switchBtn = {
-                      name: '👥 Сменить пользователя',
-                      onSelect: function () {
-                        try { if (Lampa.Modal && typeof Lampa.Modal.close === 'function') Lampa.Modal.close(); } catch (eC) {}
-                        setTimeout(function () {
-                          if (typeof openProfilePickerOverlay === 'function') openProfilePickerOverlay();
-                        }, 80);
-                      }
-                    };
-                    btns.push(switchBtn);
-                    opts = Object.assign({}, opts, { buttons: btns });
-                  }
+              var bodyTxt = '';
+              try {
+                if (opts.html) {
+                  bodyTxt = (typeof opts.html === 'string')
+                    ? opts.html.replace(/<[^>]+>/g, ' ')
+                    : (typeof opts.html.text === 'function' ? opts.html.text() : String(opts.html.textContent || ''));
+                }
+              } catch (eT) {}
+              if (isExitDialogContext(opts.title, bodyTxt, opts.buttons)) {
+                var btns = Array.isArray(opts.buttons) ? opts.buttons.slice() : [];
+                var alreadyHas = btns.some(function (b) { return b && /сменить пользователя|добавить профиль/i.test(String(b.name || '')); });
+                if (!alreadyHas && btns.length) {
+                  var spec = getExitProfileActionSpec();
+                  btns.push({
+                    name: spec.label,
+                    onSelect: function () {
+                      try { if (Lampa.Modal && typeof Lampa.Modal.close === 'function') Lampa.Modal.close(); } catch (eC) {}
+                      setTimeout(function () { spec.run(); }, 80);
+                    }
+                  });
+                  opts = Object.assign({}, opts, { buttons: btns });
                 }
               }
             }
@@ -18997,20 +19020,20 @@
         Lampa.Modal.open = wrappedModalOpen;
       }
 
-      // 2) Перехват Lampa.Select.show (для сборок Android/Lampa, где выход оформлен через Select)
+      // 2) Перехват Lampa.Select.show (для сборок Android/Lampa, где выход оформлен через Select — Вариант 1Б)
       if (window.Lampa && Lampa.Select && typeof Lampa.Select.show === 'function' && !Lampa.Select.show._ruExitSwitcherVer) {
         var origSelectShow = Lampa.Select.show;
         var wrappedSelectShow = function (opts) {
           try {
             if (opts && typeof opts === 'object' && !opts._ru_custom_select && Array.isArray(opts.items)) {
-              var accs = typeof getAccountsList === 'function' ? getAccountsList() : [];
-              if (accs.length >= 2 && isExitDialogContext(opts.title, '', opts.items)) {
-                var alreadyHas = opts.items.some(function (it) { return it && (it._ru_exit_switch || /сменить пользователя/i.test(String(it.title || ''))); });
+              if (isExitDialogContext(opts.title, '', opts.items)) {
+                var alreadyHas = opts.items.some(function (it) { return it && (it._ru_exit_switch || /сменить пользователя|добавить профиль/i.test(String(it.title || ''))); });
                 if (!alreadyHas) {
+                  var spec = getExitProfileActionSpec();
                   var nextItems = opts.items.slice();
                   nextItems.push({
-                    title: '👥 Сменить пользователя',
-                    subtitle: 'Переключиться на другой профиль',
+                    title: spec.label,
+                    subtitle: spec.subtitle,
                     _ru_exit_switch: true
                   });
                   var origOnSelect = opts.onSelect;
@@ -19019,9 +19042,7 @@
                     onSelect: function (item) {
                       if (item && item._ru_exit_switch) {
                         closeSelectOnly();
-                        setTimeout(function () {
-                          if (typeof openProfilePickerOverlay === 'function') openProfilePickerOverlay();
-                        }, 80);
+                        setTimeout(function () { spec.run(); }, 80);
                         return;
                       }
                       if (typeof origOnSelect === 'function') return origOnSelect.apply(this, arguments);
@@ -19494,14 +19515,108 @@
   var torsherSettingsVisited = false;
 
 
-  // --- Вариант 3А (v0.99.21): Надёжное упрощение правого меню настроек Lampa (Торшер, TorrServer, Расширения, Прочее) ---
+  // --- Вариант 3А + П1 (v0.99.22): 5 разделов Торшера наверху + TorrServer + Расширения + нативный экран «Прочее» ---
+  var cachedHiddenRightSettings = [];
+
+  function getTopLevelRightSettingsOrder() {
+    return [
+      PLUGIN_ID + '_ui',
+      PLUGIN_ID + '_torrents',
+      PLUGIN_ID + '_lists',
+      PLUGIN_ID + '_sync',
+      PLUGIN_ID + '_maint',
+      'server',
+      'plugins',
+      PLUGIN_ID + '_settings_other'
+    ];
+  }
+
   function isAllowedRightSettingsFolder(comp, title) {
     var c = String(comp || '').toLowerCase().trim();
-    var otherCompId = (PLUGIN_ID + '_settings_other').toLowerCase();
-    if (c === PLUGIN_ID.toLowerCase() || c === 'server' || c === 'plugins' || c === otherCompId) return true;
+    var p = PLUGIN_ID.toLowerCase();
+    if (
+      c === (p + '_ui') ||
+      c === (p + '_torrents') ||
+      c === (p + '_lists') ||
+      c === (p + '_sync') ||
+      c === (p + '_maint') ||
+      c === (p + '_settings_other') ||
+      c === 'server' ||
+      c === 'plugins'
+    ) return true;
     var t = String(title || '').toLowerCase().trim();
-    if (/^(торшер|torrserver|расширения|plugins|прочее)$/.test(t)) return true;
+    if (/^(главная и интерфейс|торренты и парсеры|списки и просмотры|профили и синхронизация|обслуживание|torrserver|расширения|plugins|прочее)$/.test(t)) return true;
     return false;
+  }
+
+  function collectHiddenRightSettings($container) {
+    var items = [];
+    var seen = {};
+    var p = PLUGIN_ID.toLowerCase();
+    $container.find('.settings-folder[data-ru-hidden-setting="1"]').each(function () {
+      var $el = $(this);
+      var comp = String($el.attr('data-component') || '');
+      if (comp.toLowerCase() === p) return; // старую обёртку Торшера в «Прочее» не дублируем
+      var title = $.trim($el.find('.settings-folder__name').text() || $el.text() || comp);
+      var key = (comp || title).toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = 1;
+      items.push({ title: title || comp, comp: comp, $el: $el });
+    });
+    return items;
+  }
+
+  function populateNativeOtherSettingsScreen($body) {
+    try {
+      if (!$body || !$body.length || typeof window.$ !== 'function') return;
+      var $target = $body.find('.scroll__body');
+      if (!$target.length) $target = $body;
+      $target.find('.ru-other-setting-param, .ru-other-setting-title').remove();
+
+      // Обновляем список скрытых разделов перед рендером
+      applyRightSettingsMenuSimplifier();
+      var items = cachedHiddenRightSettings.slice();
+
+      var $title = $('<div class="settings-param-title ru-other-setting-title"><span>Прочие настройки Lampa (' + items.length + ')</span></div>');
+      $target.append($title);
+
+      if (!items.length) {
+        $target.append('<div class="settings-param selector ru-other-setting-param" data-type="button"><div class="settings-param__name">Скрытых разделов нет</div><div class="settings-param__descr">Все разделы сейчас отображаются в основном меню</div></div>');
+      } else {
+        for (var i = 0; i < items.length; i++) {
+          (function (item) {
+            var $row = $(
+              '<div class="settings-param selector ru-other-setting-param" data-type="button">' +
+                '<div class="settings-param__name">' + escapeHtmlSimple(item.title) + '</div>' +
+                '<div class="settings-param__descr">Открыть раздел настроек Lampa</div>' +
+              '</div>'
+            );
+            $row.on('hover:enter click', function (ev) {
+              if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+              try {
+                if (item.comp && window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+                  Lampa.Settings.create(item.comp);
+                } else if (item.$el && item.$el.length) {
+                  item.$el.trigger('hover:enter');
+                }
+              } catch (eCr) {
+                try { if (item.$el && item.$el.length) item.$el.trigger('hover:enter'); } catch (eCr2) {}
+              }
+            });
+            $target.append($row);
+          })(items[i]);
+        }
+      }
+
+      try {
+        if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionSet === 'function') {
+          Lampa.Controller.collectionSet($body);
+          if (typeof Lampa.Controller.collectionFocus === 'function') {
+            Lampa.Controller.collectionFocus(false, $body);
+          }
+        }
+      } catch (eCtrl) {}
+    } catch (ePop) {}
   }
 
   function applyRightSettingsMenuSimplifier($rootHint) {
@@ -19509,6 +19624,7 @@
       if (typeof window.$ !== 'function') return false;
       var otherCompId = PLUGIN_ID + '_settings_other';
       var simplifyOn = getBool('simplify_lampa_menus', true);
+      var orderList = getTopLevelRightSettingsOrder();
 
       // Собираем все контейнеры с .settings-folder (включая Lampa.Settings.main().render() и текущий DOM)
       var roots = [];
@@ -19534,8 +19650,16 @@
         var $container = $folders.first().parent();
         if (!$container || !$container.length) continue;
 
+        var $otherRow = $container.find('.settings-folder[data-component="' + otherCompId + '"]');
+        var $oldWrapper = $container.find('.settings-folder[data-component="' + PLUGIN_ID + '"]');
+        if ($oldWrapper.length) {
+          $oldWrapper.removeClass('selector').addClass('ru-settings-hidden hide').css('display', 'none');
+        }
+
         if (!simplifyOn) {
-          $container.find('.settings-folder[data-component="' + otherCompId + '"]').remove();
+          if ($otherRow.length) {
+            $otherRow.removeClass('selector').addClass('ru-settings-hidden hide').css('display', 'none');
+          }
           $folders.filter('[data-ru-hidden-setting="1"]').each(function () {
             $(this)
               .removeAttr('data-ru-hidden-setting')
@@ -19543,6 +19667,7 @@
               .addClass('selector')
               .css('display', '');
           });
+          cachedHiddenRightSettings = [];
           touched = true;
           continue;
         }
@@ -19551,6 +19676,10 @@
         $folders.each(function () {
           var $f = $(this);
           var comp = String($f.attr('data-component') || '');
+          if (comp === PLUGIN_ID) {
+            $f.removeClass('selector').addClass('ru-settings-hidden hide').css('display', 'none');
+            return;
+          }
           var title = $.trim($f.find('.settings-folder__name').text() || $f.text() || comp);
           if (isAllowedRightSettingsFolder(comp, title)) {
             $f.removeAttr('data-ru-hidden-setting').removeClass('ru-settings-hidden hide').addClass('selector').css('display', '');
@@ -19560,54 +19689,25 @@
           hiddenCount++;
         });
 
-        var $otherRow = $container.find('.settings-folder[data-component="' + otherCompId + '"]');
-        if (!hiddenCount) {
-          $otherRow.remove();
-        } else if (!$otherRow.length) {
-          var dotsIco = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none"><circle cx="5" cy="12" r="2" fill="currentColor"></circle><circle cx="12" cy="12" r="2" fill="currentColor"></circle><circle cx="19" cy="12" r="2" fill="currentColor"></circle></svg>';
-          $otherRow = $(
-            '<div class="settings-folder selector" data-component="' + otherCompId + '">' +
-              '<div class="settings-folder__icon">' + dotsIco + '</div>' +
-              '<div class="settings-folder__name">Прочее</div>' +
-            '</div>'
-          );
-          (function ($cnt) {
-            $otherRow.on('hover:enter click', function (ev) {
-              if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-              if (!window.Lampa || !Lampa.Select) return;
-              var items = [];
-              $cnt.find('.settings-folder[data-ru-hidden-setting="1"]').each(function () {
-                var $el = $(this);
-                var comp = String($el.attr('data-component') || '');
-                var title = $.trim($el.find('.settings-folder__name').text() || $el.text() || comp);
-                if (title || comp) items.push({ title: title || comp, comp: comp, $el: $el });
-              });
-              if (!items.length) return;
-              Lampa.Select.show({
-                title: 'Прочие настройки Lampa (' + items.length + ')',
-                _ru_custom_select: true,
-                items: items,
-                onSelect: function (sel) {
-                  if (!sel) return;
-                  closeSelectOnly();
-                  setTimeout(function () {
-                    try {
-                      if (sel.comp && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
-                        Lampa.Settings.create(sel.comp);
-                      } else if (sel.$el && sel.$el.length) {
-                        sel.$el.trigger('hover:enter');
-                      }
-                    } catch (eCr) {
-                      try { if (sel.$el && sel.$el.length) sel.$el.trigger('hover:enter'); } catch (eCr2) {}
-                    }
-                  }, 60);
-                },
-                onBack: function () { backToController('settings'); }
-              });
-            });
-          })($container);
+        cachedHiddenRightSettings = collectHiddenRightSettings($container);
+
+        if ($otherRow.length) {
+          if (hiddenCount > 0) {
+            $otherRow.removeClass('ru-settings-hidden hide').addClass('selector').css('display', '');
+          } else {
+            $otherRow.removeClass('selector').addClass('ru-settings-hidden hide').css('display', 'none');
+          }
+        }
+
+        // Выстраиваем верхний уровень в аккуратном порядке: 5 разделов Торшера -> TorrServer -> Расширения -> Прочее
+        for (var oIdx = orderList.length - 1; oIdx >= 0; oIdx--) {
+          var $ordEl = $container.find('.settings-folder[data-component="' + orderList[oIdx] + '"]');
+          if ($ordEl.length) $container.prepend($ordEl);
+        }
+        if ($otherRow.length && hiddenCount > 0) {
           $container.append($otherRow);
         }
+
         touched = true;
       }
       return touched;
@@ -19631,9 +19731,13 @@
       scheduleApply();
       setTimeout(function () { applyRightSettingsMenuSimplifier(); }, 1200);
 
-      // 2) Хук Lampa.Settings.listener('open')
+      // 2) Хук Lampa.Settings.listener('open') — в т.ч. наполняем нативный экран «Прочее» (Вариант П1)
       if (window.Lampa && Lampa.Settings && Lampa.Settings.listener && typeof Lampa.Settings.listener.follow === 'function') {
         Lampa.Settings.listener.follow('open', function (e) {
+          if (e && e.name === (PLUGIN_ID + '_settings_other') && e.body) {
+            populateNativeOtherSettingsScreen($(e.body));
+            return;
+          }
           scheduleApply(e && e.body ? $(e.body) : null);
         });
       }
@@ -19721,17 +19825,11 @@
 
   function openSettingsSubmenu(subId) {
     try {
-      installTorsherSettingsBackGuard();
       installRightSettingsMenuSimplifier();
       torsherSettingsVisited = true;
-      activeTorsherSettingsSub = String(subId || '');
+      activeTorsherSettingsSub = '';
       if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
-        Lampa.Settings.create(subId, {
-          onBack: function () {
-            activeTorsherSettingsSub = '';
-            Lampa.Settings.create(PLUGIN_ID);
-          }
-        });
+        Lampa.Settings.create(subId);
       }
     } catch (e) {
       activeTorsherSettingsSub = '';
@@ -19798,6 +19896,7 @@
       var COMP_LISTS = PLUGIN_ID + '_lists';
       var COMP_SYNC = PLUGIN_ID + '_sync';
       var COMP_MAINT = PLUGIN_ID + '_maint';
+      var COMP_OTHER = PLUGIN_ID + '_settings_other';
 
       Lampa.SettingsApi.addComponent({
         component: PLUGIN_ID,
@@ -19805,37 +19904,51 @@
         icon: getTorsherLampIconSvg('#f5c518')
       });
 
-      // Регистрируем 5 подкомпонентов в SettingsApi (в корневом меню скрыты через CSS), чтобы Lampa.Settings.create() открывал их нативно
+      // Вариант 3А: 5 разделов Торшера вынесены на верхний уровень правого меню Настройки с собственными иконками
       var subDefs = [
-        { id: COMP_UI, name: 'Главная и интерфейс' },
-        { id: COMP_TORRENTS, name: 'Торренты, парсеры и скачивание' },
-        { id: COMP_LISTS, name: 'Списки и просмотры' },
-        { id: COMP_SYNC, name: 'Синхронизация и профили' },
-        { id: COMP_MAINT, name: 'Обслуживание' }
+        {
+          id: COMP_UI,
+          name: 'Главная и интерфейс',
+          icon: getTorsherLampIconSvg('#f5c518')
+        },
+        {
+          id: COMP_TORRENTS,
+          name: 'Торренты и парсеры',
+          icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#f5c518" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>'
+        },
+        {
+          id: COMP_LISTS,
+          name: 'Списки и просмотры',
+          icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#f5c518" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>'
+        },
+        {
+          id: COMP_SYNC,
+          name: 'Профили и синхронизация',
+          icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#f5c518" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><path d="M16 11.5a3 3 0 1 0 0-6"/><path d="M21 19c0-2.4-1.6-4.4-4-5"/></svg>'
+        },
+        {
+          id: COMP_MAINT,
+          name: 'Обслуживание',
+          icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#f5c518" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a1.8 1.8 0 0 0 2.6 2.6l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.6-2.6 2.3-2.3z"/></svg>'
+        }
       ];
       subDefs.forEach(function (sd) {
         Lampa.SettingsApi.addComponent({
           component: sd.id,
           name: sd.name,
-          icon: getTorsherAccountIconSvg('#f5c518')
+          icon: sd.icon
         });
       });
 
-      function addBackToMainParam(comp) {
-        Lampa.SettingsApi.addParam({
-          component: comp,
-          param: { name: comp + '_back', type: 'button' },
-          field: {
-            name: '← Назад в Торшер',
-            description: 'Вернуться к 5 разделам настроек (' + PLUGIN_VER + ')'
-          },
-          onChange: function () {
-            if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
-              Lampa.Settings.create(PLUGIN_ID);
-            }
-          }
-        });
-      }
+      // Вариант П1: Регистрируем «Прочее» как нативный компонент Lampa SettingsApi (исключает ошибку Template not found!)
+      Lampa.SettingsApi.addComponent({
+        component: COMP_OTHER,
+        name: 'Прочее',
+        icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none"><circle cx="5" cy="12" r="2" fill="currentColor"></circle><circle cx="12" cy="12" r="2" fill="currentColor"></circle><circle cx="19" cy="12" r="2" fill="currentColor"></circle></svg>'
+      });
+
+      // Разделы уже на верхнем уровне Настроек — кнопка «← Назад в Торшер» больше не нужна
+      function addBackToMainParam() {}
 
       function applyAndRefreshHome() {
         settingsDirty = false;
