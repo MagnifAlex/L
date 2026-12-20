@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.28';
-  var PLUGIN_VER_NUM = 9928;
+  var PLUGIN_VER = 'v0.99.29';
+  var PLUGIN_VER_NUM = 9929;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -6012,9 +6012,7 @@
   var lastReloadMainAt = 0;
   var lastReloadMainMode = '';
 
-  var lastReloadMainAt = 0;
   function reloadMain(mode, pushNew) {
-    lastReloadMainAt = Date.now();
     try {
       var nowR = Date.now();
       if (!pushNew && mode && mode === lastReloadMainMode && (nowR - lastReloadMainAt) < 1200) {
@@ -14086,7 +14084,7 @@
   }
 
   function launchBestTorrentFlow(card, actionMode) {
-    var mode = actionMode === 'download' ? 'download' : 'watch';
+    var mode = (actionMode === 'download' || actionMode === 'copy_magnet') ? actionMode : 'watch';
     try {
       if (!card) return;
       var isTv = isCardTv(card);
@@ -14106,7 +14104,7 @@
           for (var s = 1; s <= Math.min(totalSeasons, 40); s++) {
             sItems.push({
               title: 'Сезон ' + s,
-              subtitle: (mode === 'download' ? 'Скачать лучший торрент для ' : 'Подобрать лучший торрент для ') + s + '-го сезона',
+              subtitle: (mode === 'copy_magnet' ? 'Скопировать magnet для ' : (mode === 'download' ? 'Скачать лучший торрент для ' : 'Подобрать лучший торрент для ')) + s + '-го сезона',
               season: s
             });
           }
@@ -14121,7 +14119,7 @@
             season: -1
           });
           Lampa.Select.show({
-            title: (mode === 'download' ? 'Скачать сезон — ' : 'Выберите сезон — ') + getCardTitle(card),
+            title: (mode === 'copy_magnet' ? 'Скопировать magnet — ' : (mode === 'download' ? 'Скачать сезон — ' : 'Выберите сезон — ')) + getCardTitle(card),
             _ru_custom_select: true,
             items: sItems,
             onSelect: function (a) {
