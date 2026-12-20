@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.16';
-  var PLUGIN_VER_NUM = 9916;
+  var PLUGIN_VER = 'v0.99.17';
+  var PLUGIN_VER_NUM = 9917;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1080,7 +1080,45 @@
         '.ru-card-quick-torrents .ru-tor-quick-wrap { margin: 0; padding: 0; }' +
         '.ru-card-quick-torrents .ru-tor-quick-head { font-size: 0.92em; margin-bottom: 0.5em; }' +
         '.ru-card-quick-torrents .ru-tor-quick-card { width: 7.8em; }' +
-        '.ru-card-quick-loading { font-size: 0.84em; color: rgba(250, 204, 21, 0.78); padding: 0.35em 0.1em; letter-spacing: 0.02em; }';
+        '.ru-card-quick-loading { font-size: 0.84em; color: rgba(250, 204, 21, 0.78); padding: 0.35em 0.1em; letter-spacing: 0.02em; }' +
+        '@keyframes ruPetBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }' +
+        '@keyframes ruPetTail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(10deg); } }' +
+        '@keyframes ruPetEars { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-5deg); } }' +
+        '@keyframes ruPetBounce { 0% { transform: scale(1) translateY(0); } 40% { transform: scale(1.16) translateY(-10px); } 70% { transform: scale(0.96) translateY(2px); } 100% { transform: scale(1.08) translateY(-4px); } }' +
+        '.ru-pet-svg { width: 100%; height: 100%; display: block; overflow: visible; }' +
+        '.ru-pet-svg .ru-pet-eyes { transform-box: fill-box; transform-origin: center; animation: ruPetBlink 4.2s infinite ease-in-out; }' +
+        '.ru-pet-svg .ru-pet-tail { transform-box: fill-box; transform-origin: bottom left; animation: ruPetTail 2.4s infinite ease-in-out; }' +
+        '.ru-pet-svg .ru-pet-ears { transform-box: fill-box; transform-origin: center bottom; animation: ruPetEars 3.6s infinite ease-in-out; }' +
+        '.ru-pet-svg--mini { width: 1.45em; height: 1.45em; }' +
+        '.ru-picker-overlay { position: fixed; inset: 0; z-index: 99990; background: radial-gradient(circle at 50% 25%, #1e293b 0%, #0b0f19 72%); display: flex; align-items: center; justify-content: center; padding: 2em; }' +
+        '.ru-picker-inner { max-width: 960px; width: 100%; text-align: center; }' +
+        '.ru-picker-heading { font-size: 2.1em; font-weight: 800; color: #f8fafc; margin-bottom: 1.2em; letter-spacing: 0.01em; }' +
+        '.ru-picker-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4em; }' +
+        '.ru-picker-card { width: 11.5em; padding: 1.25em 1em; border-radius: 1.25em; background: rgba(30, 41, 59, 0.78); border: 3px solid rgba(148, 163, 184, 0.22); display: flex; flex-direction: column; align-items: center; gap: 0.7em; cursor: pointer; transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease; }' +
+        '.ru-picker-card.is-kids { background: linear-gradient(155deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.92)); border-color: var(--ru-pet-accent, #f59e0b); box-shadow: 0 8px 26px rgba(0,0,0,0.45); }' +
+        '.ru-picker-card.focus, .ru-picker-card:hover { transform: scale(1.08); border-color: #facc15; box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.35), 0 14px 32px rgba(0,0,0,0.6); }' +
+        '.ru-picker-card.is-kids.focus .ru-pet-tail, .ru-picker-card.is-kids:hover .ru-pet-tail { animation-duration: 0.7s; }' +
+        '.ru-picker-card.is-celebrating { animation: ruPetBounce 0.5s ease forwards; border-color: #fde047 !important; box-shadow: 0 0 36px rgba(250, 204, 21, 0.75) !important; }' +
+        '.ru-picker-avatar { width: 5.4em; height: 5.4em; display: flex; align-items: center; justify-content: center; }' +
+        '.ru-picker-adult-ico { width: 3.6em; height: 3.6em; display: flex; align-items: center; justify-content: center; }' +
+        '.ru-picker-adult-ico svg { width: 100%; height: 100%; }' +
+        '.ru-picker-name { font-size: 1.15em; font-weight: 700; color: #f8fafc; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
+        '.ru-picker-badge { font-size: 0.76em; font-weight: 700; padding: 0.22em 0.7em; border-radius: 999px; }' +
+        '.ru-picker-badge--kids { background: rgba(250, 204, 21, 0.2); color: #fde047; }' +
+        '.ru-picker-badge--pin { background: rgba(148, 163, 184, 0.22); color: #cbd5e1; }' +
+        '.ru-picker-hint { margin-top: 1.8em; font-size: 0.9em; color: #94a3b8; }' +
+        '.ru-pin-overlay { position: fixed; inset: 0; z-index: 99995; background: rgba(8, 12, 22, 0.88); display: flex; align-items: center; justify-content: center; padding: 1.5em; }' +
+        '.ru-pin-box { width: 22em; max-width: 94vw; background: #141a26; border: 1px solid rgba(148,163,184,0.25); border-radius: 1.2em; padding: 1.5em 1.4em; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }' +
+        '.ru-pin-title { font-size: 1.25em; font-weight: 700; color: #f8fafc; margin-bottom: 0.3em; }' +
+        '.ru-pin-sub { font-size: 0.88em; color: #94a3b8; min-height: 1.2em; margin-bottom: 1em; }' +
+        '.ru-pin-dots { display: flex; justify-content: center; gap: 0.9em; margin-bottom: 0.75em; }' +
+        '.ru-pin-dots span { width: 1em; height: 1em; border-radius: 50%; border: 2px solid #64748b; background: transparent; transition: background 0.12s ease, border-color 0.12s ease; }' +
+        '.ru-pin-dots span.is-filled { background: #facc15; border-color: #facc15; }' +
+        '.ru-pin-err { font-size: 0.84em; color: #fb7185; min-height: 1.25em; margin-bottom: 0.85em; }' +
+        '.ru-pin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.65em; }' +
+        '.ru-pin-key { padding: 0.78em 0; border-radius: 0.75em; background: #1e293b; color: #f8fafc; font-size: 1.3em; font-weight: 700; border: 2px solid transparent; cursor: pointer; user-select: none; }' +
+        '.ru-pin-key.focus, .ru-pin-key:hover { background: #facc15; color: #0f172a; border-color: #fef08a; transform: scale(1.04); }' +
+        'body.ru-kids-profile .full-start__button.view--torrent, body.ru-kids-profile .ru-hide-btn, body.ru-kids-profile .ru-card-quick-torrents { display: none !important; }';
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
       applyLiteModeClass();
@@ -1440,6 +1478,16 @@
     if (card._watchedAt) res._watchedAt = Number(card._watchedAt) || 0;
     var cleanTorrent = compactTorrent(torrent || card._ru_torrent);
     if (cleanTorrent) res._ru_torrent = cleanTorrent;
+    if (card._ru_torrents_by_tier && typeof card._ru_torrents_by_tier === 'object') {
+      var tiersOut = {};
+      for (var tk in card._ru_torrents_by_tier) {
+        if (Object.prototype.hasOwnProperty.call(card._ru_torrents_by_tier, tk)) {
+          var ct = compactTorrent(card._ru_torrents_by_tier[tk]);
+          if (ct) tiersOut[tk] = ct;
+        }
+      }
+      if (Object.keys(tiersOut).length) res._ru_torrents_by_tier = tiersOut;
+    }
     return res;
   }
 
@@ -1834,15 +1882,23 @@
 
     var existingList = getWatchingList();
     var existingTorrent = null;
+    var existingTiers = null;
     for (var i = 0; i < existingList.length; i++) {
-      if (getCardKey(existingList[i]) === key && existingList[i]._ru_torrent) {
-        existingTorrent = existingList[i]._ru_torrent;
+      if (getCardKey(existingList[i]) === key) {
+        if (existingList[i]._ru_torrent) existingTorrent = existingList[i]._ru_torrent;
+        if (existingList[i]._ru_torrents_by_tier) existingTiers = existingList[i]._ru_torrents_by_tier;
         break;
       }
     }
 
     var clean = compactCard(card, torrent || existingTorrent, false);
     if (!clean) return;
+    if (existingTiers) {
+      clean._ru_torrents_by_tier = Object.assign({}, existingTiers, clean._ru_torrents_by_tier || {});
+    }
+    if (torrent && typeof saveDeviceTorrentForCard === 'function') {
+      saveDeviceTorrentForCard(clean, torrent);
+    }
 
     var hadInOther = isCardWatched(clean) || isCardHidden(clean) || isCardFavorite(clean);
     var wasAlreadyFirst = !hadInOther && existingList.length > 0 && getCardKey(existingList[0]) === key;
@@ -2485,6 +2541,9 @@
       var autoPlayEp = !!(opts && opts.autoPlayEpisode);
       var explicitSeason = Number(opts && opts.autoPlaySeason) || 0;
       var explicitEp = Number(opts && opts.autoPlayEpisodeNum) || 0;
+      if (typeof applyCardProgressBridgeBeforePlay === 'function') {
+        applyCardProgressBridgeBeforePlay(card, torrent, explicitSeason, explicitEp);
+      }
       lastOpenedCard = card;
       activeTorrentSessionCard = card || null;
       activeTorrentSessionAt = Date.now();
@@ -2986,12 +3045,14 @@
     try {
       var isFavMode = listType === 'favorites';
       if (!window.Lampa || !Lampa.Select) {
-        if (!isFavMode && openSavedTorrent(card._ru_torrent, card)) return;
+        var effTor0 = (typeof getEffectiveTorrentForCard === 'function') ? getEffectiveTorrentForCard(card) : card._ru_torrent;
+        if (!isFavMode && effTor0 && openSavedTorrent(effTor0, card)) return;
         openCardFullForced(card);
         return;
       }
 
-      var hasTorrent = !isFavMode && !!card._ru_torrent;
+      var effTorMenu = (typeof getEffectiveTorrentForCard === 'function') ? getEffectiveTorrentForCard(card) : card._ru_torrent;
+        var hasTorrent = !isFavMode && !!effTorMenu;
       var items = [];
 
       if (isFavMode) {
@@ -3031,7 +3092,7 @@
         if (hasTorrent) {
           items.push({
             title: isCardTv(card) ? 'Продолжить серию' : 'Открыть торрент',
-            subtitle: card._ru_torrent.Title || 'Перейти к сохранённой раздаче',
+            subtitle: (effTorMenu && effTorMenu.Title) || 'Перейти к сохранённой раздаче',
             action: 'torrent',
             selected: true
           });
@@ -3064,6 +3125,13 @@
         });
 
         if (hasTorrent) {
+          if (typeof replaceBadDvTorrentForCard === 'function') {
+            items.push({
+              title: '⚠ Неверные цвета (DV) — заменить раздачу',
+              subtitle: 'Добавить текущую раздачу в чёрный список и найти другую',
+              action: 'replace_bad_dv'
+            });
+          }
           items.push({
             title: 'Открыть карточку фильма',
             subtitle: 'Описание, сезоны и другие раздачи',
@@ -3095,11 +3163,13 @@
                 autoPlayEpisodeNum: ong.nextEp,
                 autoPlaySeason: ong.season
               });
-            } else if (!openSavedTorrent(card._ru_torrent, card, { autoPlayEpisode: true })) {
+            } else if (!openSavedTorrent(effTorMenu, card, { autoPlayEpisode: true })) {
               openCardFullForced(card);
             }
+          } else if (item.action === 'replace_bad_dv' && typeof replaceBadDvTorrentForCard === 'function') {
+            replaceBadDvTorrentForCard(card);
           } else if (item.action === 'torrent_list') {
-            if (!openSavedTorrent(card._ru_torrent, card, { autoPlayEpisode: false })) openCardFullForced(card);
+            if (!openSavedTorrent(effTorMenu, card, { autoPlayEpisode: false })) openCardFullForced(card);
           } else if (item.action === 'best_torrent') {
             launchBestTorrentFlow(card, 'watch');
           } else if (item.action === 'search_torrents') {
@@ -4585,6 +4655,39 @@
     return parts;
   }
 
+
+  function buildPartsForKidsHome(age, gen) {
+    var isSmall = age === '0_6';
+    var index = getAllRowsIndex();
+    var batch = createScreenBatch(gen);
+    var parts = [];
+    if (shouldShowWatchingRow()) parts.push(makeWatchingNowPart());
+    if (typeof shouldShowFriendsRecsRow === 'function' && shouldShowFriendsRecsRow()) parts.push(makeFriendsRecsPart());
+    if (shouldShowFavoritesRow()) parts.push(makeFavoritesPart());
+
+    var ids = isSmall
+      ? [
+          'ru_new_cartoons_m', 'ru_new_cartoons_tv',
+          'ru_best_cartoons_m', 'ru_best_cartoons_tv',
+          'soviet_cartoons_movie', 'soviet_cartoons_tv',
+          'w_new_cartoons_m', 'w_new_cartoons_tv',
+          'w_best_cartoons_m', 'w_classic_cartoons'
+        ]
+      : [
+          'ru_new_cartoons_m', 'ru_new_cartoons_tv',
+          'w_new_cartoons_m', 'w_best_cartoons_m',
+          'w_new_cartoons_tv', 'w_best_cartoons_tv',
+          'soviet_cartoons_movie', 'soviet_kids',
+          'ru_g_family', 'w_g_family',
+          'w_classic_cartoons', 'a_best_movies'
+        ];
+    var rows = collectLabeledRowsByIds(ids, index, false);
+    for (var i = 0; i < rows.length; i++) {
+      parts.push(makeTmdbPart(rows[i], batch));
+    }
+    return parts;
+  }
+
   function buildPartsForCartoons(subMode, gen) {
     var index = getAllRowsIndex();
     var batch = createScreenBatch(gen);
@@ -4959,7 +5062,7 @@
       });
     }
 
-    if (getBool('kids_mode', false)) {
+    if (getBool('kids_mode', false) || (typeof isActiveProfileKids === 'function' && isActiveProfileKids())) {
       var kidsBlockedGenres = { 27: 1, 53: 1, 80: 1, 10752: 1, 10768: 1 };
       var kidsSafeGenres = { 16: 1, 10751: 1, 12: 1, 35: 1, 14: 1, 878: 1, 10762: 1, 10765: 1 };
       base = base.filter(function (item) {
@@ -5203,7 +5306,7 @@
 
   function fetchTmdbEndpoint(cleanEndpoint, params, onOk, onErr) {
     var ep = String(cleanEndpoint || '');
-    if (getBool('kids_mode', false) && ep.indexOf('discover/') === 0) {
+    if ((getBool('kids_mode', false) || (typeof isActiveProfileKids === 'function' && isActiveProfileKids())) && ep.indexOf('discover/') === 0) {
       var sep = ep.indexOf('?') === -1 ? '?' : '&';
       if (ep.indexOf('include_adult=') === -1) { ep += sep + 'include_adult=false'; sep = '&'; }
       if (ep.indexOf('without_genres=') === -1) { ep += sep + 'without_genres=27,53,80,10752,10768'; sep = '&'; }
@@ -5929,6 +6032,7 @@
   }
 
   function getTargetStartMode() {
+    if (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) return 'kids_home';
     var sm = getStartMode();
     if (sm !== 'ask' && isValidConcreteMode(sm)) return sm;
     return getLastModalMode();
@@ -6165,7 +6269,8 @@
         var gen = resetQueuesForNewScreen();
         lastRenderedMode = mode;
         var parts;
-        if (mode === 'combo') parts = buildPartsForCombo('default', gen);
+        if (mode === 'kids_home') parts = buildPartsForKidsHome(typeof getActiveKidsAge === 'function' ? getActiveKidsAge() : '7_12', gen);
+        else if (mode === 'combo') parts = buildPartsForCombo('default', gen);
         else if (mode.indexOf('combo_') === 0) {
           var presetId = mode.slice('combo_'.length);
           parts = buildPartsForCombo(presetId, gen);
@@ -7212,6 +7317,20 @@
             if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
             scheduleUiTask('player_destroy_sync', function () {
               if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
+              if (typeof recordCardProgressBridge === 'function') {
+                try {
+                  var pCard = activeTorrentSessionCard || lastOpenedCard;
+                  if (pCard && window.Lampa && Lampa.Storage) {
+                    var fvNow = Lampa.Storage.get('file_view', {}) || {};
+                    var effT = (typeof getEffectiveTorrentForCard === 'function') ? getEffectiveTorrentForCard(pCard) : pCard._ru_torrent;
+                    var tTitle = (effT && effT.Title) || pCard.title || pCard.name || '';
+                    var hKey = (Lampa.Utils && typeof Lampa.Utils.hash === 'function' && tTitle) ? Lampa.Utils.hash(tTitle) : '';
+                    if (hKey && fvNow[hKey] && Number(fvNow[hKey].time || 0) > 5) {
+                      recordCardProgressBridge(pCard, fvNow[hKey].time, fvNow[hKey].duration, 0, 0);
+                    }
+                  }
+                } catch (eBridge) {}
+              }
               if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop', true);
             }, 300);
             var recoveredThisDestroy = false;
@@ -8209,7 +8328,13 @@
 
       if (menuObserver) menuObserver.disconnect();
 
+      var kidsActive = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
+      $('body').toggleClass('ru-kids-profile', kidsActive);
       var defs = buildTorsherMenuDefs();
+      if (kidsActive) {
+        var kidsAllowed = { ru_watching: 1, ru_friends_recs: 1, ru_favorites: 1, ru_cartoons: 1, ru_soviet: 1, ru_soviet_kids: 1 };
+        defs = defs.filter(function (d) { return !!kidsAllowed[d.id]; });
+      }
       syncMenuSortOnce(defs);
 
       var $anchor = findMainMenuAnchor($menuList);
@@ -9713,6 +9838,7 @@
     base.tombstones = pruneTombstones(getTombstones());
     base.timeline = captureLocalTimeline(false).map;
     base.tv_updates = getTvUpdatesMap();
+    if (typeof getCardProgressMap === 'function') base.card_progress = getCardProgressMap();
     if (!opts || opts.includeCatalog !== false) {
       var cat = buildCatalogObject();
       if (cat) base.catalog = cat;
@@ -9795,6 +9921,7 @@
     var mWatched = mergeCardListsWithTombstones(localSnap.watched_list, remoteSnap.watched_list, lt.watched_list, rt.watched_list);
     var mHidden = mergeCardListsWithTombstones(localSnap.hidden_list, remoteSnap.hidden_list, lt.hidden_list, rt.hidden_list);
     var mTimeline = mergeTimelineMaps(localSnap.timeline, remoteSnap.timeline);
+    var mCardProgress = (typeof mergeCardProgressMaps === 'function') ? mergeCardProgressMaps(localSnap.card_progress, remoteSnap.card_progress) : (localSnap.card_progress || remoteSnap.card_progress || {});
 
     return {
       plugin: 'torsher',
@@ -9808,6 +9935,7 @@
       watched_list: mWatched.list,
       hidden_list: mHidden.list,
       timeline: mTimeline,
+      card_progress: mCardProgress,
       tombstones: pruneTombstones({
         watching_list: mWatching.tombstones,
         favorites_list: mFavorites.tombstones,
@@ -9888,6 +10016,9 @@
       applyBackupObject(snap, { silentSync: true });
       if (snap.tombstones) saveTombstones(snap.tombstones);
       if (snap.timeline) applyTimelineToLampa(snap.timeline);
+      if (snap.card_progress && typeof saveCardProgressMap === 'function' && typeof mergeCardProgressMaps === 'function') {
+        saveCardProgressMap(mergeCardProgressMaps(getCardProgressMap(), snap.card_progress));
+      }
       if (snap.settingsUpdatedAt) {
         try { Lampa.Storage.set(PLUGIN_ID + '_settings_updated_at', String(snap.settingsUpdatedAt)); } catch (e) {}
       }
@@ -9929,6 +10060,13 @@
       if (list[i].id === accId) { target = list[i]; break; }
     }
     if (!target) return false;
+    if (!opts.skipPinCheck && !target.isKids && typeof isAccountProtectedByPin === 'function' && isAccountProtectedByPin(target)) {
+      requireParentPinIfNeeded('enter_profile', target, function () {
+        switchAccount(accId, Object.assign({}, opts, { skipPinCheck: true }));
+      });
+      return false;
+    }
+    if (typeof resetFriendsStateOnSwitch === 'function') resetFriendsStateOnSwitch();
 
     var prev = getActiveAccount();
     if (prev && prev.id === target.id && !opts.force) {
@@ -9964,6 +10102,7 @@
     }
 
     responseCache = {};
+    try { if (typeof window.$ === 'function') $('body').toggleClass('ru-kids-profile', !!(target && target.isKids)); } catch (eKidsCls) {}
     updateHeaderAccountIcon();
     if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
 
@@ -10383,13 +10522,18 @@
     }
   }
 
-  function openEditAccountMenu(acc) {
+  function openEditAccountMenu(acc, _pinVerified) {
     if (!acc || !window.Lampa || !Lampa.Select) return;
+    if (!_pinVerified && typeof hasAnyPinProtectedAccount === 'function' && hasAnyPinProtectedAccount()) {
+      requireParentPinIfNeeded('edit_account', acc, function () { openEditAccountMenu(acc, true); });
+      return;
+    }
     var items = [
       { title: 'Имя: ' + (acc.name || 'Без имени'), action: 'name' },
       { title: 'Ключ: ' + (acc.key ? ('••••' + String(acc.key).slice(-4)) : 'Не задан'), action: 'key' },
       { title: 'Сервер: ' + (acc.server || ('По умолчанию (' + (getSyncDefaultServer() || 'не задан') + ')')), action: 'server' },
-      { title: 'Цвет иконки', action: 'color' }
+      { title: 'Цвет иконки', action: 'color' },
+      { title: (acc.isKids ? '🧸 Детский профиль и PIN (ВКЛ)' : '🧸 Детский профиль и PIN-код'), action: 'kids_pin' }
     ];
     if (getAccountsList().length > 1) {
       items.push({ title: 'Удалить этот аккаунт', action: 'delete' });
@@ -10422,6 +10566,9 @@
               syncActiveAccount({ manual: true });
             }
           });
+        } else if (a.action === 'kids_pin' && typeof openKidsAndPinSettingsMenu === 'function') {
+          openKidsAndPinSettingsMenu(acc);
+          return;
         } else if (a.action === 'color') {
           Lampa.Select.show({
             title: 'Цвет иконки аккаунта',
@@ -10458,7 +10605,11 @@
     });
   }
 
-  function openAddAccountFlow() {
+  function openAddAccountFlow(_pinVerified) {
+    if (!_pinVerified && typeof hasAnyPinProtectedAccount === 'function' && hasAnyPinProtectedAccount()) {
+      requireParentPinIfNeeded('add_account', null, function () { openAddAccountFlow(true); });
+      return;
+    }
     promptTextValue('Имя нового аккаунта', '', function (name) {
       if (!name) return;
       promptTextValue('Ключ синхронизации (можно оставить пустым)', '', function (key) {
@@ -10476,13 +10627,20 @@
         };
         list.push(newAcc);
         saveAccountsList(list);
-        switchAccount(newAcc.id, { force: true });
+        switchAccount(newAcc.id, { force: true, skipPinCheck: true });
         noty('Аккаунт добавлен: ' + name);
+        if (newAcc.key && typeof promptLinkNewProfileAsFriend === 'function') {
+          setTimeout(function () { promptLinkNewProfileAsFriend(name); }, 500);
+        }
       });
     });
   }
 
-  function openTorsherSettingsPanel(subComponent) {
+  function openTorsherSettingsPanel(subComponent, _pinVerified) {
+    if (!_pinVerified && typeof isActiveProfileKids === 'function' && isActiveProfileKids() && typeof hasAnyPinProtectedAccount === 'function' && hasAnyPinProtectedAccount()) {
+      requireParentPinIfNeeded('settings', null, function () { openTorsherSettingsPanel(subComponent, true); });
+      return;
+    }
     try {
       var targetComp = subComponent || PLUGIN_ID;
       closeSelectOnly();
@@ -10552,6 +10710,9 @@
         });
       }
 
+      if (list.length >= 2 && typeof openProfilePickerOverlay === 'function') {
+        items.push({ title: '🎬 Кто смотрит? (экран профилей)', subtitle: 'Переключить профиль с анимацией', action: 'open_picker' });
+      }
       items.push({ title: '👥 Друзья и рекомендации', subtitle: 'Добавить друга, группы и входящие советы', action: 'open_friends' });
       items.push({ title: '🔑 Войти по логину и паролю (v8)', subtitle: active.login ? ('Вход выполнен: @' + active.login) : 'Привязать устройство к серверу', action: 'login_pass' });
       items.push({ title: 'Настройки Торшера', subtitle: 'Быстрый переход в настройки плагина', action: 'open_settings' });
@@ -10569,7 +10730,9 @@
         items: items,
         onSelect: function (a) {
           if (!a) return;
-          if (a.action === 'switch' && a.accId) {
+          if (a.action === 'open_picker' && typeof openProfilePickerOverlay === 'function') {
+            openProfilePickerOverlay();
+          } else if (a.action === 'switch' && a.accId) {
             switchAccount(a.accId, { force: true });
           } else if (a.action === 'open_friends' && typeof openFriendsMainMenu === 'function') {
             openFriendsMainMenu();
@@ -10614,7 +10777,10 @@
       var st = (!server || !key) ? 'local' : (syncInProgress ? 'syncing' : ((acc && acc.lastSyncStatus) || syncLastStatus || 'local'));
 
       $btn.attr('title', 'Торшер: ' + (acc ? acc.name : 'Аккаунт') + ' (' + formatSyncStatusLine(acc) + ')');
-      $btn.find('.ru-head-account__ico').html(getTorsherAccountIconSvg(color));
+      var iconHtml = (acc && acc.isKids && typeof getKidsAvatarSvg === 'function')
+        ? getKidsAvatarSvg(acc.kidsAvatar || 'cat', acc.kidsColor || '#f59e0b', true)
+        : getTorsherAccountIconSvg(color);
+      $btn.find('.ru-head-account__ico').html(iconHtml);
       var $dot = $btn.find('.ru-head-dot');
       $dot.removeClass('ru-head-dot--ok ru-head-dot--syncing ru-head-dot--offline ru-head-dot--auth_error ru-head-dot--local');
       $dot.addClass('ru-head-dot--' + st);
@@ -10810,6 +10976,10 @@
   function showAccountStartupModal(onDone) {
     try {
       var list = getAccountsList();
+      if (list.length >= 2 && getBool('sync_ask_account', true) && typeof openProfilePickerOverlay === 'function') {
+        openProfilePickerOverlay(onDone);
+        return;
+      }
       if (
         list.length < 2 ||
         !getBool('sync_ask_account', true) ||
@@ -13023,9 +13193,9 @@
     },
     {
       id: 'cinema_4k_hdr',
-      name: 'Кинотеатр 4K (HDR, без DV)',
-      desc: '2160p · макс. битрейт · HDR · без Dolby Vision',
-      cfg: { resolution: '2160', maxBitrate: 0, rusAudio: 'required', dvMode: 'exclude', hdrMode: 'prefer', excludeCam: true, minSeeders: 5 }
+      name: 'Кинотеатр 4K (SDR + HDR, без DV)',
+      desc: '2160p · макс. битрейт · SDR и HDR10 · строго без Dolby Vision',
+      cfg: { resolution: '2160', maxBitrate: 0, rusAudio: 'required', dvMode: 'exclude', hdrMode: 'any', excludeCam: true, minSeeders: 5 }
     },
     {
       id: 'cinema_4k_dv',
@@ -13133,9 +13303,15 @@
     // Экранки
     var isCam = /\b(camrip|cam|ts|hdts|telesync|tc|telecine|screener|dvdscr|workprint|телесинк|камрип|экранка)\b/i.test(tl);
 
-    // Dolby Vision & HDR (не путаем DV с DVD)
-    var isDV = /\b(dolby\s*vision|dovi|dv)\b/i.test(combined) && !/\bdvd\b/i.test(tl.replace(/\b(dolby\s*vision|dovi|dv)\b/gi, ''));
-    var isHDR = /\b(hdr10\+?|hdr|hlg)\b/i.test(combined);
+    // Слой 1: Усиленный детектор Dolby Vision (P5/P7/P8, BL+RPU, FEL/MEL, videotype, ffprobe)
+    var vtStr = String(item.videotype || item.VideoType || '').toLowerCase();
+    var ffStr = '';
+    try { if (item.ffprobe) ffStr = JSON.stringify(item.ffprobe).toLowerCase(); } catch (eFf) {}
+    var dvSource = combined + ' ' + vtStr + ' ' + ffStr;
+    var isDV = /\b(dolby\s*vision|dolbyvision|dovi|hdrdv|dv|p[578]|profile\s*[578]|bl\s*\+\s*(el\s*\+\s*)?rpu|fel|mel|rpu)\b/i.test(dvSource) || /dvhe|dvh1|dolby\s*vision/i.test(ffStr);
+    var isHDR = /\b(hdr10\+?|hdr|hlg)\b/i.test(combined + ' ' + vtStr);
+    // Слой 2: Подозрительные на скрытый DV релизы (2160p Hybrid или 2160p HDR MP4)
+    var isSuspectDV = !isDV && res >= 2160 && (/\bhybrid\b/i.test(tl) || (isHDR && /\bmp4\b/i.test(tl)));
 
     // Русская аудиодорожка
     var isRuTracker = /(rutracker|rutor|kinozal|nnmclub|nnm-club|megapeer|selezen|bitru|toloka|lostfilm|baibako|newstudio)/i.test(tracker);
@@ -13225,7 +13401,9 @@
       res: res,
       isCam: isCam,
       isDV: isDV,
+      isSuspectDV: isSuspectDV,
       isHDR: isHDR,
+      infoHash: extractTorrentInfoHash(item.Hash || item.MagnetUri || item.Link || ''),
       hasRusAudio: hasRusAudio,
       isDub: isDub,
       releaseScore: releaseScore,
@@ -13309,8 +13487,10 @@
     }
 
     // DV и HDR
+    if (meta.infoHash && typeof isBadDvHash === 'function' && isBadDvHash(meta.infoHash)) return -Infinity;
     if (cfg.dvMode === 'prefer' && meta.isDV) score += 35;
     if (cfg.dvMode === 'exclude' && meta.isDV) score -= 90;
+    if (cfg.dvMode === 'exclude' && meta.isSuspectDV) score -= 65;
     if (cfg.hdrMode === 'prefer' && meta.isHDR) score += 20;
     if (cfg.hdrMode === 'exclude' && meta.isHDR) score -= 35;
 
@@ -15924,12 +16104,21 @@
     return getFriendsRecsShelfCards().length > 0;
   }
 
+  function resetFriendsStateOnSwitch() {
+    friendsStateCache = null;
+    friendsStateLoadedForAcc = '';
+    friendsFetchInFlight = false;
+    friendsLastFetchAt = 0;
+    friendsPopupShownThisSession = false;
+  }
+
   function makeFriendsRecsPart() {
     return function (call) {
       registerCustomApiSource();
       var list = getFriendsRecsShelfCards();
+      var shelfTitle = (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) ? 'Советы от семьи' : 'Друзья рекомендуют';
       call({
-        title: 'Друзья рекомендуют',
+        title: shelfTitle,
         url: 'friends_recs',
         source: PLUGIN_ID,
         results: list,
@@ -15990,9 +16179,15 @@
     friendsLastFetchAt = now;
 
     var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    var requestedAccId = acc ? acc.id : '';
     var prevShelfSig = getFriendsRecsShelfCards().map(function (c) { return getCardKey(c); }).join(',');
 
     friendsApiRequest('GET', '/api/friends', null, function (err1, status1, data1) {
+      var curNow1 = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      if (!curNow1 || curNow1.id !== requestedAccId) {
+        friendsFetchInFlight = false;
+        return;
+      }
       if (err1 || status1 !== 200 || !data1 || !data1.ok) {
         friendsFetchInFlight = false;
         if (opts.onDone) opts.onDone(false);
@@ -16008,12 +16203,24 @@
       st.groupInvites = Array.isArray(data1.groupInvites) ? data1.groupInvites : [];
       st.counts = data1.counts || st.counts;
 
-      if (st.me && acc && st.me.login && acc.login !== st.me.login) {
-        updateAccountRecord(acc.id, { login: st.me.login, userId: st.me.id });
+      if (st.me && acc) {
+        var metaPatch = {};
+        if (st.me.login && acc.login !== st.me.login) { metaPatch.login = st.me.login; metaPatch.userId = st.me.id; }
+        if (typeof st.me.isKids === 'boolean' && acc.isKids !== st.me.isKids) metaPatch.isKids = st.me.isKids;
+        if (st.me.kidsAge && acc.kidsAge !== st.me.kidsAge) metaPatch.kidsAge = st.me.kidsAge;
+        if (st.me.kidsAvatar && acc.kidsAvatar !== st.me.kidsAvatar) metaPatch.kidsAvatar = st.me.kidsAvatar;
+        if (st.me.kidsColor && acc.kidsColor !== st.me.kidsColor) metaPatch.kidsColor = st.me.kidsColor;
+        if (typeof st.me.pinHash === 'string' && acc.pinHash !== st.me.pinHash) metaPatch.pinHash = st.me.pinHash;
+        if (Object.keys(metaPatch).length) {
+          updateAccountRecord(acc.id, metaPatch);
+          if (typeof updateHeaderAccountIcon === 'function') updateHeaderAccountIcon();
+        }
       }
 
       friendsApiRequest('GET', '/api/recs/inbox', null, function (err2, status2, data2) {
         friendsFetchInFlight = false;
+        var curNow2 = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+        if (!curNow2 || curNow2.id !== requestedAccId) return;
         if (!err2 && status2 === 200 && data2 && data2.ok) {
           st.shelf = Array.isArray(data2.shelf) ? data2.shelf : [];
           st.unread = Array.isArray(data2.unread) ? data2.unread : [];
@@ -16278,11 +16485,14 @@
       });
     }
 
-    items.push({
-      title: '➕ Добавить друга',
-      subtitle: '4-значный код или заявка по логину',
-      action: 'add_friend'
-    });
+    var isKidsNow = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
+    if (!isKidsNow) {
+      items.push({
+        title: '➕ Добавить друга',
+        subtitle: '4-значный код или заявка по логину',
+        action: 'add_friend'
+      });
+    }
     items.push({
       title: '👥 Мои друзья (' + (st.friends ? st.friends.length : 0) + ')',
       subtitle: st.me ? ('Ваш логин: @' + st.me.login) : 'Управление списком друзей',
@@ -16818,6 +17028,1110 @@
       },
       onBack: function () { backToController('full_start'); }
     });
+  }
+  // =========================================================================
+  // МОДУЛЬ 06C: ДЕТСКИЕ ПРОФИЛИ (ВАРИАНТ 2), PIN-КОД, АВТОДРУЖБА И МУЛЬТИУСТРОЙСТВА
+  // =========================================================================
+
+  var KIDS_AVATARS = [
+    { id: 'cat', name: 'Котик', emoji: '🐱' },
+    { id: 'dog', name: 'Щенок', emoji: '🐶' },
+    { id: 'bunny', name: 'Зайчик', emoji: '🐰' },
+    { id: 'panda', name: 'Панда', emoji: '🐼' },
+    { id: 'dino', name: 'Динозаврик', emoji: '🦖' },
+    { id: 'astro', name: 'Космонавт', emoji: '🚀' }
+  ];
+
+  var KIDS_COLORS = [
+    { name: 'Солнечный', hex: '#f59e0b' },
+    { name: 'Небесный', hex: '#38bdf8' },
+    { name: 'Розовый', hex: '#f472b6' },
+    { name: 'Мятный', hex: '#34d399' },
+    { name: 'Лавандовый', hex: '#a78bfa' },
+    { name: 'Коралловый', hex: '#fb7185' }
+  ];
+
+  var KIDS_AGE_LABELS = {
+    '0_6': 'Малыши (0–6 лет)',
+    '7_12': 'Школьники (7–12 лет)'
+  };
+
+  var pinLockoutUntil = 0;
+  var pinFailCount = 0;
+  var profilePickerOpen = false;
+  var pinModalOpen = false;
+
+  // --- Чистый JS SHA-256 (работает и по HTTP в локальной сети, и по HTTPS) ---
+  function sha256HexLocal(str) {
+    var msg = unescape(encodeURIComponent(String(str || '')));
+    var K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var bytes = [];
+    for (var i = 0; i < msg.length; i++) bytes.push(msg.charCodeAt(i) & 0xff);
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while ((bytes.length % 64) !== 56) bytes.push(0);
+    var hi = Math.floor(bitLen / 0x100000000);
+    var lo = bitLen >>> 0;
+    bytes.push((hi >>> 24) & 0xff, (hi >>> 16) & 0xff, (hi >>> 8) & 0xff, hi & 0xff);
+    bytes.push((lo >>> 24) & 0xff, (lo >>> 16) & 0xff, (lo >>> 8) & 0xff, lo & 0xff);
+
+    var w = new Array(64);
+    for (var offset = 0; offset < bytes.length; offset += 64) {
+      for (var t = 0; t < 16; t++) {
+        w[t] = ((bytes[offset + t * 4] << 24) |
+          (bytes[offset + t * 4 + 1] << 16) |
+          (bytes[offset + t * 4 + 2] << 8) |
+          (bytes[offset + t * 4 + 3])) >>> 0;
+      }
+      for (var t2 = 16; t2 < 64; t2++) {
+        var s0 = ((w[t2 - 15] >>> 7) | (w[t2 - 15] << 25)) ^ ((w[t2 - 15] >>> 18) | (w[t2 - 15] << 14)) ^ (w[t2 - 15] >>> 3);
+        var s1 = ((w[t2 - 2] >>> 17) | (w[t2 - 2] << 15)) ^ ((w[t2 - 2] >>> 19) | (w[t2 - 2] << 13)) ^ (w[t2 - 2] >>> 10);
+        w[t2] = (w[t2 - 16] + s0 + w[t2 - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (var r = 0; r < 64; r++) {
+        var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        var ch = (e & f) ^ ((~e) & g);
+        var temp1 = (h + S1 + ch + K[r] + w[r]) >>> 0;
+        var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var temp2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + temp1) >>> 0;
+        d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0;
+      H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
+      H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    var out = '';
+    for (var j = 0; j < 8; j++) {
+      var hex = H[j].toString(16);
+      while (hex.length < 8) hex = '0' + hex;
+      out += hex;
+    }
+    return out;
+  }
+
+  function hashPinForAccount(pinStr, salt) {
+    var clean = String(pinStr || '').replace(/\D+/g, '').slice(0, 4);
+    if (clean.length !== 4) return '';
+    var s = String(salt || 'torsher_pin_v1');
+    return 'p1:' + s + ':' + sha256HexLocal(s + ':' + clean);
+  }
+
+  function verifyPinHash(pinStr, storedHash) {
+    if (!storedHash || typeof storedHash !== 'string') return false;
+    var clean = String(pinStr || '').replace(/\D+/g, '').slice(0, 4);
+    if (clean.length !== 4) return false;
+    var parts = storedHash.split(':');
+    if (parts.length === 3 && parts[0] === 'p1') {
+      return hashPinForAccount(clean, parts[1]) === storedHash;
+    }
+    return sha256HexLocal(clean) === storedHash;
+  }
+
+  // --- Проверки детского профиля и родительского PIN ---
+  function isActiveProfileKids() {
+    try {
+      var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      return !!(acc && acc.isKids);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getActiveKidsAge() {
+    try {
+      var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      if (acc && acc.kidsAge === '0_6') return '0_6';
+      return '7_12';
+    } catch (e) {
+      return '7_12';
+    }
+  }
+
+  function isAccountProtectedByPin(acc) {
+    return !!(acc && acc.pinHash && String(acc.pinHash).length >= 8);
+  }
+
+  function getPinProtectedAccounts() {
+    var list = typeof getAccountsList === 'function' ? getAccountsList() : [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      if (isAccountProtectedByPin(list[i])) out.push(list[i]);
+    }
+    return out;
+  }
+
+  function hasAnyPinProtectedAccount() {
+    return getPinProtectedAccounts().length > 0;
+  }
+
+  // --- Анимированные SVG-персонажи для детских профилей (Вариант 2) ---
+  function getKidsAvatarSvg(avatarId, colorHex, isMini) {
+    var id = String(avatarId || 'cat');
+    var col = String(colorHex || '#f59e0b');
+    var cls = isMini ? 'ru-pet-svg ru-pet-svg--mini' : 'ru-pet-svg';
+    var body = '';
+
+    if (id === 'dog') {
+      body =
+        '<g class="ru-pet-tail"><path d="M52 54 Q61 46 58 37" fill="none" stroke="' + col + '" stroke-width="5" stroke-linecap="round"/></g>' +
+        '<g class="ru-pet-ears">' +
+          '<ellipse cx="16" cy="30" rx="7" ry="13" transform="rotate(14 16 30)" fill="' + col + '" opacity="0.85"/>' +
+          '<ellipse cx="48" cy="30" rx="7" ry="13" transform="rotate(-14 48 30)" fill="' + col + '" opacity="0.85"/>' +
+        '</g>' +
+        '<circle cx="32" cy="34" r="18" fill="' + col + '"/>' +
+        '<ellipse cx="32" cy="40" rx="10" ry="7.5" fill="#fff7ed"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25" cy="30" r="3" fill="#1e293b"/>' +
+          '<circle cx="39" cy="30" r="3" fill="#1e293b"/>' +
+          '<circle cx="26" cy="29" r="1" fill="#ffffff"/>' +
+          '<circle cx="40" cy="29" r="1" fill="#ffffff"/>' +
+        '</g>' +
+        '<ellipse cx="32" cy="37" rx="3.4" ry="2.4" fill="#1e293b"/>' +
+        '<path d="M29 41 Q32 45 35 41" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<path d="M31 42.5 Q32 47 33.5 42.5" fill="#fb7185"/>';
+    } else if (id === 'bunny') {
+      body =
+        '<g class="ru-pet-ears">' +
+          '<ellipse cx="23" cy="15" rx="5.5" ry="13" transform="rotate(-8 23 15)" fill="' + col + '"/>' +
+          '<ellipse cx="23" cy="16" rx="2.7" ry="9" transform="rotate(-8 23 16)" fill="#fbcfe8"/>' +
+          '<ellipse cx="41" cy="15" rx="5.5" ry="13" transform="rotate(8 41 15)" fill="' + col + '"/>' +
+          '<ellipse cx="41" cy="16" rx="2.7" ry="9" transform="rotate(8 41 16)" fill="#fbcfe8"/>' +
+        '</g>' +
+        '<circle cx="32" cy="38" r="17" fill="' + col + '"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25.5" cy="35" r="2.9" fill="#1e293b"/>' +
+          '<circle cx="38.5" cy="35" r="2.9" fill="#1e293b"/>' +
+          '<circle cx="26.5" cy="34" r="1" fill="#ffffff"/>' +
+          '<circle cx="39.5" cy="34" r="1" fill="#ffffff"/>' +
+        '</g>' +
+        '<circle cx="21" cy="40" r="2.5" fill="#fda4af" opacity="0.7"/>' +
+        '<circle cx="43" cy="40" r="2.5" fill="#fda4af" opacity="0.7"/>' +
+        '<polygon points="32,39 29.5,41.5 34.5,41.5" fill="#fb7185"/>' +
+        '<path d="M29 44 Q32 46.5 35 44" fill="none" stroke="#1e293b" stroke-width="1.7" stroke-linecap="round"/>';
+    } else if (id === 'panda') {
+      body =
+        '<circle cx="17" cy="20" r="7" fill="#1e293b"/>' +
+        '<circle cx="47" cy="20" r="7" fill="#1e293b"/>' +
+        '<circle cx="32" cy="35" r="18" fill="#f8fafc" stroke="' + col + '" stroke-width="2.5"/>' +
+        '<ellipse cx="24" cy="33" rx="5.2" ry="6.2" transform="rotate(-18 24 33)" fill="#1e293b"/>' +
+        '<ellipse cx="40" cy="33" rx="5.2" ry="6.2" transform="rotate(18 40 33)" fill="#1e293b"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25" cy="32" r="2.1" fill="#ffffff"/>' +
+          '<circle cx="39" cy="32" r="2.1" fill="#ffffff"/>' +
+          '<circle cx="25.5" cy="32" r="1" fill="#1e293b"/>' +
+          '<circle cx="39.5" cy="32" r="1" fill="#1e293b"/>' +
+        '</g>' +
+        '<ellipse cx="32" cy="39" rx="3" ry="2" fill="#1e293b"/>' +
+        '<path d="M28.5 43 Q32 46 35.5 43" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<g class="ru-pet-tail"><circle cx="51" cy="49" r="5" fill="' + col + '"/></g>';
+    } else if (id === 'dino') {
+      body =
+        '<g class="ru-pet-tail"><path d="M47 46 Q59 46 58 35" fill="none" stroke="' + col + '" stroke-width="6" stroke-linecap="round"/></g>' +
+        '<polygon points="22,15 27,21 20,23" fill="#fde047"/>' +
+        '<polygon points="30,12 35,19 27,19" fill="#fde047"/>' +
+        '<polygon points="39,15 43,22 36,21" fill="#fde047"/>' +
+        '<ellipse cx="32" cy="35" rx="18" ry="17" fill="' + col + '"/>' +
+        '<ellipse cx="32" cy="42" rx="11" ry="8" fill="#fef9c3" opacity="0.85"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25" cy="31" r="3" fill="#1e293b"/>' +
+          '<circle cx="39" cy="31" r="3" fill="#1e293b"/>' +
+          '<circle cx="26" cy="30" r="1.1" fill="#ffffff"/>' +
+          '<circle cx="40" cy="30" r="1.1" fill="#ffffff"/>' +
+        '</g>' +
+        '<path d="M25 39 Q32 44 39 39" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>';
+    } else if (id === 'astro') {
+      body =
+        '<g class="ru-pet-ears">' +
+          '<circle cx="11" cy="16" r="2" fill="#fde047"/>' +
+          '<circle cx="53" cy="14" r="2.4" fill="#fde047"/>' +
+          '<circle cx="54" cy="48" r="1.8" fill="#38bdf8"/>' +
+        '</g>' +
+        '<circle cx="32" cy="34" r="19" fill="#f8fafc" stroke="' + col + '" stroke-width="3"/>' +
+        '<rect x="18" y="23" width="28" height="19" rx="9.5" fill="#0f172a"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="26" cy="32" r="2.6" fill="#38bdf8"/>' +
+          '<circle cx="38" cy="32" r="2.6" fill="#38bdf8"/>' +
+        '</g>' +
+        '<path d="M28 37 Q32 40 36 37" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<rect x="24" y="51" width="16" height="5" rx="2.5" fill="' + col + '"/>';
+    } else {
+      // Котик (cat) по умолчанию
+      body =
+        '<g class="ru-pet-tail"><path d="M49 52 Q61 48 57 35" fill="none" stroke="' + col + '" stroke-width="4.5" stroke-linecap="round"/></g>' +
+        '<g class="ru-pet-ears">' +
+          '<polygon points="16,28 19,12 30,22" fill="' + col + '"/>' +
+          '<polygon points="19,25 20.5,16 27,22" fill="#fbcfe8"/>' +
+          '<polygon points="48,28 45,12 34,22" fill="' + col + '"/>' +
+          '<polygon points="45,25 43.5,16 37,22" fill="#fbcfe8"/>' +
+        '</g>' +
+        '<circle cx="32" cy="36" r="17.5" fill="' + col + '"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25" cy="34" r="3" fill="#1e293b"/>' +
+          '<circle cx="39" cy="34" r="3" fill="#1e293b"/>' +
+          '<circle cx="26" cy="33" r="1.1" fill="#ffffff"/>' +
+          '<circle cx="40" cy="33" r="1.1" fill="#ffffff"/>' +
+        '</g>' +
+        '<polygon points="32,38.5 29.5,41 34.5,41" fill="#fb7185"/>' +
+        '<path d="M27.5 42.5 Q30 45 32 42.5 Q34 45 36.5 42.5" fill="none" stroke="#1e293b" stroke-width="1.7" stroke-linecap="round"/>' +
+        '<line x1="15" y1="38" x2="22" y2="39" stroke="#1e293b" stroke-width="1.3" opacity="0.65"/>' +
+        '<line x1="15" y1="42" x2="22" y2="41.5" stroke="#1e293b" stroke-width="1.3" opacity="0.65"/>' +
+        '<line x1="49" y1="38" x2="42" y2="39" stroke="#1e293b" stroke-width="1.3" opacity="0.65"/>' +
+        '<line x1="49" y1="42" x2="42" y2="41.5" stroke="#1e293b" stroke-width="1.3" opacity="0.65"/>';
+    }
+
+    return '<svg class="' + cls + '" viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' + body + '</svg>';
+  }
+
+  // --- Модальное окно 4-значного PIN-кода (клавиатура 3×4, пульт + тач) ---
+  function openPinPadModal(opts) {
+    opts = opts || {};
+    if (typeof window.$ !== 'function') {
+      if (opts.onCancel) opts.onCancel();
+      return;
+    }
+    if (pinModalOpen) return;
+    pinModalOpen = true;
+
+    var mode = opts.mode || 'verify'; // 'verify' | 'set'
+    var title = opts.title || (mode === 'set' ? 'Задайте 4-значный PIN-код' : 'Введите PIN-код родителя');
+    var subtitle = opts.subtitle || '';
+    var step = 1;
+    var firstPin = '';
+    var entered = '';
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✕'];
+    var focusIdx = 0;
+    var prevCtrl = null;
+    try {
+      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') {
+        var en = Lampa.Controller.enabled();
+        prevCtrl = en && en.name ? en.name : 'content';
+      }
+    } catch (e) { prevCtrl = 'content'; }
+
+    $('.ru-pin-overlay').remove();
+    var $ov = $(
+      '<div class="ru-pin-overlay">' +
+        '<div class="ru-pin-box">' +
+          '<div class="ru-pin-title">' + escapeHtmlSimple(title) + '</div>' +
+          '<div class="ru-pin-sub">' + escapeHtmlSimple(subtitle) + '</div>' +
+          '<div class="ru-pin-dots"><span></span><span></span><span></span><span></span></div>' +
+          '<div class="ru-pin-err"></div>' +
+          '<div class="ru-pin-grid"></div>' +
+        '</div>' +
+      '</div>'
+    );
+
+    var $grid = $ov.find('.ru-pin-grid');
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      $grid.append('<div class="ru-pin-key selector" data-idx="' + i + '" data-key="' + k + '">' + k + '</div>');
+    }
+    $('body').append($ov);
+
+    function renderDots() {
+      $ov.find('.ru-pin-dots span').each(function (idx) {
+        $(this).toggleClass('is-filled', idx < entered.length);
+      });
+    }
+
+    function setFocus(idx) {
+      focusIdx = Math.max(0, Math.min(keys.length - 1, idx));
+      $ov.find('.ru-pin-key').removeClass('focus');
+      $ov.find('.ru-pin-key[data-idx="' + focusIdx + '"]').addClass('focus');
+    }
+
+    function showErr(msg) {
+      $ov.find('.ru-pin-err').text(msg || '');
+    }
+
+    function closePin(cancelled, resultVal) {
+      pinModalOpen = false;
+      try { $(document).off('keydown.ru_pin'); } catch (e) {}
+      $ov.remove();
+      try {
+        if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
+          Lampa.Controller.toggle(prevCtrl || 'content');
+        }
+      } catch (e) {}
+      if (cancelled) {
+        if (typeof opts.onCancel === 'function') opts.onCancel();
+      } else if (typeof opts.onSuccess === 'function') {
+        opts.onSuccess(resultVal);
+      }
+    }
+
+    function handleCompletePin() {
+      if (mode === 'set') {
+        if (step === 1) {
+          firstPin = entered;
+          entered = '';
+          step = 2;
+          $ov.find('.ru-pin-title').text('Повторите PIN-код');
+          showErr('');
+          renderDots();
+          return;
+        }
+        if (entered !== firstPin) {
+          entered = '';
+          step = 1;
+          firstPin = '';
+          $ov.find('.ru-pin-title').text(title);
+          showErr('PIN-коды не совпали. Попробуйте снова.');
+          renderDots();
+          return;
+        }
+        closePin(false, entered);
+        return;
+      }
+
+      // Режим проверки
+      var now = Date.now();
+      if (pinLockoutUntil > now) {
+        var left = Math.ceil((pinLockoutUntil - now) / 1000);
+        entered = '';
+        renderDots();
+        showErr('Слишком много попыток. Подождите ' + left + ' сек.');
+        return;
+      }
+
+      var ok = typeof opts.verifyFn === 'function' ? !!opts.verifyFn(entered) : false;
+      if (ok) {
+        pinFailCount = 0;
+        pinLockoutUntil = 0;
+        closePin(false, entered);
+      } else {
+        pinFailCount += 1;
+        entered = '';
+        renderDots();
+        if (pinFailCount >= 5) {
+          pinLockoutUntil = Date.now() + 30000;
+          pinFailCount = 0;
+          showErr('Неверный PIN 5 раз. Блокировка на 30 сек.');
+        } else {
+          showErr('Неверный PIN-код (попытка ' + pinFailCount + ' из 5)');
+        }
+      }
+    }
+
+    function pressKey(k) {
+      if (k === '✕') {
+        closePin(true);
+        return;
+      }
+      if (k === '⌫') {
+        entered = entered.slice(0, -1);
+        showErr('');
+        renderDots();
+        return;
+      }
+      if (/^\d$/.test(k)) {
+        var now = Date.now();
+        if (mode === 'verify' && pinLockoutUntil > now) {
+          var left = Math.ceil((pinLockoutUntil - now) / 1000);
+          showErr('Подождите ' + left + ' сек.');
+          return;
+        }
+        if (entered.length < 4) {
+          entered += k;
+          showErr('');
+          renderDots();
+          if (entered.length === 4) setTimeout(handleCompletePin, 120);
+        }
+      }
+    }
+
+    $ov.find('.ru-pin-key').on('click', function (ev) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      var idx = Number($(this).attr('data-idx')) || 0;
+      setFocus(idx);
+      pressKey(String($(this).attr('data-key') || ''));
+    });
+
+    $(document).on('keydown.ru_pin', function (ev) {
+      if (!pinModalOpen || !ev) return;
+      if (ev.key >= '0' && ev.key <= '9') {
+        ev.preventDefault();
+        pressKey(ev.key);
+      } else if (ev.key === 'Backspace') {
+        ev.preventDefault();
+        pressKey('⌫');
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        closePin(true);
+      }
+    });
+
+    setFocus(0);
+    renderDots();
+
+    try {
+      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
+        Lampa.Controller.add('ru_pin_pad', {
+          toggle: function () { setFocus(focusIdx); },
+          left: function () { setFocus((focusIdx % 3 === 0) ? (focusIdx + 2) : (focusIdx - 1)); },
+          right: function () { setFocus((focusIdx % 3 === 2) ? (focusIdx - 2) : (focusIdx + 1)); },
+          up: function () { setFocus((focusIdx - 3 + 12) % 12); },
+          down: function () { setFocus((focusIdx + 3) % 12); },
+          enter: function () { pressKey(keys[focusIdx]); },
+          back: function () { closePin(true); }
+        });
+        Lampa.Controller.toggle('ru_pin_pad');
+      }
+    } catch (e) {}
+  }
+
+  function requireParentPinIfNeeded(reason, targetAcc, onApproved, onCancel) {
+    var protectedList = [];
+    if (targetAcc && isAccountProtectedByPin(targetAcc)) {
+      protectedList = [targetAcc];
+    } else if (reason === 'enter_profile') {
+      // Вход в профиль без собственного PIN — свободно
+      if (typeof onApproved === 'function') onApproved();
+      return;
+    } else {
+      // Действия из детского профиля или административные действия (добавить/редактировать/удалить/настройки)
+      protectedList = getPinProtectedAccounts();
+      if (!protectedList.length) {
+        if (typeof onApproved === 'function') onApproved();
+        return;
+      }
+    }
+
+    var subText = '';
+    if (reason === 'enter_profile' && targetAcc) subText = 'Профиль «' + targetAcc.name + '» защищён PIN-кодом';
+    else if (reason === 'settings') subText = 'Вход в настройки из детского профиля';
+    else if (reason === 'add_account') subText = 'Добавление нового профиля';
+    else if (reason === 'edit_account') subText = 'Изменение настроек профиля';
+    else if (reason === 'delete_account') subText = 'Удаление профиля';
+
+    openPinPadModal({
+      mode: 'verify',
+      title: '🔒 Введите PIN-код',
+      subtitle: subText,
+      verifyFn: function (pin) {
+        for (var i = 0; i < protectedList.length; i++) {
+          if (verifyPinHash(pin, protectedList[i].pinHash)) return true;
+        }
+        return false;
+      },
+      onSuccess: function () { if (typeof onApproved === 'function') onApproved(); },
+      onCancel: function () { if (typeof onCancel === 'function') onCancel(); }
+    });
+  }
+
+  // --- Синхронизация метаданных профиля (isKids, kidsAvatar, pinHash) на сервер v8.1 ---
+  function pushProfileMetaToServer(acc, patch, cb) {
+    var a = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!a) { if (cb) cb(false); return; }
+    var srv = typeof getEffectiveServerUrl === 'function' ? getEffectiveServerUrl(a) : '';
+    var tok = String((a.token || a.key) || '').trim();
+    if (!srv || !tok || typeof httpJsonRequest !== 'function') {
+      if (cb) cb(false);
+      return;
+    }
+    var body = Object.assign({
+      name: a.name,
+      isKids: !!a.isKids,
+      kidsAge: a.kidsAge || '7_12',
+      kidsAvatar: a.kidsAvatar || 'cat',
+      kidsColor: a.kidsColor || '#f59e0b',
+      pinHash: a.pinHash || ''
+    }, patch || {});
+    httpJsonRequest('POST', srv + '/api/auth/profile', tok, body, 6000, function (err, status, data) {
+      if (cb) cb(!err && status === 200 && data && data.ok);
+    });
+  }
+
+  // --- Меню настройки детского профиля и PIN-кода ---
+  function openKidsAndPinSettingsMenu(acc) {
+    if (!acc || !window.Lampa || !Lampa.Select) return;
+    var ageText = KIDS_AGE_LABELS[acc.kidsAge === '0_6' ? '0_6' : '7_12'];
+    var avObj = KIDS_AVATARS[0];
+    for (var i = 0; i < KIDS_AVATARS.length; i++) {
+      if (KIDS_AVATARS[i].id === (acc.kidsAvatar || 'cat')) { avObj = KIDS_AVATARS[i]; break; }
+    }
+    var items = [
+      {
+        title: (acc.isKids ? '✅ Детский профиль: ВКЛ' : '⬜ Детский профиль: ВЫКЛ'),
+        subtitle: acc.isKids ? 'Детский главный экран, упрощённое меню, анимированный питомец' : 'Включить детский режим и главный экран для этого профиля',
+        action: 'toggle_kids'
+      }
+    ];
+    if (acc.isKids) {
+      items.push({ title: 'Возрастная группа: ' + ageText, subtitle: 'Определяет наполнение детского главного экрана', action: 'kids_age' });
+      items.push({ title: 'Персонаж: ' + avObj.emoji + ' ' + avObj.name, subtitle: 'Анимированная иконка в шапке и при выборе профиля', action: 'kids_avatar' });
+      items.push({ title: 'Цвет персонажа', subtitle: acc.kidsColor || '#f59e0b', action: 'kids_color' });
+    }
+    items.push({
+      title: acc.pinHash ? '🔒 PIN-код: Установлен (изменить)' : '🔓 Установить 4-значный PIN-код',
+      subtitle: acc.pinHash ? 'Защищает вход в этот профиль и настройки' : 'Защитит взрослый профиль от случайного входа ребёнка',
+      action: 'set_pin'
+    });
+    if (acc.pinHash) {
+      items.push({ title: '🗑 Удалить PIN-код', subtitle: 'Снять защиту PIN-кодом с этого профиля', action: 'clear_pin' });
+    }
+
+    Lampa.Select.show({
+      title: 'Детский профиль и PIN: ' + acc.name,
+      items: items,
+      onSelect: function (a) {
+        if (!a) return;
+        var reloadSelf = function () {
+          var fresh = getAccountsList().filter(function (x) { return x.id === acc.id; })[0] || acc;
+          openKidsAndPinSettingsMenu(fresh);
+        };
+        if (a.action === 'toggle_kids') {
+          var nextKids = !acc.isKids;
+          var patch = {
+            isKids: nextKids,
+            kidsAge: acc.kidsAge || '7_12',
+            kidsAvatar: acc.kidsAvatar || 'cat',
+            kidsColor: acc.kidsColor || '#f59e0b'
+          };
+          updateAccountRecord(acc.id, patch);
+          pushProfileMetaToServer(getAccountsList().filter(function (x) { return x.id === acc.id; })[0], patch);
+          updateHeaderAccountIcon();
+          if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons();
+          if (getActiveAccount().id === acc.id) {
+            var nextMode = nextKids ? 'kids_home' : getTargetStartMode();
+            currentMode = nextMode;
+            reloadMain(nextMode, false);
+          }
+          noty(nextKids ? '🧸 Профиль переведён в детский режим' : 'Профиль переведён в обычный режим');
+          reloadSelf();
+        } else if (a.action === 'kids_age') {
+          Lampa.Select.show({
+            title: 'Возрастная группа',
+            items: [
+              { title: '👶 Малыши (0–6 лет)', subtitle: 'Только мультфильмы, мультсериалы и советские мультики', val: '0_6', selected: acc.kidsAge === '0_6' },
+              { title: '🎒 Школьники (7–12 лет)', subtitle: 'Мультфильмы + семейное кино, сказки, приключения', val: '7_12', selected: acc.kidsAge !== '0_6' }
+            ],
+            onSelect: function (c) {
+              if (!c) return;
+              updateAccountRecord(acc.id, { kidsAge: c.val });
+              pushProfileMetaToServer(getAccountsList().filter(function (x) { return x.id === acc.id; })[0], { kidsAge: c.val });
+              if (getActiveAccount().id === acc.id && isActiveProfileKids()) reloadMain('kids_home', false);
+              reloadSelf();
+            },
+            onBack: reloadSelf
+          });
+        } else if (a.action === 'kids_avatar') {
+          Lampa.Select.show({
+            title: 'Выберите питомца / героя',
+            items: KIDS_AVATARS.map(function (av) {
+              return { title: av.emoji + ' ' + av.name, val: av.id, selected: av.id === (acc.kidsAvatar || 'cat') };
+            }),
+            onSelect: function (c) {
+              if (!c) return;
+              updateAccountRecord(acc.id, { kidsAvatar: c.val });
+              pushProfileMetaToServer(getAccountsList().filter(function (x) { return x.id === acc.id; })[0], { kidsAvatar: c.val });
+              updateHeaderAccountIcon();
+              reloadSelf();
+            },
+            onBack: reloadSelf
+          });
+        } else if (a.action === 'kids_color') {
+          Lampa.Select.show({
+            title: 'Цвет питомца',
+            items: KIDS_COLORS.map(function (cl) {
+              return { title: cl.name, val: cl.hex, selected: cl.hex === (acc.kidsColor || '#f59e0b') };
+            }),
+            onSelect: function (c) {
+              if (!c) return;
+              updateAccountRecord(acc.id, { kidsColor: c.val });
+              pushProfileMetaToServer(getAccountsList().filter(function (x) { return x.id === acc.id; })[0], { kidsColor: c.val });
+              updateHeaderAccountIcon();
+              reloadSelf();
+            },
+            onBack: reloadSelf
+          });
+        } else if (a.action === 'set_pin') {
+          openPinPadModal({
+            mode: 'set',
+            title: 'Задайте 4-значный PIN-код',
+            subtitle: 'Для профиля «' + acc.name + '»',
+            onSuccess: function (pin) {
+              var salt = 's' + Date.now().toString(36);
+              var h = hashPinForAccount(pin, salt);
+              updateAccountRecord(acc.id, { pinHash: h });
+              pushProfileMetaToServer(getAccountsList().filter(function (x) { return x.id === acc.id; })[0], { pinHash: h });
+              noty('🔒 PIN-код сохранён');
+              reloadSelf();
+            },
+            onCancel: reloadSelf
+          });
+        } else if (a.action === 'clear_pin') {
+          updateAccountRecord(acc.id, { pinHash: '' });
+          pushProfileMetaToServer(getAccountsList().filter(function (x) { return x.id === acc.id; })[0], { pinHash: '' });
+          noty('🔓 PIN-код удалён');
+          reloadSelf();
+        }
+      },
+      onBack: function () { openEditAccountMenu(acc); }
+    });
+  }
+
+  // --- Полноэкранное окно выбора профиля «Кто смотрит?» (Вариант 2) ---
+  function openProfilePickerOverlay(onDone) {
+    var list = typeof getAccountsList === 'function' ? getAccountsList() : [];
+    if (list.length < 2 || typeof window.$ !== 'function') {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    if (profilePickerOpen) return;
+    profilePickerOpen = true;
+
+    var active = getActiveAccount();
+    var focusIdx = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (active && list[i].id === active.id) { focusIdx = i; break; }
+    }
+
+    $('.ru-picker-overlay').remove();
+    var cardsHtml = '';
+    for (var j = 0; j < list.length; j++) {
+      var acc = list[j];
+      var isKids = !!acc.isKids;
+      var hasPin = isAccountProtectedByPin(acc);
+      var avHtml = isKids
+        ? getKidsAvatarSvg(acc.kidsAvatar || 'cat', acc.kidsColor || '#f59e0b', false)
+        : ('<div class="ru-picker-adult-ico" style="color:' + escapeHtmlSimple(acc.color || '#f5c518') + '">' + getTorsherAccountIconSvg(acc.color || '#f5c518') + '</div>');
+      var badge = isKids
+        ? '<div class="ru-picker-badge ru-picker-badge--kids">🧸 Детский</div>'
+        : (hasPin ? '<div class="ru-picker-badge ru-picker-badge--pin">🔒 PIN</div>' : '');
+      var cardCls = 'ru-picker-card selector' + (isKids ? ' is-kids' : ' is-adult');
+      var cardStyle = isKids
+        ? (' style="--ru-pet-accent:' + escapeHtmlSimple(acc.kidsColor || '#f59e0b') + '"')
+        : '';
+      cardsHtml +=
+        '<div class="' + cardCls + '" data-idx="' + j + '"' + cardStyle + '>' +
+          '<div class="ru-picker-avatar">' + avHtml + '</div>' +
+          '<div class="ru-picker-name">' + escapeHtmlSimple(acc.name || 'Профиль') + '</div>' +
+          badge +
+        '</div>';
+    }
+
+    var $ov = $(
+      '<div class="ru-picker-overlay">' +
+        '<div class="ru-picker-inner">' +
+          '<div class="ru-picker-heading">Кто смотрит?</div>' +
+          '<div class="ru-picker-grid">' + cardsHtml + '</div>' +
+          '<div class="ru-picker-hint">Выберите профиль · Назад — остаться в текущем</div>' +
+        '</div>' +
+      '</div>'
+    );
+    $('body').append($ov);
+
+    function setFocus(idx) {
+      focusIdx = (idx + list.length) % list.length;
+      $ov.find('.ru-picker-card').removeClass('focus');
+      $ov.find('.ru-picker-card[data-idx="' + focusIdx + '"]').addClass('focus');
+    }
+
+    function finishPicker() {
+      profilePickerOpen = false;
+      $ov.remove();
+      try {
+        if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
+          Lampa.Controller.toggle('content');
+        }
+      } catch (e) {}
+      if (typeof onDone === 'function') onDone();
+    }
+
+    function selectProfile(idx) {
+      var target = list[idx];
+      if (!target) { finishPicker(); return; }
+
+      var proceedSwitch = function () {
+        if (target.isKids) {
+          // 0.5-секундная радостная анимация входа в детский профиль
+          var $card = $ov.find('.ru-picker-card[data-idx="' + idx + '"]');
+          $card.addClass('is-celebrating');
+          $ov.find('.ru-picker-heading').html('✨ Привет, ' + escapeHtmlSimple(target.name) + '! ✨');
+          setTimeout(function () {
+            finishPicker();
+            switchAccount(target.id, { force: true, skipPinCheck: true });
+          }, 520);
+        } else {
+          finishPicker();
+          switchAccount(target.id, { force: true, skipPinCheck: true });
+        }
+      };
+
+      if (!target.isKids && isAccountProtectedByPin(target)) {
+        // Спрашиваем PIN перед входом во взрослый профиль
+        $ov.hide();
+        requireParentPinIfNeeded('enter_profile', target, function () {
+          proceedSwitch();
+        }, function () {
+          $ov.show();
+          try { Lampa.Controller.toggle('ru_profile_picker'); } catch (e) {}
+        });
+      } else {
+        proceedSwitch();
+      }
+    }
+
+    $ov.find('.ru-picker-card').on('click', function (ev) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      var idx = Number($(this).attr('data-idx')) || 0;
+      setFocus(idx);
+      selectProfile(idx);
+    });
+
+    setFocus(focusIdx);
+
+    try {
+      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
+        Lampa.Controller.add('ru_profile_picker', {
+          toggle: function () { setFocus(focusIdx); },
+          left: function () { setFocus(focusIdx - 1); },
+          right: function () { setFocus(focusIdx + 1); },
+          up: function () { setFocus(focusIdx - 1); },
+          down: function () { setFocus(focusIdx + 1); },
+          enter: function () { selectProfile(focusIdx); },
+          back: function () { finishPicker(); }
+        });
+        Lampa.Controller.toggle('ru_profile_picker');
+      }
+    } catch (e) {}
+  }
+
+  // --- Автодружба профилей на одном устройстве ---
+  function linkDeviceAccountsOnServer(cb) {
+    try {
+      var list = typeof getAccountsList === 'function' ? getAccountsList() : [];
+      if (list.length < 2) { if (cb) cb(0); return; }
+      var active = getActiveAccount();
+      var srv = getEffectiveServerUrl(active);
+      var myTok = String((active && (active.token || active.key)) || '').trim();
+      if (!srv || !myTok) { if (cb) cb(0); return; }
+
+      var tokens = [];
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        var aSrv = getEffectiveServerUrl(a);
+        var aTok = String((a.token || a.key) || '').trim();
+        if (aTok && aSrv === srv && tokens.indexOf(aTok) === -1) {
+          tokens.push(aTok);
+        }
+      }
+      if (tokens.length < 2) { if (cb) cb(0); return; }
+
+      httpJsonRequest('POST', srv + '/api/friends/link-device-accounts', myTok, { tokens: tokens }, 7000, function (err, status, data) {
+        var linked = (!err && status === 200 && data && data.ok) ? Number(data.linked || 0) : 0;
+        if (linked > 0 && typeof refreshFriendsAndRecs === 'function') {
+          refreshFriendsAndRecs({ force: true, allowPopup: false });
+        }
+        if (cb) cb(linked);
+      });
+    } catch (e) {
+      if (cb) cb(0);
+    }
+  }
+
+  function promptLinkNewProfileAsFriend(newAccName) {
+    var list = typeof getAccountsList === 'function' ? getAccountsList() : [];
+    if (list.length < 2 || !window.Lampa || !Lampa.Select) return;
+    Lampa.Select.show({
+      title: 'Добавить «' + newAccName + '» в друзья остальным профилям на устройстве?',
+      items: [
+        { title: '✅ Да, подружить профили', subtitle: 'Сможете сразу делиться рекомендациями друг с другом', yes: true },
+        { title: 'Нет, позже', yes: false }
+      ],
+      onSelect: function (a) {
+        if (a && a.yes) {
+          linkDeviceAccountsOnServer(function (cnt) {
+            if (cnt > 0) noty('🤝 Профили на устройстве добавлены в друзья (' + cnt + ')');
+          });
+        }
+      },
+      onBack: function () { backToController('content'); }
+    });
+  }
+
+  // --- Мультиустройства (Гибрид В): профиль качества устройства + мост таймкодов ---
+  function getDeviceQualityTierKey() {
+    try {
+      var cfg = typeof getBestTorrentConfig === 'function' ? getBestTorrentConfig() : { resolution: '1080', dvMode: 'exclude' };
+      var res = String(cfg.resolution || '1080');
+      var dv = (res === '2160' && cfg.dvMode === 'prefer') ? 'dv' : 'nodv';
+      return res + '_' + dv;
+    } catch (e) {
+      return '1080_nodv';
+    }
+  }
+
+  function getLocalDeviceTorrentsStorageKey() {
+    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    return PLUGIN_ID + '_dev_torrents_' + (acc ? acc.id : 'default');
+  }
+
+  function getLocalDeviceTorrentsMap() {
+    try {
+      var raw = Lampa.Storage.get(getLocalDeviceTorrentsStorageKey(), null);
+      return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveLocalDeviceTorrentsMap(map) {
+    try {
+      var keys = Object.keys(map || {});
+      if (keys.length > 120) {
+        keys.sort(function (a, b) {
+          return Number((map[b] && map[b]._ts) || 0) - Number((map[a] && map[a]._ts) || 0);
+        });
+        var trimmed = {};
+        for (var i = 0; i < 100; i++) trimmed[keys[i]] = map[keys[i]];
+        map = trimmed;
+      }
+      Lampa.Storage.set(getLocalDeviceTorrentsStorageKey(), map);
+    } catch (e) {}
+  }
+
+  function torrentMatchesDeviceTier(torrent) {
+    if (!torrent || typeof torrent !== 'object') return false;
+    try {
+      var cfg = typeof getBestTorrentConfig === 'function' ? getBestTorrentConfig() : null;
+      if (!cfg) return true;
+      var meta = typeof parseTorrentMeta === 'function' ? parseTorrentMeta(torrent) : null;
+      if (!meta) return true;
+      var wantRes = Number(cfg.resolution || 1080) || 1080;
+      if (wantRes === 720 && meta.res >= 1080) return false;
+      if (wantRes === 1080 && meta.res >= 2160) return false;
+      if (cfg.dvMode === 'exclude' && meta.isDV) return false;
+      if (isBadDvHash(extractTorrentInfoHash(torrent.Hash || torrent.MagnetUri || torrent.Link || ''))) return false;
+      return true;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function getEffectiveTorrentForCard(card) {
+    if (!card || typeof card !== 'object') return null;
+    var ck = typeof getCardKey === 'function' ? getCardKey(card) : '';
+    var tier = getDeviceQualityTierKey();
+
+    // 1. Локальная раздача именно этого устройства
+    if (ck) {
+      var devMap = getLocalDeviceTorrentsMap();
+      if (devMap[ck] && devMap[ck].torrent) {
+        var dt = devMap[ck].torrent;
+        if (!isBadDvHash(extractTorrentInfoHash(dt.Hash || dt.MagnetUri || dt.Link || ''))) {
+          return dt;
+        }
+      }
+    }
+
+    // 2. Облачная раздача для нашего тира качества (например, 2160_nodv для двух 4K ТВ)
+    if (card._ru_torrents_by_tier && typeof card._ru_torrents_by_tier === 'object' && card._ru_torrents_by_tier[tier]) {
+      var tt = card._ru_torrents_by_tier[tier];
+      if (!isBadDvHash(extractTorrentInfoHash(tt.Hash || tt.MagnetUri || tt.Link || ''))) {
+        return tt;
+      }
+    }
+
+    // 3. Fallback на классическое поле _ru_torrent, ТОЛЬКО если оно совместимо с пресетом этого устройства
+    if (card._ru_torrent && torrentMatchesDeviceTier(card._ru_torrent)) {
+      return card._ru_torrent;
+    }
+
+    return null;
+  }
+
+  function saveDeviceTorrentForCard(card, torrent) {
+    if (!card || !torrent) return;
+    var clean = typeof compactTorrent === 'function' ? compactTorrent(torrent) : torrent;
+    if (!clean) return;
+    var ck = typeof getCardKey === 'function' ? getCardKey(card) : '';
+    var tier = getDeviceQualityTierKey();
+
+    if (ck) {
+      var devMap = getLocalDeviceTorrentsMap();
+      devMap[ck] = { torrent: clean, tier: tier, _ts: Date.now() };
+      saveLocalDeviceTorrentsMap(devMap);
+    }
+
+    if (!card._ru_torrents_by_tier || typeof card._ru_torrents_by_tier !== 'object') {
+      card._ru_torrents_by_tier = {};
+    }
+    card._ru_torrents_by_tier[tier] = clean;
+    card._ru_torrent = clean;
+  }
+
+  // --- Мост таймкодов (card_progress) между разными раздачами (720p ↔ 1080p ↔ 4K) ---
+  function getCardProgressStorageKey() {
+    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    return PLUGIN_ID + '_card_progress_' + (acc ? acc.id : 'default');
+  }
+
+  function getCardProgressMap() {
+    try {
+      var raw = Lampa.Storage.get(getCardProgressStorageKey(), null);
+      return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveCardProgressMap(map) {
+    try {
+      Lampa.Storage.set(getCardProgressStorageKey(), map || {});
+    } catch (e) {}
+  }
+
+  function mergeCardProgressMaps(localMap, remoteMap) {
+    var out = {};
+    function ingest(src) {
+      if (!src || typeof src !== 'object') return;
+      for (var k in src) {
+        if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+        var v = src[k];
+        if (!v || typeof v !== 'object') continue;
+        var ts = Number(v.updatedAt || 0) || 0;
+        var pct = Number(v.percent || 0) || 0;
+        if (!out[k] || ts > Number(out[k].updatedAt || 0) || (ts === Number(out[k].updatedAt || 0) && pct > Number(out[k].percent || 0))) {
+          out[k] = {
+            time: Math.max(0, Number(v.time) || 0),
+            duration: Math.max(0, Number(v.duration) || 0),
+            percent: Math.max(0, Math.min(100, pct)),
+            season: Number(v.season || 0) || 0,
+            episode: Number(v.episode || 0) || 0,
+            updatedAt: ts || Date.now()
+          };
+        }
+      }
+    }
+    ingest(localMap);
+    ingest(remoteMap);
+    return out;
+  }
+
+  function makeCardProgressKey(card, season, episode) {
+    if (!card || !card.id) return '';
+    var isTv = !!(card.first_air_date || card.number_of_seasons || card.name && !card.title);
+    if (isTv && Number(season) > 0 && Number(episode) > 0) {
+      return 't:' + card.id + ':s' + Number(season) + 'e' + Number(episode);
+    }
+    return (isTv ? 't:' : 'm:') + card.id;
+  }
+
+  function recordCardProgressBridge(card, time, duration, season, episode) {
+    try {
+      var key = makeCardProgressKey(card, season, episode);
+      if (!key) return;
+      var t = Math.max(0, Number(time) || 0);
+      var d = Math.max(0, Number(duration) || 0);
+      var pct = d > 0 ? Math.round((t / d) * 1000) / 10 : 0;
+      if (t < 5 && pct < 1) return;
+      var map = getCardProgressMap();
+      map[key] = {
+        time: Math.round(t),
+        duration: Math.round(d),
+        percent: pct,
+        season: Number(season || 0) || 0,
+        episode: Number(episode || 0) || 0,
+        updatedAt: Date.now()
+      };
+      saveCardProgressMap(map);
+    } catch (e) {}
+  }
+
+  function applyCardProgressBridgeBeforePlay(card, torrent, season, episode) {
+    try {
+      if (!card || !torrent || !window.Lampa || !Lampa.Timeline) return false;
+      var key = makeCardProgressKey(card, season, episode);
+      if (!key) return false;
+      var map = getCardProgressMap();
+      var rec = map[key];
+      if (!rec || rec.time < 10) return false;
+      var title = torrent.Title || card.title || card.name || '';
+      var hashStr = (typeof Lampa.Utils === 'object' && typeof Lampa.Utils.hash === 'function')
+        ? Lampa.Utils.hash(title)
+        : '';
+      if (!hashStr) return false;
+      var fv = Lampa.Storage.get('file_view', {}) || {};
+      var cur = fv[hashStr];
+      if (!cur || Number(cur.time || 0) < rec.time - 15) {
+        fv[hashStr] = {
+          time: rec.time,
+          duration: rec.duration || (cur && cur.duration) || 0,
+          percent: rec.percent || 0
+        };
+        Lampa.Storage.set('file_view', fv);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  // --- Слой 3 защиты от скрытого Dolby Vision: локальный чёрный список раздач ---
+  function getBadDvHashes() {
+    try {
+      var arr = Lampa.Storage.get(PLUGIN_ID + '_bad_dv_hashes', []);
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function isBadDvHash(hash) {
+    var h = String(hash || '').trim().toLowerCase();
+    if (!h) return false;
+    return getBadDvHashes().indexOf(h) !== -1;
+  }
+
+  function addBadDvHash(hash) {
+    var h = String(hash || '').trim().toLowerCase();
+    if (!h) return;
+    var arr = getBadDvHashes();
+    if (arr.indexOf(h) === -1) {
+      arr.unshift(h);
+      if (arr.length > 200) arr = arr.slice(0, 200);
+      try { Lampa.Storage.set(PLUGIN_ID + '_bad_dv_hashes', arr); } catch (e) {}
+    }
+  }
+
+  function replaceBadDvTorrentForCard(card) {
+    if (!card) return;
+    var cur = getEffectiveTorrentForCard(card) || card._ru_torrent;
+    if (cur) {
+      var h = extractTorrentInfoHash(cur.Hash || cur.MagnetUri || cur.Link || '');
+      if (h) addBadDvHash(h);
+    }
+    var ck = typeof getCardKey === 'function' ? getCardKey(card) : '';
+    var tier = getDeviceQualityTierKey();
+    if (ck) {
+      var devMap = getLocalDeviceTorrentsMap();
+      delete devMap[ck];
+      saveLocalDeviceTorrentsMap(devMap);
+    }
+    if (card._ru_torrents_by_tier && card._ru_torrents_by_tier[tier]) {
+      delete card._ru_torrents_by_tier[tier];
+    }
+    noty('⚠ Раздача помечена как несовместимый DV — ищем замену...');
+    if (typeof launchBestTorrentFlow === 'function') {
+      launchBestTorrentFlow(card, 'watch');
+    } else if (typeof openCardFullForced === 'function') {
+      openCardFullForced(card);
+    }
   }
 // === MODULE: 07_search_settings_init.js — Вкладка поиска «Торренты», настройки (декларативные хелперы) и init() ===
   function registerTorrentSearchTab() {
@@ -17745,6 +19059,7 @@
       setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 600);
       setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 1800);
       setTimeout(function () { if (typeof refreshFriendsAndRecs === 'function') refreshFriendsAndRecs({ allowPopup: true }); }, 2600);
+      setTimeout(function () { if (typeof linkDeviceAccountsOnServer === 'function' && getAccountsList().length >= 2) linkDeviceAccountsOnServer(); }, 4500);
       setTimeout(function () { tagThreeDotHeaderIndicator(); syncMainHeaderTitle(); }, 1200);
       setTimeout(function () { tagThreeDotHeaderIndicator(); syncMainHeaderTitle(); }, 3200);
       hookAppEvents();
