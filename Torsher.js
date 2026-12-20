@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.37';
-  var PLUGIN_VER_NUM = 9937;
+  var PLUGIN_VER = 'v0.99.38';
+  var PLUGIN_VER_NUM = 9938;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -5198,6 +5198,211 @@
     return strict.concat(soft);
   }
 
+  // --- v0.99.38: Точная проверка возрастных рейтингов TMDB для детских профилей (0-6 <= 6+, 7-12 <= 12+) ---
+  var KIDS_AGE_CERT_CACHE_KEY = PLUGIN_ID + '_kids_age_cert_cache_v1';
+  var kidsAgeCertMem = null;
+  var kidsAgeCertSaveTimer = null;
+
+  function getKidsAgeCertCache() {
+    if (kidsAgeCertMem) return kidsAgeCertMem;
+    try {
+      var raw = Lampa.Storage.get(KIDS_AGE_CERT_CACHE_KEY, {});
+      kidsAgeCertMem = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    } catch (e) {
+      kidsAgeCertMem = {};
+    }
+    return kidsAgeCertMem;
+  }
+
+  function scheduleKidsAgeCertCacheSave() {
+    if (kidsAgeCertSaveTimer) return;
+    kidsAgeCertSaveTimer = setTimeout(function () {
+      kidsAgeCertSaveTimer = null;
+      try {
+        var map = getKidsAgeCertCache();
+        var keys = Object.keys(map);
+        if (keys.length > 820) {
+          keys.sort(function (a, b) { return ((map[a] && map[a].t) || 0) - ((map[b] && map[b].t) || 0); });
+          for (var i = 0; i < keys.length - 750; i++) delete map[keys[i]];
+        }
+        Lampa.Storage.set(KIDS_AGE_CERT_CACHE_KEY, map);
+      } catch (e) {}
+    }, 1200);
+  }
+
+  function parseCertificationToMinAge(certStr) {
+    var s = String(certStr || '').trim().toUpperCase();
+    if (!s || s === 'NR' || s === 'UNRATED' || s === 'NOT RATED' || s === 'N/A' || s === 'NONE') return -1;
+    // Явные текстовые рейтинги (US, GB, EU, TV)
+    if (s === 'G' || s === 'U' || s === 'AL' || s === 'TP' || s === 'ALL' || s === 'L' || s === 'TV-Y' || s === 'TV-G') return 0;
+    if (s === 'PG' || s === 'TV-PG' || s === 'TV-Y7' || s === 'TV-Y7-FV') return 6;
+    if (s === 'PG-13' || s === '12A') return 12;
+    if (s === 'TV-14') return 14;
+    if (s === 'R' || s === 'MA15+' || s === 'M18') return 17;
+    if (s === 'NC-17' || s === 'TV-MA' || s === 'X' || s === 'R18+' || s === '18R') return 18;
+    // Числовые рейтинги: 0+, 6+, 12+, 14+, 16+, 17+, 18+, FSK 12, M/16 и т.д.
+    var m = s.match(/(?:^|\D)(\d{1,2})\+?$/);
+    if (m) {
+      var n = parseInt(m[1], 10);
+      if (!isNaN(n) && n >= 0 && n <= 21) return n;
+    }
+    return -1;
+  }
+
+  function extractMinAgeFromTmdbRatings(payload, isTv) {
+    if (!payload || !Array.isArray(payload.results)) return -1;
+    var ruAge = -1;
+    var fallbackMax = -1;
+    var priorityCountries = { US: 1, GB: 1, DE: 1, FR: 1, CA: 1, AU: 1, UA: 1, KZ: 1, BY: 1 };
+    var anyMax = -1;
+
+    for (var i = 0; i < payload.results.length; i++) {
+      var entry = payload.results[i];
+      if (!entry) continue;
+      var iso = String(entry.iso_3166_1 || '').toUpperCase();
+      var ages = [];
+      if (isTv) {
+        var aTv = parseCertificationToMinAge(entry.rating);
+        if (aTv >= 0) ages.push(aTv);
+      } else if (Array.isArray(entry.release_dates)) {
+        for (var j = 0; j < entry.release_dates.length; j++) {
+          var rd = entry.release_dates[j];
+          var aMv = parseCertificationToMinAge(rd && rd.certification);
+          if (aMv >= 0) ages.push(aMv);
+        }
+      }
+      if (!ages.length) continue;
+      var localMax = Math.max.apply(null, ages);
+      if (iso === 'RU') {
+        if (localMax > ruAge) ruAge = localMax;
+      } else if (priorityCountries[iso]) {
+        if (localMax > fallbackMax) fallbackMax = localMax;
+      } else {
+        if (localMax > anyMax) anyMax = localMax;
+      }
+    }
+    if (ruAge >= 0) return ruAge;
+    if (fallbackMax >= 0) return fallbackMax;
+    return anyMax;
+  }
+
+  function getCachedKidsMinAge(item) {
+    if (!item || !item.id) return null;
+    // Сначала проверяем встроенные поля, если карточка уже их содержит
+    var inlineDirect = parseCertificationToMinAge(item.age_rating || item.pg || item.certification);
+    if (inlineDirect >= 0) return inlineDirect;
+    if (item.release_dates && Array.isArray(item.release_dates.results)) {
+      var a1 = extractMinAgeFromTmdbRatings(item.release_dates, false);
+      if (a1 >= 0) return a1;
+    }
+    if (item.content_ratings && Array.isArray(item.content_ratings.results)) {
+      var a2 = extractMinAgeFromTmdbRatings(item.content_ratings, true);
+      if (a2 >= 0) return a2;
+    }
+    var key = getCardKey(item);
+    if (!key) return null;
+    var map = getKidsAgeCertCache();
+    var rec = map[key];
+    if (!rec || typeof rec.a !== 'number') return null;
+    if ((Date.now() - (rec.t || 0)) > (14 * 24 * 3600 * 1000)) return null;
+    return rec.a;
+  }
+
+  function setCachedKidsMinAge(item, minAge) {
+    var key = getCardKey(item);
+    if (!key) return;
+    var map = getKidsAgeCertCache();
+    map[key] = { a: typeof minAge === 'number' ? minAge : -1, t: Date.now() };
+    scheduleKidsAgeCertCacheSave();
+  }
+
+  function getKidsMaxAllowedAge() {
+    var age = (typeof getActiveKidsAge === 'function') ? getActiveKidsAge() : '7_12';
+    return age === '0_6' ? 6 : 12;
+  }
+
+  function filterKidsCardsByAgeRatings(items, gen, onDone) {
+    if (!Array.isArray(items) || !items.length || !(typeof isActiveProfileKids === 'function' && isActiveProfileKids())) {
+      onDone(items || []);
+      return;
+    }
+    var maxAllowed = getKidsMaxAllowedAge();
+    var uncached = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it || !it.id) continue;
+      if (getCachedKidsMinAge(it) === null) uncached.push(it);
+    }
+
+    function finishFilter() {
+      var safe = items.filter(function (it) {
+        if (!it) return false;
+        var minAge = getCachedKidsMinAge(it);
+        if (minAge !== null && minAge >= 0 && minAge > maxAllowed) return false;
+        return true;
+      });
+      onDone(safe);
+    }
+
+    if (!uncached.length || !window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb || typeof Lampa.Api.sources.tmdb.get !== 'function') {
+      finishFilter();
+      return;
+    }
+
+    var done = false;
+    var pending = uncached.length;
+    var cursor = 0;
+    var maxConcurrent = 6;
+
+    var guard = setTimeout(function () {
+      if (done) return;
+      done = true;
+      finishFilter();
+    }, 2600);
+
+    function pump() {
+      if (done) return;
+      if (gen !== screenGen) {
+        done = true;
+        clearTimeout(guard);
+        finishFilter();
+        return;
+      }
+      while (cursor < uncached.length && maxConcurrent > 0) {
+        (function (card) {
+          maxConcurrent--;
+          var isTv = isCardTv(card);
+          var ep = (isTv ? ('tv/' + card.id + '/content_ratings') : ('movie/' + card.id + '/release_dates'));
+          var stepDone = false;
+          var onStep = function (minAge) {
+            if (stepDone) return;
+            stepDone = true;
+            setCachedKidsMinAge(card, minAge);
+            maxConcurrent++;
+            pending--;
+            if (pending <= 0 && !done) {
+              done = true;
+              clearTimeout(guard);
+              finishFilter();
+            } else {
+              pump();
+            }
+          };
+          try {
+            Lampa.Api.sources.tmdb.get(ep, {}, function (res) {
+              onStep(extractMinAgeFromTmdbRatings(res, isTv));
+            }, function () {
+              onStep(-1);
+            });
+          } catch (eR) {
+            onStep(-1);
+          }
+        })(uncached[cursor++]);
+      }
+    }
+    pump();
+  }
+
   function filterCards(results, excludeOwn, requireRuLoc, isWorldAnimation, subFilter) {
     if (!Array.isArray(results)) return [];
     var base = excludeOwn
@@ -5221,8 +5426,11 @@
       var kidsSafeGenres = isSmallKid
         ? { 16: 1, 10751: 1, 10762: 1 }
         : { 16: 1, 10751: 1, 12: 1, 35: 1, 14: 1, 878: 1, 10762: 1, 10765: 1 };
+      var kidsMaxAge = getKidsMaxAllowedAge();
       base = base.filter(function (item) {
         if (!item || item.adult) return false;
+        var cachedAge = getCachedKidsMinAge(item);
+        if (cachedAge !== null && cachedAge >= 0 && cachedAge > kidsMaxAge) return false;
         var g = Array.isArray(item.genre_ids) ? item.genre_ids : [];
         var hasSafe = false;
         for (var gi = 0; gi < g.length; gi++) {
@@ -5545,6 +5753,10 @@
 
             if (needMore) {
               fetchRowPages(task, page + 1, collected, seenKeys, onComplete);
+            } else if (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) {
+              filterKidsCardsByAgeRatings(collected, task.gen, function (ageSafe) {
+                onComplete(ageSafe, totalPages, false);
+              });
             } else {
               onComplete(collected, totalPages, false);
             }
