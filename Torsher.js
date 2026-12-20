@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.18';
-  var PLUGIN_VER_NUM = 9918;
+  var PLUGIN_VER = 'v0.99.19';
+  var PLUGIN_VER_NUM = 9919;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -10599,11 +10599,13 @@
     }
     var items = [
       { title: 'Имя: ' + (acc.name || 'Без имени'), action: 'name' },
+      ((acc.token || acc.key) ? { title: 'Логин для друзей: ' + (acc.login ? '@' + acc.login : 'не задан'), subtitle: 'Можно сменить — привязан к вашему ключу и ID', action: 'login' } : null),
       { title: 'Ключ: ' + (acc.key ? ('••••' + String(acc.key).slice(-4)) : 'Не задан'), action: 'key' },
       { title: 'Сервер: ' + (acc.server || ('По умолчанию (' + (getSyncDefaultServer() || 'не задан') + ')')), action: 'server' },
       { title: 'Цвет иконки', action: 'color' },
       { title: (acc.isKids ? '🧸 Детский профиль и PIN (ВКЛ)' : '🧸 Детский профиль и PIN-код'), action: 'kids_pin' }
     ];
+    items = items.filter(Boolean);
     if (getAccountsList().length > 1) {
       items.push({ title: 'Удалить этот аккаунт', action: 'delete' });
     }
@@ -10616,9 +10618,12 @@
           promptTextValue('Имя аккаунта', acc.name, function (val) {
             if (!val) return;
             updateAccountRecord(acc.id, { name: val });
+            if (typeof pushProfileMetaToServer === 'function') pushProfileMetaToServer(getActiveAccount(), { name: val });
             updateHeaderAccountIcon();
-            openEditAccountMenu(getActiveAccount());
+            openEditAccountMenu(getActiveAccount(), true);
           });
+        } else if (a.action === 'login' && typeof openChangeLoginFlow === 'function') {
+          openChangeLoginFlow(acc, function () { openEditAccountMenu(getActiveAccount(), true); });
         } else if (a.action === 'key') {
           promptTextValue('Ключ синхронизации', acc.key || '', function (val) {
             updateAccountRecord(acc.id, { key: val, dirty: true });
@@ -10686,7 +10691,7 @@
       items: [
         { title: '🧸 Детский профиль (локально, без сервера)', subtitle: 'Быстрый мастер: имя, возраст, питомец и цвет', kind: 'local_kids' },
         { title: '👤 Взрослый профиль (локально или по ключу)', subtitle: 'Автономный профиль на этом устройстве', kind: 'local_adult' },
-        { title: '🔑 Войти в аккаунт на сервере (логин/пароль)', subtitle: 'Привязать существующий аккаунт с сервера', kind: 'server_login' }
+        { title: '🔑 Войти по ключу (с сервера)', subtitle: 'Ввести ключ вида TR-XXXX-XXXX и подтянуть профиль', kind: 'server_login' }
       ],
       onSelect: function (sel) {
         if (!sel) return;
@@ -10708,7 +10713,7 @@
           listS.push(tempAcc);
           saveAccountsList(listS);
           switchAccount(tempAcc.id, { force: true, skipPinCheck: true, skipReload: true });
-          if (typeof openLoginWithPasswordFlow === 'function') openLoginWithPasswordFlow(tempAcc);
+          if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(tempAcc);
         } else {
           promptTextValue('Имя нового профиля', '', function (name) {
             if (!name) return;
@@ -10818,7 +10823,7 @@
         items.push({ title: '🎬 Кто смотрит? (экран профилей)', subtitle: 'Переключить профиль с анимацией', action: 'open_picker' });
       }
       items.push({ title: '👥 Друзья и рекомендации', subtitle: 'Добавить друга, группы и входящие советы', action: 'open_friends' });
-      items.push({ title: '🔑 Войти по логину и паролю (v8)', subtitle: active.login ? ('Вход выполнен: @' + active.login) : 'Привязать устройство к серверу', action: 'login_pass' });
+      items.push({ title: '🔑 Войти по ключу', subtitle: active.login ? ('Подключён: @' + active.login) : 'Ввести ключ (TR-XXXX-XXXX) для синхронизации и друзей', action: 'login_key' });
       items.push({ title: 'Настройки Торшера', subtitle: 'Быстрый переход в настройки плагина', action: 'open_settings' });
       items.push({ title: 'Синхронизировать все аккаунты', action: 'sync_now' });
       items.push({ title: 'Добавить аккаунт', action: 'add' });
@@ -10840,8 +10845,8 @@
             switchAccount(a.accId, { force: true });
           } else if (a.action === 'open_friends' && typeof openFriendsMainMenu === 'function') {
             openFriendsMainMenu();
-          } else if (a.action === 'login_pass' && typeof openLoginWithPasswordFlow === 'function') {
-            openLoginWithPasswordFlow(getActiveAccount());
+          } else if (a.action === 'login_key' && typeof openLoginByKeyFlow === 'function') {
+            openLoginByKeyFlow(getActiveAccount());
           } else if (a.action === 'open_settings') {
             openTorsherSettingsPanel(PLUGIN_ID);
           } else if (a.action === 'sync_now') {
@@ -16382,60 +16387,105 @@
     }, acc);
   }
 
-  // --- Вход по логину и паролю (v8) ---
-  function openLoginWithPasswordFlow(acc) {
+  // --- Единый вход по ключу (v8.2 — без пароля, с выдачей отзывного токена устройства) ---
+  function openLoginByKeyFlow(acc) {
     var targetAcc = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
     if (!targetAcc) return;
     var srv = getEffectiveServerUrl(targetAcc);
     if (!srv) {
       noty('Сначала укажите адрес сервера синхронизации');
       openSyncServerInput(function (newUrl) {
-        if (newUrl) openLoginWithPasswordFlow(getActiveAccount());
+        if (newUrl) openLoginByKeyFlow(getActiveAccount());
       });
       return;
     }
-    promptTextValue('Логин на сервере (например: dmitry)', targetAcc.login || '', function (loginVal) {
-      var cleanLogin = String(loginVal || '').trim().toLowerCase().replace(/^@+/, '');
-      if (!cleanLogin) return;
-      promptTextValue('Пароль для @' + cleanLogin, '', function (passVal) {
-        var pass = String(passVal || '');
-        if (!pass) return;
-        noty('Выполняю вход…');
-        var devName = 'Lampa';
-        try {
-          if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function') {
-            if (Lampa.Platform.is('android')) devName = 'Lampa Android';
-            else if (Lampa.Platform.is('tizen')) devName = 'Lampa Samsung TV';
-            else if (Lampa.Platform.is('webos')) devName = 'Lampa LG TV';
-            else devName = 'Lampa Browser';
-          }
-        } catch (e) {}
+    promptTextValue('Ключ доступа (например: TR-7K9M-4P2X)', targetAcc.key || '', function (keyVal) {
+      var cleanKey = String(keyVal || '').trim();
+      if (!cleanKey) return;
+      noty('Выполняю вход по ключу…');
+      var devName = 'Lampa';
+      try {
+        if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function') {
+          if (Lampa.Platform.is('android')) devName = 'Lampa Android';
+          else if (Lampa.Platform.is('tizen')) devName = 'Lampa Samsung TV';
+          else if (Lampa.Platform.is('webos')) devName = 'Lampa LG TV';
+          else devName = 'Lampa Browser';
+        }
+      } catch (e) {}
 
-        friendsApiRequest('POST', '/api/auth/login', {
-          login: cleanLogin,
-          password: pass,
-          deviceName: devName
-        }, function (err, status, data) {
-          if (err || status !== 200 || !data || !data.ok || !data.token) {
-            if (status === 429) noty('Слишком много попыток входа. Попробуйте позже');
-            else if (status === 403) noty('Аккаунт заблокирован администратором');
-            else noty('Неверный логин или пароль');
-            return;
-          }
-          var patch = {
-            token: data.token,
-            login: data.user && data.user.login ? data.user.login : cleanLogin,
-            userId: data.user && data.user.id ? data.user.id : '',
-            dirty: true
-          };
-          if (data.user && data.user.name) patch.name = data.user.name;
-          updateAccountRecord(targetAcc.id, patch);
-          updateHeaderAccountIcon();
-          noty('Вход выполнен: ' + (patch.name || '@' + patch.login));
-          syncAllAccounts({ reason: 'login', manual: true });
-          refreshFriendsAndRecs({ force: true, allowPopup: true });
-        }, targetAcc);
-      });
+      friendsApiRequest('POST', '/api/auth/login-key', {
+        key: cleanKey,
+        deviceName: devName
+      }, function (err, status, data) {
+        if (err || status !== 200 || !data || !data.ok || !data.token) {
+          if (status === 429) noty('Слишком много попыток входа. Попробуйте позже');
+          else if (status === 403) noty('Аккаунт заблокирован администратором');
+          else noty('Неверный ключ доступа');
+          return;
+        }
+        var u = data.user || {};
+        var patch = {
+          token: data.token,
+          key: cleanKey,
+          login: u.login || targetAcc.login || '',
+          userId: u.id || '',
+          dirty: true
+        };
+        if (u.name) patch.name = u.name;
+        if (typeof u.isKids === 'boolean') patch.isKids = u.isKids;
+        if (u.kidsAge) patch.kidsAge = u.kidsAge;
+        if (u.kidsAvatar) patch.kidsAvatar = u.kidsAvatar;
+        if (u.kidsColor) patch.kidsColor = u.kidsColor;
+        if (typeof u.pinHash === 'string') patch.pinHash = u.pinHash;
+
+        updateAccountRecord(targetAcc.id, patch);
+        updateHeaderAccountIcon();
+        if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons();
+        noty('Вход выполнен: ' + (patch.name || '@' + patch.login));
+        syncAllAccounts({ reason: 'login', manual: true });
+        refreshFriendsAndRecs({ force: true, allowPopup: true });
+        if (typeof getAccountsList === 'function' && getAccountsList().length >= 2 && typeof promptLinkNewProfileAsFriend === 'function') {
+          setTimeout(function () { promptLinkNewProfileAsFriend(patch.name || targetAcc.name); }, 700);
+        }
+      }, targetAcc);
+    });
+  }
+
+  // --- Смена @логина пользователем с проверкой уникальности на сервере ---
+  function openChangeLoginFlow(acc, onDone) {
+    var targetAcc = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!targetAcc) return;
+    var srv = getEffectiveServerUrl(targetAcc);
+    var tok = String((targetAcc.token || targetAcc.key) || '').trim();
+    if (!srv || !tok) {
+      noty('Сначала войдите по ключу на сервер синхронизации');
+      return;
+    }
+    promptTextValue('Новый @логин (латиница, цифры, _ и -, 3–24 симв.)', targetAcc.login || '', function (val) {
+      var nextLogin = String(val || '').trim().toLowerCase().replace(/^@+/, '');
+      if (!nextLogin) return;
+      if (!/^[a-z0-9_-]{3,24}$/.test(nextLogin)) {
+        noty('❌ Логин: только латиница, цифры, _ и - (3–24 символа)');
+        return;
+      }
+      friendsApiRequest('POST', '/api/auth/profile', { login: nextLogin }, function (err, status, data) {
+        if (!err && status === 200 && data && data.ok && data.user) {
+          updateAccountRecord(targetAcc.id, { login: data.user.login });
+          var st = loadFriendsCacheForActive();
+          if (st.me) st.me.login = data.user.login;
+          saveFriendsCacheForActive();
+          noty('✅ Логин изменён на @' + data.user.login);
+          if (typeof onDone === 'function') onDone(true);
+        } else if (status === 409) {
+          noty('❌ Логин @' + nextLogin + ' уже занят, выберите другой');
+        } else if (data && data.error === 'reserved_login') {
+          noty('❌ Этот логин зарезервирован системой');
+        } else if (data && data.error === 'invalid_login') {
+          noty('❌ Некорректный формат логина');
+        } else {
+          noty('Не удалось сменить логин (нет связи с сервером)');
+        }
+      }, targetAcc);
     });
   }
 
@@ -16596,7 +16646,7 @@
         offItems.push({ title: '📤 Мои отправленные советы (' + locSentCnt + ')', subtitle: 'Статусы рекомендаций локальным профилям', action: 'sent_recs' });
       }
       if (!(typeof isActiveProfileKids === 'function' && isActiveProfileKids())) {
-        offItems.push({ title: '🔑 Войти по логину и паролю', subtitle: 'Подключиться к серверу для друзей и синхронизации', action: 'login' });
+        offItems.push({ title: '🔑 Войти по ключу', subtitle: 'Подключиться к серверу для друзей и синхронизации', action: 'login' });
         offItems.push({ title: '⚙️ Настроить сервер синхронизации', subtitle: getSyncDefaultServer() || 'Адрес не задан', action: 'server' });
       }
       Lampa.Select.show({
@@ -16606,7 +16656,7 @@
           if (!it) return;
           if (it.action === 'open_shelf') openFullScreenList('friends_recs', (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) ? 'Советы от семьи' : 'Друзья рекомендуют');
           else if (it.action === 'sent_recs') openSentRecsMenu();
-          else if (it.action === 'login') openLoginWithPasswordFlow(getActiveAccount());
+          else if (it.action === 'login') openLoginByKeyFlow(getActiveAccount());
           else if (it.action === 'server') openSyncServerInput(function () { openFriendsMainMenu(); });
         },
         onBack: function () { backToController('content'); }
@@ -16658,6 +16708,13 @@
       subtitle: 'Статусы ваших рекомендаций друзьям',
       action: 'sent_recs'
     });
+    if (!isKidsNow) {
+      items.push({
+        title: '✏️ Изменить мой @логин' + (st.me && st.me.login ? (' (@' + st.me.login + ')') : ''),
+        subtitle: 'Сменить публичный ник для добавления в друзья',
+        action: 'change_login'
+      });
+    }
     items.push({
       title: '🔄 Обновить данные друзей',
       subtitle: 'Проверить новые заявки и советы на сервере',
@@ -16672,6 +16729,7 @@
         if (!it) return;
         if (it.action === 'inbox') openFriendsInboxMenu();
         else if (it.action === 'add_friend') openAddFriendMenu();
+        else if (it.action === 'change_login') openChangeLoginFlow(getActiveAccount(), function () { openFriendsMainMenu(); });
         else if (it.action === 'friends_list') openMyFriendsListMenu();
         else if (it.action === 'groups_list') openMyGroupsListMenu();
         else if (it.action === 'open_shelf') {
