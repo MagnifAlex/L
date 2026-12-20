@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.47';
-  var PLUGIN_VER_NUM = 9947;
+  var PLUGIN_VER = 'v0.99.48';
+  var PLUGIN_VER_NUM = 9948;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -7330,19 +7330,19 @@
             else if ($playBtns.length) $playBtns.first().after($btnDownload);
             else $buttons.prepend($btnDownload);
           }
-          // Гарантируем порядок сразу после «Скачать»: Рекомендовать → Скрыть → Избранное → Смотрю сейчас → Просмотрено → Ещё
+          // Гарантируем порядок сразу после «Скачать»: Избранное → Рекомендовать → Смотрю сейчас → Просмотрено → Скрыть → [Вся серия] → Ещё
           var $dlAnchor = $buttons.find('.button--ru-download').first();
-          if ($dlAnchor.length && $btnRecommend && $btnRecommend.length) {
-            $dlAnchor.after($btnRecommend);
-            $btnRecommend.after($btnHidden);
-            $btnHidden.after($btnFavorite);
-            $btnFavorite.after($btnWatching);
+          if ($dlAnchor.length && $btnFavorite && $btnFavorite.length) {
+            $dlAnchor.after($btnFavorite);
+            $btnFavorite.after($btnRecommend);
+            $btnRecommend.after($btnWatching);
             $btnWatching.after($btnWatched);
+            $btnWatched.after($btnHidden);
             if ($btnCol && $btnCol.length) {
-              $btnWatched.after($btnCol);
+              $btnHidden.after($btnCol);
               $btnCol.after($btnMore);
             } else {
-              $btnWatched.after($btnMore);
+              $btnHidden.after($btnMore);
             }
           }
           if (typeof layoutAdaptiveCardButtons === 'function') layoutAdaptiveCardButtons();
@@ -7498,7 +7498,7 @@
             _ru_custom_select: true,
             items: items,
             onSelect: function (it) { if (it && it.card) openCardFullForced(it.card); },
-            onBack: function () { backToController('full_start'); }
+            onBack: function () { backToController('content'); }
           });
         }, function () {
           noty('Не удалось загрузить коллекцию');
@@ -7554,47 +7554,63 @@
           _ru_custom_select: true,
           items: mItems,
           onSelect: function (sel) {
-            if (!sel) return;
-            if (sel.act === 'recommend' && typeof openRecommendCardMenu === 'function') openRecommendCardMenu(card);
-            else if (sel.act === 'favorite') doToggleFavorite();
-            else if (sel.act === 'watching') doToggleWatching();
-            else if (sel.act === 'watched') doToggleWatched();
-            else if (sel.act === 'hidden') doToggleHidden();
-            else if (sel.act === 'collection') openCollectionModal();
+            if (!sel) {
+              backToController('content');
+              return;
+            }
+            if (sel.act === 'recommend' && typeof openRecommendCardMenu === 'function') {
+              openRecommendCardMenu(card);
+            } else if (sel.act === 'favorite') {
+              doToggleFavorite();
+              backToController('content');
+            } else if (sel.act === 'watching') {
+              doToggleWatching();
+              backToController('content');
+            } else if (sel.act === 'watched') {
+              doToggleWatched();
+              backToController('content');
+            } else if (sel.act === 'hidden') {
+              doToggleHidden();
+            } else if (sel.act === 'collection') {
+              openCollectionModal();
+            } else {
+              backToController('content');
+            }
           },
-          onBack: function () { backToController('full_start'); }
+          onBack: function () { backToController('content'); }
         });
       });
 
       var $firstBook = $book.first();
       if ($firstBook.length) {
-        $firstBook.after($btnRecommend);
-        $btnRecommend.after($btnHidden);
-        $btnHidden.after($btnFavorite);
-        $btnFavorite.after($btnWatching);
+        $firstBook.after($btnFavorite);
+        $btnFavorite.after($btnRecommend);
+        $btnRecommend.after($btnWatching);
         $btnWatching.after($btnWatched);
+        $btnWatched.after($btnHidden);
         if ($btnCol) {
-          $btnWatched.after($btnCol);
+          $btnHidden.after($btnCol);
           $btnCol.after($btnMore);
         } else {
-          $btnWatched.after($btnMore);
+          $btnHidden.after($btnMore);
         }
       } else {
-        $buttons.append($btnRecommend, $btnHidden, $btnFavorite, $btnWatching, $btnWatched);
+        $buttons.append($btnFavorite, $btnRecommend, $btnWatching, $btnWatched, $btnHidden);
         if ($btnCol) $buttons.append($btnCol);
         $buttons.append($btnMore);
       }
 
-      // v0.99.47: 1 ряд — если все кнопки влезают (ТВ / горизонтальный экран / большой планшет), «⋯» скрыта.
-      // Если не влезают — ровно 1 ряд из 6 компактных кнопок (после 5-й «Избранное» идёт 6-я «⋯», всё остальное внутри «⋯»).
+      // v0.99.48: 1 ряд — если все кнопки влезают (ТВ / горизонтальный экран / большой планшет), «⋯» скрыта.
+      // Если не влезают — ровно 1 ряд из 6 компактных кнопок:
+      // 1. Play, 2. Торренты, 3. Скачать, 4. Избранное, 5. Рекомендовать, 6. «⋯» Ещё (внутри: Смотрю сейчас, Просмотрено, Скрыть, Вся серия).
       var overflowOrder = [];
       if ($btnCol) overflowOrder.push({ id: 'collection', $el: $btnCol });
       overflowOrder.push(
+        { id: 'hidden', $el: $btnHidden },
         { id: 'watched', $el: $btnWatched },
         { id: 'watching', $el: $btnWatching },
-        { id: 'favorite', $el: $btnFavorite },
-        { id: 'hidden', $el: $btnHidden },
-        { id: 'recommend', $el: $btnRecommend }
+        { id: 'recommend', $el: $btnRecommend },
+        { id: 'favorite', $el: $btnFavorite }
       );
 
       function layoutAdaptiveCardButtons() {
@@ -7640,12 +7656,12 @@
           }
 
           // 2. Не влезают в 1 ряд — включаем компактный 1 ряд из 6 кнопок:
-          // [Торренты, Скачать, Рекомендовать, Скрыть, Избранное, «⋯»], остальное прячется в «⋯»
+          // [Play, Торренты, Скачать, Избранное, Рекомендовать, «⋯»], остальное (Смотрю сейчас, Просмотрено, Скрыть, Вся серия) прячется в «⋯»
           $buttons.addClass('ru-buttons-one-row-6');
           $btnMore.removeClass('ru-btn-overflow-hidden');
           for (var k = 0; k < overflowOrder.length; k++) {
             var oid = overflowOrder[k].id;
-            if (oid === 'collection' || oid === 'watched' || oid === 'watching') {
+            if (oid === 'collection' || oid === 'hidden' || oid === 'watched' || oid === 'watching') {
               overflowOrder[k].$el.addClass('ru-btn-overflow-hidden');
               overflowHiddenIds.push(oid);
             }
@@ -8275,8 +8291,12 @@
 
   function backToController(controllerName) {
     try {
+      var target = controllerName || 'settings_component';
+      // В Lampa контроллер карточки фильма называется 'content' (с обработчиком back -> Activity.backward),
+      // а вызов toggle('full_start') переводит на несуществующий контроллер и ломает кнопку/жест «Назад».
+      if (target === 'full_start') target = 'content';
       if (Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
-        Lampa.Controller.toggle(controllerName || 'settings_component');
+        Lampa.Controller.toggle(target);
       }
     } catch (e) {
       logWarn('backToController', e);
@@ -19060,6 +19080,7 @@
             } else {
               noty('Не удалось сохранить локальный совет');
             }
+            backToController('content');
             return;
           }
           var payload = {
@@ -19069,6 +19090,7 @@
             toUserIds: sel.targetType === 'user' ? [sel.targetId] : [],
             groupIds: sel.targetType === 'group' ? [sel.targetId] : []
           };
+          backToController('content');
           friendsApiRequest('POST', '/api/recs/send', payload, function (err, status, data) {
             if (!err && status === 200 && data && data.ok) {
               noty('Рекомендация отправлена → ' + sel.targetName);
@@ -19095,10 +19117,10 @@
               sendWithTagAndNote(tSel.tag, '');
             }
           },
-          onBack: function () { backToController('full_start'); }
+          onBack: function () { backToController('content'); }
         });
       },
-      onBack: function () { backToController('full_start'); }
+      onBack: function () { backToController('content'); }
     });
   }
 
@@ -19129,6 +19151,7 @@
       // Возврат из скрытых — сразу в 1 клик без лишнего вопроса
       toggleHidden(card);
       if (onDone) onDone();
+      backToController('content');
       return;
     }
     if (!window.Lampa || !Lampa.Select) {
@@ -19149,9 +19172,9 @@
           notifyRecConsumed(card, 'dismiss');
           if (onDone) onDone();
         }
-        backToController('full_start');
+        backToController('content');
       },
-      onBack: function () { backToController('full_start'); }
+      onBack: function () { backToController('content'); }
     });
   }
   // =========================================================================
