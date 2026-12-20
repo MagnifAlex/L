@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.43';
-  var PLUGIN_VER_NUM = 9943;
+  var PLUGIN_VER = 'v0.99.44';
+  var PLUGIN_VER_NUM = 9944;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -9171,7 +9171,7 @@
       ts: Date.now(),
       settings: {
         start_mode: getStartMode(),
-        start_timer_sec: String(Lampa.Storage.get(PLUGIN_ID + '_start_timer_sec', '5')),
+        start_timer_sec: String(Lampa.Storage.get(PLUGIN_ID + '_start_timer_sec', '8')),
         best_position: getBestPosition(),
         best_12m_mode: isBest12mEnabled(),
         world_first: getBool('world_first', false),
@@ -9179,13 +9179,25 @@
         hide_duplicates: getBool('hide_duplicates', false),
         exclude_anime: getBool('exclude_anime', true),
         show_watching_now: getBool('show_watching_now', true),
+        show_friends_recs: getBool('show_friends_recs', true),
+        friends_startup_notify: String(Lampa.Storage.get(PLUGIN_ID + '_friends_startup_notify', 'popup_badge')),
         show_favorites_now: getBool('show_favorites_now', true),
         favorites_sort: getFavoritesSort(),
+        track_ongoing_episodes: getBool('track_ongoing_episodes', true),
         auto_unfav_on_watched: getBool('auto_unfav_on_watched', false),
         auto_watch_new_seasons: getBool('auto_watch_new_seasons', true),
-        kids_mode: getBool('kids_mode', false),
         hide_watched: getBool('hide_watched', true),
+        hide_watching: getBool('hide_watching', true),
+        simplify_lampa_menus: getBool('simplify_lampa_menus', true),
+        split_east_asia_menu: getBool('split_east_asia_menu', false),
+        gold_accent: getBool('gold_accent', true),
+        hide_head_dots: getBool('hide_head_dots', true),
+        torrents_quick_picks: getBool('torrents_quick_picks', true),
+        auto_play_single_file: getBool('auto_play_single_file', true),
+        auto_play_watching_episode: getBool('auto_play_watching_episode', true),
+        watching_click_mode: String(Lampa.Storage.get(PLUGIN_ID + '_watching_click_mode', 'instant')),
         auto_torrent_timer: getBool('auto_torrent_timer', true),
+        watching_prefetch_quality: getBool('watching_prefetch_quality', true),
         combo_rows: getCustomComboRowIds(),
         order_ru: hasCustomMainOrder('ru') ? getSavedMainOrder('ru') : null,
         order_world: hasCustomMainOrder('world') ? getSavedMainOrder('world') : null,
@@ -9240,14 +9252,15 @@
         startModeDirty = s.start_mode !== 'ask';
       }
     }
-    if (s.start_timer_sec !== undefined && (String(s.start_timer_sec) === '0' || String(s.start_timer_sec) === '5' || String(s.start_timer_sec) === '10')) {
+    if (s.start_timer_sec !== undefined && /^(0|5|8|10|12)$/.test(String(s.start_timer_sec))) {
       Lampa.Storage.set(PLUGIN_ID + '_start_timer_sec', String(s.start_timer_sec));
     }
     if (typeof s.best_position === 'string') {
       var bp = s.best_position;
-      if (bp === 'section_end' || bp === 'global_end') bp = 'best_end';
-      if (bp === 'section_start' || bp === 'global_start') bp = 'best_start';
-      if (bp === 'default' || bp === 'best_end' || bp === 'best_start') {
+      if (bp === 'section_end' || bp === 'global_end' || bp === 'best_end') bp = 'bottom';
+      if (bp === 'section_start' || bp === 'global_start' || bp === 'best_start') bp = 'top';
+      if (bp === 'default') bp = 'after_new';
+      if (bp === 'after_new' || bp === 'top' || bp === 'bottom' || bp === 'hide') {
         Lampa.Storage.set(PLUGIN_ID + '_best_position', bp);
       }
     }
@@ -9257,13 +9270,35 @@
     if (typeof s.hide_duplicates === 'boolean') setBool('hide_duplicates', s.hide_duplicates);
     if (typeof s.exclude_anime === 'boolean') setBool('exclude_anime', s.exclude_anime);
     if (typeof s.show_watching_now === 'boolean') setBool('show_watching_now', s.show_watching_now);
+    if (typeof s.show_friends_recs === 'boolean') setBool('show_friends_recs', s.show_friends_recs);
+    if (typeof s.friends_startup_notify === 'string' && /^(popup_badge|badge_only|off)$/.test(s.friends_startup_notify)) {
+      Lampa.Storage.set(PLUGIN_ID + '_friends_startup_notify', s.friends_startup_notify);
+    }
     if (typeof s.show_favorites_now === 'boolean') setBool('show_favorites_now', s.show_favorites_now);
     if (typeof s.favorites_sort === 'string') setFavoritesSort(s.favorites_sort);
+    if (typeof s.track_ongoing_episodes === 'boolean') setBool('track_ongoing_episodes', s.track_ongoing_episodes);
     if (typeof s.auto_unfav_on_watched === 'boolean') setBool('auto_unfav_on_watched', s.auto_unfav_on_watched);
     if (typeof s.auto_watch_new_seasons === 'boolean') setBool('auto_watch_new_seasons', s.auto_watch_new_seasons);
-    if (typeof s.kids_mode === 'boolean') setBool('kids_mode', s.kids_mode);
     if (typeof s.hide_watched === 'boolean') setBool('hide_watched', s.hide_watched);
+    if (typeof s.hide_watching === 'boolean') setBool('hide_watching', s.hide_watching);
+    if (typeof s.simplify_lampa_menus === 'boolean') setBool('simplify_lampa_menus', s.simplify_lampa_menus);
+    if (typeof s.split_east_asia_menu === 'boolean') setBool('split_east_asia_menu', s.split_east_asia_menu);
+    if (typeof s.gold_accent === 'boolean') {
+      setBool('gold_accent', s.gold_accent);
+      if (typeof applyTorsherVisualPrefs === 'function') applyTorsherVisualPrefs();
+    }
+    if (typeof s.hide_head_dots === 'boolean') {
+      setBool('hide_head_dots', s.hide_head_dots);
+      if (typeof applyTorsherVisualPrefs === 'function') applyTorsherVisualPrefs();
+    }
+    if (typeof s.torrents_quick_picks === 'boolean') setBool('torrents_quick_picks', s.torrents_quick_picks);
+    if (typeof s.auto_play_single_file === 'boolean') setBool('auto_play_single_file', s.auto_play_single_file);
+    if (typeof s.auto_play_watching_episode === 'boolean') setBool('auto_play_watching_episode', s.auto_play_watching_episode);
+    if (typeof s.watching_click_mode === 'string' && /^(instant|menu)$/.test(s.watching_click_mode)) {
+      Lampa.Storage.set(PLUGIN_ID + '_watching_click_mode', s.watching_click_mode);
+    }
     if (typeof s.auto_torrent_timer === 'boolean') setBool('auto_torrent_timer', s.auto_torrent_timer);
+    if (typeof s.watching_prefetch_quality === 'boolean') setBool('watching_prefetch_quality', s.watching_prefetch_quality);
 
     if (Array.isArray(s.combo_rows) && s.combo_rows.length) {
       saveCustomComboRowIds(s.combo_rows.map(mapLegacyRowId));
@@ -10619,7 +10654,9 @@
       delete base.settings.lite_mode;
     }
     base.updatedAt = Date.now();
-    base.settingsUpdatedAt = getSettingsUpdatedAt() || base.updatedAt;
+    // КРИТИЧНО: если на этом устройстве настройки не менялись вручную (0), НЕ подставляем Date.now(),
+    // иначе свежеоткрытое устройство всегда «перебивает» настройки с сервера!
+    base.settingsUpdatedAt = getSettingsUpdatedAt() || 0;
     base.tombstones = pruneTombstones(getTombstones());
     base.timeline = captureLocalTimeline(false).map;
     base.tv_updates = getTvUpdatesMap();
@@ -10691,7 +10728,7 @@
 
   function mergeProfileSnapshots(localSnap, remoteSnap) {
     if (!remoteSnap || typeof remoteSnap !== 'object') return localSnap;
-    var localSettingsTs = Number(localSnap.settingsUpdatedAt || localSnap.ts || 0) || 0;
+    var localSettingsTs = Number(localSnap.settingsUpdatedAt || 0) || 0;
     var remoteSettingsTs = Number(remoteSnap.settingsUpdatedAt || remoteSnap.ts || 0) || 0;
     var winSettings = remoteSettingsTs > localSettingsTs && remoteSnap.settings
       ? Object.assign({}, remoteSnap.settings)
@@ -11060,7 +11097,8 @@
               startModeDirty = false;
               watchingRowDirty = false;
               if (typeof stopDirtyHomeWatcher === 'function') stopDirtyHomeWatcher();
-              reloadMain((activeAct && activeAct.ru_mode) || currentMode, false);
+              var targetReloadMode = (settingsChangedRemotely && !isLocalHomePerDevice() && !(typeof isActiveProfileKids === 'function' && isActiveProfileKids()) && currentMode) ? currentMode : ((activeAct && activeAct.ru_mode) || currentMode);
+              reloadMain(targetReloadMode, false);
               if (settingsChangedRemotely) setTimeout(addLeftMenuButtons, 250);
             } else {
               watchingRowDirty = true;
@@ -11308,24 +11346,33 @@
 
   function isTorsherTvMode() {
     try {
+      var modePref = String((window.Lampa && Lampa.Storage && Lampa.Storage.get(PLUGIN_ID + '_tv_keyboard_mode', 'auto')) || 'auto');
+      if (modePref === 'always') return true;
+      if (modePref === 'off') return false;
+
       if (window.Lampa && Lampa.Platform) {
         if (typeof Lampa.Platform.tv === 'function' && Lampa.Platform.tv()) return true;
-        if (typeof Lampa.Platform.screen === 'function') {
-          if (Lampa.Platform.screen('mobile')) return false;
-          if (Lampa.Platform.screen('tv')) return true;
-        }
-        if (typeof Lampa.Platform.is === 'function' && (Lampa.Platform.is('tizen') || Lampa.Platform.is('webos') || Lampa.Platform.is('orsay') || Lampa.Platform.is('netcast'))) return true;
+        if (typeof Lampa.Platform.is === 'function' && (Lampa.Platform.is('tizen') || Lampa.Platform.is('webos') || Lampa.Platform.is('orsay') || Lampa.Platform.is('netcast') || Lampa.Platform.is('apple_tv'))) return true;
       }
+      var ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? String(navigator.userAgent) : '';
+      if (/\b(TV|BRAVIA|AFT[A-Z0-9]+|MiBOX|MIBOX|AndroidTV|SmartTV|Shield|GoogleTV|Tizen|Web0S|ADT-|Chromecast)\b/i.test(ua)) return true;
+
       if (typeof document !== 'undefined' && document.body) {
         if (document.body.classList.contains('true--tv') || document.body.classList.contains('platform--tv')) return true;
         if (document.body.classList.contains('true--mobile')) return false;
       }
-      var hasTouch = typeof window !== 'undefined' && ('ontouchstart' in window || (navigator && navigator.maxTouchPoints > 0));
-      var minDim = typeof window !== 'undefined' ? Math.min(window.innerWidth || 0, window.innerHeight || 0) : 0;
-      if (hasTouch && minDim > 0 && minDim < 760) return false;
-      return !hasTouch;
+      if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.screen === 'function') {
+        if (Lampa.Platform.screen('tv')) return true;
+        if (Lampa.Platform.screen('mobile')) return false;
+      }
+      // На Android TV WebView часто есть 'ontouchstart' и масштабированный viewport 960x540,
+      // но maxTouchPoints === 0 (нет сенсорного экрана), тогда как у телефонов/планшетов maxTouchPoints >= 5.
+      var touchPts = (typeof navigator !== 'undefined' && typeof navigator.maxTouchPoints === 'number') ? navigator.maxTouchPoints : -1;
+      if (touchPts === 0) return true;
+      if (touchPts > 0) return false;
+      return true;
     } catch (e) {
-      return false;
+      return true;
     }
   }
 
@@ -11557,6 +11604,9 @@
         setTimeout(function () {
           try { if (!closed && $('.ru-tvkb-overlay').length) Lampa.Controller.toggle('ru_tv_kb'); } catch (eRe) {}
         }, 120);
+        setTimeout(function () {
+          try { if (!closed && $('.ru-tvkb-overlay').length) Lampa.Controller.toggle('ru_tv_kb'); } catch (eRe2) {}
+        }, 300);
       } catch (eKbCtrl) {}
     }
   }
@@ -14871,18 +14921,26 @@
     // Битрейт / качество потока
     if (cfg.maxBitrate > 0 && meta.estMbps > 0) {
       if (meta.estMbps <= cfg.maxBitrate) {
-        // Ближе к потолку битрейта = лучше качество в рамках лимита
-        score += 40 * (meta.estMbps / cfg.maxBitrate);
+        // Ближе к потолку битрейта = выше качество в рамках лимита
+        score += 48 * (meta.estMbps / cfg.maxBitrate);
+      } else if (meta.estMbps <= cfg.maxBitrate * 1.18) {
+        // В пределах допуска 18% — сохраняем высокий балл, без обвала
+        score += 42 - (meta.estMbps - cfg.maxBitrate) * 2;
       } else {
-        score -= Math.min(80, (meta.estMbps - cfg.maxBitrate) * 6);
+        score -= Math.min(70, (meta.estMbps - cfg.maxBitrate * 1.18) * 5);
       }
     } else if (meta.estMbps > 0) {
       // Максимальный битрейт (логарифмически, чтобы битый гигантский файл не ломал всё)
-      score += Math.min(55, Math.log(1 + meta.estMbps) * 16);
+      score += Math.min(62, Math.log(1 + meta.estMbps) * 18);
+    } else if (meta.sizeBytes > 0) {
+      // Если estMbps не удалось оценить, учитываем размер файла напрямую
+      var szGb = meta.sizeBytes / (1024 * 1024 * 1024);
+      score += Math.min(40, Math.log(1 + szGb) * 12);
     }
 
-    // Сиды (логарифмически: 50 сидов почти так же хорошо, как 500)
-    score += Math.min(60, Math.log(1 + meta.seeders) * 13);
+    // Сиды (логарифмически + штраф за слабые раздачи < 5 сидов)
+    score += Math.min(70, Math.log(1 + meta.seeders) * 15);
+    if (meta.seeders > 0 && meta.seeders < 5) score -= 22;
 
     // Русская озвучка
     if (cfg.rusAudio !== 'any') {
@@ -14926,11 +14984,12 @@
       metas.push(parseTorrentMeta(results[i], card, isTv));
     }
 
-    function runPass(strict) {
+    function runPass(strict, cfgOverride) {
+      var activeCfg = cfgOverride || cfg;
       var best = null;
       var bestScore = -Infinity;
       for (var j = 0; j < metas.length; j++) {
-        var sc = scoreTorrentCandidate(metas[j], cfg, targetSeason, isTv, strict, minEpisode);
+        var sc = scoreTorrentCandidate(metas[j], activeCfg, targetSeason, isTv, strict, minEpisode);
         if (sc > bestScore) {
           bestScore = sc;
           best = metas[j];
@@ -14939,10 +14998,32 @@
       return bestScore > -500 ? best : null;
     }
 
-    var winner = runPass(true);
+    var winner = runPass(true, cfg);
     var usedFallback = false;
+
+    // Если задано 4K (2160p), но 4K-раздач нет вообще — НЕ падаем сразу в мягкий проход без фильтров:
+    // сначала строго подбираем ЛУЧШИЙ 1080p (с сохранением сидов, русской дорожки и без перекоса в слабый HDR/DV 1080p),
+    // и только если нет 1080p — пробуем строгий 720p, а затем уже мягкий проход.
+    if (!winner && cfg && String(cfg.resolution) === '2160') {
+      var step1080Cfg = Object.assign({}, cfg, {
+        resolution: '1080',
+        dvMode: cfg.dvMode === 'exclude' ? 'exclude' : 'any',
+        hdrMode: cfg.hdrMode === 'exclude' ? 'exclude' : 'any'
+      });
+      winner = runPass(true, step1080Cfg);
+      if (winner) usedFallback = true;
+    }
+    if (!winner && cfg && (String(cfg.resolution) === '2160' || String(cfg.resolution) === '1080')) {
+      var step720Cfg = Object.assign({}, cfg, {
+        resolution: '720',
+        dvMode: cfg.dvMode === 'exclude' ? 'exclude' : 'any',
+        hdrMode: cfg.hdrMode === 'exclude' ? 'exclude' : 'any'
+      });
+      winner = runPass(true, step720Cfg);
+      if (winner) usedFallback = true;
+    }
     if (!winner) {
-      winner = runPass(false);
+      winner = runPass(false, cfg);
       usedFallback = true;
     }
     if (!winner) return null;
@@ -22213,6 +22294,22 @@
     }
   }
 
+  var DEVICE_LOCAL_SETTING_KEYS = {
+    lite_mode: true,
+    local_home_per_device: true,
+    splash_mode: true,
+    tv_keyboard_mode: true,
+    dl_action_mode: true,
+    sync_ask_account: true,
+    sync_hide_lampa_profile: true
+  };
+
+  function notifyProfileSettingChanged(key) {
+    if (DEVICE_LOCAL_SETTING_KEYS[key]) return;
+    if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+    if (typeof scheduleSyncPush === 'function') scheduleSyncPush('setting_' + key, 1500);
+  }
+
   function addSettingsTrigger(component, key, name, description, defVal, onAfter) {
     Lampa.SettingsApi.addParam({
       component: component,
@@ -22221,6 +22318,7 @@
       onChange: function (value) {
         var b = value === true || value === 'true';
         setBool(key, b);
+        notifyProfileSettingChanged(key);
         if (typeof onAfter === 'function') onAfter(b);
       }
     });
@@ -22233,6 +22331,7 @@
       field: { name: name, description: description || '' },
       onChange: function (value) {
         Lampa.Storage.set(PLUGIN_ID + '_' + key, String(value));
+        notifyProfileSettingChanged(key);
         if (typeof onAfter === 'function') onAfter(String(value));
       }
     });
@@ -22498,6 +22597,7 @@
       addSettingsTrigger(COMP_UI, 'local_home_per_device', 'Своя главная страница для этого устройства', 'По умолчанию главная страница профиля синхронизируется между устройствами. Включите, чтобы задавать свой стартовый экран отдельно', false);
       addSettingsSelect(COMP_UI, 'start_timer_sec', 'Таймер стартового окна', 'Через сколько секунд автоматически открыть последний режим', { '0': 'Выкл (без автозапуска)', '5': '5 секунд', '8': '8 секунд', '12': '12 секунд' }, '8');
       addSettingsSelect(COMP_UI, 'splash_mode', 'Анимация Торшера при запуске', 'Золотая заставка с версией ' + PLUGIN_VER + ' (автоотключение в лайт-режиме)', { splash: 'Заставка (абажур + цепочка)', icon: 'Только свечение иконки', off: 'Выкл' }, 'splash');
+      addSettingsSelect(COMP_UI, 'tv_keyboard_mode', 'Экранная клавиатура Торшера (пульт ТВ)', 'Встроенная D-pad клавиатура с быстрыми вставками (локально для устройства)', { auto: 'Авто (на ТВ и без сенсорного экрана)', always: 'Всегда включать на этом устройстве', off: 'Выкл (системная клавиатура Lampa)' }, 'auto');
       addSettingsTrigger(COMP_UI, 'gold_accent', 'Золотой стиль Торшера', 'Золотистые акценты иконки, прогресс-баров и активных элементов', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'hide_head_dots', 'Скрыть 3-точечный индикатор в шапке', 'Убирает узкую вертикальную иконку из 3 точек рядом с иконкой Торшера', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'lite_mode', 'Режим слабого устройства (Android TV)', 'Отключает заставку, фоновый опрос и облегчает ряды (локально для устройства)', false, markDirty);
