@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.36';
-  var PLUGIN_VER_NUM = 9936;
+  var PLUGIN_VER = 'v0.99.37';
+  var PLUGIN_VER_NUM = 9937;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -928,6 +928,22 @@
           'transition: background 0.15s ease, color 0.15s ease;' +
         '}' +
         '.ru-combo-cfg-banner.focus, .ru-combo-cfg-banner:hover { background: #facc15; color: #111318; border-color: #facc15; }' +
+        '.ru-head-cfg { position: relative; color: #fef08a; }' +
+        '.ru-head-cfg svg { width: 1.32em; height: 1.32em; display: block; }' +
+        '.ru-head-cfg.ru-head-cfg--hidden { display: none !important; }' +
+        '.ru-card-q-badge {' +
+          'position: absolute; top: 0.38em; left: 0.38em; z-index: 6;' +
+          'display: inline-flex; align-items: center; gap: 0.2em;' +
+          'padding: 0.16em 0.44em; border-radius: 0.38em;' +
+          'font-size: 0.66em; font-weight: 800; letter-spacing: 0.02em; line-height: 1.15;' +
+          'background: rgba(15, 23, 42, 0.88); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.45);' +
+          'box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55); pointer-events: none; white-space: nowrap;' +
+        '}' +
+        '.ru-card-q-badge--dv { background: linear-gradient(135deg, rgba(88, 28, 135, 0.94), rgba(180, 83, 9, 0.92)); color: #fef08a; border-color: rgba(250, 204, 21, 0.78); }' +
+        '.ru-card-q-badge--hdr { background: rgba(120, 53, 15, 0.92); color: #fde68a; border-color: rgba(245, 158, 11, 0.72); }' +
+        '.ru-card-q-badge--4k { background: rgba(154, 52, 18, 0.92); color: #fed7aa; border-color: rgba(251, 146, 60, 0.7); }' +
+        '.ru-card-q-badge--1080 { background: rgba(12, 74, 110, 0.92); color: #bae6fd; border-color: rgba(56, 189, 248, 0.65); }' +
+        '.ru-card-q-badge--720 { background: rgba(30, 41, 59, 0.9); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.5); }' +
         '.ru-side-toast {' +
           'position: fixed; right: 1.4em; bottom: 1.6em; z-index: 99980; min-width: 17em; max-width: 24em;' +
           'background: rgba(16, 19, 27, 0.96); border: 1.5px solid rgba(250, 204, 21, 0.72); border-radius: 0.75em;' +
@@ -2659,6 +2675,9 @@
       lastOpenedCard = card;
       activeTorrentSessionCard = card || null;
       activeTorrentSessionAt = Date.now();
+      if (card && torrent && typeof saveDeviceLocalTorrentForCard === 'function') {
+        try { saveDeviceLocalTorrentForCard(card, torrent); } catch (eDevSave) {}
+      }
       var tObj = Object.assign({}, torrent);
       var h = extractTorrentInfoHash(tObj.Hash || '') || extractTorrentInfoHash(tObj.MagnetUri || '') || extractTorrentInfoHash(tObj.Link || '');
       if (h) {
@@ -4771,20 +4790,24 @@
     if (typeof shouldShowFriendsRecsRow === 'function' && shouldShowFriendsRecsRow()) parts.push(makeFriendsRecsPart());
     if (shouldShowFavoritesRow()) parts.push(makeFavoritesPart());
 
+    // Единое правило порядка на обоих детских экранах: всегда сначала Наши -> Советские -> Мировые.
+    // 0-6: упор на добрые мультсериалы, советскую классику и полнометражные мультфильмы без экшена/фантастики.
+    // 7-12: полнометражные мультфильмы, семейное/детское кино, приключения и семейное аниме.
     var ids = isSmall
       ? [
           'ru_best_cartoons_tv', 'ru_new_cartoons_tv',
-          'soviet_cartoons_tv', 'soviet_cartoons_movie',
+          'soviet_cartoons_movie', 'soviet_cartoons_tv',
           'ru_best_cartoons_m', 'ru_new_cartoons_m',
           'w_best_cartoons_tv', 'w_new_cartoons_tv',
-          'w_classic_cartoons'
+          'w_classic_cartoons', 'w_best_cartoons_m'
         ]
       : [
+          'ru_best_cartoons_m', 'ru_new_cartoons_m',
+          'ru_g_family', 'soviet_kids',
+          'ru_best_cartoons_tv',
           'w_best_cartoons_m', 'w_new_cartoons_m',
-          'w_g_family', 'ru_g_family',
-          'a_best_movies', 'soviet_kids',
-          'w_best_cartoons_tv', 'ru_best_cartoons_m',
-          'w_classic_cartoons', 'ru_new_cartoons_m'
+          'w_g_family', 'w_best_cartoons_tv',
+          'a_best_movies', 'w_classic_cartoons'
         ];
     var rows = collectLabeledRowsByIds(ids, index, false);
     for (var i = 0; i < rows.length; i++) {
@@ -5193,7 +5216,7 @@
       var kidsAgeCur = (typeof getActiveKidsAge === 'function') ? getActiveKidsAge() : '7_12';
       var isSmallKid = (kidsAgeCur === '0_6');
       var kidsBlockedGenres = isSmallKid
-        ? { 99: 1, 27: 1, 53: 1, 80: 1, 10752: 1, 10768: 1, 10763: 1, 10764: 1, 10767: 1, 28: 1, 878: 1, 10759: 1 }
+        ? { 99: 1, 27: 1, 53: 1, 80: 1, 10752: 1, 10768: 1, 10763: 1, 10764: 1, 10767: 1, 28: 1, 878: 1, 10759: 1, 10765: 1 }
         : { 99: 1, 27: 1, 53: 1, 80: 1, 10752: 1, 10768: 1, 10763: 1, 10764: 1, 10767: 1 };
       var kidsSafeGenres = isSmallKid
         ? { 16: 1, 10751: 1, 10762: 1 }
@@ -5442,8 +5465,9 @@
     if ((typeof isActiveProfileKids === 'function' && isActiveProfileKids()) && ep.indexOf('discover/') === 0) {
       var kidsAgeEp = (typeof getActiveKidsAge === 'function') ? getActiveKidsAge() : '7_12';
       var isSmallEp = (kidsAgeEp === '0_6');
+      // Не добавляем certification_country=US и жёсткий AND with_genres=16,10762 — они вырезали 85-90% наших/советских мультфильмов в TMDB!
       var blockedStr = isSmallEp
-        ? '99,27,53,80,10752,10768,10763,10764,10767,28,878,10759'
+        ? '99,27,53,80,10752,10768,10763,10764,10767,28,878,10759,10765'
         : '99,27,53,80,10752,10768,10763,10764,10767';
       var sep = ep.indexOf('?') === -1 ? '?' : '&';
       if (ep.indexOf('include_adult=') === -1) { ep += sep + 'include_adult=false'; sep = '&'; }
@@ -5452,18 +5476,6 @@
         sep = '&';
       } else if (ep.indexOf('99') === -1) {
         ep = ep.replace(/without_genres=([^&]*)/, 'without_genres=$1,' + blockedStr);
-      }
-      if (ep.indexOf('discover/movie') === 0 && ep.indexOf('certification_country=') === -1) {
-        ep += sep + (isSmallEp ? 'certification_country=US&certification.lte=G' : 'certification_country=US&certification.lte=PG');
-        sep = '&';
-      }
-      if (isSmallEp && ep.indexOf('discover/tv') === 0 && ep.indexOf('10762') === -1) {
-        if (ep.indexOf('with_genres=') !== -1) {
-          ep = ep.replace(/with_genres=([^&]*)/, 'with_genres=$1,10762');
-        } else {
-          ep += sep + 'with_genres=10762';
-          sep = '&';
-        }
       }
     }
     Lampa.Api.sources.tmdb.get(ep, params, onOk, onErr);
@@ -5654,12 +5666,16 @@
         }
         var prog = isWatch ? resolveWatchingCardProgress(data) : null;
         var progSig = prog ? (prog.label + ':' + prog.percent + ':' + (prog.isNext ? '1' : '0')) : '';
-        var sig = (isFav ? '1' : '0') + (isWatch ? '1' : '0') + (isWatched ? '1' : '0') + (isHidden ? '1' : '0') + '|' + updLabel + '|' + progSig;
+        var qBadge = (isWatch && data && data._ru_watching_row && typeof getDeviceWatchingQualityBadge === 'function')
+          ? getDeviceWatchingQualityBadge(data)
+          : null;
+        var qSig = qBadge ? (qBadge.text + ':' + qBadge.cls) : '';
+        var sig = (isFav ? '1' : '0') + (isWatch ? '1' : '0') + (isWatched ? '1' : '0') + (isHidden ? '1' : '0') + '|' + updLabel + '|' + progSig + '|' + qSig;
         if (el.getAttribute('data-ru-badge-sig') === sig) return;
         el.setAttribute('data-ru-badge-sig', sig);
         var $view = $(el).find('.card__view').first();
         if (!$view.length) return;
-        $view.children('.ru-card-badge, .ru-card-new-ep, .ru-card-progress').remove();
+        $view.children('.ru-card-badge, .ru-card-new-ep, .ru-card-progress, .ru-card-q-badge').remove();
         $view.toggleClass('ru-has-progress', !!prog);
         if (isHidden) {
           $view.append('<div class="ru-card-badge ru-card-badge--hidden" title="Скрыто (неинтересно)">✕</div>');
@@ -5688,6 +5704,11 @@
             $prog.append('<div class="ru-card-progress__bar"><div class="ru-card-progress__fill" style="width:' + pct + '%"></div></div>');
           }
           $view.append($prog);
+        }
+        if (qBadge && qBadge.text) {
+          var $qb = $('<div class="ru-card-q-badge' + (qBadge.cls ? (' ru-card-q-badge--' + qBadge.cls) : '') + '"></div>');
+          $qb.text(qBadge.text);
+          $view.append($qb);
         }
       });
     } catch (e) {}
@@ -6493,20 +6514,24 @@
           ) {
             var isWatchCard = !!params.card._ru_watching_row;
             var clickMode = String(Lampa.Storage.get(PLUGIN_ID + '_watching_click_mode', 'instant') || 'instant');
-            if (isWatchCard && clickMode === 'instant' && params.card._ru_torrent) {
-              var ongClick = getOngoingNewEpisodeState(params.card);
-              if (ongClick && ongClick.hasNew) {
-                noty('Торшер: ' + ongClick.label + ' — ищу обновлённый торрент…');
-                runBestTorrentSearch(params.card, ongClick.season, 'watch', {
-                  minEpisode: ongClick.nextEp,
-                  autoPlayEpisodeNum: ongClick.nextEp,
-                  autoPlaySeason: ongClick.season,
-                  sidePreview: true
-                });
-                return;
-              }
-              if (openSavedTorrent(params.card._ru_torrent, params.card, { autoPlayEpisode: true })) {
-                return;
+            if (isWatchCard && clickMode === 'instant') {
+              var devEntry = typeof getDeviceLocalTorrentForCard === 'function' ? getDeviceLocalTorrentForCard(params.card) : null;
+              var launchTor = (devEntry && devEntry.torrent) ? devEntry.torrent : params.card._ru_torrent;
+              if (launchTor) {
+                var ongClick = getOngoingNewEpisodeState(params.card);
+                if (ongClick && ongClick.hasNew) {
+                  noty('Торшер: ' + ongClick.label + ' — ищу обновлённый торрент…');
+                  runBestTorrentSearch(params.card, ongClick.season, 'watch', {
+                    minEpisode: ongClick.nextEp,
+                    autoPlayEpisodeNum: ongClick.nextEp,
+                    autoPlaySeason: ongClick.season,
+                    sidePreview: true
+                  });
+                  return;
+                }
+                if (openSavedTorrent(launchTor, params.card, { autoPlayEpisode: true })) {
+                  return;
+                }
               }
             }
             openWatchingCardMenu(params.card, isWatchCard ? 'watching' : 'favorites');
@@ -11544,24 +11569,11 @@
       ) || !!(
         activeAct && activeAct.source === PLUGIN_ID && !isPersonalListGrid(activeAct)
       );
-      // Единая кнопка «⚙ Конструктор» наверху КАЖДОЙ категории Торшера
+      // Удаляем старую невыбираемую на ТВ плашку из .scroll__body — шестерёнка теперь живёт нативно в шапке (.head__actions)
+      var $oldComboBtn = $body.children('.ru-combo-cfg-banner');
+      if ($oldComboBtn.length) $oldComboBtn.remove();
       var activeMode = (activeAct && activeAct.ru_mode) || currentMode;
-      var $comboBtn = $body.children('.ru-combo-cfg-banner');
-      if (isTorsherScreen && activeMode && activeMode !== 'standard') {
-        var gearLabel = '⚙ Настроить «' + getTitleForMode(activeMode) + '»';
-        if (!$comboBtn.length) {
-          $comboBtn = $('<div class="ru-combo-cfg-banner selector"><span></span></div>');
-          $body.prepend($comboBtn);
-        }
-        $comboBtn.find('span').text(gearLabel);
-        $comboBtn.attr('data-ru-gear-mode', activeMode);
-        $comboBtn.off('hover:enter click').on('hover:enter click', function () {
-          var m = $(this).attr('data-ru-gear-mode') || activeMode;
-          openCategoryManageMenu(m);
-        });
-      } else if ($comboBtn.length) {
-        $comboBtn.remove();
-      }
+      updateHeaderCategoryGearIcon(isTorsherScreen && activeMode && activeMode !== 'standard' ? activeMode : '');
 
       var $existing = $body.children('.ru-best12m-banner');
       if (!on || !isTorsherScreen) {
@@ -11590,6 +11602,62 @@
     } catch (e) {}
   }
 
+  function updateHeaderCategoryGearIcon(forceMode) {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var $btn = $('.head__actions .ru-head-cfg');
+      if (!$btn.length) return;
+      var activeAct = getActiveAct();
+      var isTorsherScreen = !!(
+        (!activeAct || activeAct.component === 'main') && currentMode !== 'standard'
+      ) || !!(
+        activeAct && activeAct.source === PLUGIN_ID && !isPersonalListGrid(activeAct)
+      );
+      var mode = forceMode !== undefined ? forceMode : (isTorsherScreen ? ((activeAct && activeAct.ru_mode) || currentMode) : '');
+      var show = !!(mode && mode !== 'standard' && !(typeof isActiveProfileKids === 'function' && isActiveProfileKids()));
+      $btn.toggleClass('ru-head-cfg--hidden', !show);
+      if (show) {
+        $btn.attr('data-ru-gear-mode', mode);
+        $btn.attr('title', 'Настроить «' + getTitleForMode(mode) + '»');
+      }
+    } catch (e) {}
+  }
+
+  function injectHeaderCategoryGearButton($actions) {
+    try {
+      if (typeof window.$ !== 'function') return;
+      $actions = $actions || $('.head__actions');
+      if (!$actions.length) return;
+      if ($actions.find('.ru-head-cfg').length) {
+        updateHeaderCategoryGearIcon();
+        return;
+      }
+      var gearSvg = svg24(
+        '<circle cx="12" cy="12" r="3"></circle>' +
+        '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>'
+      );
+      var $btn = $('<div class="head__action selector ru-head-cfg ru-head-cfg--hidden">' + gearSvg + '</div>');
+      var lastTap = 0;
+      $btn.on('hover:enter click', function (ev) {
+        if (ev) {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        }
+        var t = Date.now();
+        if (t - lastTap < 320) return;
+        lastTap = t;
+        var m = $(this).attr('data-ru-gear-mode') || currentMode;
+        if (m && m !== 'standard' && typeof openCategoryManageMenu === 'function') {
+          openCategoryManageMenu(m);
+        }
+      });
+      var $best = $actions.find('.ru-head-best12m').first();
+      if ($best.length) $best.before($btn);
+      else $actions.prepend($btn);
+      updateHeaderCategoryGearIcon();
+    } catch (e) {}
+  }
+
   function updateHeaderBest12mIcon() {
     try {
       if (typeof window.$ !== 'function') return;
@@ -11608,6 +11676,7 @@
       if (typeof window.$ !== 'function') return;
       $actions = $actions || $('.head__actions');
       if (!$actions.length) return;
+      injectHeaderCategoryGearButton($actions);
       if ($actions.find('.ru-head-best12m').length) {
         updateHeaderBest12mIcon();
         return;
@@ -14324,6 +14393,224 @@
     return parts.join(' · ');
   }
 
+  // --- v0.99.37: Локальный кэш качества торрентов устройства и тихий предподбор для «Смотрю сейчас» ---
+  var DEVICE_WATCHING_TORRENTS_KEY = PLUGIN_ID + '_device_watching_torrents_v1';
+  var watchingPrefetchQueue = [];
+  var watchingPrefetchActive = false;
+  var watchingPrefetchTimer = null;
+
+  function getCurrentTorrentPresetSig() {
+    try {
+      var c = getBestTorrentConfig();
+      return [c.resolution, c.maxBitrate, c.rusAudio, c.dvMode, c.hdrMode, c.excludeCam ? '1' : '0', c.minSeeders].join('|');
+    } catch (e) {
+      return 'default';
+    }
+  }
+
+  function loadDeviceWatchingTorrentsMap() {
+    try {
+      var raw = Lampa.Storage.get(DEVICE_WATCHING_TORRENTS_KEY, {});
+      return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveDeviceWatchingTorrentsMap(map) {
+    try {
+      var keys = Object.keys(map || {});
+      if (keys.length > 45) {
+        keys.sort(function (a, b) { return ((map[a] && map[a].ts) || 0) - ((map[b] && map[b].ts) || 0); });
+        for (var i = 0; i < keys.length - 40; i++) delete map[keys[i]];
+      }
+      Lampa.Storage.set(DEVICE_WATCHING_TORRENTS_KEY, map);
+    } catch (e) {}
+  }
+
+  function extractQualityBadgeFromTorrent(torrent, card) {
+    try {
+      if (!torrent) return null;
+      var meta = parseTorrentMeta(torrent, card, isCardTv(card));
+      if (!meta) return null;
+      if (meta.res >= 2160) {
+        if (meta.isDV) return { text: '4K · DV', cls: 'dv' };
+        if (meta.isHDR) return { text: '4K · HDR', cls: 'hdr' };
+        return { text: '4K', cls: '4k' };
+      }
+      if (meta.res >= 1080) {
+        if (meta.isDV) return { text: '1080p · DV', cls: 'dv' };
+        if (meta.isHDR) return { text: '1080p · HDR', cls: 'hdr' };
+        return { text: '1080p', cls: '1080' };
+      }
+      if (meta.res >= 720) return { text: '720p', cls: '720' };
+      if (meta.res > 0) return { text: meta.res + 'p', cls: '720' };
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveDeviceLocalTorrentForCard(card, torrent) {
+    try {
+      if (!card || !torrent) return;
+      var key = getCardKey(card);
+      if (!key) return;
+      var badge = extractQualityBadgeFromTorrent(torrent, card);
+      var compactTor = {
+        Title: torrent.Title || torrent.title || '',
+        MagnetUri: torrent.MagnetUri || torrent.magnet || '',
+        Link: torrent.Link || torrent.link || '',
+        Hash: torrent.Hash || torrent.hash || '',
+        Size: torrent.Size || torrent.size || '',
+        Seeders: torrent.Seeders || torrent.seeders || 0,
+        quality: torrent.quality || 0,
+        videotype: torrent.videotype || '',
+        ffprobe: torrent.ffprobe || null,
+        _season: torrent._season || 0,
+        _maxEp: torrent._maxEp || 0
+      };
+      var map = loadDeviceWatchingTorrentsMap();
+      map[key] = {
+        torrent: compactTor,
+        badge: badge,
+        presetSig: getCurrentTorrentPresetSig(),
+        ts: Date.now()
+      };
+      saveDeviceWatchingTorrentsMap(map);
+      if (typeof decorateVisibleCardBadges === 'function') {
+        setTimeout(function () { decorateVisibleCardBadges(false); }, 60);
+      }
+    } catch (e) {}
+  }
+
+  function getDeviceLocalTorrentForCard(card) {
+    try {
+      if (!card) return null;
+      var key = getCardKey(card);
+      if (!key) return null;
+      var map = loadDeviceWatchingTorrentsMap();
+      var entry = map[key];
+      if (!entry || !entry.torrent) return null;
+      if (entry.presetSig !== getCurrentTorrentPresetSig()) return null;
+      var ttl = isCardTv(card) ? (6 * 3600 * 1000) : (24 * 3600 * 1000);
+      if ((Date.now() - (entry.ts || 0)) > ttl) return null;
+      return entry;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getDeviceWatchingQualityBadge(card) {
+    try {
+      if (!card) return null;
+      var entry = getDeviceLocalTorrentForCard(card);
+      if (entry && entry.badge && entry.badge.text) return entry.badge;
+      if (!getBool('watching_prefetch_quality', true) && card._ru_torrent) {
+        return extractQualityBadgeFromTorrent(card._ru_torrent, card);
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function runNextWatchingPrefetch() {
+    if (watchingPrefetchActive) return;
+    if (!watchingPrefetchQueue.length) return;
+    if (!getBool('watching_prefetch_quality', true)) {
+      watchingPrefetchQueue = [];
+      return;
+    }
+    if (!window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function') {
+      watchingPrefetchQueue = [];
+      return;
+    }
+    var card = watchingPrefetchQueue.shift();
+    if (!card || getDeviceLocalTorrentForCard(card)) {
+      watchingPrefetchTimer = setTimeout(runNextWatchingPrefetch, 150);
+      return;
+    }
+    watchingPrefetchActive = true;
+    var cfg = getBestTorrentConfig();
+    var safeCard = Object.assign({}, card);
+    var isTv = isCardTv(safeCard);
+    var targetSeason = 0;
+    if (isTv) {
+      var st = typeof resolveWatchingCardProgress === 'function' ? resolveWatchingCardProgress(safeCard) : null;
+      targetSeason = (st && st.season) || Number(safeCard._ru_torrent && safeCard._ru_torrent._season) || 1;
+    }
+    var title = safeCard.title || safeCard.name || safeCard.original_title || safeCard.original_name || '';
+    var q = (isTv && targetSeason > 0) ? (title + ' сезон ' + targetSeason) : title;
+    if (!title) {
+      watchingPrefetchActive = false;
+      watchingPrefetchTimer = setTimeout(runNextWatchingPrefetch, 200);
+      return;
+    }
+    var finished = false;
+    var doneStep = function () {
+      if (finished) return;
+      finished = true;
+      watchingPrefetchActive = false;
+      if (watchingPrefetchQueue.length) {
+        watchingPrefetchTimer = setTimeout(runNextWatchingPrefetch, 1200);
+      }
+    };
+    setTimeout(doneStep, 9000);
+    try {
+      Lampa.Parser.get(
+        {
+          search: q,
+          search_one: safeCard.title || safeCard.name || '',
+          search_two: safeCard.original_title || safeCard.original_name || '',
+          movie: safeCard,
+          page: 1
+        },
+        function (data) {
+          try {
+            var results = data && Array.isArray(data.Results) ? data.Results : [];
+            var best = pickBestTorrentFromResults(safeCard, results, targetSeason, cfg, {});
+            if (best && best.item) {
+              var winItem = Object.assign({}, best.item);
+              if (isTv && targetSeason > 0) winItem._season = targetSeason;
+              saveDeviceLocalTorrentForCard(safeCard, winItem);
+            }
+          } catch (eP) {}
+          doneStep();
+        },
+        function () { doneStep(); }
+      );
+    } catch (eCall) {
+      doneStep();
+    }
+  }
+
+  function scheduleWatchingQualityPrefetch(priorityCard) {
+    try {
+      if (!getBool('watching_prefetch_quality', true)) return;
+      if (!window.Lampa || !Lampa.Parser || typeof Lampa.Parser.get !== 'function') return;
+      var list = typeof getWatchingList === 'function' ? getWatchingList() : [];
+      if (!list.length) return;
+      var slice = list.slice(0, 8);
+      if (priorityCard) {
+        var pk = getCardKey(priorityCard);
+        watchingPrefetchQueue = watchingPrefetchQueue.filter(function (c) { return getCardKey(c) !== pk; });
+        if (!getDeviceLocalTorrentForCard(priorityCard)) watchingPrefetchQueue.unshift(priorityCard);
+      }
+      for (var i = 0; i < slice.length; i++) {
+        var item = slice[i];
+        if (!item || getDeviceLocalTorrentForCard(item)) continue;
+        var ik = getCardKey(item);
+        var inQ = watchingPrefetchQueue.some(function (c) { return getCardKey(c) === ik; });
+        if (!inQ) watchingPrefetchQueue.push(item);
+      }
+      if (!watchingPrefetchActive && watchingPrefetchQueue.length) {
+        if (watchingPrefetchTimer) clearTimeout(watchingPrefetchTimer);
+        watchingPrefetchTimer = setTimeout(runNextWatchingPrefetch, priorityCard ? 350 : 1200);
+      }
+    } catch (e) {}
+  }
+
   function runBestTorrentSearch(card, targetSeason, actionMode, searchOpts) {
     var isDownload = actionMode === 'download' || actionMode === 'copy_magnet';
     var minEpReq = Number(searchOpts && searchOpts.minEpisode) || 0;
@@ -14407,6 +14694,7 @@
           if (Lampa.Noty) {
             Lampa.Noty.show('▶ ' + summary + (best._softFallback ? ' (мягкий подбор)' : ''));
           }
+          saveDeviceLocalTorrentForCard(safeCard, winItem);
           var openOpts = autoPlayEpNum > 0
             ? { autoPlayEpisode: true, autoPlaySeason: autoPlaySNum, autoPlayEpisodeNum: autoPlayEpNum }
             : null;
@@ -18980,7 +19268,13 @@
           enter: function () { selectProfile(focusIdx); },
           back: function () { finishPicker(); }
         });
-        Lampa.Controller.toggle('ru_profile_picker');
+        if (typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(function () {
+            try { if (profilePickerOpen && !picked && $('.ru-picker-overlay').length) Lampa.Controller.toggle('ru_profile_picker'); } catch (eRaf) {}
+          });
+        } else {
+          Lampa.Controller.toggle('ru_profile_picker');
+        }
         // На Android TV Lampa может перехватить контроллер после закрытия Modal/Select — закрепляем фокус
         setTimeout(function () {
           try { if (profilePickerOpen && !picked && $('.ru-picker-overlay').length) Lampa.Controller.toggle('ru_profile_picker'); } catch (eF1) {}
@@ -19897,7 +20191,8 @@
         }
       },
       onBack: function () {
-        markOnboarded();
+        // Не помечаем onboarded при случайном прерывании/закрытии на старте ТВ —
+        // для осознанного отказа есть пункт «Пропустить настройку».
         backToController('content');
         if (opts.onComplete) opts.onComplete();
       }
@@ -19944,33 +20239,104 @@
       title: isAddUser ? 'Новый профиль: Шаг 1 — Тип аккаунта' : 'Добро пожаловать в Торшер! Шаг 1 — Профиль',
       _ru_custom_select: true,
       items: [
-        { title: '🚀 Локальный взрослый профиль', subtitle: isAddUser ? 'Создать новый автономный профиль без сервера' : 'Быстрый старт без сервера и лишних настроек', act: 'local_adult' },
+        { title: '🚀 Локальный взрослый профиль', subtitle: isAddUser ? 'Создать новый автономный профиль (имя, цвет, PIN)' : 'Быстрый старт без сервера и лишних настроек', act: 'local_adult' },
+        { title: '📺 Войти по 6-значному ТВ-коду', subtitle: 'Быстрый вход на телевизоре по коду с телефона или админки', act: 'tv_code' },
         { title: '🔑 Сетевой профиль (вход по ключу)', subtitle: 'Ввести ключ TR-XXXX-XXXX — подтянет списки, друзей и настройки', act: 'server_key' },
         { title: '👨‍👩‍👧 Семья (Взрослый с PIN + Детский)', subtitle: 'Защитим взрослый профиль PIN-кодом и добавим ребёнка', act: 'family' },
-        { title: '🧸 Детский профиль (локально, без сервера)', subtitle: 'Детский главный экран, анимированный питомец, без лишних кнопок', act: 'local_kids' }
+        { title: '🧸 Детский профиль (локально, без сервера)', subtitle: 'Детский главный экран, анимированный питомец, без лишних кнопок', act: 'local_kids' },
+        { title: 'Пропустить настройку', subtitle: 'Оставить стандартные параметры (мастер всегда доступен в Настройках)', act: 'skip' }
       ],
       onSelect: function (sel) {
         if (!sel) return;
+        if (sel.act === 'skip') {
+          markOnboarded();
+          backToController('content');
+          if (opts.onComplete) opts.onComplete();
+          return;
+        }
+        if (sel.act === 'tv_code') {
+          markOnboarded();
+          setTimeout(function () {
+            if (isAddUser) {
+              createLocalAdultAndContinue('Сетевой профиль', function (acc) {
+                if (typeof openTvCodeLoginFlow === 'function') openTvCodeLoginFlow(acc, opts.onComplete);
+              });
+            } else if (typeof openTvCodeLoginFlow === 'function') {
+              openTvCodeLoginFlow(getActiveAccount(), opts.onComplete);
+            }
+          }, 160);
+          return;
+        }
         if (sel.act === 'local_adult') {
           if (isAddUser) {
             promptTextValue('Имя нового профиля', '', function (name) {
               if (!name) return;
-              createLocalAdultAndContinue(name, function () {
-                openOnboardingStartScreenStep(opts);
+              createLocalAdultAndContinue(name, function (newAcc) {
+                setTimeout(function () {
+                  var colItems = ACCOUNT_COLORS.map(function (c) {
+                    return { title: c.name, hex: c.hex, selected: c.hex === newAcc.color };
+                  });
+                  Lampa.Select.show({
+                    title: 'Шаг 2: Цвет иконки для «' + newAcc.name + '»',
+                    _ru_custom_select: true,
+                    items: colItems,
+                    onSelect: function (cSel) {
+                      if (cSel && cSel.hex) {
+                        updateAccountRecord(newAcc.id, { color: cSel.hex });
+                        updateHeaderAccountIcon();
+                      }
+                      setTimeout(function () {
+                        Lampa.Select.show({
+                          title: 'Шаг 3: Защитить профиль PIN-кодом?',
+                          _ru_custom_select: true,
+                          items: [
+                            { title: '🔓 Без PIN-кода', subtitle: 'Быстрый вход без ввода цифр', pin: false },
+                            { title: '🔒 Задать 4-значный PIN-код', subtitle: 'Защита взрослого профиля от детей', pin: true }
+                          ],
+                          onSelect: function (pSel) {
+                            if (pSel && pSel.pin) {
+                              setTimeout(function () {
+                                openPinPadModal({
+                                  mode: 'set',
+                                  title: 'Задайте 4-значный PIN-код',
+                                  subtitle: 'Для профиля «' + newAcc.name + '»',
+                                  onSuccess: function (pin) {
+                                    updateAccountRecord(newAcc.id, { pinHash: hashPinForAccount(pin, 's' + Date.now().toString(36)) });
+                                    noty('🔒 PIN-код сохранён');
+                                    setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160);
+                                  },
+                                  onCancel: function () {
+                                    setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160);
+                                  }
+                                });
+                              }, 160);
+                            } else {
+                              setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160);
+                            }
+                          },
+                          onBack: function () { setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160); }
+                        });
+                      }, 160);
+                    },
+                    onBack: function () { setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160); }
+                  });
+                }, 160);
               });
             });
           } else {
-            openOnboardingStartScreenStep(opts);
+            setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160);
           }
         } else if (sel.act === 'server_key') {
           markOnboarded();
-          if (isAddUser) {
-            createLocalAdultAndContinue('Сетевой профиль', function (acc) {
-              if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(acc);
-            });
-          } else if (typeof openLoginByKeyFlow === 'function') {
-            openLoginByKeyFlow(getActiveAccount());
-          }
+          setTimeout(function () {
+            if (isAddUser) {
+              createLocalAdultAndContinue('Сетевой профиль', function (acc) {
+                if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(acc);
+              });
+            } else if (typeof openLoginByKeyFlow === 'function') {
+              openLoginByKeyFlow(getActiveAccount());
+            }
+          }, 160);
         } else if (sel.act === 'family') {
           promptTextValue('Имя взрослого профиля', isAddUser ? '' : (getActiveAccount().name || 'Родитель'), function (adultName) {
             createLocalAdultAndContinue(adultName || 'Родитель', function (adultAcc) {
@@ -20016,7 +20382,7 @@
   function isExitDialogContext(titleStr, bodyStr, listArr) {
     var combined = (String(titleStr || '') + ' ' + String(bodyStr || '')).toLowerCase();
     if (/торшер|удалить|сброс|очистить|парол|пин|pin|ключ|синхрониз|бэкап/i.test(combined)) return false;
-    if (/выход|выйти|закрыть\s+(приложени|ламп|lampa)|exit\s*(app|lampa)?|quit\s*(app)?|close\s+app/i.test(combined)) return true;
+    if (/выход|выйти|действительно\s+хотите\s+выйти|закрыть\s+(приложени|ламп|lampa)|exit\s*(app|lampa)?|quit\s*(app)?|close\s+app|are\s+you\s+sure.*exit/i.test(combined)) return true;
     if (Array.isArray(listArr) && listArr.length) {
       var hasExitWord = false;
       var hasYesNo = 0;
@@ -20138,6 +20504,70 @@
         Lampa.Select.show = wrappedSelectShow;
       }
     } catch (eInst) {}
+  }
+
+  // Перехват пункта «Выход» в левом меню Lampa на Android TV (гарантирует выбор профиля даже если нативный APK обходит Lampa.Modal)
+  function installLeftMenuExitInterceptor() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var $menu = $('.menu__list');
+      if (!$menu.length) return;
+      $menu.find('.menu__item').each(function () {
+        var $it = $(this);
+        if ($it.attr('data-ru-exit-hooked')) return;
+        var act = String($it.attr('data-action') || '').toLowerCase();
+        var txt = String($it.text() || '').trim().toLowerCase();
+        if (act === 'exit' || act === 'out' || /^(выход|выйти|exit|quit)$/.test(txt)) {
+          $it.attr('data-ru-exit-hooked', '1');
+          $it.on('hover:enter click', function (ev) {
+            try {
+              var accs = typeof getAccountsList === 'function' ? getAccountsList() : [];
+              if (accs.length < 2 || !window.Lampa || !Lampa.Select) return;
+              if (ev) {
+                if (typeof ev.preventDefault === 'function') ev.preventDefault();
+                if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+                if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+              }
+              Lampa.Select.show({
+                title: 'Выход из Lampa',
+                _ru_custom_select: true,
+                items: [
+                  { title: '👥 Сменить пользователя', subtitle: 'Открыть экран выбора профиля «Кто смотрит?»', act: 'switch' },
+                  { title: '🚪 Выйти из Lampa', subtitle: 'Закрыть приложение', act: 'exit' },
+                  { title: 'Отмена', act: 'cancel' }
+                ],
+                onSelect: function (sel) {
+                  if (!sel || sel.act === 'cancel') {
+                    backToController('content');
+                    return;
+                  }
+                  if (sel.act === 'switch') {
+                    closeSelectOnly();
+                    setTimeout(function () {
+                      if (typeof openProfilePickerOverlay === 'function') openProfilePickerOverlay();
+                    }, 180);
+                    return;
+                  }
+                  if (sel.act === 'exit') {
+                    try {
+                      if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android') && window.Android && typeof window.Android.exit === 'function') {
+                        window.Android.exit();
+                        return;
+                      }
+                      if (window.Lampa && Lampa.Activity && typeof Lampa.Activity.out === 'function') {
+                        Lampa.Activity.out();
+                      }
+                      window.close();
+                    } catch (eOut) {}
+                  }
+                },
+                onBack: function () { backToController('content'); }
+              });
+            } catch (eH) {}
+          });
+        }
+      });
+    } catch (eLme) {}
   }
 
 // === MODULE: 07_search_settings_init.js — Вкладка поиска «Торренты», настройки (декларативные хелперы) и init() ===
@@ -21315,6 +21745,9 @@
         menu: 'Меню действий с таймером 5 сек'
       }, 'instant');
       addSettingsTrigger(COMP_TORRENTS, 'auto_torrent_timer', 'Автопереход по долгому тапу (5 сек)', 'В меню «Смотрю сейчас» и «Избранного» автоматически запускать первый пункт через 5 сек', true);
+      addSettingsTrigger(COMP_TORRENTS, 'watching_prefetch_quality', 'Предподбор качества и плашки в «Смотрю сейчас»', 'Тихо подбирать торрент под настройки этого устройства и показывать плашку 4K/DV/1080p на карточке', true, function (on) {
+        if (on && typeof scheduleWatchingQualityPrefetch === 'function') scheduleWatchingQualityPrefetch();
+      });
 
       // === 3. СПИСКИ И ПРОСМОТРЫ ===
       addBackToMainParam(COMP_LISTS);
@@ -21413,8 +21846,9 @@
         currentMode = 'kids_home';
         try { if (typeof window.$ === 'function') $('body').addClass('ru-kids-profile'); } catch (eKidsInit) {}
       }
-      setTimeout(addLeftMenuButtons, 500);
-      setTimeout(addLeftMenuButtons, 1600);
+      setTimeout(function () { addLeftMenuButtons(); if (typeof installLeftMenuExitInterceptor === 'function') installLeftMenuExitInterceptor(); }, 500);
+      setTimeout(function () { addLeftMenuButtons(); if (typeof installLeftMenuExitInterceptor === 'function') installLeftMenuExitInterceptor(); }, 1600);
+      setTimeout(function () { if (typeof scheduleWatchingQualityPrefetch === 'function') scheduleWatchingQualityPrefetch(); }, 3200);
       setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 600);
       setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 1800);
       setTimeout(function () { if (typeof refreshFriendsAndRecs === 'function') refreshFriendsAndRecs({ allowPopup: true }); if (typeof isSocialConfigured === 'function' && !isSocialConfigured() && typeof maybeShowStartupRecsPopup === 'function') maybeShowStartupRecsPopup(); }, 2600);
@@ -21478,9 +21912,23 @@
       var accs = getAccountsList();
       if (typeof shouldRunFirstOnboarding === 'function' && shouldRunFirstOnboarding()) {
         startupSyncPending = true;
-        setTimeout(function () {
+        var waitOnbStart = Date.now();
+        var waitAndShowOnboarding = function () {
+          var welcomeVis = false;
+          try {
+            var wEl = typeof document !== 'undefined' ? document.querySelector('.welcome') : null;
+            if (wEl) {
+              var cs = window.getComputedStyle ? window.getComputedStyle(wEl) : null;
+              welcomeVis = !!(cs ? (cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.05) : (wEl.offsetWidth > 0));
+            }
+          } catch (eW) {}
+          if (welcomeVis && (Date.now() - waitOnbStart) < 3500) {
+            setTimeout(waitAndShowOnboarding, 200);
+            return;
+          }
           openOnboardingWizard({ mode: 'first_run' });
-        }, 1050);
+        };
+        setTimeout(waitAndShowOnboarding, 1100);
       } else if (accs.length >= 2 && getBool('sync_ask_account', true)) {
         if (getStartMode() === 'ask') startupSyncPending = true;
         var waitPickerStart = Date.now();
