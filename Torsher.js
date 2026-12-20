@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.38';
-  var PLUGIN_VER_NUM = 9938;
+  var PLUGIN_VER = 'v0.99.39';
+  var PLUGIN_VER_NUM = 9939;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -2675,8 +2675,8 @@
       lastOpenedCard = card;
       activeTorrentSessionCard = card || null;
       activeTorrentSessionAt = Date.now();
-      if (card && torrent && typeof saveDeviceLocalTorrentForCard === 'function') {
-        try { saveDeviceLocalTorrentForCard(card, torrent); } catch (eDevSave) {}
+      if (card && torrent && !(opts && opts.skipDeviceCache) && typeof saveDeviceLocalTorrentForCard === 'function') {
+        try { saveDeviceLocalTorrentForCard(card, torrent, { manualPick: !(opts && opts.autoMatched) }); } catch (eDevSave) {}
       }
       var tObj = Object.assign({}, torrent);
       var h = extractTorrentInfoHash(tObj.Hash || '') || extractTorrentInfoHash(tObj.MagnetUri || '') || extractTorrentInfoHash(tObj.Link || '');
@@ -6136,6 +6136,9 @@
         page: 1,
         total_pages: 1
       });
+      if (list.length && typeof scheduleWatchingQualityPrefetch === 'function') {
+        setTimeout(function () { scheduleWatchingQualityPrefetch(); }, 700);
+      }
     };
   }
 
@@ -6727,23 +6730,46 @@
             var isWatchCard = !!params.card._ru_watching_row;
             var clickMode = String(Lampa.Storage.get(PLUGIN_ID + '_watching_click_mode', 'instant') || 'instant');
             if (isWatchCard && clickMode === 'instant') {
+              var ongClick = getOngoingNewEpisodeState(params.card);
+              if (ongClick && ongClick.hasNew) {
+                noty('Торшер: ' + ongClick.label + ' — ищу обновлённый торрент…');
+                runBestTorrentSearch(params.card, ongClick.season, 'watch', {
+                  minEpisode: ongClick.nextEp,
+                  autoPlayEpisodeNum: ongClick.nextEp,
+                  autoPlaySeason: ongClick.season,
+                  sidePreview: true
+                });
+                return;
+              }
               var devEntry = typeof getDeviceLocalTorrentForCard === 'function' ? getDeviceLocalTorrentForCard(params.card) : null;
-              var launchTor = (devEntry && devEntry.torrent) ? devEntry.torrent : params.card._ru_torrent;
-              if (launchTor) {
-                var ongClick = getOngoingNewEpisodeState(params.card);
-                if (ongClick && ongClick.hasNew) {
-                  noty('Торшер: ' + ongClick.label + ' — ищу обновлённый торрент…');
-                  runBestTorrentSearch(params.card, ongClick.season, 'watch', {
-                    minEpisode: ongClick.nextEp,
-                    autoPlayEpisodeNum: ongClick.nextEp,
-                    autoPlaySeason: ongClick.season,
-                    sidePreview: true
-                  });
+              if (devEntry && devEntry.torrent) {
+                if (openSavedTorrent(devEntry.torrent, params.card, { autoPlayEpisode: true, autoMatched: true })) {
                   return;
                 }
-                if (openSavedTorrent(launchTor, params.card, { autoPlayEpisode: true })) {
+              }
+              var syncedTor = params.card._ru_torrent;
+              var syncedMatchesDevice = !!(
+                syncedTor &&
+                (typeof doesTorrentMatchDevicePreset !== 'function' || doesTorrentMatchDevicePreset(syncedTor, params.card))
+              );
+              if (syncedTor && syncedMatchesDevice) {
+                if (openSavedTorrent(syncedTor, params.card, { autoPlayEpisode: true, autoMatched: true })) {
                   return;
                 }
+              }
+              // Если на этом устройстве ещё нет подходящего торрента или синхронизированный торрент с другого устройства не подходит под пресет качества —
+              // подбираем лучший торрент строго под настройки ЭТОГО устройства!
+              if (typeof runBestTorrentSearch === 'function') {
+                var stProg = typeof resolveWatchingCardProgress === 'function' ? resolveWatchingCardProgress(params.card) : null;
+                var reqSeason = isCardTv(params.card) ? ((stProg && stProg.season) || Number(syncedTor && syncedTor._season) || 1) : 0;
+                var reqEp = isCardTv(params.card) ? ((stProg && stProg.episode) || 0) : 0;
+                noty('Торшер: подбираю качество под это устройство…');
+                runBestTorrentSearch(params.card, reqSeason, 'watch', {
+                  autoPlayEpisodeNum: reqEp,
+                  autoPlaySeason: reqSeason,
+                  sidePreview: false
+                });
+                return;
               }
             }
             openWatchingCardMenu(params.card, isWatchCard ? 'watching' : 'favorites');
@@ -10956,6 +10982,9 @@
           } else if (typeof decorateVisibleCardBadges === 'function') {
             setTimeout(function () { decorateVisibleCardBadges(false); }, 80);
           }
+          if (typeof scheduleWatchingQualityPrefetch === 'function') {
+            setTimeout(function () { scheduleWatchingQualityPrefetch(); }, 600);
+          }
         }
       } else if (opts.manual && typeof patchVisibleTimelineBadges === 'function') {
         setTimeout(patchVisibleTimelineBadges, 80);
@@ -14269,6 +14298,13 @@
   function saveBestTorrentConfig(cfg) {
     try {
       Lampa.Storage.set(PLUGIN_ID + '_best_torrent_cfg', cfg);
+      if (typeof decorateVisibleCardBadges === 'function') {
+        setTimeout(function () { decorateVisibleCardBadges(true); }, 100);
+      }
+      if (typeof scheduleWatchingQualityPrefetch === 'function') {
+        watchingPrefetchQueue = [];
+        setTimeout(function () { scheduleWatchingQualityPrefetch(); }, 450);
+      }
     } catch (e) {
       logWarn('saveBestTorrentConfig', e);
     }
@@ -14663,7 +14699,28 @@
     }
   }
 
-  function saveDeviceLocalTorrentForCard(card, torrent) {
+  function doesTorrentMatchDevicePreset(torrent, card, cfgOverride) {
+    try {
+      if (!torrent) return false;
+      var cfg = cfgOverride || getBestTorrentConfig();
+      var meta = parseTorrentMeta(torrent, card, isCardTv(card));
+      if (!meta) return false;
+      if (cfg.dvMode === 'exclude' && (meta.isDV || meta.isSuspectDV)) return false;
+      if (cfg.hdrMode === 'exclude' && (meta.isHDR || meta.isDV)) return false;
+      if (cfg.resolution === '2160') {
+        if (meta.res > 0 && meta.res < 2160) return false;
+      } else if (cfg.resolution === '1080') {
+        if (meta.res >= 2160) return false;
+      } else if (cfg.resolution === '720') {
+        if (meta.res >= 1080) return false;
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function saveDeviceLocalTorrentForCard(card, torrent, saveOpts) {
     try {
       if (!card || !torrent) return;
       var key = getCardKey(card);
@@ -14687,11 +14744,12 @@
         torrent: compactTor,
         badge: badge,
         presetSig: getCurrentTorrentPresetSig(),
+        manualPick: !!(saveOpts && saveOpts.manualPick),
         ts: Date.now()
       };
       saveDeviceWatchingTorrentsMap(map);
       if (typeof decorateVisibleCardBadges === 'function') {
-        setTimeout(function () { decorateVisibleCardBadges(false); }, 60);
+        setTimeout(function () { decorateVisibleCardBadges(true); }, 60);
       }
     } catch (e) {}
   }
@@ -14718,7 +14776,7 @@
       if (!card) return null;
       var entry = getDeviceLocalTorrentForCard(card);
       if (entry && entry.badge && entry.badge.text) return entry.badge;
-      if (!getBool('watching_prefetch_quality', true) && card._ru_torrent) {
+      if (card._ru_torrent && doesTorrentMatchDevicePreset(card._ru_torrent, card)) {
         return extractQualityBadgeFromTorrent(card._ru_torrent, card);
       }
       return null;
@@ -14744,6 +14802,7 @@
       return;
     }
     watchingPrefetchActive = true;
+    try { ensureParserConfigured(); } catch (eEp) {}
     var cfg = getBestTorrentConfig();
     var safeCard = Object.assign({}, card);
     var isTv = isCardTv(safeCard);
@@ -14785,7 +14844,7 @@
             if (best && best.item) {
               var winItem = Object.assign({}, best.item);
               if (isTv && targetSeason > 0) winItem._season = targetSeason;
-              saveDeviceLocalTorrentForCard(safeCard, winItem);
+              saveDeviceLocalTorrentForCard(safeCard, winItem, { manualPick: false });
             }
           } catch (eP) {}
           doneStep();
@@ -14906,7 +14965,7 @@
           if (Lampa.Noty) {
             Lampa.Noty.show('▶ ' + summary + (best._softFallback ? ' (мягкий подбор)' : ''));
           }
-          saveDeviceLocalTorrentForCard(safeCard, winItem);
+          saveDeviceLocalTorrentForCard(safeCard, winItem, { manualPick: false });
           var openOpts = autoPlayEpNum > 0
             ? { autoPlayEpisode: true, autoPlaySeason: autoPlaySNum, autoPlayEpisodeNum: autoPlayEpNum }
             : null;
