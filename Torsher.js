@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.33';
-  var PLUGIN_VER_NUM = 9933;
+  var PLUGIN_VER = 'v0.99.34';
+  var PLUGIN_VER_NUM = 9934;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -737,7 +737,7 @@
       '<line x1="14" y1="20" x2="14" y2="24.5" style="stroke:#c084fc !important;stroke-width:2.1 !important;stroke-linecap:round !important"/>' +
       '<line x1="9.5" y1="24.5" x2="18.5" y2="24.5" style="stroke:#e879f9 !important;stroke-width:2.2 !important;stroke-linecap:round !important"/>'
     );
-    // Восток и Азия: 3 круглых значка-флага веером внахлёст (Турция + Корея + Япония)
+    // Турция и Азия: 3 круглых значка-флага веером внахлёст (Турция + Корея + Япония)
     var catEastAsia = makeCategoryIcon(
       // Верхний центральный: Корея (белый круг + красно-синий тхэгык)
       '<circle cx="14" cy="9.2" r="6.6" style="fill:#f8fafc !important;stroke:#0f172a !important;stroke-width:1.6 !important"/>' +
@@ -918,6 +918,8 @@
         '.full-start-new__buttons .view--subscribe, .full-start__buttons .view--subscribe { display: none !important; }' +
         '.full-start-new__buttons > .full-start__button > span, .full-start__buttons > .full-start__button > span { display: none !important; }' +
         '.full-start-new__buttons > .full-start__button > svg, .full-start__buttons > .full-start__button > svg { margin: 0 !important; }' +
+        '.full-start-new__buttons, .full-start__buttons { flex-wrap: wrap !important; row-gap: 0.55em !important; }' +
+        '.full-start-new__buttons.ru-buttons-two-rows, .full-start__buttons.ru-buttons-two-rows { display: flex !important; flex-wrap: wrap !important; row-gap: 0.55em !important; }' +
         '.search-source[data-source="ai"], .search-sources .ru-hide-ai-tab { display: none !important; }' +
         '.ru-combo-cfg-banner {' +
           'display: inline-flex; align-items: center; gap: 0.45em; margin: 0.25em 0 0.75em 1.5em;' +
@@ -1178,9 +1180,9 @@
         '@keyframes ruPetEars { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-5deg); } }' +
         '@keyframes ruPetBounce { 0% { transform: scale(1) translateY(0); } 40% { transform: scale(1.16) translateY(-10px); } 70% { transform: scale(0.96) translateY(2px); } 100% { transform: scale(1.08) translateY(-4px); } }' +
         '.ru-pet-svg { width: 100%; height: 100%; display: block; overflow: visible; }' +
-        '.ru-pet-svg .ru-pet-eyes { transform-box: fill-box; transform-origin: center; animation: ruPetBlink 4.2s infinite ease-in-out; }' +
-        '.ru-pet-svg .ru-pet-tail { transform-box: fill-box; transform-origin: bottom left; animation: ruPetTail 2.4s infinite ease-in-out; }' +
-        '.ru-pet-svg .ru-pet-ears { transform-box: fill-box; transform-origin: center bottom; animation: ruPetEars 3.6s infinite ease-in-out; }' +
+        '.ru-pet-svg .ru-pet-eyes { transform-box: fill-box; transform-origin: center; animation: ruPetBlink var(--ru-blink-dur, 4.2s) infinite ease-in-out; animation-delay: var(--ru-blink-del, 0s); }' +
+        '.ru-pet-svg .ru-pet-tail { transform-box: fill-box; transform-origin: bottom left; animation: ruPetTail var(--ru-tail-dur, 2.4s) infinite ease-in-out; animation-delay: var(--ru-tail-del, 0s); }' +
+        '.ru-pet-svg .ru-pet-ears { transform-box: fill-box; transform-origin: center bottom; animation: ruPetEars var(--ru-ears-dur, 3.6s) infinite ease-in-out; animation-delay: var(--ru-ears-del, 0s); }' +
         '.ru-pet-svg--mini { width: 1.45em; height: 1.45em; }' +
         '.ru-picker-overlay { position: fixed; inset: 0; z-index: 99990; background: radial-gradient(circle at 50% 25%, #1e293b 0%, #0b0f19 72%); display: flex; align-items: center; justify-content: center; padding: 2em; }' +
         '.ru-picker-inner { max-width: 960px; width: 100%; text-align: center; }' +
@@ -6044,7 +6046,7 @@
       'anime_tv': 'Японское аниме: Сериалы (жанры)',
       'anime_movies': 'Японское аниме: Фильмы (жанры)',
       'anime_action': 'Японское аниме: Экшен и приключения',
-      'east_asia': 'Восток и Азия',
+      'east_asia': 'Турция и Азия',
       'kids_home': 'Детский экран',
       'shows': 'ТВ-шоу (РФ)',
       'shows_genres': 'ТВ-шоу (РФ): По направлениям',
@@ -6331,14 +6333,15 @@
 
   function ensureCustomMainIfNeeded() {
     try {
-      var sm = getStartMode();
-      if (sm === 'ask' || sm === 'standard') return;
+      var isKidsNow = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
+      var sm = isKidsNow ? 'kids_home' : getStartMode();
+      if (!isKidsNow && (sm === 'ask' || sm === 'standard')) return;
       if (lastRenderedMode === sm) return;
 
       var active = getActiveAct();
 
-      if (active && active.ru_mode) return;
-      if (lastRenderedMode && lastRenderedMode !== 'standard') return;
+      if (!isKidsNow && active && active.ru_mode) return;
+      if (!isKidsNow && lastRenderedMode && lastRenderedMode !== 'standard') return;
 
       var now = Date.now();
       if (now - lastAutoReloadAt < 2500 || now - lastReloadMainAt < 2500) return;
@@ -6369,8 +6372,11 @@
         var explicitMode = pendingMode || (params && params.ru_mode) || (active && active.ru_mode);
         pendingMode = null;
 
-        var startMode = getStartMode();
-        var mode = explicitMode || (startMode === 'ask' ? currentMode : startMode);
+        var isKidsActive = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
+        var startMode = isKidsActive ? 'kids_home' : getStartMode();
+        var mode = isKidsActive
+          ? ((explicitMode && (explicitMode === 'kids_home' || String(explicitMode).indexOf('all_cartoons') === 0 || explicitMode === 'ru_soviet_kids')) ? explicitMode : 'kids_home')
+          : (explicitMode || (startMode === 'ask' ? currentMode : startMode));
         if (params && typeof params === 'object' && !params.ru_mode) {
           params.ru_mode = mode;
         }
@@ -7135,13 +7141,16 @@
           if (!box || !box.clientWidth) return;
           overflowOrder.forEach(function (o) { o.$el.removeClass('ru-btn-overflow-hidden'); });
           $btnMore.addClass('ru-btn-overflow-hidden');
+          $buttons.removeClass('ru-buttons-two-rows');
           overflowHiddenIds = [];
 
           var maxW = box.clientWidth;
-          function calcVisibleWidth() {
+          function measureVisibleLayout() {
             var total = 0;
             var children = box.children;
             var count = 0;
+            var rowTops = [];
+            var maxBtnW = 0;
             for (var i = 0; i < children.length; i++) {
               var ch = children[i];
               if (!ch || ch.classList.contains('ru-btn-overflow-hidden')) continue;
@@ -7151,26 +7160,43 @@
               if (!w) continue;
               var mr = st ? (parseFloat(st.marginRight) || 0) : 0;
               var ml = st ? (parseFloat(st.marginLeft) || 0) : 0;
-              total += w + ml + mr;
+              var fullW = w + ml + mr;
+              total += fullW;
+              if (fullW > maxBtnW) maxBtnW = fullW;
               count++;
+              var topVal = Math.round((ch.offsetTop || 0) / 10);
+              if (rowTops.indexOf(topVal) === -1) rowTops.push(topVal);
             }
-            // Account for flex gap if present
             var boxSt = window.getComputedStyle ? window.getComputedStyle(box) : null;
             var gap = boxSt ? (parseFloat(boxSt.columnGap || boxSt.gap) || 0) : 0;
             if (count > 1 && gap > 0) total += gap * (count - 1);
-            return total;
+            var perRowCap = maxBtnW > 0 ? Math.max(1, Math.floor((maxW + gap + 4) / (maxBtnW + gap))) : 4;
+            var estRows = Math.max(rowTops.length || 1, Math.ceil(count / Math.min(4, perRowCap)));
+            return { total: total, count: count, rows: rowTops.length || estRows, estRows: estRows };
           }
 
-          if (calcVisibleWidth() <= maxW + 4) {
+          var m0 = measureVisibleLayout();
+          // 1. Все кнопки помещаются в 1 ряд — показываем всё без «⋯»
+          if (m0.total <= maxW + 4) {
             updateMoreDotIndicator();
             return;
           }
 
+          // 2. Не влезают в 1 ряд — включаем 2 ряда (до 4 иконок в ряд = до 8 кнопок всего)
+          $buttons.addClass('ru-buttons-two-rows');
+          var m2 = measureVisibleLayout();
+          if (m2.count <= 8 && m2.rows <= 2 && m2.estRows <= 2) {
+            updateMoreDotIndicator();
+            return;
+          }
+
+          // 3. Не влезают даже в 2 ряда по 4 — прячем лишние в «⋯»
           $btnMore.removeClass('ru-btn-overflow-hidden');
           for (var k = 0; k < overflowOrder.length; k++) {
             overflowOrder[k].$el.addClass('ru-btn-overflow-hidden');
             overflowHiddenIds.push(overflowOrder[k].id);
-            if (calcVisibleWidth() <= maxW + 4) break;
+            var mk = measureVisibleLayout();
+            if (mk.count <= 8 && mk.rows <= 2 && mk.estRows <= 2) break;
           }
           updateMoreDotIndicator();
         } catch (eLay) {}
@@ -8238,10 +8264,10 @@
       return;
     }
     Lampa.Select.show({
-      title: 'Восток и Азия',
+      title: 'Турция и Азия',
       _ru_custom_select: true,
       items: [
-        { title: '✨ Всё вместе (Восток и Азия)', subtitle: 'Лучшее из Турции, Кореи и Японского аниме на одном экране', act: 'all' },
+        { title: '✨ Всё вместе (Турция и Азия)', subtitle: 'Лучшее из Турции, Кореи и Японского аниме на одном экране', act: 'all' },
         { title: '🇹🇷 Турецкое', subtitle: 'Сериалы и фильмы Турции', act: 'tr' },
         { title: '🇰🇷 Корейское', subtitle: 'Дорамы и корейское кино', act: 'kr' },
         { title: '🇯🇵 Японское аниме', subtitle: 'Аниме-сериалы, фильмы и экшен', act: 'anime' }
@@ -8302,7 +8328,7 @@
         ico: icons.shows,
         onEnter: openShowsMenuSelect
       },
-      // Вариант 3Г: по умолчанию единый пункт «Восток и Азия», либо 3 раздельных пункта по настройке
+      // Вариант 3Г: по умолчанию единый пункт «Турция и Азия», либо 3 раздельных пункта по настройке
       ].concat(getBool('split_east_asia_menu', false) ? [
       {
         id: PLUGIN_ID + '_menu_tr',
@@ -8325,7 +8351,7 @@
       ] : [
       {
         id: PLUGIN_ID + '_menu_east_asia',
-        title: 'Восток и Азия',
+        title: 'Турция и Азия',
         ico: icons.east_asia || icons.world,
         onEnter: openEastAsiaMenuSelect
       }
@@ -11339,7 +11365,7 @@
       }
 
       // 3. Друзья и рекомендации (или Советы от семьи для детского профиля)
-      var unreadCount = (typeof getFriendsUnreadRecsCount === 'function') ? getFriendsUnreadRecsCount() : 0;
+      var unreadCount = (typeof getFriendsRecsShelfCards === 'function') ? getFriendsRecsShelfCards().length : 0;
       if (isKids) {
         items.push({
           title: '👨‍👩‍👧 Советы от семьи',
@@ -17954,10 +17980,23 @@
   }
 
   // --- Анимированные SVG-персонажи для детских профилей (Вариант 2) ---
-  function getKidsAvatarSvg(avatarId, colorHex, isMini) {
+  function getKidsAvatarSvg(avatarId, colorHex, isMini, animSeed) {
     var id = String(avatarId || 'cat');
     var col = String(colorHex || '#f59e0b');
     var cls = isMini ? 'ru-pet-svg ru-pet-svg--mini' : 'ru-pet-svg';
+    var hash = (typeof animSeed === 'number' && !isNaN(animSeed)) ? (animSeed * 37 + 11) : 0;
+    var seedStr = id + '|' + col;
+    for (var hi = 0; hi < seedStr.length; hi++) hash = ((hash * 31) + seedStr.charCodeAt(hi)) & 0x7fffffff;
+    var blinkDurs = [3.7, 4.3, 5.1, 4.7, 3.9, 5.5, 4.1];
+    var tailDurs = [2.1, 2.5, 2.9, 2.3, 2.7, 3.1];
+    var earsDurs = [3.2, 3.7, 4.3, 3.5, 4.1, 4.6];
+    var bDur = blinkDurs[hash % blinkDurs.length];
+    var tDur = tailDurs[(hash >> 2) % tailDurs.length];
+    var eDur = earsDurs[(hash >> 4) % earsDurs.length];
+    var bDel = -(((hash % 39) * 0.13) % bDur).toFixed(2);
+    var tDel = -((((hash >> 3) % 27) * 0.11) % tDur).toFixed(2);
+    var eDel = -((((hash >> 5) % 33) * 0.12) % eDur).toFixed(2);
+    var animStyle = '--ru-blink-dur:' + bDur + 's;--ru-blink-del:' + bDel + 's;--ru-tail-dur:' + tDur + 's;--ru-tail-del:' + tDel + 's;--ru-ears-dur:' + eDur + 's;--ru-ears-del:' + eDel + 's;';
     var body = '';
 
     if (id === 'dog') {
@@ -18068,7 +18107,7 @@
         '<line x1="49" y1="42" x2="42" y2="41.5" stroke="#1e293b" stroke-width="1.3" opacity="0.65"/>';
     }
 
-    return '<svg class="' + cls + '" viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' + body + '</svg>';
+    return '<svg class="' + cls + '" style="' + animStyle + '" viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' + body + '</svg>';
   }
 
   // --- Модальное окно 4-значного PIN-кода (клавиатура 3×4, пульт + тач) ---
@@ -18669,7 +18708,7 @@
       var isKids = !!acc.isKids;
       var hasPin = isAccountProtectedByPin(acc);
       var avHtml = isKids
-        ? getKidsAvatarSvg(acc.kidsAvatar || 'cat', acc.kidsColor || '#f59e0b', false)
+        ? getKidsAvatarSvg(acc.kidsAvatar || 'cat', acc.kidsColor || '#f59e0b', false, j)
         : ('<div class="ru-picker-adult-ico" style="color:' + escapeHtmlSimple(acc.color || '#f5c518') + '">' + getTorsherAccountIconSvg(acc.color || '#f5c518') + '</div>');
       var badge = isKids
         ? '<div class="ru-picker-badge ru-picker-badge--kids">🧸 Детский</div>'
@@ -21182,7 +21221,7 @@
       addSettingsTrigger(COMP_LISTS, 'hide_watching', 'Скрывать «Смотрю сейчас» из подборок', 'Не дублировать фильмы и сериалы из «Смотрю сейчас» в остальных рядах главной', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'auto_unfav_on_watched', 'Убирать из «Избранного» при отметке «Просмотрено»', 'Автоматически удалять фильм/сериал из избранного после просмотра', false);
       addSettingsTrigger(COMP_LISTS, 'simplify_lampa_menus', 'Упрощать меню Lampa (убирать лишнее в «Прочее»)', 'Скрывает лишние пункты левого и правого меню Lampa в компактный раздел «Прочее»', true, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); if (typeof applyRightSettingsMenuSimplifier === 'function') applyRightSettingsMenuSimplifier(); });
-      addSettingsTrigger(COMP_LISTS, 'split_east_asia_menu', 'Разделять «Восток и Азия» на 3 пункта в меню', 'Вынести Турецкое, Корейское и Аниме отдельными пунктами в левом меню', false, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
+      addSettingsTrigger(COMP_LISTS, 'split_east_asia_menu', 'Разделять «Турция и Азия» на 3 пункта в меню', 'Вынести Турецкое, Корейское и Аниме отдельными пунктами в левом меню', false, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
       addSettingsTrigger(COMP_LISTS, 'kids_mode', 'Детский / Семейный режим профиля', 'Фильтровать взрослый контент и оставлять семейные подборки', false, function (enabled) {
         clearCache();
         settingsDirty = true;
@@ -21266,6 +21305,10 @@
       addSettingsSection();
       patchMainScreen();
       ensureDefaultAccount();
+      if (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) {
+        currentMode = 'kids_home';
+        try { if (typeof window.$ === 'function') $('body').addClass('ru-kids-profile'); } catch (eKidsInit) {}
+      }
       setTimeout(addLeftMenuButtons, 500);
       setTimeout(addLeftMenuButtons, 1600);
       setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 600);
@@ -21314,6 +21357,11 @@
       }
 
       function continueAfterAccountPick() {
+        if (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) {
+          currentMode = 'kids_home';
+          setTimeout(ensureCustomMainIfNeeded, 300);
+          return;
+        }
         var sm = getStartMode();
         if (sm === 'ask') {
           startupSyncPending = true;
@@ -21335,14 +21383,16 @@
           showAccountStartupModal(continueAfterAccountPick);
         }, 1100);
       } else {
-        var sm = getStartMode();
-        if (sm === 'ask') {
+        var isKidsBoot = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
+        var sm = isKidsBoot ? 'kids_home' : getStartMode();
+        if (!isKidsBoot && sm === 'ask') {
           // Защита 1: не запускаем фоновую синхронизацию, пока открыто стартовое окно —
           // она стартует тихо сразу ПОСЛЕ выбора режима или истечения таймера.
           startupSyncPending = true;
           scheduleStartupModeModal(900);
         } else {
-          if (sm !== 'standard') setTimeout(ensureCustomMainIfNeeded, 800);
+          if (isKidsBoot) currentMode = 'kids_home';
+          if (isKidsBoot || sm !== 'standard') setTimeout(ensureCustomMainIfNeeded, 650);
           setTimeout(function () {
             syncAllAccounts({ reason: 'startup', manual: false });
           }, 1500);
