@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.19';
-  var PLUGIN_VER_NUM = 9919;
+  var PLUGIN_VER = 'v0.99.20';
+  var PLUGIN_VER_NUM = 9920;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -8378,6 +8378,128 @@
     }
   }
 
+
+  function openHiddenLeftMenuSectionsModal() {
+    if (typeof window.$ !== 'function' || !window.Lampa || !Lampa.Select) return;
+    var $upper = $('.menu .menu__list').eq(0);
+    var items = [];
+    $upper.children('.menu__item[data-ru-hidden-menu="1"]').each(function () {
+      var $el = $(this);
+      var txt = $.trim($el.find('.menu__text').text() || $el.text() || '');
+      var act = $el.attr('data-action') || '';
+      if (!txt) txt = act || 'Раздел';
+      items.push({ title: txt, $node: $el });
+    });
+    if (!items.length) {
+      noty('Скрытых разделов меню нет');
+      return;
+    }
+    Lampa.Select.show({
+      title: 'Скрытые разделы меню (' + items.length + ')',
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function (sel) {
+        if (!sel || !sel.$node) return;
+        closeSelectOnly();
+        try { sel.$node.trigger('hover:enter'); } catch (e1) {
+          try { sel.$node.trigger('click'); } catch (e2) {}
+        }
+      },
+      onBack: function () { openLeftMenuOtherModal(); }
+    });
+  }
+
+  function openLeftMenuOtherModal() {
+    if (typeof window.$ !== 'function' || !window.Lampa || !Lampa.Select) return;
+    var $upper = $('.menu .menu__list').eq(0);
+    var $lower = $('.menu .menu__list').eq(1);
+    var hiddenUpperCnt = $upper.children('.menu__item[data-ru-hidden-menu="1"]').length;
+    var items = [];
+    if (hiddenUpperCnt > 0) {
+      items.push({
+        title: '📦 Скрытые разделы меню (' + hiddenUpperCnt + ')',
+        subtitle: 'История, Торренты, стандартные и будущие пункты Lampa',
+        kind: 'hidden_upper'
+      });
+    }
+    $lower.children('.menu__item[data-ru-hidden-lower="1"]').each(function () {
+      var $el = $(this);
+      var txt = $.trim($el.find('.menu__text').text() || $el.text() || '');
+      var act = $el.attr('data-action') || '';
+      if (!txt) txt = act || 'Пункт';
+      var iconPref = act === 'about' ? 'ℹ️ ' : (act === 'console' ? '🖥 ' : (act === 'edit' ? '✏️ ' : '• '));
+      items.push({ title: iconPref + txt, kind: 'lower_node', $node: $el });
+    });
+    Lampa.Select.show({
+      title: 'Прочее',
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function (sel) {
+        if (!sel) return;
+        if (sel.kind === 'hidden_upper') {
+          openHiddenLeftMenuSectionsModal();
+        } else if (sel.kind === 'lower_node' && sel.$node) {
+          closeSelectOnly();
+          try { sel.$node.trigger('hover:enter'); } catch (e1) {
+            try { sel.$node.trigger('click'); } catch (e2) {}
+          }
+        }
+      },
+      onBack: function () { backToController('menu'); }
+    });
+  }
+
+  function simplifyLowerLeftMenu(kidsActive) {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var $lower = $('.menu .menu__list').eq(1);
+      if (!$lower.length) return;
+      var simplifyOn = getBool('simplify_lampa_menus', true);
+      var otherId = PLUGIN_ID + '_menu_other';
+
+      if (!simplifyOn) {
+        $lower.children('.menu__item[data-action="' + otherId + '"]').remove();
+        $lower.children('.menu__item[data-ru-hidden-lower="1"]').each(function () {
+          $(this).removeAttr('data-ru-hidden-lower').addClass('selector').removeClass('hide').css('display', '');
+        });
+        return;
+      }
+
+      $lower.children('.menu__item').each(function () {
+        var $el = $(this);
+        var act = String($el.attr('data-action') || '');
+        if (act === otherId) return;
+        var txt = $.trim($el.find('.menu__text').text() || $el.text() || '').toLowerCase();
+        var isSettings = act === 'settings' || txt.indexOf('настрой') !== -1 || txt.indexOf('setting') !== -1;
+        if (isSettings) {
+          $el.removeAttr('data-ru-hidden-lower').addClass('selector').removeClass('hide').css('display', '');
+        } else {
+          $el.attr('data-ru-hidden-lower', '1').removeClass('selector').addClass('hide').css('display', 'none');
+        }
+      });
+
+      var $other = $lower.children('.menu__item[data-action="' + otherId + '"]');
+      if (kidsActive) {
+        $other.remove();
+        return;
+      }
+      if (!$other.length) {
+        var dotsSvg = svg24('<circle cx="5" cy="12" r="2" fill="currentColor"></circle><circle cx="12" cy="12" r="2" fill="currentColor"></circle><circle cx="19" cy="12" r="2" fill="currentColor"></circle>');
+        $other = $(
+          '<li class="menu__item selector" data-action="' + otherId + '">' +
+            '<div class="menu__ico">' + dotsSvg + '</div>' +
+            '<div class="menu__text">Прочее</div>' +
+          '</li>'
+        );
+        $other.on('hover:enter click', function (ev) {
+          if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+          openLeftMenuOtherModal();
+        });
+        $lower.append($other);
+      }
+    } catch (eLow) {}
+  }
+
   function addLeftMenuButtons() {
     if (isReorderingMenu) return;
     isReorderingMenu = true;
@@ -8407,24 +8529,30 @@
       var $history = findBuiltInMenuItem($menuList, ['history'], ['история', 'history']);
       var $torrents = findBuiltInMenuItem($menuList, ['mytorrents', 'torrents'], ['торренты', 'torrents']);
 
+      var simplifyOn = getBool('simplify_lampa_menus', true);
       var allowedNodes = [];
       if ($anchor && $anchor.length) allowedNodes.push($anchor[0]);
-      if ($history && $history.length) allowedNodes.push($history[0]);
-      if ($torrents && $torrents.length) allowedNodes.push($torrents[0]);
+      if (!simplifyOn) {
+        if ($history && $history.length) allowedNodes.push($history[0]);
+        if ($torrents && $torrents.length) allowedNodes.push($torrents[0]);
+      }
 
       var ourIdSet = {};
       for (var d = 0; d < defs.length; d++) ourIdSet[defs[d].id] = true;
 
-      // Скрываем все лишние пункты Lampa в верхнем списке (нижний ряд Настройки/Инфо/Консоль/Редактировать не трогаем)
+      // Скрываем все лишние пункты Lampa в верхнем списке и помечаем их для «Прочее → Скрытые разделы»
       $menuList.children('.menu__item').each(function () {
         var el = this;
         var act = $(el).attr('data-action') || '';
-        if (ourIdSet[act]) return;
-        if (allowedNodes.indexOf(el) !== -1) {
-          $(el).addClass('selector').removeClass('hide').css('display', '');
+        if (ourIdSet[act]) {
+          $(el).removeAttr('data-ru-hidden-menu');
           return;
         }
-        $(el).removeClass('selector').addClass('hide').css('display', 'none');
+        if (allowedNodes.indexOf(el) !== -1) {
+          $(el).removeAttr('data-ru-hidden-menu').addClass('selector').removeClass('hide').css('display', '');
+          return;
+        }
+        $(el).attr('data-ru-hidden-menu', '1').removeClass('selector').addClass('hide').css('display', 'none');
       });
 
       // Формируем целевой список: Главная -> все пункты Торшера -> История -> Торренты
@@ -8466,8 +8594,11 @@
         }
       }
 
-      if ($history && $history.length) desiredEls.push($history);
-      if ($torrents && $torrents.length) desiredEls.push($torrents);
+      if (!simplifyOn) {
+        if ($history && $history.length) desiredEls.push($history);
+        if ($torrents && $torrents.length) desiredEls.push($torrents);
+      }
+      simplifyLowerLeftMenu(kidsActive);
 
       // Проверяем, стоят ли элементы уже в точном порядке от начала списка
       var inOrder = !missingAny;
@@ -10682,6 +10813,10 @@
   function openAddAccountFlow(_pinVerified) {
     if (!_pinVerified && typeof hasAnyPinProtectedAccount === 'function' && hasAnyPinProtectedAccount()) {
       requireParentPinIfNeeded('add_account', null, function () { openAddAccountFlow(true); });
+      return;
+    }
+    if (typeof openOnboardingWizard === 'function') {
+      openOnboardingWizard({ mode: 'add_user' });
       return;
     }
     if (!window.Lampa || !Lampa.Select) return;
@@ -18358,7 +18493,7 @@
   }
 
   // --- Вариант 1А: Быстрый мастер создания локального детского профиля (без сервера) ---
-  function openCreateLocalKidsWizard() {
+  function openCreateLocalKidsWizard(onCreated) {
     promptTextValue('Имя ребёнка (название профиля)', '', function (name) {
       if (!name) return;
       Lampa.Select.show({
@@ -18402,6 +18537,7 @@
                   saveAccountsList(list);
                   switchAccount(newAcc.id, { force: true, skipPinCheck: true });
                   noty('🧸 Детский профиль «' + name + '» создан!');
+                  if (typeof onCreated === 'function') onCreated(newAcc);
                 },
                 onBack: function () { backToController('content'); }
               });
@@ -18558,6 +18694,238 @@
     }
     if (changed) saveLocalRecsStore(arr);
     return changed;
+  }
+
+  // --- Вариант 1А: Мастер первого входа и добавления нового пользователя ---
+  function shouldRunFirstOnboarding() {
+    try {
+      if (getBool('onboarded', false)) return false;
+      var accs = typeof getAccountsList === 'function' ? getAccountsList() : [];
+      if (accs.length > 1) return false;
+      if (accs.length === 1 && (accs[0].key || accs[0].token || accs[0].isKids)) return false;
+      if (getWatchingList().length || getFavoritesList().length || getWatchedList().length) return false;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markOnboarded() {
+    try { setBool('onboarded', true); } catch (e) {}
+  }
+
+  function openOnboardingAdvancedMenu(onBack) {
+    if (!window.Lampa || !Lampa.Select) { if (onBack) onBack(); return; }
+    var curPreset = typeof getBestTorrentPresetId === 'function' ? getBestTorrentPresetId() : 'fullhd';
+    var presetName = 'FullHD 1080p (без DV)';
+    if (typeof BEST_TORRENT_PRESETS !== 'undefined' && Array.isArray(BEST_TORRENT_PRESETS)) {
+      for (var i = 0; i < BEST_TORRENT_PRESETS.length; i++) {
+        if (BEST_TORRENT_PRESETS[i].id === curPreset) { presetName = BEST_TORRENT_PRESETS[i].name; break; }
+      }
+    }
+    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    var hasPin = isAccountProtectedByPin(acc);
+    var liteOn = getBool('lite_mode', false);
+
+    Lampa.Select.show({
+      title: '⚙️ Дополнительно',
+      _ru_custom_select: true,
+      items: [
+        { title: '🎯 Лучший выбор торрентов: ' + presetName, subtitle: 'По умолчанию — наш FullHD (1080p, без DV)', act: 'preset' },
+        { title: hasPin ? '🔒 Изменить PIN-код взрослого' : '🔒 Задать 4-значный PIN-код', subtitle: 'Защита взрослого профиля и настроек', act: 'pin' },
+        { title: '⚡ Облегчённый режим: ' + (liteOn ? 'ВКЛ' : 'ВЫКЛ'), subtitle: 'Меньше эффектов — быстрее на слабых ТВ-приставках', act: 'lite' },
+        { title: '← Назад к выбору стартового экрана', act: 'back' }
+      ],
+      onSelect: function (sel) {
+        if (!sel || sel.act === 'back') { if (onBack) onBack(); return; }
+        if (sel.act === 'preset' && typeof BEST_TORRENT_PRESETS !== 'undefined') {
+          Lampa.Select.show({
+            title: 'Выберите пресет качества торрентов',
+            _ru_custom_select: true,
+            items: BEST_TORRENT_PRESETS.map(function (p) {
+              return { title: p.name, subtitle: p.desc, pid: p.id, selected: p.id === curPreset };
+            }),
+            onSelect: function (ps) {
+              if (ps && ps.pid && typeof applyBestTorrentPreset === 'function') {
+                applyBestTorrentPreset(ps.pid);
+                noty('Выбран пресет: ' + ps.title);
+              }
+              openOnboardingAdvancedMenu(onBack);
+            },
+            onBack: function () { openOnboardingAdvancedMenu(onBack); }
+          });
+        } else if (sel.act === 'pin' && acc) {
+          openPinPadModal({
+            mode: 'set',
+            title: 'Задайте 4-значный PIN-код',
+            subtitle: 'Для профиля «' + acc.name + '»',
+            onSuccess: function (pin) {
+              var h = hashPinForAccount(pin, 's' + Date.now().toString(36));
+              updateAccountRecord(acc.id, { pinHash: h });
+              pushProfileMetaToServer(getActiveAccount(), { pinHash: h });
+              noty('🔒 PIN-код сохранён');
+              openOnboardingAdvancedMenu(onBack);
+            },
+            onCancel: function () { openOnboardingAdvancedMenu(onBack); }
+          });
+        } else if (sel.act === 'lite') {
+          setBool('lite_mode', !liteOn);
+          if (typeof applyLiteModeClass === 'function') applyLiteModeClass();
+          openOnboardingAdvancedMenu(onBack);
+        }
+      },
+      onBack: function () { if (onBack) onBack(); }
+    });
+  }
+
+  function openOnboardingStartScreenStep(opts) {
+    opts = opts || {};
+    if (!window.Lampa || !Lampa.Select) {
+      markOnboarded();
+      if (opts.onComplete) opts.onComplete();
+      return;
+    }
+    var curStart = typeof getStartMode === 'function' ? getStartMode() : 'ru';
+    Lampa.Select.show({
+      title: 'Шаг 2: Что открывать при запуске?',
+      _ru_custom_select: true,
+      items: [
+        { title: '🎬 Моя комбинация', subtitle: 'Все лучшие подборки фильмов и сериалов на одном экране', mode: 'combo', selected: curStart === 'combo' },
+        { title: '🇷🇺 Наше кино', subtitle: 'Российские новинки, сериалы и классика', mode: 'ru', selected: curStart === 'ru' },
+        { title: '🌍 Мировое кино', subtitle: 'Зарубежные фильмы, сериалы и хиты', mode: 'world', selected: curStart === 'world' },
+        { title: '❓ Спрашивать каждый раз', subtitle: 'Показывать выбор раздела при запуске Лампы', mode: 'ask', selected: curStart === 'ask' },
+        { title: '⚙️ Дополнительно (торренты, PIN, ТВ)', subtitle: 'Качество торрентов (FullHD), PIN-код и производительность', act: 'advanced' }
+      ],
+      onSelect: function (sel) {
+        if (!sel) return;
+        if (sel.act === 'advanced') {
+          openOnboardingAdvancedMenu(function () { openOnboardingStartScreenStep(opts); });
+          return;
+        }
+        if (sel.mode) {
+          try { Lampa.Storage.set(PLUGIN_ID + '_start_mode', sel.mode); } catch (eSm) {}
+          markOnboarded();
+          var targetMode = sel.mode === 'ask' ? 'ru' : sel.mode;
+          currentMode = targetMode;
+          noty('✅ Настройка завершена! Приятного просмотра');
+          if (typeof reloadMain === 'function') reloadMain(targetMode, false);
+          if (opts.onComplete) opts.onComplete();
+        }
+      },
+      onBack: function () {
+        markOnboarded();
+        backToController('content');
+        if (opts.onComplete) opts.onComplete();
+      }
+    });
+  }
+
+  function openOnboardingWizard(opts) {
+    opts = opts || {};
+    var isAddUser = opts.mode === 'add_user';
+    if (!window.Lampa || !Lampa.Select) {
+      markOnboarded();
+      if (opts.onComplete) opts.onComplete();
+      return;
+    }
+
+    function createLocalAdultAndContinue(name, afterCreate) {
+      if (isAddUser) {
+        var list = getAccountsList();
+        var col = ACCOUNT_COLORS[list.length % ACCOUNT_COLORS.length].hex;
+        var newAcc = {
+          id: 'acc_' + Date.now(),
+          name: name || 'Профиль',
+          server: '',
+          key: '',
+          color: col,
+          isKids: false,
+          lastSyncAt: 0,
+          lastSyncStatus: 'local',
+          dirty: false
+        };
+        list.push(newAcc);
+        saveAccountsList(list);
+        switchAccount(newAcc.id, { force: true, skipPinCheck: true, skipReload: true });
+        if (afterCreate) afterCreate(newAcc);
+      } else {
+        var cur = getActiveAccount();
+        if (cur && name) updateAccountRecord(cur.id, { name: name });
+        updateHeaderAccountIcon();
+        if (afterCreate) afterCreate(getActiveAccount());
+      }
+    }
+
+    Lampa.Select.show({
+      title: isAddUser ? 'Новый профиль: Шаг 1 — Тип аккаунта' : 'Добро пожаловать в Торшер! Шаг 1 — Профиль',
+      _ru_custom_select: true,
+      items: [
+        { title: '🚀 Локальный взрослый профиль', subtitle: isAddUser ? 'Создать новый автономный профиль без сервера' : 'Быстрый старт без сервера и лишних настроек', act: 'local_adult' },
+        { title: '🔑 Сетевой профиль (вход по ключу)', subtitle: 'Ввести ключ TR-XXXX-XXXX — подтянет списки, друзей и настройки', act: 'server_key' },
+        { title: '👨‍👩‍👧 Семья (Взрослый с PIN + Детский)', subtitle: 'Защитим взрослый профиль PIN-кодом и добавим ребёнка', act: 'family' },
+        { title: '🧸 Детский профиль (локально, без сервера)', subtitle: 'Детский главный экран, анимированный питомец, без лишних кнопок', act: 'local_kids' }
+      ],
+      onSelect: function (sel) {
+        if (!sel) return;
+        if (sel.act === 'local_adult') {
+          if (isAddUser) {
+            promptTextValue('Имя нового профиля', '', function (name) {
+              if (!name) return;
+              createLocalAdultAndContinue(name, function () {
+                openOnboardingStartScreenStep(opts);
+              });
+            });
+          } else {
+            openOnboardingStartScreenStep(opts);
+          }
+        } else if (sel.act === 'server_key') {
+          markOnboarded();
+          if (isAddUser) {
+            createLocalAdultAndContinue('Сетевой профиль', function (acc) {
+              if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(acc);
+            });
+          } else if (typeof openLoginByKeyFlow === 'function') {
+            openLoginByKeyFlow(getActiveAccount());
+          }
+        } else if (sel.act === 'family') {
+          promptTextValue('Имя взрослого профиля', isAddUser ? '' : (getActiveAccount().name || 'Родитель'), function (adultName) {
+            createLocalAdultAndContinue(adultName || 'Родитель', function (adultAcc) {
+              openPinPadModal({
+                mode: 'set',
+                title: 'Задайте 4-значный PIN-код для взрослого',
+                subtitle: 'Ребёнок не сможет войти без PIN',
+                onSuccess: function (pin) {
+                  var h = hashPinForAccount(pin, 's' + Date.now().toString(36));
+                  updateAccountRecord(adultAcc.id, { pinHash: h });
+                  noty('🔒 PIN-код сохранён! Теперь создадим детский профиль');
+                  openCreateLocalKidsWizard(function () {
+                    // Возвращаемся на взрослого для выбора стартового экрана
+                    switchAccount(adultAcc.id, { force: true, skipPinCheck: true, skipReload: true });
+                    openOnboardingStartScreenStep(opts);
+                  });
+                },
+                onCancel: function () {
+                  openCreateLocalKidsWizard(function () {
+                    switchAccount(adultAcc.id, { force: true, skipPinCheck: true, skipReload: true });
+                    openOnboardingStartScreenStep(opts);
+                  });
+                }
+              });
+            });
+          });
+        } else if (sel.act === 'local_kids') {
+          markOnboarded();
+          openCreateLocalKidsWizard(function () {
+            if (opts.onComplete) opts.onComplete();
+          });
+        }
+      },
+      onBack: function () {
+        markOnboarded();
+        backToController('content');
+        if (opts.onComplete) opts.onComplete();
+      }
+    });
   }
 // === MODULE: 07_search_settings_init.js — Вкладка поиска «Торренты», настройки (декларативные хелперы) и init() ===
   function registerTorrentSearchTab() {
@@ -19012,6 +19380,85 @@
   var activeTorsherSettingsSub = '';
   var torsherSettingsVisited = false;
 
+
+  // --- Вариант 3А: Упрощение правого меню настроек Lampa (Торшер, TorrServer, Расширения, Прочее) ---
+  function installRightSettingsMenuSimplifier() {
+    try {
+      if (window.__ru_right_settings_simplifier) return;
+      window.__ru_right_settings_simplifier = true;
+      if (!window.Lampa || !Lampa.Settings || !Lampa.Settings.listener) return;
+
+      Lampa.Settings.listener.follow('open', function (e) {
+        try {
+          if (!e || e.name !== 'main' || !e.body || typeof window.$ !== 'function') return;
+          var $body = $(e.body);
+          var otherCompId = PLUGIN_ID + '_settings_other';
+          var simplifyOn = getBool('simplify_lampa_menus', true);
+
+          if (!simplifyOn) {
+            $body.find('.settings-folder[data-component="' + otherCompId + '"]').remove();
+            $body.find('.settings-folder[data-ru-hidden-setting="1"]').each(function () {
+              $(this).removeAttr('data-ru-hidden-setting').addClass('selector').removeClass('hide').css('display', '');
+            });
+            return;
+          }
+
+          var allowed = {};
+          allowed[PLUGIN_ID] = 1;
+          allowed['server'] = 1;
+          allowed['plugins'] = 1;
+          allowed[otherCompId] = 1;
+
+          var hiddenList = [];
+          $body.find('.settings-folder').each(function () {
+            var $f = $(this);
+            var comp = String($f.attr('data-component') || '');
+            if (allowed[comp]) {
+              $f.removeAttr('data-ru-hidden-setting').addClass('selector').removeClass('hide').css('display', '');
+              return;
+            }
+            var title = $.trim($f.find('.settings-folder__name').text() || $f.text() || comp);
+            $f.attr('data-ru-hidden-setting', '1').removeClass('selector').addClass('hide').css('display', 'none');
+            if (comp) hiddenList.push({ title: title || comp, comp: comp });
+          });
+
+          var $otherRow = $body.find('.settings-folder[data-component="' + otherCompId + '"]');
+          if (!$otherRow.length && hiddenList.length) {
+            var dotsIco = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none"><circle cx="5" cy="12" r="2" fill="currentColor"></circle><circle cx="12" cy="12" r="2" fill="currentColor"></circle><circle cx="19" cy="12" r="2" fill="currentColor"></circle></svg>';
+            $otherRow = $(
+              '<div class="settings-folder selector" data-component="' + otherCompId + '">' +
+                '<div class="settings-folder__icon">' + dotsIco + '</div>' +
+                '<div class="settings-folder__name">Прочее</div>' +
+              '</div>'
+            );
+            $otherRow.on('hover:enter click', function (ev) {
+              if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+              if (!window.Lampa || !Lampa.Select) return;
+              Lampa.Select.show({
+                title: 'Прочие настройки Lampa (' + hiddenList.length + ')',
+                _ru_custom_select: true,
+                items: hiddenList,
+                onSelect: function (sel) {
+                  if (!sel || !sel.comp) return;
+                  closeSelectOnly();
+                  setTimeout(function () {
+                    try {
+                      if (Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+                        Lampa.Settings.create(sel.comp);
+                      }
+                    } catch (eCr) {}
+                  }, 60);
+                },
+                onBack: function () { backToController('settings'); }
+              });
+            });
+            $body.append($otherRow);
+          }
+        } catch (eOpen) {}
+      });
+    } catch (eSimp) {}
+  }
+
   function installTorsherSettingsBackGuard() {
     try {
       if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.back === 'function' && !Lampa.Controller.back._ruSettingsGuarded) {
@@ -19047,6 +19494,7 @@
   function openSettingsSubmenu(subId) {
     try {
       installTorsherSettingsBackGuard();
+      installRightSettingsMenuSimplifier();
       torsherSettingsVisited = true;
       activeTorsherSettingsSub = String(subId || '');
       if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
@@ -19401,6 +19849,7 @@
       addSettingsTrigger(COMP_LISTS, 'hide_watched', 'Скрывать просмотренное с главной', 'Убирать отмеченные как просмотренные фильмы и сериалы из подборок', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'hide_watching', 'Скрывать «Смотрю сейчас» из подборок', 'Не дублировать фильмы и сериалы из «Смотрю сейчас» в остальных рядах главной', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'auto_unfav_on_watched', 'Убирать из «Избранного» при отметке «Просмотрено»', 'Автоматически удалять фильм/сериал из избранного после просмотра', false);
+      addSettingsTrigger(COMP_LISTS, 'simplify_lampa_menus', 'Упрощать меню Lampa (убирать лишнее в «Прочее»)', 'Скрывает лишние пункты левого и правого меню Lampa в компактный раздел «Прочее»', true, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
       addSettingsTrigger(COMP_LISTS, 'split_east_asia_menu', 'Разделять «Восток и Азия» на 3 пункта в меню', 'Вынести Турецкое, Корейское и Аниме отдельными пунктами в левом меню', false, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
       addSettingsTrigger(COMP_LISTS, 'kids_mode', 'Детский / Семейный режим профиля', 'Фильтровать взрослый контент и оставлять семейные подборки', false, function (enabled) {
         clearCache();
@@ -19408,6 +19857,7 @@
         noty(enabled ? 'Детский режим включён: скрыты 18+, ужасы, триллеры и криминал' : 'Детский режим выключен');
       });
 
+      addSettingsButtons(COMP_LISTS, [{ name: '🔄 Запустить мастер первоначальной настройки', desc: 'Выбрать профиль, стартовую страницу и качество торрентов', onChange: function () { if (typeof openOnboardingWizard === 'function') openOnboardingWizard({ mode: 'first_run' }); } }]);
       addSettingsTitle(COMP_LISTS, 'Управление списками');
       addSettingsButtons(COMP_LISTS, [
         { id: 'favorites_list_btn', name: 'Список избранного', desc: 'Открыть и отредактировать сохранённые фильмы и сериалы', onChange: openFavoritesMenuSelect },
@@ -19537,7 +19987,12 @@
       }
 
       var accs = getAccountsList();
-      if (accs.length >= 2 && getBool('sync_ask_account', true)) {
+      if (typeof shouldRunFirstOnboarding === 'function' && shouldRunFirstOnboarding()) {
+        startupSyncPending = true;
+        setTimeout(function () {
+          openOnboardingWizard({ mode: 'first_run' });
+        }, 1050);
+      } else if (accs.length >= 2 && getBool('sync_ask_account', true)) {
         if (getStartMode() === 'ask') startupSyncPending = true;
         setTimeout(function () {
           showAccountStartupModal(continueAfterAccountPick);
