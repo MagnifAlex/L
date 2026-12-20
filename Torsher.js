@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.30';
-  var PLUGIN_VER_NUM = 9930;
+  var PLUGIN_VER = 'v0.99.31';
+  var PLUGIN_VER_NUM = 9931;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -16042,7 +16042,9 @@
     friendsStateLoadedForAcc = '';
     friendsFetchInFlight = false;
     friendsLastFetchAt = 0;
-    friendsPopupShownThisSession = false;
+    friendsPopupShownKeys = {};
+    friendsActiveFilter = null;
+    knownIncomingRecKeys = {};
   }
 
   function makeFriendsRecsPart() {
