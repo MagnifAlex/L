@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.48';
-  var PLUGIN_VER_NUM = 9948;
+  var PLUGIN_VER = 'v0.99.49';
+  var PLUGIN_VER_NUM = 9949;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -891,14 +891,6 @@
           'fill: #e5b100 !important;' +
           'stroke: #e5b100 !important;' +
         '}' +
-        '.button--ru-hidden svg {' +
-          'color: #ef4444;' +
-          'stroke: #ef4444;' +
-        '}' +
-        '.button--ru-hidden.focus:not(.ru-is-active) svg {' +
-          'color: #dc2626 !important;' +
-          'stroke: #dc2626 !important;' +
-        '}' +
         '.button--ru-hidden.ru-is-active {' +
           'background-color: #dc2626 !important;' +
           'box-shadow: inset 0 0 0 1.5px #f87171 !important;' +
@@ -1078,8 +1070,6 @@
         '.ru-card-badge--watch { color: #38bdf8; top: 2.1em; }' +
         '.ru-card-rec-badge { position: absolute; left: 0.45em; bottom: 0.45em; z-index: 6; max-width: calc(100% - 0.9em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(126, 34, 206, 0.9); color: #f5f3ff; border: 1px solid rgba(192, 132, 252, 0.7); border-radius: 0.4em; padding: 0.14em 0.42em; font-size: 0.68em; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.45); pointer-events: none; }' +
         '.ru-full-rec-banner { display: inline-flex; align-items: center; gap: 0.45em; margin: 0 0 0.7em 0; padding: 0.42em 0.8em; border-radius: 0.55em; background: rgba(168, 85, 247, 0.2); border: 1px solid rgba(192, 132, 252, 0.55); color: #f3e8ff; font-size: 0.9em; font-weight: 600; }' +
-        '.button--ru-recommend svg { color: #c084fc; stroke: #c084fc; }' +
-        '.button--ru-recommend.focus svg { color: #7e22ce !important; stroke: #7e22ce !important; }' +
         '.button--ru-more { position: relative; }' +
         '.ru-more-dot { position: absolute; top: 0.35em; right: 0.35em; width: 0.48em; height: 0.48em; border-radius: 50%; display: none; box-shadow: 0 0 0 1.5px rgba(15,23,42,0.85); }' +
         '.ru-more-dot--blue { display: block; background: #38bdf8; }' +
