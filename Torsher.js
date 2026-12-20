@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.31';
-  var PLUGIN_VER_NUM = 9931;
+  var PLUGIN_VER = 'v0.99.32';
+  var PLUGIN_VER_NUM = 9932;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -694,25 +694,108 @@
     var innerHome =
       '<path d="M8.4 8.5L12 5.4l3.6 3.1v2.4H8.4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>';
 
+    // Крупные цветные иконки верхнего блока витрин (до списков)
+    var catCombo = makeCategoryIcon(
+      '<rect x="3" y="3" width="9.5" height="9.5" rx="2.6" style="fill:#facc15 !important;stroke:none !important"/>' +
+      '<rect x="15.5" y="3" width="9.5" height="9.5" rx="2.6" style="fill:#f97316 !important;stroke:none !important"/>' +
+      '<rect x="3" y="15.5" width="9.5" height="9.5" rx="2.6" style="fill:#38bdf8 !important;stroke:none !important"/>' +
+      '<polygon points="20.25,15 21.7,18.6 25.4,20.25 21.7,21.9 20.25,25.5 18.8,21.9 15.1,20.25 18.8,18.6" style="fill:#fde047 !important;stroke:none !important"/>'
+    );
+    var catMovies = makeCategoryIcon(
+      '<rect x="3" y="10.5" width="22" height="14" rx="2.8" style="fill:#f59e0b !important;stroke:none !important"/>' +
+      '<path d="M3.5 10.5L23.5 4.5l1.3 4.2-20 6z" style="fill:#fde68a !important;stroke:none !important"/>' +
+      '<path d="M7 9.4l2.4-4.2M12.8 7.7l2.4-4.2M18.6 6l2.2-3.8" style="fill:none !important;stroke:#1e293b !important;stroke-width:2 !important;stroke-linecap:round !important"/>' +
+      '<polygon points="11.5,14.2 18.2,17.5 11.5,20.8" style="fill:#1e293b !important;stroke:none !important"/>'
+    );
+    var catTv = makeCategoryIcon(
+      '<path d="M9.5 4L14 8.2L18.5 4" style="fill:none !important;stroke:#7dd3fc !important;stroke-width:2.1 !important;stroke-linecap:round !important;stroke-linejoin:round !important"/>' +
+      '<rect x="3" y="8" width="22" height="16" rx="3.4" style="fill:#2563eb !important;stroke:#38bdf8 !important;stroke-width:1.4 !important"/>' +
+      '<polygon points="11.6,12.2 18.5,16 11.6,19.8" style="fill:#f8fafc !important;stroke:none !important"/>'
+    );
+    var catCartoons = makeCategoryIcon(
+      '<polygon points="14,2.5 17.5,9.6 25.3,10.7 19.6,16.2 21,24 14,20.2 7,24 8.4,16.2 2.7,10.7 10.5,9.6" style="fill:#fb923c !important;stroke:#fde047 !important;stroke-width:1.4 !important;stroke-linejoin:round !important"/>' +
+      '<circle cx="11.4" cy="13.2" r="1.35" style="fill:#1e293b !important;stroke:none !important"/>' +
+      '<circle cx="16.6" cy="13.2" r="1.35" style="fill:#1e293b !important;stroke:none !important"/>' +
+      '<path d="M11.4 16.3c1.2 1.4 4 1.4 5.2 0" style="fill:none !important;stroke:#1e293b !important;stroke-width:1.5 !important;stroke-linecap:round !important"/>'
+    );
+    var catRu = makeCategoryIcon(
+      '<rect x="3" y="4" width="22" height="20" rx="4" style="fill:#1e293b !important;stroke:#94a3b8 !important;stroke-width:1.3 !important"/>' +
+      '<rect x="4.2" y="5.2" width="19.6" height="5.8" rx="2.2" style="fill:#f8fafc !important;stroke:none !important"/>' +
+      '<rect x="4.2" y="11" width="19.6" height="6" style="fill:#2563eb !important;stroke:none !important"/>' +
+      '<rect x="4.2" y="17" width="19.6" height="5.8" rx="2.2" style="fill:#ef4444 !important;stroke:none !important"/>' +
+      '<polygon points="14,8.6 15.5,12.1 19.3,12.4 16.4,14.8 17.3,18.5 14,16.5 10.7,18.5 11.6,14.8 8.7,12.4 12.5,12.1" style="fill:#facc15 !important;stroke:#1e293b !important;stroke-width:0.8 !important;stroke-linejoin:round !important"/>'
+    );
+    var catWorld = makeCategoryIcon(
+      '<circle cx="14" cy="14" r="10.8" style="fill:#0284c7 !important;stroke:#38bdf8 !important;stroke-width:1.4 !important"/>' +
+      '<ellipse cx="14" cy="14" rx="5.2" ry="10.5" style="fill:none !important;stroke:#bae6fd !important;stroke-width:1.5 !important"/>' +
+      '<line x1="3.4" y1="14" x2="24.6" y2="14" style="stroke:#bae6fd !important;stroke-width:1.5 !important"/>' +
+      '<path d="M5.6 8.8c2.6 1.2 14.2 1.2 16.8 0M5.6 19.2c2.6-1.2 14.2-1.2 16.8 0" style="fill:none !important;stroke:#7dd3fc !important;stroke-width:1.3 !important"/>'
+    );
+    var catShows = makeCategoryIcon(
+      '<rect x="10" y="3.2" width="8" height="12.2" rx="4" style="fill:#e879f9 !important;stroke:#f5d0fe !important;stroke-width:1.3 !important"/>' +
+      '<path d="M6.5 12.5a7.5 7.5 0 0 0 15 0" style="fill:none !important;stroke:#c084fc !important;stroke-width:2.1 !important;stroke-linecap:round !important"/>' +
+      '<line x1="14" y1="20" x2="14" y2="24.5" style="stroke:#c084fc !important;stroke-width:2.1 !important;stroke-linecap:round !important"/>' +
+      '<line x1="9.5" y1="24.5" x2="18.5" y2="24.5" style="stroke:#e879f9 !important;stroke-width:2.2 !important;stroke-linecap:round !important"/>'
+    );
+    // Восток и Азия: 3 круглых значка-флага веером внахлёст (Турция + Корея + Япония)
+    var catEastAsia = makeCategoryIcon(
+      // Верхний центральный: Корея (белый круг + красно-синий тхэгык)
+      '<circle cx="14" cy="9.2" r="6.6" style="fill:#f8fafc !important;stroke:#0f172a !important;stroke-width:1.6 !important"/>' +
+      '<path d="M10.8 9.2a3.2 3.2 0 0 1 6.4 0z" style="fill:#ef4444 !important;stroke:none !important"/>' +
+      '<path d="M17.2 9.2a3.2 3.2 0 0 1-6.4 0z" style="fill:#2563eb !important;stroke:none !important"/>' +
+      // Левый нижний: Турция (красный круг + белый полумесяц)
+      '<circle cx="9.2" cy="18.2" r="6.6" style="fill:#e11d48 !important;stroke:#0f172a !important;stroke-width:1.6 !important"/>' +
+      '<path d="M10.8 14.8a3.6 3.6 0 1 0 0 6.8a2.8 2.8 0 1 1 0-6.8z" style="fill:#ffffff !important;stroke:none !important"/>' +
+      '<circle cx="12.2" cy="18.2" r="1.05" style="fill:#ffffff !important;stroke:none !important"/>' +
+      // Правый нижний: Япония (белый круг + алое солнце)
+      '<circle cx="18.8" cy="18.2" r="6.6" style="fill:#f8fafc !important;stroke:#0f172a !important;stroke-width:1.6 !important"/>' +
+      '<circle cx="18.8" cy="18.2" r="3.1" style="fill:#dc2626 !important;stroke:none !important"/>'
+    );
+    var catTr = makeCategoryIcon(
+      '<circle cx="14" cy="14" r="10.8" style="fill:#e11d48 !important;stroke:#fda4af !important;stroke-width:1.3 !important"/>' +
+      '<path d="M15.8 8.4a5.8 5.8 0 1 0 0 11.2a4.6 4.6 0 1 1 0-11.2z" style="fill:#ffffff !important;stroke:none !important"/>' +
+      '<polygon points="18.8,11.6 19.6,13.4 21.5,13.6 20,14.9 20.4,16.8 18.8,15.8 17.2,16.8 17.6,14.9 16.1,13.6 18,13.4" style="fill:#ffffff !important;stroke:none !important"/>'
+    );
+    var catKr = makeCategoryIcon(
+      '<circle cx="14" cy="14" r="10.8" style="fill:#f8fafc !important;stroke:#94a3b8 !important;stroke-width:1.3 !important"/>' +
+      '<path d="M8.2 14a5.8 5.8 0 0 1 11.6 0z" style="fill:#ef4444 !important;stroke:none !important"/>' +
+      '<path d="M19.8 14a5.8 5.8 0 0 1-11.6 0z" style="fill:#2563eb !important;stroke:none !important"/>' +
+      '<circle cx="11.1" cy="14" r="2.9" style="fill:#ef4444 !important;stroke:none !important"/>' +
+      '<circle cx="16.9" cy="14" r="2.9" style="fill:#2563eb !important;stroke:none !important"/>'
+    );
+    var catAnime = makeCategoryIcon(
+      '<circle cx="14" cy="8.2" r="4.1" style="fill:#f472b6 !important;stroke:none !important"/>' +
+      '<circle cx="19.5" cy="12.2" r="4.1" style="fill:#f472b6 !important;stroke:none !important"/>' +
+      '<circle cx="17.4" cy="18.6" r="4.1" style="fill:#f472b6 !important;stroke:none !important"/>' +
+      '<circle cx="10.6" cy="18.6" r="4.1" style="fill:#f472b6 !important;stroke:none !important"/>' +
+      '<circle cx="8.5" cy="12.2" r="4.1" style="fill:#f472b6 !important;stroke:none !important"/>' +
+      '<circle cx="14" cy="14" r="3.1" style="fill:#fde047 !important;stroke:none !important"/>'
+    );
+
     return {
       watching: makeTorsherIcon(innerEye),
       friends: makeTorsherIcon(innerFriends),
       favorites: makeTorsherIcon(innerFavStar),
       watched: makeTorsherIcon(innerCheck),
       hidden: makeTorsherIcon(innerRedCross),
-      combo: makeTorsherIcon(innerPlay),
-      all_movies: makeTorsherIcon(innerFilm),
-      all_tv: makeTorsherIcon(innerTv),
-      ru: makeTorsherIcon(innerRU),
-      world: makeTorsherIcon(innerGlobe),
-      tr: makeTorsherIcon(innerTR),
-      kr: makeTorsherIcon(innerKR),
-      cartoons: makeTorsherIcon(innerCartoons),
-      anime: makeTorsherIcon(innerJP),
-      shows: makeTorsherIcon(innerMic),
+      combo: catCombo,
+      all_movies: catMovies,
+      all_tv: catTv,
+      ru: catRu,
+      world: catWorld,
+      east_asia: catEastAsia,
+      tr: catTr,
+      kr: catKr,
+      cartoons: catCartoons,
+      anime: catAnime,
+      shows: catShows,
       standard: makeTorsherIcon(innerHome),
       more: makeTorsherIcon(innerMore)
     };
+  }
+
+  function makeCategoryIcon(innerSvg) {
+    return '<svg class="ru-cat-svg" viewBox="0 0 28 28" fill="none">' + (innerSvg || '') + '</svg>';
   }
 
   function makeTorsherIcon(innerSvg) {
@@ -938,6 +1021,8 @@
         '.menu__item.focus .ru-torsher-svg .ru-ico-gold { fill: #ca8a04 !important; stroke: #ca8a04 !important; }' +
         '.menu__item .ru-torsher-svg .ru-ico-red { fill: none !important; stroke: #ef4444 !important; }' +
         '.menu__item.focus .ru-torsher-svg .ru-ico-red { fill: none !important; stroke: #dc2626 !important; }' +
+        '.menu__item .ru-cat-svg { width: 1.55em !important; height: 1.55em !important; min-width: 1.55em; display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35)); transition: transform 0.14s ease; }' +
+        '.menu__item.focus .ru-cat-svg, .menu__item.hover .ru-cat-svg { transform: scale(1.1); }' +
         '.ru-head-account { position: relative; }' +
         '.ru-head-account svg { width: 1.45em; height: 1.45em; display: block; }' +
         '.ru-head-dot {' +
@@ -8241,7 +8326,7 @@
       {
         id: PLUGIN_ID + '_menu_east_asia',
         title: 'Восток и Азия',
-        ico: icons.anime || icons.world,
+        ico: icons.east_asia || icons.world,
         onEnter: openEastAsiaMenuSelect
       }
       ]).concat([
@@ -9729,6 +9814,14 @@
     return ensureDefaultAccount();
   }
 
+  function getAccountById(accId) {
+    var list = getAccountsList();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === accId) return list[i];
+    }
+    return null;
+  }
+
   function updateAccountRecord(accId, patch) {
     var list = getAccountsList();
     for (var i = 0; i < list.length; i++) {
@@ -10793,13 +10886,20 @@
       requireParentPinIfNeeded('edit_account', acc, function () { openEditAccountMenu(acc, true); });
       return;
     }
+    var curKidsAv = null;
+    if (acc.isKids && typeof KIDS_AVATARS !== 'undefined' && Array.isArray(KIDS_AVATARS)) {
+      for (var ka = 0; ka < KIDS_AVATARS.length; ka++) {
+        if (KIDS_AVATARS[ka].id === (acc.kidsAvatar || 'cat')) { curKidsAv = KIDS_AVATARS[ka]; break; }
+      }
+    }
     var items = [
       { title: 'Имя: ' + (acc.name || 'Без имени'), action: 'name' },
       ((acc.token || acc.key) ? { title: 'Логин для друзей: ' + (acc.login ? '@' + acc.login : 'не задан'), subtitle: 'Можно сменить — привязан к вашему ключу и ID', action: 'login' } : null),
+      (acc.isKids ? { title: 'Аватар (животное): ' + (curKidsAv ? (curKidsAv.emoji + ' ' + curKidsAv.name) : '🐱 Котик'), subtitle: 'Выбрать питомца для детского профиля', action: 'kids_avatar' } : null),
+      { title: acc.isKids ? '🎨 Цвет фона аватара' : '🎨 Цвет иконки', subtitle: acc.isKids ? 'Меняет цвет кружка за животным на всех устройствах' : 'Цвет иконки Торшера в шапке', action: 'color' },
+      { title: (acc.isKids ? '🧸 Детский профиль и PIN (ВКЛ)' : '🧸 Детский профиль и PIN-код'), action: 'kids_pin' },
       { title: 'Ключ: ' + (acc.key ? ('••••' + String(acc.key).slice(-4)) : 'Не задан'), action: 'key' },
-      { title: 'Сервер: ' + (acc.server || ('По умолчанию (' + (getSyncDefaultServer() || 'не задан') + ')')), action: 'server' },
-      { title: 'Цвет иконки', action: 'color' },
-      { title: (acc.isKids ? '🧸 Детский профиль и PIN (ВКЛ)' : '🧸 Детский профиль и PIN-код'), action: 'kids_pin' }
+      { title: 'Сервер: ' + (acc.server || ('По умолчанию (' + (getSyncDefaultServer() || 'не задан') + ')')), action: 'server' }
     ];
     items = items.filter(Boolean);
     if (getAccountsList().length > 1) {
@@ -10839,18 +10939,43 @@
         } else if (a.action === 'kids_pin' && typeof openKidsAndPinSettingsMenu === 'function') {
           openKidsAndPinSettingsMenu(acc);
           return;
-        } else if (a.action === 'color') {
+        } else if (a.action === 'kids_avatar' && typeof KIDS_AVATARS !== 'undefined' && Array.isArray(KIDS_AVATARS)) {
           Lampa.Select.show({
-            title: 'Цвет иконки аккаунта',
-            items: ACCOUNT_COLORS.map(function (c) {
-              return { title: c.name, hex: c.hex, selected: c.hex === acc.color };
+            title: 'Аватар для «' + acc.name + '»',
+            items: KIDS_AVATARS.map(function (av) {
+              return { title: av.emoji + ' ' + av.name, avId: av.id, selected: av.id === (acc.kidsAvatar || 'cat') };
+            }),
+            onSelect: function (av) {
+              if (!av || !av.avId) return;
+              updateAccountRecord(acc.id, { kidsAvatar: av.avId });
+              if (typeof pushProfileMetaToServer === 'function') pushProfileMetaToServer(getAccountById(acc.id) || acc, { kidsAvatar: av.avId });
+              updateHeaderAccountIcon();
+              showNoty('Аватар обновлён: ' + av.title);
+              openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true);
+            },
+            onBack: function () { openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true); }
+          });
+        } else if (a.action === 'color') {
+          var isKidsAcc = !!acc.isKids;
+          var palette = (isKidsAcc && typeof KIDS_COLORS !== 'undefined' && Array.isArray(KIDS_COLORS)) ? KIDS_COLORS : ACCOUNT_COLORS;
+          var curHex = String((isKidsAcc ? (acc.kidsColor || acc.color) : acc.color) || '').toLowerCase();
+          Lampa.Select.show({
+            title: isKidsAcc ? ('Цвет фона аватара «' + acc.name + '»') : 'Цвет иконки аккаунта',
+            items: palette.map(function (c) {
+              return { title: '● ' + c.name, hex: c.hex, selected: String(c.hex || '').toLowerCase() === curHex };
             }),
             onSelect: function (c) {
               if (!c || !c.hex) return;
-              updateAccountRecord(acc.id, { color: c.hex });
+              var patch = isKidsAcc ? { color: c.hex, kidsColor: c.hex } : { color: c.hex };
+              updateAccountRecord(acc.id, patch);
+              if (isKidsAcc && typeof pushProfileMetaToServer === 'function') {
+                pushProfileMetaToServer(getAccountById(acc.id) || acc, { kidsColor: c.hex });
+              }
               updateHeaderAccountIcon();
+              showNoty('Цвет обновлён: ' + c.title.replace(/^●\s*/, ''));
+              openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true);
             },
-            onBack: function () { openEditAccountMenu(getActiveAccount()); }
+            onBack: function () { openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true); }
           });
         } else if (a.action === 'delete') {
           Lampa.Select.show({
@@ -10996,46 +11121,131 @@
     });
   }
 
+  function openDevicesAndServerSubmenu(active) {
+    try {
+      if (!window.Lampa || !Lampa.Select) return;
+      var acc = active || getActiveAccount();
+      var srvUrl = getSyncDefaultServer();
+      var items = [
+        { title: '📺 Войти по 6-значному коду', subtitle: 'Ввести одноразовый код с другого устройства или из админки', action: 'tv_code_login' },
+        { title: '🔗 Связанные профили (подтянуть / отвязать)', subtitle: 'Добавить профили с других устройств или отвязать лишние', action: 'linked_profiles' },
+        { title: '🔑 Войти по ключу (TR-XXXX-XXXX)', subtitle: acc && acc.login ? ('Подключён: @' + acc.login) : 'Полный ключ доступа для синхронизации и друзей', action: 'login_key' },
+        { title: '🔄 Синхронизировать все аккаунты сейчас', subtitle: formatSyncStatusLine(acc), action: 'sync_now' },
+        { title: '🌐 Сервер синхронизации', subtitle: srvUrl || 'Не задан', action: 'default_server' }
+      ];
+      Lampa.Select.show({
+        title: 'Устройства, вход и сервер',
+        items: items,
+        onSelect: function (a) {
+          if (!a) return;
+          if (a.action === 'tv_code_login' && typeof openTvCodeLoginFlow === 'function') {
+            openTvCodeLoginFlow(getActiveAccount());
+          } else if (a.action === 'linked_profiles' && typeof openLinkedProfilesSettingsMenu === 'function') {
+            openLinkedProfilesSettingsMenu(getActiveAccount());
+          } else if (a.action === 'login_key' && typeof openLoginByKeyFlow === 'function') {
+            openLoginByKeyFlow(getActiveAccount());
+          } else if (a.action === 'sync_now') {
+            syncAllAccounts({ reason: 'manual', manual: true });
+          } else if (a.action === 'default_server') {
+            promptTextValue('Сервер синхронизации (https://...)', getSyncDefaultServer(), function (val) {
+              setSyncDefaultServer(val);
+              updateHeaderAccountIcon();
+              if (val && (getActiveAccount().token || getActiveAccount().key)) syncActiveAccount({ manual: true });
+            });
+          }
+        },
+        onBack: function () { openAccountQuickMenu(); }
+      });
+    } catch (e) {
+      logWarn('openDevicesAndServerSubmenu', e);
+    }
+  }
+
   function openAccountQuickMenu() {
     try {
       if (!window.Lampa || !Lampa.Select) return;
       var active = getActiveAccount();
       var list = getAccountsList();
+      var isKids = !!(active && active.isKids);
+      var isServerAcc = !!(active && (active.token || active.key) && getEffectiveServerUrl(active));
       var items = [];
 
+      // 1. Текущий профиль (настройки профиля)
+      var activeBadge = isKids ? '🧸 ' : '👤 ';
       items.push({
-        title: 'Активен: ' + active.name,
-        subtitle: formatSyncStatusLine(active),
+        title: activeBadge + (active.name || 'Профиль'),
+        subtitle: formatSyncStatusLine(active) + ' · Настроить профиль',
         action: 'edit_active'
       });
 
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].id === active.id) continue;
+      // 2. Переключение профилей (2-3 профиля — сразу строки; 4+ — компактная кнопка «Кто смотрит?»)
+      if (list.length >= 2 && list.length <= 3) {
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].id === active.id) continue;
+          var pEmoji = list[i].isKids ? '🧸 ' : '→ ';
+          items.push({
+            title: (list[i].isKids ? '→ 🧸 ' : '→ ') + list[i].name,
+            subtitle: formatSyncStatusLine(list[i]),
+            action: 'switch',
+            accId: list[i].id
+          });
+        }
+      } else if (list.length >= 4 && typeof openProfilePickerOverlay === 'function') {
         items.push({
-          title: 'Переключить → ' + list[i].name,
-          subtitle: formatSyncStatusLine(list[i]),
-          action: 'switch',
-          accId: list[i].id
+          title: '🎬 Сменить профиль (' + list.length + ')',
+          subtitle: 'Открыть экран «Кто смотрит?»',
+          action: 'open_picker'
         });
       }
 
-      if (list.length >= 2 && typeof openProfilePickerOverlay === 'function') {
-        items.push({ title: '🎬 Кто смотрит? (экран профилей)', subtitle: 'Переключить профиль с анимацией', action: 'open_picker' });
+      // 3. Друзья и рекомендации (или Советы от семьи для детского профиля)
+      var unreadCount = (typeof getFriendsUnreadRecsCount === 'function') ? getFriendsUnreadRecsCount() : 0;
+      if (isKids) {
+        items.push({
+          title: '👨‍👩‍👧 Советы от семьи',
+          subtitle: unreadCount > 0 ? ('Новых советов: ' + unreadCount) : 'Что посоветовали родители',
+          action: 'open_friends'
+        });
+      } else {
+        items.push({
+          title: '👥 Друзья и рекомендации' + (unreadCount > 0 ? (' (' + unreadCount + ')') : ''),
+          subtitle: unreadCount > 0 ? ('Новых рекомендаций: ' + unreadCount) : 'Добавить друга, группы и входящие советы',
+          action: 'open_friends'
+        });
+
+        // 4. В 1 клик: одноразовый код для ТВ (для взрослого сетевого профиля)
+        if (isServerAcc) {
+          items.push({
+            title: '📲 Код для входа на ТВ',
+            subtitle: 'Выдать 6-значный код для подключения другого устройства',
+            action: 'tv_code_issue'
+          });
+        }
+
+        // 5. Подменю редких сетевых действий
+        items.push({
+          title: '☁ Устройства, вход и сервер ▸',
+          subtitle: isServerAcc ? 'Вход по коду/ключу, связанные профили, синхронизация, сервер' : 'Подключить сервер, войти по коду ТВ или ключу',
+          action: 'devices_server'
+        });
+
+        // 6. Добавление профиля
+        items.push({
+          title: '➕ Добавить профиль',
+          subtitle: 'Новый взрослый или детский профиль',
+          action: 'add'
+        });
+
+        // 7. Настройки Торшера
+        items.push({
+          title: '⚙ Настройки Торшера',
+          subtitle: 'Все разделы настроек плагина',
+          action: 'open_settings'
+        });
       }
-      items.push({ title: '👥 Друзья и рекомендации', subtitle: 'Добавить друга, группы и входящие советы', action: 'open_friends' });
-      items.push({ title: '🔑 Войти по ключу', subtitle: active.login ? ('Подключён: @' + active.login) : 'Ввести ключ (TR-XXXX-XXXX) для синхронизации и друзей', action: 'login_key' });
-      items.push({ title: 'Настройки Торшера', subtitle: 'Быстрый переход в настройки плагина', action: 'open_settings' });
-      items.push({ title: 'Синхронизировать все аккаунты', action: 'sync_now' });
-      items.push({ title: 'Добавить аккаунт', action: 'add' });
-      items.push({ title: 'Настроить текущий аккаунт', action: 'edit_active' });
-      items.push({
-        title: 'Сервер по умолчанию',
-        subtitle: getSyncDefaultServer() || 'Не задан',
-        action: 'default_server'
-      });
 
       Lampa.Select.show({
-        title: 'Аккаунт Торшера',
+        title: isKids ? ('Детский профиль · ' + active.name) : 'Профиль Торшера',
         items: items,
         onSelect: function (a) {
           if (!a) return;
@@ -11045,22 +11255,16 @@
             switchAccount(a.accId, { force: true });
           } else if (a.action === 'open_friends' && typeof openFriendsMainMenu === 'function') {
             openFriendsMainMenu();
-          } else if (a.action === 'login_key' && typeof openLoginByKeyFlow === 'function') {
-            openLoginByKeyFlow(getActiveAccount());
+          } else if (a.action === 'tv_code_issue' && typeof openIssueTvCodeModal === 'function') {
+            openIssueTvCodeModal(getActiveAccount());
+          } else if (a.action === 'devices_server') {
+            openDevicesAndServerSubmenu(getActiveAccount());
           } else if (a.action === 'open_settings') {
             openTorsherSettingsPanel(PLUGIN_ID);
-          } else if (a.action === 'sync_now') {
-            syncAllAccounts({ reason: 'manual', manual: true });
           } else if (a.action === 'add') {
             openAddAccountFlow();
           } else if (a.action === 'edit_active') {
             openEditAccountMenu(getActiveAccount());
-          } else if (a.action === 'default_server') {
-            promptTextValue('Сервер синхронизации (https://...)', getSyncDefaultServer(), function (val) {
-              setSyncDefaultServer(val);
-              updateHeaderAccountIcon();
-              if (val && (getActiveAccount().token || getActiveAccount().key)) syncActiveAccount({ manual: true });
-            });
           }
         },
         onBack: function () { backToController('content'); }
