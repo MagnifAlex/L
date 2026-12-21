@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.51';
-  var PLUGIN_VER_NUM = 9951;
+  var PLUGIN_VER = 'v0.99.53';
+  var PLUGIN_VER_NUM = 9953;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -929,8 +929,8 @@
           'transition: background 0.15s ease, color 0.15s ease;' +
         '}' +
         '.ru-combo-cfg-banner.focus, .ru-combo-cfg-banner:hover { background: #facc15; color: #111318; border-color: #facc15; }' +
-        '.ru-head-cfg { position: relative; color: #facc15; }' +
-        '.ru-head-cfg svg { width: 1.55em; height: 1.55em; display: block; }' +
+        '.ru-head-cfg { position: relative; color: #facc15 !important; flex-shrink: 0 !important; display: flex; align-items: center; justify-content: center; }' +
+        '.ru-head-cfg svg { width: 1.48em !important; height: 1.48em !important; min-width: 1.48em; min-height: 1.48em; display: block !important; color: #facc15 !important; }' +
         '.card.ru-card-dimmed .card__view, .card.ru-card-dimmed .card__title, .card.ru-card-dimmed .card__age { opacity: 0.34 !important; transition: opacity 0.2s ease; }' +
         '.ru-card-status-ribbon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; padding: 0.32em 0.72em; border-radius: 999px; font-size: 0.78em; font-weight: 800; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,0.7); }' +
         '.ru-card-status-ribbon--watched { background: rgba(22, 163, 74, 0.94); color: #ffffff; border: 1px solid rgba(134, 239, 172, 0.75); }' +
@@ -1887,7 +1887,6 @@
   function removeFromWatching(card) {
     var r = watchingStore.removeCard(card);
     watchingRowDirty = true;
-    if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
     if (r && typeof syncRecStatusFromLists === 'function') syncRecStatusFromLists(card);
     return r;
   }
@@ -2006,8 +2005,7 @@
   var lastHiddenCard = null;
 
   function toggleHidden(card) {
-    settingsDirty = true;
-    if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
+    watchingRowDirty = true;
     var clean = compactCard(card, null, true);
     if (!clean) return false;
     var key = getCardKey(clean);
@@ -2041,7 +2039,7 @@
         seconds: 4,
         onAction: function () {
           removeFromHidden(clean);
-          settingsDirty = true;
+          watchingRowDirty = true;
           if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
           noty('Возвращено из скрытых: ' + getCardTitle(clean));
           setTimeout(function () { updateCardInPlaceOnPage(clean, 'toggle_hidden'); }, 40);
@@ -2091,7 +2089,6 @@
     setWatchingList(list);
     if (!wasAlreadyFirst) {
       watchingRowDirty = true;
-      if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
     }
     return !wasAlreadyFirst;
   }
@@ -2112,8 +2109,7 @@
   }
 
   function toggleWatched(card) {
-    settingsDirty = true;
-    if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
+    watchingRowDirty = true;
     var clean = compactCard(card, null, true);
     if (!clean) return false;
     var key = getCardKey(clean);
@@ -2682,8 +2678,7 @@
   }
 
   function toggleFavorite(card) {
-    settingsDirty = true;
-    if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
+    watchingRowDirty = true;
     var clean = compactCard(card, null, false);
     if (!clean) return false;
     var key = getCardKey(clean);
@@ -3440,23 +3435,23 @@
             openTorrentSearchForCard(card);
           } else if (item.action === 'toggle_watching') {
             toggleWatching(card);
-            settingsDirty = true;
+            watchingRowDirty = true;
             closeSelectOnly();
             setTimeout(function () { updateCardInPlaceOnPage(card, 'toggle_watching'); }, 40);
           } else if (item.action === 'watched') {
             toggleWatched(card);
-            settingsDirty = true;
+            watchingRowDirty = true;
             closeSelectOnly();
             setTimeout(function () { updateCardInPlaceOnPage(card, 'toggle_watched'); }, 40);
           } else if (item.action === 'remove') {
             removeFromWatching(card);
-            settingsDirty = true;
+            watchingRowDirty = true;
             noty('Убрано из «Смотрю сейчас»: ' + baseTitle);
             closeSelectOnly();
             setTimeout(function () { updateCardInPlaceOnPage(card, 'remove_watching'); }, 40);
           } else if (item.action === 'remove_favorite') {
             removeFromFavorites(card);
-            settingsDirty = true;
+            watchingRowDirty = true;
             noty('Убрано из избранного: ' + baseTitle);
             closeSelectOnly();
             setTimeout(function () { updateCardInPlaceOnPage(card, 'remove_favorite'); }, 40);
@@ -3886,26 +3881,26 @@
                     } else if (item._ru_grid_action === 'toggle_watched') {
                       var lpCardW = item._ru_card;
                       toggleWatched(lpCardW);
-                      settingsDirty = true;
+                      watchingRowDirty = true;
                       closeSelectOnly();
                       setTimeout(function () { updateCardInPlaceOnPage(lpCardW, 'toggle_watched'); }, 40);
                     } else if (item._ru_grid_action === 'toggle_favorite') {
                       var lpCardF = item._ru_card;
                       toggleFavorite(lpCardF);
-                      settingsDirty = true;
+                      watchingRowDirty = true;
                       closeSelectOnly();
                       setTimeout(function () { updateCardInPlaceOnPage(lpCardF, 'toggle_favorite'); }, 40);
                     } else if (item._ru_grid_action === 'toggle_watching') {
                       var lpCardWt = item._ru_card;
                       toggleWatching(lpCardWt);
-                      settingsDirty = true;
+                      watchingRowDirty = true;
                       closeSelectOnly();
                       setTimeout(function () { updateCardInPlaceOnPage(lpCardWt, 'toggle_watching'); }, 40);
                     } else if (item._ru_grid_action === 'toggle_hidden') {
                       var lpCardH = item._ru_card;
                       closeSelectOnly();
                       toggleHidden(lpCardH);
-                      settingsDirty = true;
+                      watchingRowDirty = true;
                       setTimeout(function () { updateCardInPlaceOnPage(lpCardH, 'toggle_hidden'); }, 40);
                     } else if (item._ru_grid_action === 'open_card') {
                       openCardFullForced(item._ru_card);
@@ -6616,7 +6611,10 @@
 
   function ensureDirtyHomeWatcher() {
     try {
-      if (!(settingsDirty || startModeDirty || watchingRowDirty)) {
+      // v0.99.52: Авто-перезагрузка главной страницы только при реальном изменении настроек или режима.
+      // Изменения списков (watchingRowDirty: избранное / смотрю / просмотрено / скрыто) применяются на месте
+      // без перезагрузки и сброса скролла, а верхний ряд пересчитается при следующем заходе на Главную.
+      if (!(settingsDirty || startModeDirty)) {
         stopDirtyHomeWatcher();
         return;
       }
@@ -6625,14 +6623,14 @@
       dirtyHomeWatcherTimer = setInterval(function () {
         try {
           dirtyHomeWatcherTicks += 1;
-          if (!(settingsDirty || startModeDirty || watchingRowDirty) || dirtyHomeWatcherTicks > 240) {
+          if (!(settingsDirty || startModeDirty) || dirtyHomeWatcherTicks > 240) {
             stopDirtyHomeWatcher();
             return;
           }
           if (isBlockingOverlayActive()) return;
           var act = getActiveAct();
           if (!act || act.component === 'main') {
-            applyDirtySettings(true);
+            applyDirtySettings(false);
           }
         } catch (eW) {}
       }, 450);
@@ -12547,7 +12545,7 @@
       var $oldComboBtn = $body.children('.ru-combo-cfg-banner');
       if ($oldComboBtn.length) $oldComboBtn.remove();
       var activeMode = (activeAct && activeAct.ru_mode) || currentMode;
-      updateHeaderCategoryGearIcon(isTorsherScreen && activeMode && activeMode !== 'standard' ? activeMode : '');
+      updateHeaderCategoryGearIcon(activeMode && activeMode !== 'standard' ? activeMode : undefined);
 
       var $existing = $body.children('.ru-best12m-banner');
       if (!on || !isTorsherScreen) {
@@ -12589,10 +12587,14 @@
       );
       var mode = forceMode !== undefined ? forceMode : (isTorsherScreen ? ((activeAct && activeAct.ru_mode) || currentMode) : '');
       var show = !!(mode && mode !== 'standard' && !(typeof isActiveProfileKids === 'function' && isActiveProfileKids()));
-      $btn.toggleClass('ru-head-cfg--hidden', !show);
       if (show) {
+        $btn.removeClass('ru-head-cfg--hidden');
+        $btn.css('display', 'flex');
         $btn.attr('data-ru-gear-mode', mode);
         $btn.attr('title', 'Настроить «' + getTitleForMode(mode) + '»');
+      } else {
+        $btn.addClass('ru-head-cfg--hidden');
+        $btn.css('display', 'none');
       }
     } catch (e) {}
   }
@@ -12606,15 +12608,16 @@
         updateHeaderCategoryGearIcon();
         return;
       }
-      var gearSvg = svg24(
+      var gearSvg =
+        '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#facc15" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
         '<line x1="4" y1="6" x2="20" y2="6"></line>' +
         '<line x1="4" y1="12" x2="20" y2="12"></line>' +
         '<line x1="4" y1="18" x2="20" y2="18"></line>' +
-        '<circle cx="9" cy="6" r="2.2" fill="currentColor"></circle>' +
-        '<circle cx="15" cy="12" r="2.2" fill="currentColor"></circle>' +
-        '<circle cx="10" cy="18" r="2.2" fill="currentColor"></circle>'
-      );
-      var $btn = $('<div class="head__action selector ru-head-cfg ru-head-cfg--hidden">' + gearSvg + '</div>');
+        '<circle cx="9" cy="6" r="2.4" fill="#facc15" stroke="#facc15"></circle>' +
+        '<circle cx="15" cy="12" r="2.4" fill="#facc15" stroke="#facc15"></circle>' +
+        '<circle cx="10" cy="18" r="2.4" fill="#facc15" stroke="#facc15"></circle>' +
+        '</svg>';
+      var $btn = $('<div class="head__action selector ru-head-cfg">' + gearSvg + '</div>');
       var lastTap = 0;
       $btn.on('hover:enter click', function (ev) {
         if (ev) {
@@ -12630,8 +12633,10 @@
         }
       });
       var $best = $actions.find('.ru-head-best12m').first();
+      var $accBtn = $actions.find('.ru-head-account').first();
       if ($best.length) $best.before($btn);
-      else $actions.prepend($btn);
+      else if ($accBtn.length) $accBtn.before($btn);
+      else $actions.append($btn);
       updateHeaderCategoryGearIcon();
     } catch (e) {}
   }
@@ -16863,7 +16868,7 @@
         onSelect: function (item) {
           if (!item) return;
           if (item.action === 'preset') openComboPresetLoader();
-          else if (item.action === 'rows') openComboMenuSelect();
+          else if (item.action === 'rows') openComboSourcePicker();
           else if (item.action === 'order') openComboOrderSelect();
           else if (item.action === 'apply') {
             closeSelectOnly();
@@ -16986,14 +16991,18 @@
     try {
       if (!window.Lampa || !Lampa.Select) return;
       var index = getAllRowsIndex();
-      var curIds = getCategoryCustomRowIds(mode) || (lastDefaultRowIdsByMode[mode] ? lastDefaultRowIdsByMode[mode].slice() : []);
+      var curIds = (mode === 'combo' ? getCustomComboRowIds() : getCategoryCustomRowIds(mode)) || (lastDefaultRowIdsByMode[mode] ? lastDefaultRowIdsByMode[mode].slice() : []);
+      var saveIdsFn = function (nextIds) {
+        if (mode === 'combo') saveCustomComboRowIds(nextIds);
+        else saveCategoryCustomRowIds(mode, nextIds);
+      };
       var items = [
-        { title: '➕ Добавить ряд из любой категории', subtitle: 'Выбрать дополнительный ряд для этой страницы', action: 'add_row' }
+        { title: '➕ Добавить любой ряд из любого раздела', subtitle: 'Выбрать отдельный ряд из Наше кино, Мир, Турция, Корея, Аниме, ТВ-шоу', action: 'add_row' }
       ];
       for (var i = 0; i < curIds.length; i++) {
         var rid = curIds[i];
         var meta = index[rid];
-        var rTitle = meta ? meta.title : rid;
+        var rTitle = meta ? (meta.labeledTitle || (meta.row && meta.row.title) || rid) : rid;
         items.push({
           title: (i + 1) + '. ' + rTitle,
           subtitle: 'Нажмите, чтобы подвинуть ⬆/⬇ или убрать ряд',
@@ -17001,6 +17010,78 @@
           rowId: rid
         });
       }
+      function openAddAnyRowPicker(scopeFilter) {
+        if (!scopeFilter) {
+          Lampa.Select.show({
+            title: '➕ Добавить ряд — выберите раздел',
+            _ru_custom_select: true,
+            items: [
+              { title: 'Наше кино', subtitle: 'Фильмы, сериалы, СССР, жанры и подборки', scope: 'ru' },
+              { title: 'Мир', subtitle: 'Зарубежные новинки, лучшее, классика и жанры', scope: 'world' },
+              { title: 'Турецкое', subtitle: 'Турецкие сериалы и фильмы', scope: 'tr' },
+              { title: 'Корейское', subtitle: 'Корейские дорамы и фильмы', scope: 'kr' },
+              { title: 'Аниме', subtitle: 'Романтика, сказки и повседневность', scope: 'anime' },
+              { title: 'ТВ-шоу', subtitle: 'Российские шоу, юмор, музыка и телеигры', scope: 'shows' },
+              { title: '📚 Все доступные ряды одним списком', subtitle: 'Показать все ряды со всех разделов', scope: '__all__' }
+            ],
+            onSelect: function (sc) {
+              if (!sc || !sc.scope) return;
+              openAddAnyRowPicker(sc.scope);
+            },
+            onBack: function () { setTimeout(function () { openUniversalRowEditor(mode, onBack); }, 40); }
+          });
+          return;
+        }
+        var allKeys = Object.keys(index);
+        var addItems = [];
+        for (var k = 0; k < allKeys.length; k++) {
+          var idK = allKeys[k];
+          var mK = index[idK];
+          if (!mK) continue;
+          if (scopeFilter !== '__all__' && mK.scope !== scopeFilter) continue;
+          var labelK = mK.labeledTitle || (mK.row && mK.row.title) || idK;
+          var alreadyIn = curIds.indexOf(idK) !== -1;
+          addItems.push({
+            title: (alreadyIn ? '✓ ' : '+ ') + labelK,
+            subtitle: (mK.blockTitle ? (mK.blockTitle + ' · ') : '') + (alreadyIn ? 'Уже на странице (нажмите, чтобы убрать)' : 'Нажмите, чтобы добавить на страницу'),
+            addId: idK,
+            alreadyIn: alreadyIn
+          });
+        }
+        if (!addItems.length) {
+          noty('В этом разделе нет рядов');
+          openAddAnyRowPicker(null);
+          return;
+        }
+        Lampa.Select.show({
+          title: '➕ Выберите ряд (' + addItems.length + ')',
+          _ru_custom_select: true,
+          items: addItems,
+          onSelect: function (a) {
+            if (a && a.addId) {
+              var posA = curIds.indexOf(a.addId);
+              if (posA !== -1) {
+                if (curIds.length <= 1) {
+                  noty('На странице должен остаться хотя бы 1 ряд');
+                } else {
+                  curIds.splice(posA, 1);
+                  saveIdsFn(curIds);
+                  settingsDirty = true;
+                  noty('Ряд убран');
+                }
+              } else {
+                curIds.push(a.addId);
+                saveIdsFn(curIds);
+                settingsDirty = true;
+                noty('Ряд добавлен');
+              }
+            }
+            setTimeout(function () { openAddAnyRowPicker(scopeFilter); }, 40);
+          },
+          onBack: function () { setTimeout(function () { openAddAnyRowPicker(null); }, 40); }
+        });
+      }
+
       Lampa.Select.show({
         title: '📋 Ряды: ' + getTitleForMode(mode) + ' (' + curIds.length + ')',
         _ru_custom_select: true,
@@ -17008,29 +17089,7 @@
         onSelect: function (sel) {
           if (!sel) return;
           if (sel.action === 'add_row') {
-            var allKeys = Object.keys(index);
-            var addItems = [];
-            for (var k = 0; k < allKeys.length; k++) {
-              var idK = allKeys[k];
-              if (curIds.indexOf(idK) !== -1) continue;
-              var mK = index[idK];
-              if (mK && mK.title) addItems.push({ title: mK.title, subtitle: mK.group || idK, addId: idK });
-            }
-            Lampa.Select.show({
-              title: '➕ Добавить ряд на страницу',
-              _ru_custom_select: true,
-              items: addItems.slice(0, 120),
-              onSelect: function (a) {
-                if (a && a.addId) {
-                  curIds.push(a.addId);
-                  saveCategoryCustomRowIds(mode, curIds);
-                  settingsDirty = true;
-                  noty('Ряд добавлен: ' + a.title);
-                }
-                setTimeout(function () { openUniversalRowEditor(mode, onBack); }, 40);
-              },
-              onBack: function () { setTimeout(function () { openUniversalRowEditor(mode, onBack); }, 40); }
-            });
+            openAddAnyRowPicker(null);
             return;
           }
           if (typeof sel.rowIdx === 'number') {
@@ -17055,7 +17114,7 @@
                 } else if (ma.move === 'remove' && curIds.length > 1) {
                   curIds.splice(idx, 1);
                 }
-                saveCategoryCustomRowIds(mode, curIds);
+                saveIdsFn(curIds);
                 settingsDirty = true;
                 setTimeout(function () { openUniversalRowEditor(mode, onBack); }, 40);
               },
