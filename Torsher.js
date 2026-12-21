@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.54';
+  var PLUGIN_VER = 'v0.99.55';
   var PLUGIN_VER_NUM = 9953;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
@@ -137,6 +137,7 @@
   var cachedWorldBlocks = null;
   var cachedTrBlocks = null;
   var cachedKrBlocks = null;
+  var cachedInBlocks = null;
   var cachedAnimeBlocks = null;
   var cachedShowsBlocks = null;
   var cachedRowsIndex = null;
@@ -155,6 +156,7 @@
     HORROR: 27,
     MYSTERY: 9648,
     MELODRAMA: 10749,
+    MUSIC: 10402,
     SCIFI: 878,
     THRILLER: 53,
     WAR: 10752,
@@ -771,6 +773,13 @@
       '<circle cx="11.1" cy="14" r="2.9" style="fill:#ef4444 !important;stroke:none !important"/>' +
       '<circle cx="16.9" cy="14" r="2.9" style="fill:#2563eb !important;stroke:none !important"/>'
     );
+    var catIn = makeCategoryIcon(
+      '<circle cx="14" cy="14" r="10.8" style="fill:#f8fafc !important;stroke:#94a3b8 !important;stroke-width:1.3 !important"/>' +
+      '<path d="M4.3 9.8a10.6 10.6 0 0 1 19.4 0z" style="fill:#f97316 !important;stroke:none !important"/>' +
+      '<path d="M23.7 18.2a10.6 10.6 0 0 1-19.4 0z" style="fill:#16a34a !important;stroke:none !important"/>' +
+      '<circle cx="14" cy="14" r="2.7" style="fill:none !important;stroke:#1d4ed8 !important;stroke-width:1.4 !important"/>' +
+      '<circle cx="14" cy="14" r="0.9" style="fill:#1d4ed8 !important;stroke:none !important"/>'
+    );
     var catAnime = makeCategoryIcon(
       '<circle cx="14" cy="8.2" r="4.1" style="fill:#f472b6 !important;stroke:none !important"/>' +
       '<circle cx="19.5" cy="12.2" r="4.1" style="fill:#f472b6 !important;stroke:none !important"/>' +
@@ -794,6 +803,7 @@
       east_asia: catEastAsia,
       tr: catTr,
       kr: catKr,
+      in: catIn,
       cartoons: catCartoons,
       anime: catAnime,
       shows: catShows,
@@ -1378,6 +1388,7 @@
       val === 'world' || val === 'world_movies' || val === 'world_tv' || val === 'world_cartoons' || val === 'world_classic' ||
       val === 'tr' || val === 'tr_tv' || val === 'tr_movies' ||
       val === 'kr' || val === 'kr_movies' || val === 'kr_tv' ||
+      val === 'in' || val === 'in_movies' || val === 'in_regions' || val === 'in_tv' ||
       val === 'anime' || val === 'anime_tv' || val === 'anime_movies' || val === 'anime_action' ||
       val === 'east_asia' || val === 'kids_home' ||
       val === 'shows' || val === 'shows_genres' || val === 'standard'
@@ -4061,6 +4072,7 @@
       cachedWorldBlocks = null;
       cachedTrBlocks = null;
       cachedKrBlocks = null;
+      cachedInBlocks = null;
       cachedAnimeBlocks = null;
       cachedShowsBlocks = null;
       cachedRowsIndex = null;
@@ -4077,6 +4089,7 @@
     getWorldBlocksConfig();
     getTrBlocksConfig();
     getKrBlocksConfig();
+    getInBlocksConfig();
     getAnimeBlocksConfig();
     getShowsBlocksConfig();
   }
@@ -4490,6 +4503,106 @@
     return cachedKrBlocks;
   }
 
+  function getInBlocksConfig() {
+    var today = ensureDayCache();
+    if (cachedInBlocks) return cachedInBlocks;
+
+    var recentFrom3Y = (new Date().getFullYear() - 3) + '-01-01';
+    var y2000 = '2000-01-01';
+    var y2005 = '2005-01-01';
+    var y2010 = '2010-01-01';
+    var y2015 = '2015-01-01';
+    var inAll = 'with_origin_country=IN&with_original_language=hi|te|ta|ml|kn';
+    var inHindi = 'with_origin_country=IN&with_original_language=hi';
+    var inSouth = 'with_origin_country=IN&with_original_language=te|ta|ml|kn';
+    var tvJunk = '99,10763,10764,10767,' + GENRE.ANIMATION;
+    var movieJunk = '99,' + GENRE.ANIMATION;
+
+    function inRow(id, title, media, opts) {
+      opts.country = opts.country || inAll;
+      opts.requireRuLoc = true;
+      return makeRow(id, title, media, opts);
+    }
+
+    var movieGenreDefs = [
+      { key: 'action', name: 'Боевики и масала-экшен', genres: String(GENRE.ACTION) },
+      { key: 'romance', name: 'Мелодрамы и романтика', genres: String(GENRE.MELODRAMA) },
+      { key: 'thriller', name: 'Триллеры и детективы', genres: GENRE.THRILLER + '|' + GENRE.MYSTERY },
+      { key: 'crime', name: 'Криминальные драмы', genres: String(GENRE.CRIME) },
+      { key: 'comedy', name: 'Комедии и семейное кино', genres: GENRE.COMEDY + '|' + GENRE.FAMILY },
+      { key: 'history', name: 'Исторические эпосы и военные драмы', genres: GENRE.HISTORY + '|' + GENRE.WAR },
+      { key: 'music', name: 'Музыкальные фильмы', genres: String(GENRE.MUSIC) },
+      { key: 'scifi', name: 'Фантастика, фэнтези и мистика', genres: GENRE.SCIFI + '|' + GENRE.FANTASY + '|' + GENRE.HORROR }
+    ];
+
+    var movieGenreRows = [];
+    for (var i = 0; i < movieGenreDefs.length; i++) {
+      var g = movieGenreDefs[i];
+      movieGenreRows.push(inRow('in_m_' + g.key + '_new', g.name + ' — новинки', 'movie', {
+        dateGte: recentFrom3Y, dateLte: today, genres: g.genres, without: movieJunk, votes: 2
+      }));
+      movieGenreRows.push(inRow('in_m_' + g.key + '_best', g.name + ' — лучшее', 'movie', {
+        dateGte: y2000, dateLte: today, genres: g.genres, without: movieJunk, best: true, votes: 15
+      }));
+    }
+
+    cachedInBlocks = [
+      {
+        id: 'in_movies_main',
+        group: 'main',
+        title: 'Индийские фильмы',
+        rows: [
+          inRow('in_new_movies', 'Новые индийские фильмы', 'movie', { dateGte: recentFrom3Y, dateLte: today, without: movieJunk, votes: 5 }),
+          inRow('in_best_movies', 'Лучшие индийские фильмы', 'movie', { dateGte: y2000, dateLte: today, without: movieJunk, best: true, votes: 35 }),
+          inRow('in_south_blockbusters', 'Южноиндийские блокбастеры', 'movie', { country: inSouth, dateGte: y2010, dateLte: today, genres: GENRE.ACTION + '|' + GENRE.ADVENTURE + '|' + GENRE.THRILLER, without: movieJunk, best: true, votes: 18 }),
+          inRow('in_main_thrillers', 'Индийские триллеры и детективы', 'movie', { dateGte: y2005, dateLte: today, genres: GENRE.THRILLER + '|' + GENRE.MYSTERY, without: movieJunk, best: true, votes: 18 }),
+          inRow('in_classic_movies', 'Классика индийского кино (до 2000 г.)', 'movie', { dateGte: '1950-01-01', dateLte: '1999-12-31', without: movieJunk, best: true, votes: 12 })
+        ]
+      },
+      {
+        id: 'in_series_main',
+        group: 'main',
+        title: 'Индийские сериалы',
+        rows: [
+          inRow('in_best_series', 'Лучшие индийские сериалы', 'tv', { dateGte: y2015, dateLte: today, without: tvJunk, best: true, votes: 10 })
+        ]
+      },
+      {
+        id: 'in_genres_movie',
+        group: 'movies',
+        isGenreBlock: true,
+        title: 'Индийские фильмы по жанрам',
+        rows: movieGenreRows
+      },
+      {
+        id: 'in_regions_block',
+        group: 'regions',
+        title: 'Болливуд и Южная Индия',
+        rows: [
+          inRow('in_bollywood_new', 'Болливуд (хинди) — новинки', 'movie', { country: inHindi, dateGte: recentFrom3Y, dateLte: today, without: movieJunk, votes: 3 }),
+          inRow('in_bollywood_best', 'Болливуд (хинди) — лучшее', 'movie', { country: inHindi, dateGte: y2000, dateLte: today, without: movieJunk, best: true, votes: 30 }),
+          inRow('in_south_new', 'Южная Индия (телугу, тамильский, малаялам, каннада) — новинки', 'movie', { country: inSouth, dateGte: recentFrom3Y, dateLte: today, without: movieJunk, votes: 3 }),
+          inRow('in_south_best', 'Южная Индия — лучшее', 'movie', { country: inSouth, dateGte: y2000, dateLte: today, without: movieJunk, best: true, votes: 25 })
+        ]
+      },
+      {
+        id: 'in_genres_tv',
+        group: 'tv',
+        isGenreBlock: true,
+        title: 'Индийские сериалы',
+        rows: [
+          inRow('in_new_series', 'Новые индийские сериалы', 'tv', { dateGte: recentFrom3Y, dateLte: today, without: tvJunk, votes: 2 }),
+          inRow('in_tv_best_all', 'Лучшие индийские сериалы', 'tv', { dateGte: y2015, dateLte: today, without: tvJunk, best: true, votes: 10 }),
+          inRow('in_tv_crime', 'Криминал и триллеры (индийские сериалы)', 'tv', { dateGte: y2015, dateLte: today, genres: GENRE.CRIME + '|' + GENRE.MYSTERY, without: tvJunk, best: true, votes: 5 }),
+          inRow('in_tv_drama', 'Драмы и мелодрамы (индийские сериалы)', 'tv', { dateGte: y2015, dateLte: today, genres: String(GENRE.DRAMA), without: tvJunk, best: true, votes: 5 }),
+          inRow('in_tv_comedy', 'Комедии (индийские сериалы)', 'tv', { dateGte: y2015, dateLte: today, genres: String(GENRE.COMEDY), without: tvJunk, best: true, votes: 5 })
+        ]
+      }
+    ];
+
+    return cachedInBlocks;
+  }
+
   function getAnimeBlocksConfig() {
     var today = ensureDayCache();
     if (cachedAnimeBlocks) return cachedAnimeBlocks;
@@ -4697,6 +4810,7 @@
     if (scope === 'world') return getWorldBlocksConfig();
     if (scope === 'tr') return getTrBlocksConfig();
     if (scope === 'kr') return getKrBlocksConfig();
+    if (scope === 'in') return getInBlocksConfig();
     if (scope === 'anime') return getAnimeBlocksConfig();
     if (scope === 'shows') return getShowsBlocksConfig();
     return getRuBlocksConfig();
@@ -4709,6 +4823,7 @@
       .concat(getWorldBlocksConfig())
       .concat(getTrBlocksConfig())
       .concat(getKrBlocksConfig())
+      .concat(getInBlocksConfig())
       .concat(getAnimeBlocksConfig())
       .concat(getShowsBlocksConfig());
     return cachedAllBlocksFlat;
@@ -4720,6 +4835,7 @@
     if (scope === 'world') return '[Мир]';
     if (scope === 'tr') return '[Турция]';
     if (scope === 'kr') return '[Корея]';
+    if (scope === 'in') return '[Индия]';
     if (scope === 'anime') return '[Аниме]';
     if (scope === 'shows') return '[ТВ-шоу]';
     if (block && block.id === 'ru_soviet') return '[СССР]';
@@ -4731,6 +4847,7 @@
     if (tag === '[СССР]' && /советск/i.test(title)) return title;
     if (tag === '[Турция]' && /турецк/i.test(title)) return title;
     if (tag === '[Корея]' && /корейск/i.test(title)) return title;
+    if (tag === '[Индия]' && /индийск|болливуд|южноинд|южная индия/i.test(title)) return title;
     if (tag === '[Аниме]' && /аниме/i.test(title)) return title;
     if (tag === '[ТВ-шоу]' && /шоу|телеигр/i.test(title)) return title;
     return title + ' ' + tag;
@@ -4740,7 +4857,7 @@
     ensureDayCache();
     if (cachedRowsIndex) return cachedRowsIndex;
     var map = {};
-    var scopes = ['ru', 'world', 'tr', 'kr', 'anime', 'shows'];
+    var scopes = ['ru', 'world', 'tr', 'kr', 'in', 'anime', 'shows'];
     for (var s = 0; s < scopes.length; s++) {
       var scope = scopes[s];
       var blocks = getBlocksForScope(scope);
@@ -5010,6 +5127,7 @@
     var ids = [
       'tr_new_tv', 'tr_best_tv', 'tr_best_movies',
       'kr_new_tv', 'kr_best_tv', 'kr_best_movies',
+      'in_new_movies', 'in_best_movies',
       'a_new_tv', 'a_best_tv', 'a_best_movies'
     ];
     var rows = collectLabeledRowsByIds(ids, index, false);
@@ -6451,11 +6569,15 @@
       'kr': 'Корейское',
       'kr_movies': 'Корейские фильмы (жанры)',
       'kr_tv': 'Корейские сериалы (жанры)',
+      'in': 'Индийское',
+      'in_movies': 'Индийские фильмы (жанры)',
+      'in_regions': 'Болливуд и Южная Индия',
+      'in_tv': 'Индийские сериалы',
       'anime': 'Японское аниме',
       'anime_tv': 'Японское аниме: Сериалы (жанры)',
       'anime_movies': 'Японское аниме: Фильмы (жанры)',
       'anime_action': 'Японское аниме: Экшен и приключения',
-      'east_asia': 'Турция и Азия',
+      'east_asia': 'Восток и Азия',
       'kids_home': 'Детский экран',
       'shows': 'ТВ-шоу (РФ)',
       'shows_genres': 'ТВ-шоу (РФ): По направлениям',
@@ -6487,6 +6609,8 @@
       world: 'Мир',
       tr: 'Турецкое',
       kr: 'Дорамы',
+      in: 'Индия',
+      east_asia: 'Восток и Азия',
       anime: 'Аниме',
       shows: 'Шоу'
     };
@@ -6842,6 +6966,10 @@
         else if (mode === 'kr') parts = buildPartsForScope('kr', 'main', gen);
         else if (mode === 'kr_movies') parts = buildPartsForScope('kr', 'movies', gen);
         else if (mode === 'kr_tv') parts = buildPartsForScope('kr', 'tv', gen);
+        else if (mode === 'in') parts = buildPartsForScope('in', 'main', gen);
+        else if (mode === 'in_movies') parts = buildPartsForScope('in', 'movies', gen);
+        else if (mode === 'in_regions') parts = buildPartsForScope('in', 'regions', gen);
+        else if (mode === 'in_tv') parts = buildPartsForScope('in', 'tv', gen);
         else if (mode === 'anime') parts = buildPartsForScope('anime', 'main', gen);
         else if (mode === 'anime_tv') parts = buildPartsForScope('anime', 'tv', gen);
         else if (mode === 'anime_movies') parts = buildPartsForScope('anime', 'movies', gen);
@@ -6999,6 +7127,7 @@
         { title: 'Мультфильмы', mode: 'all_cartoons' },
         { title: 'Турецкое', mode: 'tr' },
         { title: 'Корейское', mode: 'kr' },
+        { title: 'Индийское', mode: 'in' },
         { title: 'Японское аниме', mode: 'anime' },
         { title: 'ТВ-шоу (РФ)', mode: 'shows' }
       ];
@@ -8655,6 +8784,15 @@
     ], 'kr');
   }
 
+  function openInMenuSelect() {
+    openSectionMenu('Индийское — выберите раздел', [
+      { title: 'Индийское (главная)', subtitle: 'Новинки, лучшее, Южная Индия, триллеры, классика и сериалы (6 рядов)', mode: 'in', selected: true },
+      { title: 'Индийские фильмы по жанрам', subtitle: '8 жанров: масала-экшен, мелодрамы, триллеры, эпосы, музыкальные', mode: 'in_movies' },
+      { title: 'Болливуд и Южная Индия', subtitle: 'Отдельно хинди (Болливуд) и телугу/тамильский/малаялам/каннада', mode: 'in_regions' },
+      { title: 'Индийские сериалы', subtitle: 'Новинки, лучшие и жанры веб-сериалов (5 рядов)', mode: 'in_tv' }
+    ], 'in');
+  }
+
   function openAnimeMenuSelect() {
     openSectionMenu('Японское аниме — выберите раздел', [
       { title: 'Японское аниме (главная)', subtitle: 'Романтика, добрые сериалы и фильмы без 18+ (6 рядов)', mode: 'anime', selected: true },
@@ -8875,12 +9013,13 @@
       return;
     }
     Lampa.Select.show({
-      title: 'Турция и Азия',
+      title: 'Восток и Азия',
       _ru_custom_select: true,
       items: [
-        { title: '✨ Всё вместе (Турция и Азия)', subtitle: 'Лучшее из Турции, Кореи и Японского аниме на одном экране', act: 'all' },
+        { title: '✨ Всё вместе (Восток и Азия)', subtitle: 'Лучшее из Турции, Кореи, Индии и Японского аниме на одном экране', act: 'all' },
         { title: '🇹🇷 Турецкое', subtitle: 'Сериалы и фильмы Турции', act: 'tr' },
         { title: '🇰🇷 Корейское', subtitle: 'Дорамы и корейское кино', act: 'kr' },
+        { title: '🇮🇳 Индийское', subtitle: 'Болливуд, Южная Индия, классика и сериалы', act: 'in' },
         { title: '🇯🇵 Японское аниме', subtitle: 'Аниме-сериалы, фильмы и экшен', act: 'anime' }
       ],
       onSelect: function (a) {
@@ -8888,6 +9027,7 @@
         if (a.act === 'all') reloadMain('east_asia', true);
         else if (a.act === 'tr') openTrMenuSelect();
         else if (a.act === 'kr') openKrMenuSelect();
+        else if (a.act === 'in') openInMenuSelect();
         else if (a.act === 'anime') openAnimeMenuSelect();
       },
       onBack: function () { backToController('menu'); }
@@ -8954,6 +9094,12 @@
         onEnter: openKrMenuSelect
       },
       {
+        id: PLUGIN_ID + '_menu_in',
+        title: 'Индийское',
+        ico: icons.in || icons.world,
+        onEnter: openInMenuSelect
+      },
+      {
         id: PLUGIN_ID + '_menu_anime',
         title: 'Японское аниме',
         ico: icons.anime,
@@ -8962,7 +9108,7 @@
       ] : [
       {
         id: PLUGIN_ID + '_menu_east_asia',
-        title: 'Турция и Азия',
+        title: 'Восток и Азия',
         ico: icons.east_asia || icons.world,
         onEnter: openEastAsiaMenuSelect
       }
@@ -9985,6 +10131,7 @@
           { title: 'Мир', subtitle: 'Новинки, лучшее с 2000 г., классика и жанры', scope: 'world' },
           { title: 'Турецкое', subtitle: 'Сериалы и фильмы с русской локализацией', scope: 'tr' },
           { title: 'Корейское', subtitle: 'Корейские фильмы и сериалы по жанрам', scope: 'kr' },
+          { title: 'Индийское', subtitle: 'Болливуд, Южная Индия, классика и сериалы', scope: 'in' },
           { title: 'Аниме', subtitle: 'Аниме для девушек: романтика, сказки и повседневность', scope: 'anime' },
           { title: 'ТВ-шоу', subtitle: 'Российские ТВ- и онлайн-шоу, юмор, музыка и телеигры', scope: 'shows' }
         ],
@@ -10274,7 +10421,7 @@
         return;
       }
 
-      var scopeLabel = scope === 'world' ? 'Мир' : (scope === 'tr' ? 'Турецкое' : (scope === 'kr' ? 'Корейское' : (scope === 'anime' ? 'Аниме' : (scope === 'shows' ? 'ТВ-шоу' : 'Наше кино'))));
+      var scopeLabel = scope === 'world' ? 'Мир' : (scope === 'tr' ? 'Турецкое' : (scope === 'kr' ? 'Корейское' : (scope === 'in' ? 'Индийское' : (scope === 'anime' ? 'Аниме' : (scope === 'shows' ? 'ТВ-шоу' : 'Наше кино')))));
       var total = items.length;
       Lampa.Select.show({
         title: 'Порядок рядов: ' + scopeLabel,
@@ -10606,6 +10753,7 @@
         world: 'Мир',
         tr: 'Турецкое',
         kr: 'Корейское',
+        in: 'Индийское',
         anime: 'Аниме',
         shows: 'ТВ-шоу'
       };
@@ -16955,6 +17103,7 @@
     if (m === 'world' || m.indexOf('world_') === 0) { openWorldMenuSelect(); return true; }
     if (m === 'tr' || m.indexOf('tr_') === 0) { openTrMenuSelect(); return true; }
     if (m === 'kr' || m.indexOf('kr_') === 0) { openKrMenuSelect(); return true; }
+    if (m === 'in' || m.indexOf('in_') === 0) { openInMenuSelect(); return true; }
     if (m === 'anime' || m.indexOf('anime_') === 0) { openAnimeMenuSelect(); return true; }
     if (m === 'shows' || m.indexOf('shows_') === 0) { openShowsMenuSelect(); return true; }
     return false;
@@ -17051,6 +17200,7 @@
               { title: 'Мир', subtitle: 'Зарубежные новинки, лучшее, классика и жанры', scope: 'world' },
               { title: 'Турецкое', subtitle: 'Турецкие сериалы и фильмы', scope: 'tr' },
               { title: 'Корейское', subtitle: 'Корейские дорамы и фильмы', scope: 'kr' },
+              { title: '🇮🇳 Индийское', subtitle: 'Болливуд, Южная Индия, классика, жанры и сериалы', scope: 'in' },
               { title: 'Аниме', subtitle: 'Романтика, сказки и повседневность', scope: 'anime' },
               { title: 'ТВ-шоу', subtitle: 'Российские шоу, юмор, музыка и телеигры', scope: 'shows' },
               { title: '📚 Все доступные ряды одним списком', subtitle: 'Показать все ряды со всех разделов', scope: '__all__' }
@@ -22989,6 +23139,14 @@
             { title: 'Корейские сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 2000 г.', mode: 'kr_tv' }
           ];
         }
+        if (groupKey === 'in') {
+          return [
+            { title: 'Индийское (главная)', subtitle: 'Новинки, лучшее, Южная Индия, триллеры, классика и сериалы (6 рядов)', mode: 'in' },
+            { title: 'Индийские фильмы по жанрам', subtitle: '8 жанров: масала-экшен, мелодрамы, триллеры, эпосы, музыкальные', mode: 'in_movies' },
+            { title: 'Болливуд и Южная Индия', subtitle: 'Отдельно хинди (Болливуд) и телугу/тамильский/малаялам/каннада', mode: 'in_regions' },
+            { title: 'Индийские сериалы', subtitle: 'Новинки, лучшие и жанры веб-сериалов (5 рядов)', mode: 'in_tv' }
+          ];
+        }
         if (groupKey === 'anime') {
           return [
             { title: 'Японское аниме (главная)', subtitle: 'Романтика, добрые сериалы и фильмы без 18+ (6 рядов)', mode: 'anime' },
@@ -23018,6 +23176,7 @@
           { title: 'Мир ▸', subtitle: 'Главная, фильмы, сериалы, мультфильмы, классика', groupKey: 'world' },
           { title: 'Турецкое ▸', subtitle: 'Главная, сериалы и фильмы по жанрам', groupKey: 'tr' },
           { title: 'Корейское ▸', subtitle: 'Главная, фильмы и сериалы по жанрам', groupKey: 'kr' },
+          { title: 'Индийское ▸', subtitle: 'Главная, жанры, Болливуд/Южная Индия и сериалы', groupKey: 'in' },
           { title: 'Японское аниме ▸', subtitle: 'Главная, сериалы, фильмы, экшен', groupKey: 'anime' },
           { title: 'ТВ-шоу (РФ) ▸', subtitle: 'Главная и по направлениям', groupKey: 'shows' },
           { title: (cur === 'standard' ? '✓ ' : '') + 'Стандартная главная Lampa', subtitle: 'Оригинальная витрина Lampa без фильтров', directMode: 'standard', selected: cur === 'standard' }
@@ -23118,7 +23277,7 @@
       addSettingsTrigger(COMP_LISTS, 'hide_watching', 'Скрывать «Смотрю сейчас» из подборок', 'Не дублировать фильмы и сериалы из «Смотрю сейчас» в остальных рядах главной', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'auto_unfav_on_watched', 'Убирать из «Избранного» при отметке «Просмотрено»', 'Автоматически удалять фильм/сериал из избранного после просмотра', false);
       addSettingsTrigger(COMP_LISTS, 'simplify_lampa_menus', 'Упрощать меню Lampa (убирать лишнее в «Прочее»)', 'Скрывает лишние пункты левого и правого меню Lampa в компактный раздел «Прочее»', true, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); if (typeof applyRightSettingsMenuSimplifier === 'function') applyRightSettingsMenuSimplifier(); });
-      addSettingsTrigger(COMP_LISTS, 'split_east_asia_menu', 'Разделять «Турция и Азия» на 3 пункта в меню', 'Вынести Турецкое, Корейское и Аниме отдельными пунктами в левом меню', false, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
+      addSettingsTrigger(COMP_LISTS, 'split_east_asia_menu', 'Разделять «Восток и Азия» на 4 пункта в меню', 'Вынести Турецкое, Корейское, Индийское и Аниме отдельными пунктами в левом меню', false, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
       // Детский режим управляется на уровне профиля (acc.isKids) — старый глобальный тумблер kids_mode убран во избежание конфликтов
 
       addSettingsButtons(COMP_LISTS, [{ name: '🔄 Запустить мастер первоначальной настройки', desc: 'Выбрать профиль, стартовую страницу и качество торрентов', onChange: function () { if (typeof openOnboardingWizard === 'function') openOnboardingWizard({ mode: 'first_run' }); } }]);
