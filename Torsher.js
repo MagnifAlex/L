@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.55';
+  var PLUGIN_VER = 'v0.99.57';
   var PLUGIN_VER_NUM = 9953;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
@@ -98,6 +98,9 @@
   var settingsDirty = false;
   var startModeDirty = false;
   var watchingRowDirty = false;
+  var pendingInPlaceCards = [];
+  var pendingTopWatchingRefresh = false;
+  var topRefreshWatcherTimer = null;
   var listDataRev = 1;
   var timelineDataRev = 1;
   var isReorderingMenu = false;
@@ -948,6 +951,10 @@
         'body.ru-kb-open .selectbox { display: none !important; pointer-events: none !important; }' +
         'body.ru-kb-open .settings { visibility: hidden !important; pointer-events: none !important; }' +
         'body.ru-kb-open .modal, body.ru-kb-open .simple-keyboard, body.ru-kb-open .hg-theme-default { z-index: 99990 !important; }' +
+        '.settings__head { position: relative; }' +
+        '.ru-settings-close-btn { position: absolute; top: 50%; right: 0.7em; transform: translateY(-50%); width: 2.3em; height: 2.3em; border-radius: 50%; background: rgba(255,255,255,0.14); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.15em; font-weight: 700; cursor: pointer; z-index: 20; border: 1px solid rgba(255,255,255,0.22); -webkit-tap-highlight-color: transparent; }' +
+        '.ru-settings-close-btn:active { background: rgba(250,204,21,0.35); color: #facc15; }' +
+        'body.platform--tv .ru-settings-close-btn { display: none !important; }' +
         '.ru-head-cfg.ru-head-cfg--hidden { display: none !important; }' +
         '.ru-card-q-badge {' +
           'position: absolute; top: 0.38em; left: 0.38em; z-index: 6;' +
@@ -2017,6 +2024,7 @@
 
   function toggleHidden(card) {
     watchingRowDirty = true;
+    recordPendingInPlaceCard(card);
     var clean = compactCard(card, null, true);
     if (!clean) return false;
     var key = getCardKey(clean);
@@ -2107,6 +2115,7 @@
   function toggleWatching(card) {
     var clean = compactCard(card, null, false);
     if (!clean) return false;
+    recordPendingInPlaceCard(clean);
 
     if (isCardWatching(clean)) {
       removeFromWatching(clean);
@@ -2121,6 +2130,7 @@
 
   function toggleWatched(card) {
     watchingRowDirty = true;
+    recordPendingInPlaceCard(card);
     var clean = compactCard(card, null, true);
     if (!clean) return false;
     var key = getCardKey(clean);
@@ -2690,6 +2700,7 @@
 
   function toggleFavorite(card) {
     watchingRowDirty = true;
+    recordPendingInPlaceCard(card);
     var clean = compactCard(card, null, false);
     if (!clean) return false;
     var key = getCardKey(clean);
@@ -3214,6 +3225,40 @@
       }
     } catch (e) {
       logWarn('refreshActiveWatchingView', e);
+    }
+  }
+
+  // v0.99.57: Запоминаем изменённые карточки (например, внутри full-карточки), чтобы обновить их на месте при возврате на проскролленную главную
+  function recordPendingInPlaceCard(card) {
+    try {
+      if (!card) return;
+      var k = getCardKey(card);
+      if (!k) return;
+      var next = [];
+      for (var i = 0; i < pendingInPlaceCards.length; i++) {
+        if (getCardKey(pendingInPlaceCards[i]) !== k) next.push(pendingInPlaceCards[i]);
+      }
+      next.push(card);
+      if (next.length > 10) next = next.slice(next.length - 10);
+      pendingInPlaceCards = next;
+    } catch (e) {}
+  }
+
+  function updateAllPendingCardsInPlace() {
+    try {
+      var list = pendingInPlaceCards.slice();
+      pendingInPlaceCards = [];
+      for (var i = 0; i < list.length; i++) {
+        updateCardInPlaceOnPage(list[i], 'return_from_card');
+      }
+      if (!list.length && typeof decorateVisibleCardBadges === 'function') {
+        decorateVisibleCardBadges(false);
+      }
+      if (typeof patchVisibleTimelineBadges === 'function') {
+        patchVisibleTimelineBadges();
+      }
+    } catch (e) {
+      logWarn('updateAllPendingCardsInPlace', e);
     }
   }
 
@@ -6775,6 +6820,71 @@
     } catch (e) {}
   }
 
+  function isMainScrolledDown() {
+    try {
+      if (typeof window.$ !== 'function') return false;
+      var $scrolls = $('.activity--active .scroll__body, .activity--active .scroll__content');
+      for (var i = 0; i < $scrolls.length; i++) {
+        var el = $scrolls[i];
+        if (!el) continue;
+        if ((el.scrollTop || 0) > 80) return true;
+        var tr = String($(el).css('transform') || '');
+        if (tr && tr !== 'none') {
+          var m3 = tr.match(/matrix3d\(([^)]+)\)/);
+          if (m3) {
+            var p3 = m3[1].split(',');
+            if (p3.length >= 14 && Math.abs(parseFloat(p3[13]) || 0) > 80) return true;
+          } else {
+            var m2 = tr.match(/matrix\(([^)]+)\)/);
+            if (m2) {
+              var p2 = m2[1].split(',');
+              if (p2.length >= 6 && Math.abs(parseFloat(p2[5]) || 0) > 80) return true;
+            }
+          }
+        }
+      }
+      var $lines = $('.activity--active .items-line');
+      if ($lines.length > 1) {
+        for (var j = 1; j < $lines.length; j++) {
+          var $ln = $($lines[j]);
+          if ($ln.hasClass('focus') || $ln.find('.focus').length > 0) return true;
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function stopTopWatchingRefreshWatcher() {
+    if (topRefreshWatcherTimer) {
+      clearInterval(topRefreshWatcherTimer);
+      topRefreshWatcherTimer = null;
+    }
+  }
+
+  function armTopWatchingRefreshWatcher() {
+    if (topRefreshWatcherTimer) return;
+    try {
+      topRefreshWatcherTimer = setInterval(function () {
+        try {
+          if (!pendingTopWatchingRefresh) {
+            stopTopWatchingRefreshWatcher();
+            return;
+          }
+          var act = getActiveAct();
+          if (act && act.component !== 'main') return;
+          if (isBlockingOverlayActive() || isUserTouching) return;
+          if (isMainScrolledDown()) return;
+          // Пользователь вернулся в самый верх главной — мягко обновляем ряд «Смотрю сейчас»
+          pendingTopWatchingRefresh = false;
+          stopTopWatchingRefreshWatcher();
+          var targetMode = (act && act.ru_mode) ? act.ru_mode : currentMode;
+          if (typeof clearBoolCache === 'function') clearBoolCache();
+          reloadMain(targetMode, false);
+        } catch (eTw) {}
+      }, 500);
+    } catch (e) {}
+  }
+
   function applyDirtySettings(includeWatchingRow) {
     var needReload = settingsDirty || startModeDirty || (!!includeWatchingRow && watchingRowDirty);
     if (!needReload) return;
@@ -6784,6 +6894,14 @@
       var active = getActiveAct();
 
       if (active && active.component === 'category_full' && active.source === PLUGIN_ID && typeof refreshCurrentGrid === 'function') {
+        var onlyListOnGrid = !settingsDirty && !startModeDirty && watchingRowDirty;
+        if (onlyListOnGrid && isMainScrolledDown()) {
+          watchingRowDirty = false;
+          active._ru_list_rev = listDataRev;
+          active._ru_tl_rev = timelineDataRev;
+          if (typeof updateAllPendingCardsInPlace === 'function') updateAllPendingCardsInPlace();
+          return;
+        }
         settingsDirty = false;
         watchingRowDirty = false;
         lastDirtyReloadAt = Date.now();
@@ -6795,6 +6913,21 @@
         return;
       }
       if (!active || active.component === 'main') {
+        // v0.99.57: Если пользователь проскроллил главную вниз и вернулся из карточки фильма после изменения списков —
+        // сохраняем позицию на той же карточке, обновляем бейджи на месте, а «Смотрю сейчас» обновим при возврате наверх.
+        if (!settingsDirty && !startModeDirty && includeWatchingRow && watchingRowDirty && isMainScrolledDown()) {
+          watchingRowDirty = false;
+          if (active) {
+            active._ru_list_rev = listDataRev;
+            active._ru_tl_rev = timelineDataRev;
+          }
+          if (typeof updateAllPendingCardsInPlace === 'function') updateAllPendingCardsInPlace();
+          pendingTopWatchingRefresh = true;
+          armTopWatchingRefreshWatcher();
+          return;
+        }
+        pendingTopWatchingRefresh = false;
+        stopTopWatchingRefreshWatcher();
         var useStartMode = startModeDirty && getStartMode() !== 'ask';
         var hadSettings = settingsDirty;
         var hadStartMode = startModeDirty;
@@ -8402,6 +8535,9 @@
             prevCtrlName = cn;
             var res = origToggle.apply(this, arguments);
             try {
+              if (cn && cn !== 'input' && typeof setKeyboardOpenBodyGuard === 'function') {
+                setKeyboardOpenBodyGuard(false);
+              }
               // Защита фокуса стартового Lampa.Select от увода фоновой загрузкой главной
               if (isModalOpen && cn && cn !== 'select' && modalFocusRestores < 12) {
                 var hasSelectDom = typeof window.$ === 'function' ? $('.selectbox').length > 0 : false;
@@ -8513,6 +8649,7 @@
         });
         Lampa.Settings.listener.follow('close', function () {
           activeTorsherSettingsSub = '';
+          if (typeof setKeyboardOpenBodyGuard === 'function') setKeyboardOpenBodyGuard(false);
           var wasTorsher = torsherSettingsVisited;
           torsherSettingsVisited = false;
           if (wasTorsher) {
@@ -9904,22 +10041,43 @@
 
   // --- Настройки (раздел «Торшер» в правом меню) ---
 
+  function isRightSettingsDomOpen() {
+    try {
+      if (typeof window.$ !== 'function') return false;
+      var $s = $('.settings');
+      return $s.length > 0 && !$s.hasClass('hide') && $s.css('display') !== 'none';
+    } catch (e) {
+      return false;
+    }
+  }
+
   function closeSettingsCompletely() {
     try {
+      activeTorsherSettingsSub = '';
+      if (typeof setKeyboardOpenBodyGuard === 'function') setKeyboardOpenBodyGuard(false);
       if (Lampa.Settings && typeof Lampa.Settings.close === 'function') {
         Lampa.Settings.close();
-        return;
       }
-      if (Lampa.Controller && typeof Lampa.Controller.back === 'function') {
-        Lampa.Controller.back();
-        setTimeout(function () {
-          try {
-            var enabled = Lampa.Controller.enabled();
-            if (enabled && (enabled.name === 'settings' || enabled.name === 'settings_component')) {
-              Lampa.Controller.back();
-            }
-          } catch (e) {}
-        }, 50);
+      if (isRightSettingsDomOpen() && Lampa.Controller) {
+        var en = typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
+        var enName = en && en.name ? String(en.name) : '';
+        if (enName !== 'settings' && enName !== 'settings_component' && typeof Lampa.Controller.toggle === 'function') {
+          try { Lampa.Controller.toggle('settings'); } catch (eT) {}
+        }
+        if (typeof Lampa.Controller.back === 'function') {
+          Lampa.Controller.back();
+          setTimeout(function () {
+            try {
+              var enabled = typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
+              if (enabled && (enabled.name === 'settings' || enabled.name === 'settings_component')) {
+                Lampa.Controller.back();
+              }
+              if (isRightSettingsDomOpen() && typeof Lampa.Settings.close === 'function') {
+                Lampa.Settings.close();
+              }
+            } catch (e) {}
+          }, 60);
+        }
       }
     } catch (e) {
       logWarn('closeSettingsCompletely', e);
@@ -11887,7 +12045,7 @@
           var polls = 0;
           watchTimer = setInterval(function () {
             polls++;
-            if (finished || polls > 480) { finishGuard(false); return; }
+            if (finished || polls > 120) { finishGuard(false); return; }
             try {
               var curN = (Lampa.Controller && typeof Lampa.Controller.enabled === 'function' && Lampa.Controller.enabled()) ? Lampa.Controller.enabled().name : '';
               var hasKbDom = typeof window.$ === 'function' && ($('.simple-keyboard').length > 0 || $('.modal .input').length > 0);
@@ -12344,7 +12502,7 @@
       return;
     }
     try {
-      var targetComp = subComponent || PLUGIN_ID;
+      var targetComp = (!subComponent || subComponent === PLUGIN_ID) ? (PLUGIN_ID + '_ui') : subComponent;
       closeSelectOnly();
       setTimeout(function () {
         try {
@@ -17048,6 +17206,7 @@
           else if (item.action === 'order') openComboOrderSelect();
           else if (item.action === 'apply') {
             closeSelectOnly();
+            if (typeof closeSettingsCompletely === 'function') closeSettingsCompletely();
             clearCache();
             settingsDirty = false;
             reloadMain('combo', false);
@@ -17060,7 +17219,11 @@
           }
         },
         onBack: function () {
-          backToController('content');
+          if (typeof isRightSettingsDomOpen === 'function' && isRightSettingsDomOpen()) {
+            backToSettings();
+          } else {
+            backToController('content');
+          }
         }
       });
     } catch (e) {
@@ -17276,6 +17439,7 @@
           if (sel.action === 'apply_now') {
             settingsDirty = false;
             closeSelectOnly();
+            if (typeof closeSettingsCompletely === 'function') closeSettingsCompletely();
             reloadMain(mode, false);
             return;
           }
@@ -22608,6 +22772,54 @@
 
   var isApplyingRightSettings = false;
 
+  function ensureRightSettingsTouchCloseGuard() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var isTv = !!(window.Lampa && Lampa.Platform && typeof Lampa.Platform.tv === 'function' && Lampa.Platform.tv());
+      var $settings = $('.settings');
+      if (!$settings.length) return;
+
+      // 1) Кнопка «✕» в шапке правого меню на смартфонах/планшетах (для надёжного выхода при конфликте жестов Android)
+      if (!isTv) {
+        var $head = $settings.find('.settings__head').first();
+        if ($head.length && !$head.find('.ru-settings-close-btn').length) {
+          var $closeBtn = $('<div class="ru-settings-close-btn" role="button" aria-label="Закрыть настройки">✕</div>');
+          var lastCloseTap = 0;
+          $closeBtn.on('click touchend', function (ev) {
+            if (ev) {
+              if (typeof ev.preventDefault === 'function') ev.preventDefault();
+              if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            }
+            var nowC = Date.now();
+            if (nowC - lastCloseTap < 350) return;
+            lastCloseTap = nowC;
+            if (typeof closeSettingsCompletely === 'function') closeSettingsCompletely();
+          });
+          $head.append($closeBtn);
+        }
+      }
+
+      // 2) Страховка тапа по затемнённому фону .settings__layer: если контроллер сбился на 'content', всё равно закрываем настройки
+      var $layer = $settings.find('.settings__layer').first();
+      if ($layer.length && !$layer.attr('data-ru-layer-guard')) {
+        $layer.attr('data-ru-layer-guard', '1');
+        $layer.on('click', function () {
+          setTimeout(function () {
+            try {
+              if (typeof isRightSettingsDomOpen === 'function' && isRightSettingsDomOpen()) {
+                var en = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') ? Lampa.Controller.enabled() : null;
+                var enName = en && en.name ? String(en.name) : '';
+                if (enName !== 'settings' && enName !== 'settings_component' && typeof closeSettingsCompletely === 'function') {
+                  closeSettingsCompletely();
+                }
+              }
+            } catch (eLg) {}
+          }, 90);
+        });
+      }
+    } catch (eGuard) {}
+  }
+
   function applyRightSettingsMenuSimplifier($rootHint) {
     if (isApplyingRightSettings) return false;
     isApplyingRightSettings = true;
@@ -22756,6 +22968,7 @@
 
         touched = true;
       }
+      ensureRightSettingsTouchCloseGuard();
       return touched;
     } catch (eAp) {
       return false;
@@ -23280,7 +23493,7 @@
       addSettingsTrigger(COMP_LISTS, 'split_east_asia_menu', 'Разделять «Восток и Азия» на 4 пункта в меню', 'Вынести Турецкое, Корейское, Индийское и Аниме отдельными пунктами в левом меню', false, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
       // Детский режим управляется на уровне профиля (acc.isKids) — старый глобальный тумблер kids_mode убран во избежание конфликтов
 
-      addSettingsButtons(COMP_LISTS, [{ name: '🔄 Запустить мастер первоначальной настройки', desc: 'Выбрать профиль, стартовую страницу и качество торрентов', onChange: function () { if (typeof openOnboardingWizard === 'function') openOnboardingWizard({ mode: 'first_run' }); } }]);
+      addSettingsButtons(COMP_LISTS, [{ name: '🔄 Запустить мастер первоначальной настройки', desc: 'Выбрать профиль, стартовую страницу и качество торрентов', onChange: function () { if (typeof closeSettingsCompletely === 'function') closeSettingsCompletely(); if (typeof openOnboardingWizard === 'function') setTimeout(function () { openOnboardingWizard({ mode: 'first_run' }); }, 80); } }]);
       addSettingsTitle(COMP_LISTS, 'Управление списками');
       addSettingsButtons(COMP_LISTS, [
         { id: 'favorites_list_btn', name: 'Список избранного', desc: 'Открыть и отредактировать сохранённые фильмы и сериалы', onChange: openFavoritesMenuSelect },
