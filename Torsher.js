@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.59';
+  var PLUGIN_VER = 'v0.99.60';
   var PLUGIN_VER_NUM = 9953;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
@@ -750,19 +750,15 @@
       '<line x1="14" y1="20" x2="14" y2="24.5" style="stroke:#c084fc !important;stroke-width:2.1 !important;stroke-linecap:round !important"/>' +
       '<line x1="9.5" y1="24.5" x2="18.5" y2="24.5" style="stroke:#e879f9 !important;stroke-width:2.2 !important;stroke-linecap:round !important"/>'
     );
-    // Турция и Азия: 3 круглых значка-флага веером внахлёст (Турция + Корея + Япония)
+    // Восток и Азия: красный полумесяц + чёрно-белый символ инь-ян
     var catEastAsia = makeCategoryIcon(
-      // Верхний центральный: Корея (белый круг + красно-синий тхэгык)
-      '<circle cx="14" cy="9.2" r="6.6" style="fill:#f8fafc !important;stroke:#0f172a !important;stroke-width:1.6 !important"/>' +
-      '<path d="M10.8 9.2a3.2 3.2 0 0 1 6.4 0z" style="fill:#ef4444 !important;stroke:none !important"/>' +
-      '<path d="M17.2 9.2a3.2 3.2 0 0 1-6.4 0z" style="fill:#2563eb !important;stroke:none !important"/>' +
-      // Левый нижний: Турция (красный круг + белый полумесяц)
-      '<circle cx="9.2" cy="18.2" r="6.6" style="fill:#e11d48 !important;stroke:#0f172a !important;stroke-width:1.6 !important"/>' +
-      '<path d="M10.8 14.8a3.6 3.6 0 1 0 0 6.8a2.8 2.8 0 1 1 0-6.8z" style="fill:#ffffff !important;stroke:none !important"/>' +
-      '<circle cx="12.2" cy="18.2" r="1.05" style="fill:#ffffff !important;stroke:none !important"/>' +
-      // Правый нижний: Япония (белый круг + алое солнце)
-      '<circle cx="18.8" cy="18.2" r="6.6" style="fill:#f8fafc !important;stroke:#0f172a !important;stroke-width:1.6 !important"/>' +
-      '<circle cx="18.8" cy="18.2" r="3.1" style="fill:#dc2626 !important;stroke:none !important"/>'
+      // Красный полумесяц слева
+      '<path d="M13.8 4.6 A9.6 9.6 0 1 0 13.8 23.4 A9.7 9.7 0 0 1 13.8 4.6 Z" style="fill:#ef4444 !important;stroke:#fca5a5 !important;stroke-width:0.7 !important"/>' +
+      // Чёрно-белый символ инь-ян справа
+      '<circle cx="17.8" cy="14" r="7.2" style="fill:#f8fafc !important;stroke:#cbd5e1 !important;stroke-width:1.0 !important"/>' +
+      '<path d="M17.8 6.8 A7.2 7.2 0 0 1 17.8 21.2 A3.6 3.6 0 0 1 17.8 14 A3.6 3.6 0 0 0 17.8 6.8 Z" style="fill:#0f172a !important;stroke:none !important"/>' +
+      '<circle cx="17.8" cy="10.4" r="1.35" style="fill:#0f172a !important;stroke:none !important"/>' +
+      '<circle cx="17.8" cy="17.6" r="1.35" style="fill:#f8fafc !important;stroke:none !important"/>'
     );
     var catTr = makeCategoryIcon(
       '<circle cx="14" cy="14" r="10.8" style="fill:#e11d48 !important;stroke:#fda4af !important;stroke-width:1.3 !important"/>' +
@@ -6862,6 +6858,15 @@
       if (window.Lampa && Lampa.Player && typeof Lampa.Player.opened === 'function' && Lampa.Player.opened()) {
         return true;
       }
+      // v0.99.60: Всегда учитываем активные оверлеи Торшера («Кто смотрит?», PIN, ТВ-клавиатура, заставка),
+      // чтобы фоновые задачи и перезагрузки главной не воровали фокус контроллера на Android TV.
+      if (typeof profilePickerOpen !== 'undefined' && profilePickerOpen) return true;
+      if (typeof pinModalOpen !== 'undefined' && pinModalOpen) return true;
+      if (typeof document !== 'undefined' && document.querySelector) {
+        if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, .ru-tvkb-overlay, #ru-torsher-splash')) {
+          return true;
+        }
+      }
       var ctrl = window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function'
         ? Lampa.Controller.enabled()
         : null;
@@ -6886,7 +6891,10 @@
         cname === 'settings_component' ||
         cname === 'input' ||
         cname === 'search' ||
-        cname === 'console'
+        cname === 'console' ||
+        cname === 'ru_profile_picker' ||
+        cname === 'ru_pin_pad' ||
+        cname === 'ru_tv_kb'
       )) {
         return true;
       }
@@ -8646,6 +8654,26 @@
           var wrappedToggle = function (name) {
             var prev = prevCtrlName;
             var cn = String(name || '').toLowerCase();
+            // v0.99.60: Защита фокуса оверлеев Торшера на Android TV от перехвата фоновой загрузкой главной (content/menu/head)
+            try {
+              if (typeof window.$ === 'function') {
+                if (cn && cn !== 'ru_tv_kb' && $('.ru-tvkb-overlay').length > 0) {
+                  prevCtrlName = 'ru_tv_kb';
+                  return origToggle.call(this, 'ru_tv_kb');
+                }
+                if (cn && cn !== 'ru_pin_pad' && cn !== 'ru_tv_kb' && typeof pinModalOpen !== 'undefined' && pinModalOpen && $('.ru-pin-overlay').length > 0) {
+                  prevCtrlName = 'ru_pin_pad';
+                  return origToggle.call(this, 'ru_pin_pad');
+                }
+                if (cn && cn !== 'ru_profile_picker' && cn !== 'ru_pin_pad' && cn !== 'ru_tv_kb' && cn !== 'select' && cn !== 'input' && typeof profilePickerOpen !== 'undefined' && profilePickerOpen) {
+                  var $pkOv = $('.ru-picker-overlay');
+                  if ($pkOv.length > 0 && (!$pkOv[0] || !$pkOv[0].style || $pkOv[0].style.display !== 'none')) {
+                    prevCtrlName = 'ru_profile_picker';
+                    return origToggle.call(this, 'ru_profile_picker');
+                  }
+                }
+              }
+            } catch (eOvGuard) {}
             prevCtrlName = cn;
             var res = origToggle.apply(this, arguments);
             try {
@@ -12334,18 +12362,69 @@
       }
     }
 
-    // Поддержка физической USB/Bluetooth клавиатуры поверх экранной
+    // Поддержка физической USB/Bluetooth клавиатуры + резервный перехват D-pad/Back на Android TV
+    var lastTvKbCtrlAt = 0;
     $(document).on('keydown.ruTvKb', function (ev) {
       if (closed || !ev) return;
+      var kc = ev.keyCode || ev.which || 0;
       var key = ev.key || '';
-      if (key === 'Backspace') {
+      if (key === 'Backspace' || kc === 8) {
         ev.preventDefault();
         text = text.slice(0, -1);
         updateInputDisplay();
-      } else if (key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        return;
+      }
+      if (key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
         ev.preventDefault();
         text += key;
         updateInputDisplay();
+        return;
+      }
+      if (key === 'Escape' || kc === 27 || kc === 4 || kc === 461 || kc === 10009) {
+        ev.preventDefault();
+        cleanup(true);
+        return;
+      }
+      var cur = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') ? Lampa.Controller.enabled() : null;
+      var cname = cur && cur.name ? String(cur.name).toLowerCase() : '';
+      if (cname === 'ru_tv_kb' && kc !== 23) return;
+      if (Date.now() - lastTvKbCtrlAt < 120) return;
+      var handled = false;
+      if (key === 'ArrowLeft' || kc === 37) {
+        var rLenL = (rowEls[curRow] || []).length || 1;
+        curCol = (curCol - 1 + rLenL) % rLenL;
+        applyFocus();
+        handled = true;
+      } else if (key === 'ArrowRight' || kc === 39) {
+        var rLenR = (rowEls[curRow] || []).length || 1;
+        curCol = (curCol + 1) % rLenR;
+        applyFocus();
+        handled = true;
+      } else if (key === 'ArrowUp' || kc === 38) {
+        var prevLenU = (rowEls[curRow] || []).length || 1;
+        curRow = (curRow - 1 + rowEls.length) % rowEls.length;
+        var nextLenU = (rowEls[curRow] || []).length || 1;
+        curCol = Math.min(nextLenU - 1, Math.round((curCol / Math.max(1, prevLenU - 1)) * Math.max(0, nextLenU - 1)));
+        applyFocus();
+        handled = true;
+      } else if (key === 'ArrowDown' || kc === 40) {
+        var prevLenD = (rowEls[curRow] || []).length || 1;
+        curRow = (curRow + 1) % rowEls.length;
+        var nextLenD = (rowEls[curRow] || []).length || 1;
+        curCol = Math.min(nextLenD - 1, Math.round((curCol / Math.max(1, prevLenD - 1)) * Math.max(0, nextLenD - 1)));
+        applyFocus();
+        handled = true;
+      } else if (key === 'Enter' || kc === 13 || kc === 23) {
+        var cellK = gridModel[curRow] && gridModel[curRow][curCol];
+        pressCell(cellK);
+        handled = true;
+      }
+      if (handled) {
+        lastTvKbCtrlAt = Date.now();
+        try { ev.preventDefault(); ev.stopPropagation(); } catch (eEv) {}
+        if (cname !== 'ru_tv_kb') {
+          try { Lampa.Controller.toggle('ru_tv_kb'); } catch (eRe) {}
+        }
       }
     });
 
@@ -12356,6 +12435,7 @@
         Lampa.Controller.add('ru_tv_kb', {
           toggle: function () { applyFocus(); },
           up: function () {
+            lastTvKbCtrlAt = Date.now();
             var prevLen = (rowEls[curRow] || []).length || 1;
             curRow = (curRow - 1 + rowEls.length) % rowEls.length;
             var nextLen = (rowEls[curRow] || []).length || 1;
@@ -12380,10 +12460,12 @@
             applyFocus();
           },
           enter: function () {
+            lastTvKbCtrlAt = Date.now();
             var cell = gridModel[curRow] && gridModel[curRow][curCol];
             pressCell(cell);
           },
           back: function () {
+            lastTvKbCtrlAt = Date.now();
             cleanup(true);
           }
         });
@@ -17158,6 +17240,7 @@
       function dismiss() {
         if (dismissed) return;
         dismissed = true;
+        try { $(document).off('keydown.ruSplash'); } catch (eSpOff) {}
         // Монтируем «Кто смотрит?» или мастер настройки СРАЗУ под заставкой Торшера,
         // чтобы при затухании #ru-torsher-splash не было ни кадра проскакивания главной страницы
         notifyTorsherSplashReady();
@@ -17173,6 +17256,16 @@
       }
 
       $ov.on('click', dismiss);
+      try {
+        $(document).off('keydown.ruSplash').on('keydown.ruSplash', function (ev) {
+          if (dismissed || !ev) return;
+          var kc = ev.keyCode || ev.which || 0;
+          if (kc === 13 || kc === 23 || kc === 27 || kc === 4 || kc === 461 || kc === 10009) {
+            try { ev.preventDefault(); ev.stopPropagation(); } catch (eEv) {}
+            dismiss();
+          }
+        });
+      } catch (eSpK) {}
       $('body').append($ov);
 
       // Точный FLIP-расчёт: ставим нашу иконку Lampa пиксел-в-пиксел на место родной иконки .welcome
@@ -20486,17 +20579,62 @@
       pressKey(String($(this).attr('data-key') || ''));
     });
 
+    var lastPinCtrlAt = 0;
     $(document).on('keydown.ru_pin', function (ev) {
       if (!pinModalOpen || !ev) return;
-      if (ev.key >= '0' && ev.key <= '9') {
+      var kc = ev.keyCode || ev.which || 0;
+      var k = String(ev.key || '');
+      if (k >= '0' && k <= '9') {
         ev.preventDefault();
-        pressKey(ev.key);
-      } else if (ev.key === 'Backspace') {
+        pressKey(k);
+        return;
+      }
+      if (k === 'Backspace' || kc === 8) {
         ev.preventDefault();
         pressKey('⌫');
-      } else if (ev.key === 'Escape') {
+        return;
+      }
+      if (k === 'Escape' || kc === 27 || kc === 4 || kc === 461 || kc === 10009) {
         ev.preventDefault();
         closePin(true);
+        return;
+      }
+      var cur = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') ? Lampa.Controller.enabled() : null;
+      var cname = cur && cur.name ? String(cur.name).toLowerCase() : '';
+      if (cname === 'ru_pin_pad' && kc !== 23) return;
+      if (Date.now() - lastPinCtrlAt < 120) return;
+      var handled = false;
+      if (k === 'ArrowLeft' || kc === 37) {
+        if (!(hasForgot && focusIdx === 12)) setFocus((focusIdx % 3 === 0) ? (focusIdx + 2) : (focusIdx - 1));
+        handled = true;
+      } else if (k === 'ArrowRight' || kc === 39) {
+        if (!(hasForgot && focusIdx === 12)) setFocus((focusIdx % 3 === 2) ? (focusIdx - 2) : (focusIdx + 1));
+        handled = true;
+      } else if (k === 'ArrowUp' || kc === 38) {
+        if (hasForgot && focusIdx === 12) setFocus(10);
+        else if (hasForgot && focusIdx < 3) setFocus(12);
+        else setFocus((focusIdx - 3 + 12) % 12);
+        handled = true;
+      } else if (k === 'ArrowDown' || kc === 40) {
+        if (hasForgot && focusIdx === 12) setFocus(1);
+        else if (hasForgot && focusIdx >= 9) setFocus(12);
+        else setFocus((focusIdx + 3) % 12);
+        handled = true;
+      } else if (k === 'Enter' || kc === 13 || kc === 23) {
+        if (hasForgot && focusIdx === 12) {
+          closePin(true, null);
+          setTimeout(function () { opts.onForgot(); }, 80);
+        } else {
+          pressKey(keys[focusIdx]);
+        }
+        handled = true;
+      }
+      if (handled) {
+        lastPinCtrlAt = Date.now();
+        try { ev.preventDefault(); ev.stopPropagation(); } catch (eEv) {}
+        if (cname !== 'ru_pin_pad') {
+          try { Lampa.Controller.toggle('ru_pin_pad'); } catch (eRe) {}
+        }
       }
     });
 
@@ -20508,24 +20646,29 @@
         Lampa.Controller.add('ru_pin_pad', {
           toggle: function () { setFocus(focusIdx); },
           left: function () {
+            lastPinCtrlAt = Date.now();
             if (hasForgot && focusIdx === 12) return;
             setFocus((focusIdx % 3 === 0) ? (focusIdx + 2) : (focusIdx - 1));
           },
           right: function () {
+            lastPinCtrlAt = Date.now();
             if (hasForgot && focusIdx === 12) return;
             setFocus((focusIdx % 3 === 2) ? (focusIdx - 2) : (focusIdx + 1));
           },
           up: function () {
+            lastPinCtrlAt = Date.now();
             if (hasForgot && focusIdx === 12) { setFocus(10); return; }
             if (hasForgot && focusIdx < 3) { setFocus(12); return; }
             setFocus((focusIdx - 3 + 12) % 12);
           },
           down: function () {
+            lastPinCtrlAt = Date.now();
             if (hasForgot && focusIdx === 12) { setFocus(1); return; }
             if (hasForgot && focusIdx >= 9) { setFocus(12); return; }
             setFocus((focusIdx + 3) % 12);
           },
           enter: function () {
+            lastPinCtrlAt = Date.now();
             if (hasForgot && focusIdx === 12) {
               closePin(true, null);
               setTimeout(function () { opts.onForgot(); }, 80);
@@ -20533,7 +20676,7 @@
             }
             pressKey(keys[focusIdx]);
           },
-          back: function () { closePin(true); }
+          back: function () { lastPinCtrlAt = Date.now(); closePin(true); }
         });
         Lampa.Controller.toggle('ru_pin_pad');
       }
@@ -20949,6 +21092,13 @@
     $('body').append($ov);
 
     var picked = false;
+    var pickerFocusTimer = null;
+    var lastPickerCtrlAt = 0;
+    var lastPickerCtrlAct = '';
+
+    function isPickerOverlayVisibleNow() {
+      return !!(profilePickerOpen && !picked && $ov && $ov.length && (!$ov[0] || !$ov[0].style || $ov[0].style.display !== 'none') && !pinModalOpen);
+    }
 
     function setFocus(idx) {
       focusIdx = (idx + list.length) % list.length;
@@ -20958,6 +21108,11 @@
 
     function closeOverlayOnly(cb) {
       profilePickerOpen = false;
+      if (pickerFocusTimer) {
+        clearInterval(pickerFocusTimer);
+        pickerFocusTimer = null;
+      }
+      try { $(document).off('keydown.ru_picker'); } catch (eOff) {}
       setTimeout(function () {
         try { $ov.remove(); } catch (eRm) {}
         try {
@@ -21051,31 +21206,75 @@
 
     setFocus(focusIdx);
 
+    function enforcePickerController() {
+      try {
+        if (!isPickerOverlayVisibleNow()) return;
+        if (!window.Lampa || !Lampa.Controller || typeof Lampa.Controller.toggle !== 'function') return;
+        var cur = typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
+        var cname = cur && cur.name ? String(cur.name).toLowerCase() : '';
+        if (cname !== 'ru_profile_picker' && cname !== 'ru_pin_pad' && cname !== 'ru_tv_kb' && cname !== 'select' && cname !== 'input') {
+          Lampa.Controller.toggle('ru_profile_picker');
+        }
+      } catch (eEnf) {}
+    }
+
+    // Резервный перехватчик пульта для Android TV (если контроллер Lampa был перехвачен или пульт шлёт keyCode 23/4)
+    try { $(document).off('keydown.ru_picker'); } catch (eOff0) {}
+    $(document).on('keydown.ru_picker', function (ev) {
+      if (!isPickerOverlayVisibleNow() || !ev) return;
+      var kc = ev.keyCode || ev.which || 0;
+      var k = String(ev.key || '');
+      var cur = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') ? Lampa.Controller.enabled() : null;
+      var cname = cur && cur.name ? String(cur.name).toLowerCase() : '';
+      var ctrlActive = cname === 'ru_profile_picker';
+      // Если контроллер Lampa уже активен — доверяем ему, кроме Android TV DPAD_CENTER (23) и BACK (4)
+      if (ctrlActive && kc !== 23 && kc !== 4) return;
+
+      var actName = '';
+      if (k === 'ArrowLeft' || kc === 37 || k === 'ArrowUp' || kc === 38) actName = 'prev';
+      else if (k === 'ArrowRight' || kc === 39 || k === 'ArrowDown' || kc === 40) actName = 'next';
+      else if (k === 'Enter' || kc === 13 || kc === 23) actName = 'enter';
+      else if (k === 'Escape' || kc === 27 || k === 'Backspace' || kc === 8 || kc === 4 || kc === 461 || kc === 10009) actName = 'back';
+      if (!actName) return;
+      if (lastPickerCtrlAct === actName && (Date.now() - lastPickerCtrlAt) < 120) return;
+
+      if (actName === 'prev') setFocus(focusIdx - 1);
+      else if (actName === 'next') setFocus(focusIdx + 1);
+      else if (actName === 'enter') selectProfile(focusIdx);
+      else if (actName === 'back') finishPicker();
+
+      lastPickerCtrlAct = actName;
+      lastPickerCtrlAt = Date.now();
+      try { ev.preventDefault(); ev.stopPropagation(); } catch (eEv) {}
+      if (!ctrlActive) enforcePickerController();
+    });
+
     try {
       if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
         Lampa.Controller.add('ru_profile_picker', {
           toggle: function () { setFocus(focusIdx); },
-          left: function () { setFocus(focusIdx - 1); },
-          right: function () { setFocus(focusIdx + 1); },
-          up: function () { setFocus(focusIdx - 1); },
-          down: function () { setFocus(focusIdx + 1); },
-          enter: function () { selectProfile(focusIdx); },
-          back: function () { finishPicker(); }
+          left: function () { lastPickerCtrlAct = 'prev'; lastPickerCtrlAt = Date.now(); setFocus(focusIdx - 1); },
+          right: function () { lastPickerCtrlAct = 'next'; lastPickerCtrlAt = Date.now(); setFocus(focusIdx + 1); },
+          up: function () { lastPickerCtrlAct = 'prev'; lastPickerCtrlAt = Date.now(); setFocus(focusIdx - 1); },
+          down: function () { lastPickerCtrlAct = 'next'; lastPickerCtrlAt = Date.now(); setFocus(focusIdx + 1); },
+          enter: function () { lastPickerCtrlAct = 'enter'; lastPickerCtrlAt = Date.now(); selectProfile(focusIdx); },
+          back: function () { lastPickerCtrlAct = 'back'; lastPickerCtrlAt = Date.now(); finishPicker(); }
         });
+        // Включаем контроллер сразу синхронно + закрепляем после отрисовки и фоновой загрузки главной
+        Lampa.Controller.toggle('ru_profile_picker');
         if (typeof window.requestAnimationFrame === 'function') {
-          window.requestAnimationFrame(function () {
-            try { if (profilePickerOpen && !picked && $('.ru-picker-overlay').length) Lampa.Controller.toggle('ru_profile_picker'); } catch (eRaf) {}
-          });
-        } else {
-          Lampa.Controller.toggle('ru_profile_picker');
+          window.requestAnimationFrame(enforcePickerController);
         }
-        // На Android TV Lampa может перехватить контроллер после закрытия Modal/Select — закрепляем фокус
-        setTimeout(function () {
-          try { if (profilePickerOpen && !picked && $('.ru-picker-overlay').length) Lampa.Controller.toggle('ru_profile_picker'); } catch (eF1) {}
-        }, 90);
-        setTimeout(function () {
-          try { if (profilePickerOpen && !picked && $('.ru-picker-overlay').length) Lampa.Controller.toggle('ru_profile_picker'); } catch (eF2) {}
-        }, 240);
+        setTimeout(enforcePickerController, 100);
+        setTimeout(enforcePickerController, 320);
+        setTimeout(enforcePickerController, 700);
+        pickerFocusTimer = setInterval(function () {
+          if (!profilePickerOpen || picked) {
+            if (pickerFocusTimer) { clearInterval(pickerFocusTimer); pickerFocusTimer = null; }
+            return;
+          }
+          enforcePickerController();
+        }, 350);
       }
     } catch (e) {}
   }
