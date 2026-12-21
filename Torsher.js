@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.61';
-  var PLUGIN_VER_NUM = 9953;
+  var PLUGIN_VER = 'v0.99.63';
+  var PLUGIN_VER_NUM = 9955;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -2871,6 +2871,7 @@
               var playObj = {
                 title: safeCard.title || fileName,
                 url: streamUrl,
+                card: safeCard,
                 timeline: tlObj || undefined,
                 torrent_hash: tHash
               };
@@ -14094,11 +14095,87 @@
         Lampa.Timeline.update = wrappedTlUpdate;
       }
 
-      // Перехватываем Lampa.Player.play — фиксируем timestamp сразу при запуске ЛЮБОЙ серии (даже если пользователь позже остановит её на 1-й минуте)
+      // Форматирование заголовка видео для внешних плееров (JASP / Just Player / IntroDB / SkipDB / Trakt):
+      // вместо обрывка «Такая игра» передаём «The Boys S01E01 - Такая игра» или «Fight Club (1999)», не трогая timeline/url
+      function resolveCardForPlayerObj(obj) {
+        try {
+          if (obj && obj.card && obj.card.id) return obj.card;
+          if (obj && obj.movie && obj.movie.id) return obj.movie;
+          if (typeof activeTorrentSessionCard !== 'undefined' && activeTorrentSessionCard && activeTorrentSessionCard.id) {
+            return activeTorrentSessionCard;
+          }
+          if (window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function') {
+            var act = Lampa.Activity.active();
+            if (act) {
+              if (act.card && act.card.id) return act.card;
+              if (act.movie && act.movie.id) return act.movie;
+              if (act.data && act.data.card && act.data.card.id) return act.data.card;
+              if (act.data && act.data.movie && act.data.movie.id) return act.data.movie;
+            }
+          }
+        } catch (eC) {}
+        return null;
+      }
+
+      function normalizePlayerTitleForExternal(obj) {
+        try {
+          if (!obj || typeof obj !== 'object' || obj._ruTitleNormalized) return obj;
+          var card = resolveCardForPlayerObj(obj);
+          if (!card) return obj;
+
+          var rawTitle = String(obj.title || '').trim();
+          var decodedUrl = '';
+          try { decodedUrl = decodeURIComponent(String(obj.url || '')); } catch (eU) { decodedUrl = String(obj.url || ''); }
+
+          var season = Number(obj.season || obj.season_number || (obj.episode_data && obj.episode_data.season_number) || 0) || 0;
+          var episode = Number(obj.episode || obj.episode_number || (obj.episode_data && obj.episode_data.episode_number) || 0) || 0;
+          if (!(season > 0 && episode > 0)) {
+            var probe = rawTitle + ' ' + decodedUrl;
+            var mSe = probe.match(/(?:^|[^a-z0-9])s(\d{1,2})[\s._-]*e(\d{1,3})(?:$|[^a-z0-9])/i) ||
+                      probe.match(/(?:^|[^0-9])(\d{1,2})x(\d{1,3})(?:$|[^0-9])/i) ||
+                      probe.match(/сезон\s*(\d{1,2})[^\d]{1,15}(?:сери[яи]|эпизод)\s*(\d{1,3})/i);
+            if (mSe) {
+              season = Number(mSe[1]) || 0;
+              episode = Number(mSe[2]) || 0;
+            }
+          }
+
+          var isTv = (season > 0 && episode > 0) || (typeof isCardTv === 'function' ? isCardTv(card) : !!(card.name || card.original_name || card.first_air_date));
+          var origTitle = String(card.original_name || card.original_title || '').trim();
+          var localTitle = String(card.name || card.title || '').trim();
+          var baseName = origTitle || localTitle;
+          if (!baseName) return obj;
+
+          if (card.imdb_id && !obj.imdb_id) {
+            obj.imdb_id = String(card.imdb_id).trim();
+          }
+
+          if (isTv && season > 0 && episode > 0) {
+            var seTag = 'S' + (season < 10 ? '0' + season : String(season)) + 'E' + (episode < 10 ? '0' + episode : String(episode));
+            var cleanSub = '';
+            if (rawTitle) {
+              var isTechOrDup = /(\bS\d{1,2}[\s._-]*E\d{1,3}\b|\b\d{1,2}x\d{1,3}\b|\.(mkv|mp4|avi|mov|ts)\b|\b(2160p|1080p|720p|480p|web-?dl|bluray|bdrip|remux|hdr|hevc|x264|x265)\b)/i.test(rawTitle);
+              if (!isTechOrDup && rawTitle.toLowerCase() !== baseName.toLowerCase() && rawTitle.toLowerCase() !== localTitle.toLowerCase() && rawTitle.length <= 80) {
+                cleanSub = rawTitle;
+              }
+            }
+            obj.title = cleanSub ? (baseName + ' ' + seTag + ' - ' + cleanSub) : (baseName + ' ' + seTag);
+            obj._ruTitleNormalized = true;
+          } else if (!isTv) {
+            var yr = String(card.release_date || card.first_air_date || '').slice(0, 4);
+            obj.title = (/^\d{4}$/.test(yr) && baseName.indexOf(yr) === -1) ? (baseName + ' (' + yr + ')') : baseName;
+            obj._ruTitleNormalized = true;
+          }
+        } catch (eN) {}
+        return obj;
+      }
+
+      // Перехватываем Lampa.Player.play — фиксируем timestamp и нормализуем title для внешних плееров (JASP/IntroDB)
       if (window.Lampa && Lampa.Player && typeof Lampa.Player.play === 'function' && !Lampa.Player.play._ruTsWrapped) {
         var origPlayerPlay = Lampa.Player.play;
         var wrappedPlayerPlay = function (obj) {
           try {
+            normalizePlayerTitleForExternal(obj);
             var tlH = obj && obj.timeline && obj.timeline.hash ? String(obj.timeline.hash) : '';
             if (tlH) setLastPlayedTimelineHash(tlH);
           } catch (eP) {}
@@ -14106,6 +14183,23 @@
         };
         wrappedPlayerPlay._ruTsWrapped = true;
         Lampa.Player.play = wrappedPlayerPlay;
+      }
+
+      // Перехватываем Lampa.Player.playlist — нормализуем title каждого элемента плейлиста для внешних плееров
+      if (window.Lampa && Lampa.Player && typeof Lampa.Player.playlist === 'function' && !Lampa.Player.playlist._ruTitleWrapped) {
+        var origPlayerPlaylist = Lampa.Player.playlist;
+        var wrappedPlayerPlaylist = function (list) {
+          try {
+            if (Array.isArray(list)) {
+              for (var i = 0; i < list.length; i++) {
+                normalizePlayerTitleForExternal(list[i]);
+              }
+            }
+          } catch (ePl) {}
+          return origPlayerPlaylist.apply(this, arguments);
+        };
+        wrappedPlayerPlaylist._ruTitleWrapped = true;
+        Lampa.Player.playlist = wrappedPlayerPlaylist;
       }
 
       // Отслеживаем реальные изменения file_view в Lampa.Storage (ловит обновления даже от внешнего Android-плеера!)
@@ -15593,6 +15687,12 @@
       name: 'Супер-эконом SD / 480p',
       desc: '480p / WEB-DLRip / BDRip / DVDRip · до 2.5 Мбит/с (~1.4 ГБ) · для мобильного интернета',
       cfg: { resolution: '480', maxBitrate: 2.5, rusAudio: 'required', dvMode: 'exclude', hdrMode: 'exclude', excludeCam: true, minSeeders: 3 }
+    },
+    {
+      id: 'max_seeders',
+      name: 'Максимум раздающих (сидов)',
+      desc: 'Торрент с самым большим числом сидов · рус. озвучка · без экранок',
+      cfg: { resolution: 'any', maxBitrate: 0, rusAudio: 'required', dvMode: 'any', hdrMode: 'any', excludeCam: true, minSeeders: 1, sortBy: 'seeders' }
     }
   ];
 
@@ -15620,11 +15720,12 @@
           hdrMode: String(raw.hdrMode || def.hdrMode),
           excludeCam: raw.excludeCam !== undefined ? !!raw.excludeCam : def.excludeCam,
           minSeeders: Math.max(0, Number(raw.minSeeders !== undefined ? raw.minSeeders : def.minSeeders) || 0),
+          sortBy: String(raw.sortBy || ''),
           previewSec: Math.max(0, Math.min(10, Number(raw.previewSec) || 0))
         };
       }
     } catch (e) {}
-    return Object.assign({ preset: 'optimal_1080', previewSec: 0 }, def);
+    return Object.assign({ preset: 'optimal_1080', sortBy: '', previewSec: 0 }, def);
   }
 
   function saveBestTorrentConfig(cfg) {
@@ -15847,6 +15948,15 @@
       // Мягкий проход: стараемся всё равно не брать DV, если пользователь явно его исключил
       if (cfg.dvMode === 'exclude' && meta.isDV) return -Infinity;
       if (meta.seeders <= 0) return -1000;
+    }
+
+    if (meta.infoHash && typeof isBadDvHash === 'function' && isBadDvHash(meta.infoHash)) return -Infinity;
+
+    // Режим «Максимум раздающих (сидов)»: приоритет строго по числу сидов
+    if (cfg.sortBy === 'seeders' || cfg.preset === 'max_seeders') {
+      var seedScore = (meta.seeders * 1000) + (meta.hasRusAudio ? 200 : 0) + (meta.isComplete ? 100 : 0) + (meta.res >= 1080 ? 20 : 0);
+      if (isTv && targetSeason > 0 && meta.seasons.length === 1 && meta.seasons[0] === targetSeason) seedScore += 50;
+      return seedScore;
     }
 
     var score = 0;
@@ -18171,6 +18281,10 @@
             if (gb >= 2 && gb <= 11) sc += 16;
             else if (gb > 18) sc -= 14;
           }
+        } else if (mode === 'max_seeders') {
+          var sSc = (m.seeders * 1000) + (m.hasRusAudio ? 200 : 0) + (m.isComplete ? 100 : 0) + (m.res >= 1080 ? 20 : 0);
+          if (isTv && targetSeason > 0 && m.seasons && m.seasons.length === 1 && m.seasons[0] === targetSeason) sSc += 50;
+          return sSc;
         } else if (mode === 'all_seasons') {
           sc += Math.min(35, (m.seasons ? m.seasons.length : 0) * 10);
           if (m.res >= 1080) sc += 12;
@@ -18201,18 +18315,41 @@
         : null;
       var bestSizeBytes = (bestMeta && bestMeta.sizeBytes) ? bestMeta.sizeBytes : 0;
       var bestIs1080 = !!(bestMeta && bestMeta.res === 1080);
+      var isMaxSeedersDefault = !!(cfg && (cfg.sortBy === 'seeders' || cfg.preset === 'max_seeders'));
       if (bestMeta && bestMeta.item) {
         markUsed(bestMeta.item);
         presets.push({
           key: 'best',
           isBest: true,
-          ribbonText: '★ ЛУЧШИЙ ВЫБОР',
+          ribbonText: isMaxSeedersDefault ? '★ МАКС. СИДОВ' : '★ ЛУЧШИЙ ВЫБОР',
           accent: '#facc15',
           bg: '#1c180e',
           item: bestMeta.item,
           meta: bestMeta,
           targetSeason: targetSeason
         });
+      }
+
+      // 1b. 🔥 МАКС. СИДОВ (торрент с самым большим количеством раздающих)
+      if (!isMaxSeedersDefault) {
+        var maxSeedMeta = pickByFilter('max_seeders', function (m) {
+          if (m.seeders <= 0) return false;
+          if (isTv && targetSeason > 0 && m.seasons && m.seasons.length > 0 && m.seasons.indexOf(targetSeason) === -1) return false;
+          return true;
+        }, bestSizeBytes);
+        if (maxSeedMeta && maxSeedMeta.item && (!bestMeta || maxSeedMeta.seeders > (bestMeta.seeders || 0))) {
+          markUsed(maxSeedMeta.item);
+          presets.push({
+            key: 'max_seeders',
+            isBest: false,
+            ribbonText: '🔥 МАКС. СИДОВ',
+            accent: '#22c55e',
+            bg: '#0f1f17',
+            item: maxSeedMeta.item,
+            meta: maxSeedMeta,
+            targetSeason: targetSeason
+          });
+        }
       }
 
       // 2. 4K SDR
