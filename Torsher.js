@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.63';
-  var PLUGIN_VER_NUM = 9955;
+  var PLUGIN_VER = 'v0.99.64';
+  var PLUGIN_VER_NUM = 9956;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -570,6 +570,11 @@
       if (!window.Lampa || !Lampa.Select) return;
       var items = [
         {
+          title: '🚦 Статус системы (светофор)',
+          subtitle: 'Проверить пинг Sync-сервера, TorrServer и парсера',
+          action: 'traffic_light'
+        },
+        {
           title: '📋 Скопировать лог (' + torsherDiagLog.length + ')',
           subtitle: 'Скопировать последние ошибки и события в буфер обмена',
           action: 'copy'
@@ -603,7 +608,12 @@
         items: items,
         onSelect: function (a) {
           if (!a) return;
-          if (a.action === 'copy') {
+          if (a.action === 'traffic_light') {
+            if (typeof openSystemTrafficLightModal === 'function') {
+              openSystemTrafficLightModal(openDiagnosticsMenu);
+              return;
+            }
+          } else if (a.action === 'copy') {
             if (typeof copyTextToClipboardSafe === 'function') copyTextToClipboardSafe(getDiagLogText());
             noty('Лог диагностики скопирован');
           } else if (a.action === 'clear') {
@@ -2071,10 +2081,12 @@
     var existingList = getWatchingList();
     var existingTorrent = null;
     var existingTiers = null;
+    var existingVoice = '';
     for (var i = 0; i < existingList.length; i++) {
       if (getCardKey(existingList[i]) === key) {
         if (existingList[i]._ru_torrent) existingTorrent = existingList[i]._ru_torrent;
         if (existingList[i]._ru_torrents_by_tier) existingTiers = existingList[i]._ru_torrents_by_tier;
+        if (existingList[i]._ru_voice_studio) existingVoice = String(existingList[i]._ru_voice_studio);
         break;
       }
     }
@@ -2084,6 +2096,11 @@
     if (existingTiers) {
       clean._ru_torrents_by_tier = Object.assign({}, existingTiers, clean._ru_torrents_by_tier || {});
     }
+    var detectedVoice = (torrent && typeof extractTorrentVoiceStudio === 'function')
+      ? extractTorrentVoiceStudio(torrent)
+      : '';
+    if (detectedVoice) clean._ru_voice_studio = detectedVoice;
+    else if (existingVoice) clean._ru_voice_studio = existingVoice;
     if (torrent && typeof saveDeviceTorrentForCard === 'function') {
       saveDeviceTorrentForCard(clean, torrent);
     }
@@ -6311,8 +6328,16 @@
       var activeAct = getActiveAct();
       var isWatchedGrid = !!(activeAct && activeAct.source === PLUGIN_ID && (activeAct.url === 'watched' || activeAct.url === 'watched_movie' || activeAct.url === 'watched_tv'));
       var showWatchedBadge = !isWatchedGrid && !!(activeAct && (activeAct.component === 'search' || activeAct.component === 'person' || activeAct.component === 'full' || !getBool('hide_watched', true)));
+      var isTvViewportThrottle = !!(onlyNew && typeof isAndroidTvDevice === 'function' && isAndroidTvDevice() && typeof window !== 'undefined' && window.innerHeight > 0);
+      var maxDecorateBottom = isTvViewportThrottle ? (window.innerHeight * 2.5) : 0;
       $cards.each(function () {
         var el = this;
+        if (isTvViewportThrottle && typeof el.getBoundingClientRect === 'function') {
+          try {
+            var rect = el.getBoundingClientRect();
+            if (rect && rect.height > 0 && rect.top > maxDecorateBottom) return;
+          } catch (eRect) {}
+        }
         var data = el.card_data || $(el).data('item');
         if (!data || !data.id) return;
         if (data._ru_bg_poster) {
@@ -11693,7 +11718,9 @@
     }
   }
 
-  function httpJsonRequest(method, url, key, bodyObj, timeoutMs, cb) {
+  var syncLastEtagByAcc = {};
+
+  function httpJsonRequest(method, url, key, bodyObj, timeoutMs, cb, extraHeaders) {
     try {
       var xhr = new XMLHttpRequest();
       xhr.open(method, url, true);
@@ -11703,19 +11730,31 @@
       if (bodyObj !== null && bodyObj !== undefined) {
         xhr.setRequestHeader('Content-Type', 'application/json');
       }
+      if (extraHeaders && typeof extraHeaders === 'object') {
+        var hKeys = Object.keys(extraHeaders);
+        for (var hi = 0; hi < hKeys.length; hi++) {
+          if (extraHeaders[hKeys[hi]]) xhr.setRequestHeader(hKeys[hi], String(extraHeaders[hKeys[hi]]));
+        }
+      }
       xhr.onreadystatechange = function () {
         if (xhr.readyState !== 4) return;
         var parsed = null;
+        var respEtag = '';
         try {
           if (xhr.responseText) parsed = JSON.parse(xhr.responseText);
         } catch (e) {}
-        cb(null, xhr.status, parsed);
+        try {
+          if (typeof xhr.getResponseHeader === 'function') {
+            respEtag = String(xhr.getResponseHeader('ETag') || '');
+          }
+        } catch (eEt) {}
+        cb(null, xhr.status, parsed, respEtag);
       };
-      xhr.onerror = function () { cb(new Error('network'), 0, null); };
-      xhr.ontimeout = function () { cb(new Error('timeout'), 0, null); };
+      xhr.onerror = function () { cb(new Error('network'), 0, null, ''); };
+      xhr.ontimeout = function () { cb(new Error('timeout'), 0, null, ''); };
       xhr.send(bodyObj !== null && bodyObj !== undefined ? JSON.stringify(bodyObj) : null);
     } catch (e) {
-      cb(e, 0, null);
+      cb(e, 0, null, '');
     }
   }
 
@@ -11762,10 +11801,10 @@
       var freshCat = buildCatalogObject();
       if (freshCat) payloadToSend.catalog = freshCat;
     }
-    httpJsonRequest('PUT', endpoint, key, payloadToSend, 4000, function (putErr, putStatus) {
-      if (!putErr && putStatus >= 200 && putStatus < 300) onResult('ok');
-      else if (putStatus === 401 || putStatus === 403) onResult('auth_error');
-      else onResult('offline');
+    httpJsonRequest('PUT', endpoint, key, payloadToSend, 4000, function (putErr, putStatus, _putBody, putEtag) {
+      if (!putErr && putStatus >= 200 && putStatus < 300) onResult('ok', putEtag || '');
+      else if (putStatus === 401 || putStatus === 403) onResult('auth_error', '');
+      else onResult('offline', '');
     });
   }
 
@@ -11793,7 +11832,10 @@
     var localSnap = buildSyncSnapshot();
     var localDig = snapshotDigest(localSnap);
 
-    httpJsonRequest('GET', endpoint, key, null, 4000, function (err, status, remoteData) {
+    var cachedEtag = (!opts.manual && !acc.dirty && syncLastEtagByAcc[acc.id]) ? syncLastEtagByAcc[acc.id] : '';
+    var getHeaders = cachedEtag ? { 'If-None-Match': cachedEtag } : null;
+
+    httpJsonRequest('GET', endpoint, key, null, 4000, function (err, status, remoteData, respEtag) {
       if (err || status === 0 || status >= 500) {
         syncInProgress = false;
         setSyncVisualStatus('offline');
@@ -11812,6 +11854,19 @@
         }
         if (typeof opts._onDone === 'function') opts._onDone('auth_error');
         return;
+      }
+
+      if (status === 304) {
+        lastSyncPullAt = Date.now();
+        syncInProgress = false;
+        setSyncVisualStatus('ok');
+        if (opts.manual && Lampa.Noty) Lampa.Noty.show('Торшер: данные актуальны');
+        if (typeof opts._onDone === 'function') opts._onDone('ok');
+        return;
+      }
+
+      if (status === 200 && respEtag) {
+        syncLastEtagByAcc[acc.id] = respEtag;
       }
 
       lastSyncPullAt = Date.now();
@@ -11896,7 +11951,8 @@
       }
 
       if (!hasRemote || mergedDig !== remoteDig || acc.dirty) {
-        sendSyncPut(endpoint, key, merged, hasRemote, remoteData, function (resSt) {
+        sendSyncPut(endpoint, key, merged, hasRemote, remoteData, function (resSt, putEtag) {
+          if (resSt === 'ok' && putEtag) syncLastEtagByAcc[acc.id] = putEtag;
           syncInProgress = false;
           setSyncVisualStatus(resSt);
           if (opts.manual) {
@@ -11911,7 +11967,7 @@
         if (opts.manual && Lampa.Noty) Lampa.Noty.show('Торшер: данные актуальны');
         if (typeof opts._onDone === 'function') opts._onDone('ok');
       }
-    });
+    }, getHeaders);
   }
 
   function syncSingleAccountById(accId, opts, done) {
@@ -15703,15 +15759,57 @@
     return null;
   }
 
-  function getBestTorrentConfig() {
+  function getTravelModeUntil() {
+    try {
+      var v = Number(Lampa.Storage.get(PLUGIN_ID + '_travel_mode_until', 0)) || 0;
+      if (v > Date.now()) return v;
+      return 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function isTravelModeActive() {
+    return getTravelModeUntil() > Date.now();
+  }
+
+  function getTravelModeRemainingText() {
+    var leftMs = Math.max(0, getTravelModeUntil() - Date.now());
+    if (leftMs <= 0) return '';
+    var hrs = Math.floor(leftMs / 3600000);
+    var mins = Math.floor((leftMs % 3600000) / 60000);
+    if (hrs > 0) return 'осталось ' + hrs + ' ч ' + mins + ' мин';
+    return 'осталось ' + Math.max(1, mins) + ' мин';
+  }
+
+  function setTravelMode24h(enable) {
+    try {
+      var until = enable ? (Date.now() + 24 * 3600 * 1000) : 0;
+      Lampa.Storage.set(PLUGIN_ID + '_travel_mode_until', until);
+      if (typeof decorateVisibleCardBadges === 'function') {
+        setTimeout(function () { decorateVisibleCardBadges(false); }, 100);
+      }
+      if (typeof scheduleWatchingQualityPrefetch === 'function') {
+        watchingPrefetchQueue = [];
+        setTimeout(function () { scheduleWatchingQualityPrefetch(); }, 450);
+      }
+      return until;
+    } catch (e) {
+      logWarn('setTravelMode24h', e);
+      return 0;
+    }
+  }
+
+  function getBestTorrentConfig(ignoreTravel) {
     var def = BEST_TORRENT_PRESETS[0].cfg;
+    var baseCfg = null;
     try {
       var raw = Lampa.Storage.get(PLUGIN_ID + '_best_torrent_cfg', null);
       if (typeof raw === 'string') {
         try { raw = JSON.parse(raw); } catch (e) { raw = null; }
       }
       if (raw && typeof raw === 'object') {
-        return {
+        baseCfg = {
           preset: String(raw.preset || 'optimal_1080'),
           resolution: String(raw.resolution || def.resolution),
           maxBitrate: Math.max(0, Number(raw.maxBitrate) || 0),
@@ -15725,7 +15823,19 @@
         };
       }
     } catch (e) {}
-    return Object.assign({ preset: 'optimal_1080', sortBy: '', previewSec: 0 }, def);
+    if (!baseCfg) {
+      baseCfg = Object.assign({ preset: 'optimal_1080', sortBy: '', previewSec: 0 }, def);
+    }
+    if (!ignoreTravel && isTravelModeActive()) {
+      return Object.assign({}, baseCfg, {
+        resolution: '720',
+        maxBitrate: 5,
+        dvMode: 'exclude',
+        hdrMode: 'exclude',
+        _travelActive: true
+      });
+    }
+    return baseCfg;
   }
 
   function saveBestTorrentConfig(cfg) {
@@ -15746,13 +15856,13 @@
   function applyBestTorrentPreset(presetId) {
     var p = getBestPresetById(presetId);
     if (!p) return;
-    var cur = getBestTorrentConfig();
+    var cur = getBestTorrentConfig(true);
     var next = Object.assign({}, p.cfg, { preset: p.id, previewSec: cur.previewSec });
     saveBestTorrentConfig(next);
   }
 
   function updateBestTorrentField(patch) {
-    var cur = getBestTorrentConfig();
+    var cur = getBestTorrentConfig(true);
     var next = Object.assign({}, cur, patch);
     if (!patch.preset && (
       patch.resolution !== undefined ||
@@ -15775,6 +15885,48 @@
     var gb = b / (1024 * 1024 * 1024);
     if (gb >= 1) return gb.toFixed(gb >= 10 ? 1 : 2) + ' ГБ';
     return Math.round(b / (1024 * 1024)) + ' МБ';
+  }
+
+  function extractTorrentVoiceStudio(itemOrTitle) {
+    var raw = '';
+    if (typeof itemOrTitle === 'string') {
+      raw = itemOrTitle;
+    } else if (itemOrTitle && typeof itemOrTitle === 'object') {
+      var vArr = Array.isArray(itemOrTitle.voices) ? itemOrTitle.voices.join(' ') : '';
+      raw = String(itemOrTitle.Title || itemOrTitle.title || itemOrTitle.Name || '') + ' ' + vArr;
+    }
+    if (!raw) return '';
+    var s = raw.toLowerCase();
+    if (/lostfilm|лостфильм/i.test(s)) return 'LostFilm';
+    if (/hdrezka|резка/i.test(s)) return 'HDRezka';
+    if (/кубик\s*в\s*кубе|kubik\s*v\s*kube|\bквк\b/i.test(s)) return 'Кубик в Кубе';
+    if (/red\s*head\s*sound|\brhs\b/i.test(s)) return 'Red Head Sound';
+    if (/пифагор|pifagor/i.test(s)) return 'Пифагор';
+    if (/newstudio|ньюстудио/i.test(s)) return 'NewStudio';
+    if (/baibako|байбако/i.test(s)) return 'BaibaKo';
+    if (/alexfilm|алексфильм/i.test(s)) return 'AlexFilm';
+    if (/jaskier|яскъер|яскьер/i.test(s)) return 'Jaskier';
+    if (/tvshows|твшоус/i.test(s)) return 'TVShows';
+    if (/coldfilm|колдфильм/i.test(s)) return 'ColdFilm';
+    if (/anilibria|анилибрия/i.test(s)) return 'AniLibria';
+    if (/goblin|гоблин/i.test(s)) return 'Goblin';
+    if (/(дубляж|дублирован|\bдб\b|\bdub\b|лиценз|мосфильм)/i.test(s)) return 'Дубляж';
+    return '';
+  }
+
+  function getPreferredVoiceForCard(card) {
+    try {
+      if (!card || typeof getWatchingList !== 'function' || typeof getCardKey !== 'function') return '';
+      var key = getCardKey(card);
+      if (!key) return '';
+      var list = getWatchingList();
+      for (var i = 0; i < list.length; i++) {
+        if (getCardKey(list[i]) === key && list[i]._ru_voice_studio) {
+          return String(list[i]._ru_voice_studio);
+        }
+      }
+    } catch (e) {}
+    return '';
   }
 
   function parseTorrentMeta(item, card, isTv) {
@@ -15906,6 +16058,7 @@
       infoHash: extractTorrentInfoHash(item.Hash || item.MagnetUri || item.Link || ''),
       hasRusAudio: hasRusAudio,
       isDub: isDub,
+      voiceStudio: (typeof extractTorrentVoiceStudio === 'function' ? extractTorrentVoiceStudio(item) : ''),
       releaseScore: releaseScore,
       seasons: seasons,
       epGot: epGot,
@@ -15918,6 +16071,7 @@
   }
 
   function scoreTorrentCandidate(meta, cfg, targetSeason, isTv, strict, minEpisode) {
+    var preferredVoice = arguments.length > 6 ? arguments[6] : '';
     if (!meta || !meta.item) return -Infinity;
     if (!meta.item.MagnetUri && !meta.item.Link && !meta.item.Hash) return -Infinity;
 
@@ -15996,11 +16150,14 @@
     score += Math.min(70, Math.log(1 + meta.seeders) * 15);
     if (meta.seeders > 0 && meta.seeders < 5) score -= 22;
 
-    // Русская озвучка
+    // Русская озвучка + бонус за любимую студию этого сериала/фильма
     if (cfg.rusAudio !== 'any') {
       if (meta.hasRusAudio) score += 45;
       else score -= 60;
       if (meta.isDub) score += 15;
+    }
+    if (preferredVoice && meta.voiceStudio && meta.voiceStudio.toLowerCase() === String(preferredVoice).toLowerCase()) {
+      score += 65;
     }
 
     // DV и HDR
@@ -16033,6 +16190,7 @@
     if (!Array.isArray(results) || !results.length) return null;
     var isTv = isCardTv(card);
     var minEpisode = Number(opts && opts.minEpisode) || 0;
+    var preferredVoice = (opts && opts.preferredVoice) ? String(opts.preferredVoice) : (typeof getPreferredVoiceForCard === 'function' ? getPreferredVoiceForCard(card) : '');
     var metas = [];
     for (var i = 0; i < results.length; i++) {
       metas.push(parseTorrentMeta(results[i], card, isTv));
@@ -16043,7 +16201,7 @@
       var best = null;
       var bestScore = -Infinity;
       for (var j = 0; j < metas.length; j++) {
-        var sc = scoreTorrentCandidate(metas[j], activeCfg, targetSeason, isTv, strict, minEpisode);
+        var sc = scoreTorrentCandidate(metas[j], activeCfg, targetSeason, isTv, strict, minEpisode, preferredVoice);
         if (sc > bestScore) {
           bestScore = sc;
           best = metas[j];
@@ -16784,7 +16942,8 @@
 
   function openBestTorrentSettingsMenu(onBack) {
     if (!window.Lampa || !Lampa.Select) return;
-    var cfg = getBestTorrentConfig();
+    var cfg = getBestTorrentConfig(true);
+    var travelOn = isTravelModeActive();
     var presetObj = getBestPresetById(cfg.preset);
     var presetLabel = presetObj ? presetObj.name : 'Свой профиль';
     var resLabels = { '1080': '1080p (Full HD)', '2160': '2160p (4K)', '720': '720p (HD)', '480': '480p / SD (WEB-DLRip / BDRip / DVDRip)', 'any': 'Любое' };
@@ -16795,6 +16954,7 @@
     var modeLabel = cfg.previewSec > 0 ? ('Превью ' + cfg.previewSec + ' сек (вариант Б)') : 'Сразу запускать (вариант А)';
 
     var items = [
+      { title: '🚗 Режим «В дороге» (720p, до 5 Мбит/с): ' + (travelOn ? ('ВКЛ · ' + getTravelModeRemainingText()) : 'Выкл'), subtitle: 'Временно включает лёгкий профиль на 24 ч без сброса домашнего', action: 'travel' },
       { title: 'Профиль устройства: ' + presetLabel, subtitle: 'Готовые пресеты (локально для этого устройства)', action: 'preset' },
       { title: 'Режим кнопки Play: ' + modeLabel, subtitle: 'Мгновенный запуск или превью раздачи с таймером', action: 'preview' },
       { title: 'Разрешение: ' + (resLabels[cfg.resolution] || cfg.resolution), subtitle: 'Целевое качество видео', action: 'resolution' },
@@ -16816,6 +16976,13 @@
       items: items,
       onSelect: function (a) {
         if (!a) return;
+        if (a.action === 'travel') {
+          var nextOn = !isTravelModeActive();
+          setTravelMode24h(nextOn);
+          noty(nextOn ? 'Режим «В дороге» включён на 24 ч (720p, до 5 Мбит/с)' : 'Режим «В дороге» выключен (возвращён домашний профиль)');
+          reopen();
+          return;
+        }
         if (a.action === 'preset') {
           Lampa.Select.show({
             title: 'Выберите готовый профиль',
@@ -18073,7 +18240,10 @@
       else if (/\bwebrip\b/i.test(tl)) vTags.push('WEBRip');
       else if (/\b(hevc|h\.?265|x265)\b/i.test(tl)) vTags.push('HEVC');
     }
-    var vTagLine = vTags.slice(0, 2).join(' · ');
+    var voiceStudioLabel = (meta && meta.voiceStudio) ? ('🎙 ' + meta.voiceStudio) : '';
+    var vTagParts = vTags.slice(0, 2);
+    if (voiceStudioLabel) vTagParts.push(voiceStudioLabel);
+    var vTagLine = vTagParts.join(' · ');
 
     // Размер и сиды
     var sizeNum = Number((t && (t.Size || t.size)) || 0) || 0;
@@ -18655,6 +18825,96 @@
     }
   }
 
+
+  function pingUrlLatency(url, timeoutMs, cb) {
+    if (!url) { cb({ ok: false, status: 0, ms: 0, data: null, reason: 'not_set' }); return; }
+    var t0 = Date.now();
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.timeout = timeoutMs || 3500;
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        var ms = Math.max(1, Date.now() - t0);
+        var parsed = null;
+        try { if (xhr.responseText) parsed = JSON.parse(xhr.responseText); } catch (e) {}
+        var ok = xhr.status >= 200 && xhr.status < 500;
+        cb({ ok: ok, status: xhr.status, ms: ms, data: parsed, reason: ok ? 'ok' : ('http_' + xhr.status) });
+      };
+      xhr.onerror = function () { cb({ ok: false, status: 0, ms: Math.max(1, Date.now() - t0), data: null, reason: 'network' }); };
+      xhr.ontimeout = function () { cb({ ok: false, status: 0, ms: Math.max(1, Date.now() - t0), data: null, reason: 'timeout' }); };
+      xhr.send(null);
+    } catch (e) {
+      cb({ ok: false, status: 0, ms: 0, data: null, reason: 'error' });
+    }
+  }
+
+  function openSystemTrafficLightModal(onBack) {
+    if (!window.Lampa || !Lampa.Select) return;
+    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    var syncUrl = acc && typeof getEffectiveServerUrl === 'function' ? getEffectiveServerUrl(acc) : '';
+    var torrUrl = String(Lampa.Storage.get('torrserver_url', '') || '').replace(/\/+$/, '');
+    var jackUrl = String(Lampa.Storage.get('jackett_url', '') || '').replace(/\/+$/, '');
+    if (jackUrl && !/^https?:\/\//i.test(jackUrl)) jackUrl = 'http://' + jackUrl;
+    var tmdbUrl = 'https://api.themoviedb.org/3/configuration';
+
+    var checks = [
+      { id: 'sync', label: 'Сервер синхронизации (NAS)', url: syncUrl ? (syncUrl + '/api/health') : '' },
+      { id: 'torr', label: 'TorrServer', url: torrUrl ? (torrUrl + '/echo') : '' },
+      { id: 'parser', label: 'Парсер торрентов (Jackett / Torznab)', url: jackUrl ? (jackUrl + '/api/v2.0/indexers/all/results/torznab?t=caps') : '' },
+      { id: 'tmdb', label: 'TMDB API', url: tmdbUrl }
+    ];
+
+    var results = {};
+    var doneCount = 0;
+
+    function formatRow(c, r) {
+      if (!c.url) return { title: '⚪ ' + c.label + ': не настроен', subtitle: 'Адрес не указан в настройках', action: 'noop' };
+      if (!r) return { title: '⏳ ' + c.label + ': проверка...', subtitle: c.url, action: 'noop' };
+      var icon = !r.ok ? '🔴' : (r.ms <= 800 ? '🟢' : '🟡');
+      var stateTxt = !r.ok
+        ? (r.reason === 'timeout' ? 'Таймаут' : ('Нет ответа (' + (r.status || r.reason) + ')'))
+        : ('OK · ' + r.ms + ' мс');
+      var sub = c.url;
+      if (c.id === 'sync' && r.ok && r.data && r.data.ramCache) {
+        var rc = r.data.ramCache;
+        sub = 'v' + (r.data.version || '?') + ' · RAM-кеш: сброс каждые ' + (rc.flushIntervalHours || 0) + ' ч · ожидают записи: ' + (rc.dirtyUsers || 0);
+      }
+      return { title: icon + ' ' + c.label + ': ' + stateTxt, subtitle: sub, action: 'noop' };
+    }
+
+    function renderModal() {
+      var items = checks.map(function (c) { return formatRow(c, results[c.id]); });
+      items.push({ title: '🔄 Проверить заново', subtitle: 'Повторить замер задержки всех узлов', action: 'retry' });
+      Lampa.Select.show({
+        title: '🚦 Статус системы (светофор)',
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (a) {
+          if (a && a.action === 'retry') {
+            openSystemTrafficLightModal(onBack);
+          } else {
+            renderModal();
+          }
+        },
+        onBack: function () {
+          if (typeof onBack === 'function') onBack();
+          else if (typeof openDiagnosticsMenu === 'function') openDiagnosticsMenu();
+        }
+      });
+    }
+
+    noty('Торшер: проверяем связь со всеми узлами...');
+    for (var i = 0; i < checks.length; i++) {
+      (function (chk) {
+        pingUrlLatency(chk.url, 3500, function (res) {
+          results[chk.id] = res;
+          doneCount++;
+          if (doneCount === checks.length) renderModal();
+        });
+      })(checks[i]);
+    }
+  }
   // =========================================================================
   // МОДУЛЬ 06b: ДРУЗЬЯ, ГРУППЫ (КИНОКЛУБЫ), РЕКОМЕНДАЦИИ И ВХОД ПО ЛОГИНУ (v8)
   // =========================================================================
