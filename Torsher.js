@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.57';
+  var PLUGIN_VER = 'v0.99.58';
   var PLUGIN_VER_NUM = 9953;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
@@ -3244,6 +3244,111 @@
     } catch (e) {}
   }
 
+  // v0.99.58: Живое обновление верхних персональных рядов («Смотрю сейчас» и «Избранное») прямо в DOM
+  // без reloadMain() и без сброса вертикального/горизонтального скролла главной страницы.
+  function buildLiveRowCardElement(cardObj) {
+    try {
+      if (window.Lampa && Lampa.Maker && typeof Lampa.Maker.make === 'function') {
+        var cardComp = Lampa.Maker.make('Card', cardObj);
+        if (cardComp && typeof cardComp.create === 'function') {
+          cardComp.create();
+          if (typeof cardComp.render === 'function') {
+            var $r = $(cardComp.render(true));
+            if ($r.length) {
+              $r[0].card_data = cardObj;
+              return $r;
+            }
+          }
+        }
+      }
+    } catch (eMk) {}
+    try {
+      if (typeof window.$ !== 'function') return null;
+      var title = String(getCardTitle(cardObj) || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      var poster = cardObj.poster_path ? ('https://image.tmdb.org/t/p/w300' + cardObj.poster_path) : (cardObj.img || '');
+      var imgHtml = poster ? ('<img class="card__img" src="' + poster + '" alt="">') : '';
+      var $el = $(
+        '<div class="card selector layer--visible layer--render">' +
+          '<div class="card__view">' + imgHtml + '<div class="card__icons"><div class="card__icons-inner"></div></div></div>' +
+          '<div class="card__title">' + title + '</div>' +
+        '</div>'
+      );
+      $el[0].card_data = cardObj;
+      $el.data('item', cardObj);
+      $el.on('hover:enter click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (typeof openCardFullForced === 'function') openCardFullForced(cardObj);
+      });
+      return $el;
+    } catch (eFb) {
+      return null;
+    }
+  }
+
+  function syncPersonalRowDom($line, freshList, rowFlagProp) {
+    try {
+      if (!$line || !$line.length) return;
+      var $body = $line.find('.scroll__body').first();
+      if (!$body.length) $body = $line.find('.items-line__body').first();
+      if (!$body.length) return;
+
+      var freshByKey = {};
+      var freshKeys = [];
+      for (var i = 0; i < freshList.length; i++) {
+        var fk = getCardKey(freshList[i]);
+        if (!fk || freshByKey[fk]) continue;
+        freshByKey[fk] = freshList[i];
+        freshKeys.push(fk);
+      }
+
+      var existingByKey = {};
+      $body.find('.card').each(function () {
+        var el = this;
+        var data = el.card_data || $(el).data('item');
+        var k = data ? getCardKey(data) : '';
+        if (!k || !freshByKey[k]) {
+          $(el).remove();
+        } else {
+          existingByKey[k] = $(el);
+        }
+      });
+
+      // Добавляем новые карточки в начало ряда в актуальном порядке (с конца к началу через prepend)
+      for (var j = freshKeys.length - 1; j >= 0; j--) {
+        var key = freshKeys[j];
+        if (!existingByKey[key]) {
+          var copy = compactCard(freshByKey[key], freshByKey[key]._ru_torrent || null, false);
+          if (copy) {
+            if (rowFlagProp) copy[rowFlagProp] = true;
+            var $newCard = buildLiveRowCardElement(copy);
+            if ($newCard && $newCard.length) {
+              $body.prepend($newCard);
+            }
+          }
+        }
+      }
+    } catch (eSyncRow) {}
+  }
+
+  function refreshTopPersonalRowsInPlace() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var $scope = $('.activity--active');
+      if (!$scope.length) return;
+      $scope.find('.items-line').each(function () {
+        var $line = $(this);
+        var title = String($line.find('.items-line__title').first().text() || '').trim().toLowerCase();
+        if (title === 'смотрю сейчас') {
+          syncPersonalRowDom($line, getWatchingList(), '_ru_watching_row');
+        } else if (title === 'избранное') {
+          syncPersonalRowDom($line, getFilteredSortedFavorites('all'), '_ru_favorite_row');
+        }
+      });
+    } catch (eTop) {
+      logWarn('refreshTopPersonalRowsInPlace', eTop);
+    }
+  }
+
   function updateAllPendingCardsInPlace() {
     try {
       var list = pendingInPlaceCards.slice();
@@ -3251,7 +3356,8 @@
       for (var i = 0; i < list.length; i++) {
         updateCardInPlaceOnPage(list[i], 'return_from_card');
       }
-      if (!list.length && typeof decorateVisibleCardBadges === 'function') {
+      refreshTopPersonalRowsInPlace();
+      if (typeof decorateVisibleCardBadges === 'function') {
         decorateVisibleCardBadges(false);
       }
       if (typeof patchVisibleTimelineBadges === 'function') {
@@ -3353,10 +3459,13 @@
         }
       }
 
+      if (action !== 'return_from_card' && typeof refreshTopPersonalRowsInPlace === 'function') {
+        refreshTopPersonalRowsInPlace();
+      }
       if (typeof decorateVisibleCardBadges === 'function') {
         decorateVisibleCardBadges(false);
       }
-      if (typeof backToController === 'function') backToController('content');
+      if (action !== 'return_from_card' && typeof backToController === 'function') backToController('content');
     } catch (e) {
       logWarn('updateCardInPlaceOnPage', e);
     }
@@ -6895,7 +7004,7 @@
 
       if (active && active.component === 'category_full' && active.source === PLUGIN_ID && typeof refreshCurrentGrid === 'function') {
         var onlyListOnGrid = !settingsDirty && !startModeDirty && watchingRowDirty;
-        if (onlyListOnGrid && isMainScrolledDown()) {
+        if (onlyListOnGrid) {
           watchingRowDirty = false;
           active._ru_list_rev = listDataRev;
           active._ru_tl_rev = timelineDataRev;
@@ -6913,17 +7022,17 @@
         return;
       }
       if (!active || active.component === 'main') {
-        // v0.99.57: Если пользователь проскроллил главную вниз и вернулся из карточки фильма после изменения списков —
-        // сохраняем позицию на той же карточке, обновляем бейджи на месте, а «Смотрю сейчас» обновим при возврате наверх.
-        if (!settingsDirty && !startModeDirty && includeWatchingRow && watchingRowDirty && isMainScrolledDown()) {
+        // v0.99.58: При изменениях ТОЛЬКО списков (избранное / просмотрено / скрыто / смотрю сейчас — в т.ч. при возврате с карточки фильма)
+        // НИКОГДА не вызываем reloadMain(): обновляем карточки и верхние ряды («Смотрю сейчас», «Избранное») прямо в DOM без сброса скролла.
+        if (!settingsDirty && !startModeDirty && includeWatchingRow && watchingRowDirty) {
           watchingRowDirty = false;
+          pendingTopWatchingRefresh = false;
+          stopTopWatchingRefreshWatcher();
           if (active) {
             active._ru_list_rev = listDataRev;
             active._ru_tl_rev = timelineDataRev;
           }
           if (typeof updateAllPendingCardsInPlace === 'function') updateAllPendingCardsInPlace();
-          pendingTopWatchingRefresh = true;
-          armTopWatchingRefreshWatcher();
           return;
         }
         pendingTopWatchingRefresh = false;
@@ -15339,6 +15448,12 @@
       name: 'Быстрый старт 720p',
       desc: '720p · до 5 Мбит/с · для слабого интернета',
       cfg: { resolution: '720', maxBitrate: 5, rusAudio: 'required', dvMode: 'exclude', hdrMode: 'exclude', excludeCam: true, minSeeders: 5 }
+    },
+    {
+      id: 'lite_sd',
+      name: 'Супер-эконом SD / 480p',
+      desc: '480p / WEB-DLRip / BDRip / DVDRip · до 2.5 Мбит/с (~1.4 ГБ) · для мобильного интернета',
+      cfg: { resolution: '480', maxBitrate: 2.5, rusAudio: 'required', dvMode: 'exclude', hdrMode: 'exclude', excludeCam: true, minSeeders: 3 }
     }
   ];
 
@@ -15430,13 +15545,20 @@
     var videoType = String((item && item.videotype) || '').toLowerCase();
     var combined = tl + ' ' + voicesArr + ' ' + videoType;
 
-    // Разрешение
+    // Разрешение (учитываем специфику русскоязычных трекеров: WEB-DLRip / BDRip ~1.4 ГБ / HDRip <=2.3 ГБ / DVDRip / 576p = SD 480p)
     var qNum = Number(item && item.quality) || 0;
+    var rawBytesForRes = Number(item && (item.size || item.Size)) || 0;
+    var lightRipLimit = isTv ? (2.5 * 1024 * 1024 * 1024) : (2.3 * 1024 * 1024 * 1024);
     var res = 0;
     if (qNum >= 2000 || /\b(2160p?|4k|uhd)\b/i.test(tl)) res = 2160;
     else if (qNum >= 1000 || /\b(1080[pi]?|fhd|full\s*hd)\b/i.test(tl)) res = 1080;
-    else if (qNum >= 700 || /\b(720p?|hdrip)\b/i.test(tl)) res = 720;
-    else if (qNum > 0 || /\b(480p?|dvdrip|webrip\s*480)\b/i.test(tl)) res = 480;
+    else if (qNum >= 700 || /\b720p?\b/i.test(tl)) res = 720;
+    else if (
+      (qNum > 0 && qNum < 700) ||
+      /\b(576p?|480p?|400p?|360p?|dvdrip|dvd-?rip|web-?dlrip|webdlrip|satrip|tvrip|iptvrip|bdrip-?avc)\b/i.test(tl) ||
+      (/\b(hdrip|bdrip|web-?rip)\b/i.test(tl) && (!rawBytesForRes || rawBytesForRes <= lightRipLimit))
+    ) res = 480;
+    else if (/\bhdrip\b/i.test(tl)) res = 720;
 
     // Экранки
     var isCam = /\b(camrip|cam|ts|hdts|telesync|tc|telecine|screener|dvdscr|workprint|телесинк|камрип|экранка)\b/i.test(tl);
@@ -15696,7 +15818,7 @@
       winner = runPass(true, step1080Cfg);
       if (winner) usedFallback = true;
     }
-    if (!winner && cfg && (String(cfg.resolution) === '2160' || String(cfg.resolution) === '1080')) {
+    if (!winner && cfg && (String(cfg.resolution) === '2160' || String(cfg.resolution) === '1080' || String(cfg.resolution) === '480')) {
       var step720Cfg = Object.assign({}, cfg, {
         resolution: '720',
         dvMode: cfg.dvMode === 'exclude' ? 'exclude' : 'any',
@@ -15801,6 +15923,7 @@
         return { text: '1080p', cls: '1080' };
       }
       if (meta.res >= 720) return { text: '720p', cls: '720' };
+      if (meta.res > 0) return { text: '480p · SD', cls: '720' };
       if (meta.res > 0) return { text: meta.res + 'p', cls: '720' };
       return null;
     } catch (e) {
@@ -16415,7 +16538,7 @@
     var cfg = getBestTorrentConfig();
     var presetObj = getBestPresetById(cfg.preset);
     var presetLabel = presetObj ? presetObj.name : 'Свой профиль';
-    var resLabels = { '1080': '1080p (Full HD)', '2160': '2160p (4K)', '720': '720p (HD)', 'any': 'Любое' };
+    var resLabels = { '1080': '1080p (Full HD)', '2160': '2160p (4K)', '720': '720p (HD)', '480': '480p / SD (WEB-DLRip / BDRip / DVDRip)', 'any': 'Любое' };
     var brLabel = cfg.maxBitrate > 0 ? ('До ' + cfg.maxBitrate + ' Мбит/с') : 'Максимальный';
     var rusLabels = { required: 'Обязательно', prefer: 'Предпочтительно', any: 'Не важно' };
     var dvLabels = { exclude: 'Исключить', any: 'Любой', prefer: 'Предпочитать DV' };
@@ -16480,6 +16603,7 @@
               { title: '1080p (Full HD)', val: '1080' },
               { title: '2160p (4K)', val: '2160' },
               { title: '720p (HD)', val: '720' },
+              { title: '480p / SD (WEB-DLRip / BDRip / DVDRip)', val: '480' },
               { title: 'Любое', val: 'any' }
             ],
             onSelect: function (sa) { updateBestTorrentField({ resolution: sa.val }); reopen(); },
@@ -18001,6 +18125,22 @@
           bg: '#101d1e',
           item: p720.item,
           meta: p720,
+          targetSeason: targetSeason
+        });
+      }
+
+      // 5b. SD / 480p (WEB-DLRip / BDRip / DVDRip для мобильного интернета)
+      var p480 = pickByFilter('480', function (m) { return m.res > 0 && m.res <= 576; }, bestSizeBytes);
+      if (p480 && p480.item) {
+        markUsed(p480.item);
+        presets.push({
+          key: '480',
+          isBest: false,
+          ribbonText: 'SD / 480p',
+          accent: '#fb923c',
+          bg: '#1c1712',
+          item: p480.item,
+          meta: p480,
           targetSeason: targetSeason
         });
       }
