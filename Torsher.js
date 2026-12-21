@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.58';
+  var PLUGIN_VER = 'v0.99.59';
   var PLUGIN_VER_NUM = 9953;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
@@ -3327,6 +3327,9 @@
           }
         }
       }
+      if (typeof $line.toggle === 'function') {
+        $line.toggle(freshKeys.length > 0);
+      }
     } catch (eSyncRow) {}
   }
 
@@ -3342,6 +3345,8 @@
           syncPersonalRowDom($line, getWatchingList(), '_ru_watching_row');
         } else if (title === 'избранное') {
           syncPersonalRowDom($line, getFilteredSortedFavorites('all'), '_ru_favorite_row');
+        } else if ((title === 'советуют друзья' || title === 'друзья рекомендуют') && typeof getFriendsRecsShelfCards === 'function') {
+          syncPersonalRowDom($line, getFriendsRecsShelfCards(), '_ru_friend_rec_row');
         }
       });
     } catch (eTop) {
@@ -6932,7 +6937,7 @@
   function isMainScrolledDown() {
     try {
       if (typeof window.$ !== 'function') return false;
-      var $scrolls = $('.activity--active .scroll__body, .activity--active .scroll__content');
+      var $scrolls = $('.activity--active .scroll, .activity--active .scroll__body, .activity--active .scroll__content');
       for (var i = 0; i < $scrolls.length; i++) {
         var el = $scrolls[i];
         if (!el) continue;
@@ -7908,21 +7913,21 @@
         var nowFav = toggleFavorite(card);
         if (nowFav && typeof notifyRecConsumed === 'function') notifyRecConsumed(card, 'favorite');
         syncCardStateButtons();
-        settingsDirty = true;
+        watchingRowDirty = true;
       }
 
       function doToggleWatching() {
         var nowWatch = toggleWatching(card);
         if (nowWatch && typeof notifyRecConsumed === 'function') notifyRecConsumed(card, 'watching');
         syncCardStateButtons();
-        settingsDirty = true;
+        watchingRowDirty = true;
       }
 
       function doToggleWatched() {
         var nowW = toggleWatched(card);
         if (nowW && typeof notifyRecConsumed === 'function') notifyRecConsumed(card, 'watched');
         syncCardStateButtons();
-        settingsDirty = true;
+        watchingRowDirty = true;
         if (nowW) {
           noty('✓ Отмечено просмотренным');
         }
@@ -7932,12 +7937,12 @@
         if (typeof confirmToggleHidden === 'function') {
           confirmToggleHidden(card, function () {
             syncCardStateButtons();
-            settingsDirty = true;
+            watchingRowDirty = true;
           });
         } else {
           toggleHidden(card);
           syncCardStateButtons();
-          settingsDirty = true;
+          watchingRowDirty = true;
         }
       }
 
@@ -9233,7 +9238,7 @@
           if (!item) return;
           if (item.action === 'undo_last' && lastHiddenCard) {
             toggleHidden(lastHiddenCard);
-            settingsDirty = true;
+            watchingRowDirty = true;
             setTimeout(openHiddenMenuSelect, 60);
           } else if (item.action === 'all') openFullScreenList('hidden', 'Скрытые');
           else if (item.action === 'movie') openFullScreenList('hidden_movie', 'Скрытые: Фильмы');
@@ -11751,10 +11756,10 @@
             var activeAct = getActiveAct();
             if (!isBlockingOverlayActive() && (!activeAct || activeAct.component === 'main')) {
               var onlyListsChanged = listsChangedRemotely && !settingsChangedRemotely;
-              var userHasScrolledMain = false;
+              var userHasScrolledMain = typeof isMainScrolledDown === 'function' ? isMainScrolledDown() : false;
               try {
-                if (typeof window.$ === 'function') {
-                  var $sc = $('.activity--active .scroll__body').first();
+                if (!userHasScrolledMain && typeof window.$ === 'function') {
+                  var $sc = $('.activity--active .scroll, .activity--active .scroll__body').first();
                   if ($sc.length) {
                     var tr = String($sc.css('transform') || '');
                     var st = $sc[0] ? ($sc[0].scrollTop || 0) : 0;
@@ -11766,12 +11771,15 @@
               } catch (eSc) {}
 
               if (onlyListsChanged || userHasScrolledMain) {
-                // v0.99.51: Не сбрасываем скролл главной страницы при фоновой синхронизации списков
-                // (обновляем значки на месте и помечаем ряд для пересчёта при следующем заходе).
-                watchingRowDirty = true;
+                // v0.99.59: Не сбрасываем скролл главной страницы при фоновой синхронизации списков:
+                // обновляем верхние персональные ряды и значки прямо в DOM.
+                watchingRowDirty = false;
                 if (settingsChangedRemotely) {
                   settingsDirty = true;
                   setTimeout(addLeftMenuButtons, 250);
+                }
+                if (typeof refreshTopPersonalRowsInPlace === 'function') {
+                  setTimeout(function () { refreshTopPersonalRowsInPlace(); }, 60);
                 }
                 if (typeof decorateVisibleCardBadges === 'function') {
                   setTimeout(function () { decorateVisibleCardBadges(false); }, 80);
@@ -18765,9 +18773,13 @@
           var nextShelfSig = getFriendsRecsShelfCards().map(function (c) { return getCardKey(c); }).join(',');
           if (nextShelfSig !== prevShelfSig) {
             listDataRev += 1;
+            watchingRowDirty = true;
             var active = getActiveAct();
             if (active && active.component === 'main' && !isBlockingOverlayActive()) {
-              reloadMain(active.ru_mode || currentMode, false);
+              watchingRowDirty = false;
+              if (typeof refreshTopPersonalRowsInPlace === 'function') {
+                refreshTopPersonalRowsInPlace();
+              }
             }
           }
         } else {
