@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.60';
+  var PLUGIN_VER = 'v0.99.61';
   var PLUGIN_VER_NUM = 9953;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
@@ -3243,16 +3243,59 @@
   // v0.99.58: Живое обновление верхних персональных рядов («Смотрю сейчас» и «Избранное») прямо в DOM
   // без reloadMain() и без сброса вертикального/горизонтального скролла главной страницы.
   function buildLiveRowCardElement(cardObj) {
+    var lastOpenAt = 0;
+    var lastMenuAt = 0;
+    function triggerLiveCardOpen(ev) {
+      var now = Date.now();
+      if (now - lastOpenAt < 350) return;
+      lastOpenAt = now;
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      try {
+        var liveData = cardObj;
+        if (window.Lampa && Lampa.Activity && typeof Lampa.Activity.push === 'function') {
+          Lampa.Activity.push({
+            url: '',
+            component: 'full',
+            id: liveData.id,
+            method: isCardTv(liveData) ? 'tv' : 'movie',
+            card: liveData,
+            source: liveData.source || 'tmdb'
+          });
+          return;
+        }
+      } catch (ePush) {}
+      if (typeof openCardFullForced === 'function') openCardFullForced(cardObj);
+    }
+    function triggerLiveCardMenu(ev) {
+      var now = Date.now();
+      if (now - lastMenuAt < 350) return;
+      lastMenuAt = now;
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      if (typeof openWatchingCardMenu === 'function') {
+        openWatchingCardMenu(cardObj, cardObj && cardObj._ru_favorite_row ? 'favorites' : 'watching');
+      }
+    }
+    function bindLiveCardDom($node) {
+      if (!$node || !$node.length) return $node;
+      $node[0].card_data = cardObj;
+      if (typeof $node.data === 'function') $node.data('item', cardObj);
+      if (typeof $node.on === 'function') {
+        $node.on('hover:enter click', triggerLiveCardOpen);
+        $node.on('hover:long', triggerLiveCardMenu);
+      }
+      return $node;
+    }
     try {
       if (window.Lampa && Lampa.Maker && typeof Lampa.Maker.make === 'function') {
         var cardComp = Lampa.Maker.make('Card', cardObj);
         if (cardComp && typeof cardComp.create === 'function') {
+          cardComp.onEnter = triggerLiveCardOpen;
+          cardComp.onMenu = triggerLiveCardMenu;
           cardComp.create();
           if (typeof cardComp.render === 'function') {
             var $r = $(cardComp.render(true));
             if ($r.length) {
-              $r[0].card_data = cardObj;
-              return $r;
+              return bindLiveCardDom($r);
             }
           }
         }
@@ -3269,13 +3312,7 @@
           '<div class="card__title">' + title + '</div>' +
         '</div>'
       );
-      $el[0].card_data = cardObj;
-      $el.data('item', cardObj);
-      $el.on('hover:enter click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        if (typeof openCardFullForced === 'function') openCardFullForced(cardObj);
-      });
-      return $el;
+      return bindLiveCardDom($el);
     } catch (eFb) {
       return null;
     }
@@ -3305,11 +3342,19 @@
         if (!k || !freshByKey[k]) {
           $(el).remove();
         } else {
+          // Обновляем данные существующей карточки (актуальный торрент/прогресс после синхронизации)
+          var updatedCopy = compactCard(freshByKey[k], freshByKey[k]._ru_torrent || null, false);
+          if (updatedCopy) {
+            if (rowFlagProp) updatedCopy[rowFlagProp] = true;
+            el.card_data = updatedCopy;
+            if (typeof $(el).data === 'function') $(el).data('item', updatedCopy);
+          }
           existingByKey[k] = $(el);
         }
       });
 
       // Добавляем новые карточки в начало ряда в актуальном порядке (с конца к началу через prepend)
+      var addedAny = false;
       for (var j = freshKeys.length - 1; j >= 0; j--) {
         var key = freshKeys[j];
         if (!existingByKey[key]) {
@@ -3319,12 +3364,16 @@
             var $newCard = buildLiveRowCardElement(copy);
             if ($newCard && $newCard.length) {
               $body.prepend($newCard);
+              addedAny = true;
             }
           }
         }
       }
       if (typeof $line.toggle === 'function') {
         $line.toggle(freshKeys.length > 0);
+      }
+      if (addedAny && window.Lampa && Lampa.Layer && typeof Lampa.Layer.update === 'function') {
+        try { Lampa.Layer.update(); } catch (eLy) {}
       }
     } catch (eSyncRow) {}
   }
