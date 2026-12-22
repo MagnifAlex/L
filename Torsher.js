@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.65';
-  var PLUGIN_VER_NUM = 9957;
+  var PLUGIN_VER = 'v0.99.66';
+  var PLUGIN_VER_NUM = 9958;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1205,6 +1205,7 @@
         '}' +
         '.ru-card-progress--next .ru-card-progress__fill { background: #facc15; }' +
         '.card__view.ru-has-progress .ru-card-new-ep { bottom: 2.35em; }' +
+        '.ru-profile-digest-bar { display: inline-flex; align-items: center; gap: 0.6em; margin: 0.45em 0 0.25em 1.5em; padding: 0.42em 0.95em; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: rgba(255,255,255,0.92); font-size: 0.92em; font-weight: 500; letter-spacing: 0.01em; pointer-events: none; user-select: none; max-width: calc(100% - 3em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
         '.card__view.ru-tor-has-bg { background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; }' +
         '.card__view.ru-tor-has-bg .card__img { background: transparent !important; }' +
         '.ru-tor-quick-wrap { margin: 0.4em 0 1.1em 0; padding: 0.2em 0; }' +
@@ -6310,9 +6311,84 @@
     }, 180);
   }
 
+  function pluralRu(n, one, few, many) {
+    var m10 = Math.abs(n) % 10;
+    var m100 = Math.abs(n) % 100;
+    if (m100 >= 11 && m100 <= 14) return many;
+    if (m10 === 1) return one;
+    if (m10 >= 2 && m10 <= 4) return few;
+    return many;
+  }
+
+  function buildProfileDigestSummary() {
+    var newEps = 0;
+    var newRecs = 0;
+    try {
+      var watchList = typeof getWatchingList === 'function' ? getWatchingList() : [];
+      var tvUpdMap = typeof getTvUpdatesMap === 'function' ? getTvUpdatesMap() : {};
+      for (var i = 0; i < watchList.length; i++) {
+        var c = watchList[i];
+        var k = typeof getCardKey === 'function' ? getCardKey(c) : '';
+        if (!k) continue;
+        if (tvUpdMap[k] && tvUpdMap[k].label) {
+          newEps += 1;
+        } else if (typeof getOngoingNewEpisodeState === 'function') {
+          var ong = getOngoingNewEpisodeState(c);
+          if (ong && ong.hasNew) newEps += 1;
+        }
+      }
+    } catch (e1) {}
+    try {
+      if (typeof loadFriendsCacheForActive === 'function') {
+        var fSt = loadFriendsCacheForActive();
+        if (fSt && fSt.counts && Number(fSt.counts.newRecs) > 0) {
+          newRecs += Number(fSt.counts.newRecs) || 0;
+        }
+      }
+      if (typeof getLocalRecsUnreadForActive === 'function') {
+        var locUnr = getLocalRecsUnreadForActive();
+        if (Array.isArray(locUnr)) newRecs += locUnr.length;
+      }
+    } catch (e2) {}
+
+    var parts = [];
+    if (newEps > 0) {
+      parts.push('🎬 ' + newEps + ' ' + pluralRu(newEps, 'новая серия', 'новые серии', 'новых серий') + ' в «Смотрю сейчас»');
+    }
+    if (newRecs > 0) {
+      parts.push('💬 ' + newRecs + ' ' + pluralRu(newRecs, 'совет от друга', 'совета от друзей', 'советов от друзей'));
+    }
+    return { newEps: newEps, newRecs: newRecs, text: parts.join(' · ') };
+  }
+
+  function updateProfileDigestBar() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var activeAct = typeof getActiveAct === 'function' ? getActiveAct() : null;
+      if (!activeAct || activeAct.component !== 'main') return;
+      var $body = $('.activity--active .scroll__body').first();
+      if (!$body.length) return;
+      var digest = buildProfileDigestSummary();
+      var $bar = $body.children('.ru-profile-digest-bar').first();
+      if (!digest.text) {
+        if ($bar.length) $bar.remove();
+        return;
+      }
+      if (!$bar.length) {
+        $bar = $('<div class="ru-profile-digest-bar"></div>');
+        $body.prepend($bar);
+      }
+      if ($bar.attr('data-ru-digest-text') !== digest.text) {
+        $bar.attr('data-ru-digest-text', digest.text);
+        $bar.text(digest.text);
+      }
+    } catch (e) {}
+  }
+
   function decorateVisibleCardBadges(onlyNew) {
     try {
       if (typeof window.$ !== 'function') return;
+      updateProfileDigestBar();
       var sel = onlyNew ? '.card:not([data-ru-badge-sig])' : '.card';
       var $cards = $('.activity--active ' + sel);
       if (!$cards.length) {
@@ -13734,6 +13810,9 @@
           // Ждём ответа TorrServer до 12 секунд (48 * 250 мс)
           if (autoPlayPollAttempts < 48) {
             scheduleSingleFileAutoPlayCheck(true);
+          } else if (activeTorrentSessionCard && typeof offerDeadTorrentReplacement === 'function') {
+            singleFileAutoPlayedGen = expectedGen;
+            offerDeadTorrentReplacement(activeTorrentSessionCard, pendingAutoPlayEpisodeTarget);
           }
           return;
         }
@@ -13819,7 +13898,11 @@
             $matched.trigger('hover:enter');
             return;
           }
-          // Если целевой серии в раздаче не нашлось — просто оставляем открытым список серий
+          // v0.99.66: Если целевой серии нет в старом паке онгоинга — тихо ищем обновлённый пак и предлагаем переключиться в 1 клик
+          if (activeTorrentSessionCard && target && target.episode > 0 && typeof offerOngoingUpdatedPackModal === 'function') {
+            singleFileAutoPlayedGen = expectedGen;
+            offerOngoingUpdatedPackModal(activeTorrentSessionCard, target);
+          }
           return;
         }
 
@@ -16107,10 +16190,13 @@
 
     if (meta.infoHash && typeof isBadDvHash === 'function' && isBadDvHash(meta.infoHash)) return -Infinity;
 
-    // Режим «Максимум раздающих (сидов)»: приоритет строго по числу сидов
+    // Режим «Максимум раздающих (сидов)»: приоритет строго по числу сидов (+ мягкий бонус любимой студии при >= 10 сидах)
     if (cfg.sortBy === 'seeders' || cfg.preset === 'max_seeders') {
       var seedScore = (meta.seeders * 1000) + (meta.hasRusAudio ? 200 : 0) + (meta.isComplete ? 100 : 0) + (meta.res >= 1080 ? 20 : 0);
       if (isTv && targetSeason > 0 && meta.seasons.length === 1 && meta.seasons[0] === targetSeason) seedScore += 50;
+      if (preferredVoice && meta.seeders >= 10 && meta.voiceStudio && meta.voiceStudio.toLowerCase() === String(preferredVoice).toLowerCase()) {
+        seedScore += 2500;
+      }
       return seedScore;
     }
 
@@ -16759,7 +16845,8 @@
 
     function handleParserResults(data) {
         var results = data && Array.isArray(data.Results) ? data.Results : [];
-        var best = pickBestTorrentFromResults(safeCard, results, targetSeason, cfg, { minEpisode: minEpReq, isDownload: isDownload });
+        var effRunCfg = (searchOpts && searchOpts.forceMaxSeeders) ? Object.assign({}, cfg, { sortBy: 'seeders' }) : cfg;
+        var best = pickBestTorrentFromResults(safeCard, results, targetSeason, effRunCfg, { minEpisode: minEpReq, isDownload: isDownload });
         if (!best) {
           if (Lampa.Noty) {
             if (minEpReq > 0) {
@@ -18985,8 +19072,28 @@
       return { title: icon + ' ' + c.label + ': ' + stateTxt, subtitle: sub, action: 'noop' };
     }
 
+    function formatLastSyncRow() {
+      var ts = Math.max(Number(acc && acc.lastSyncAt) || 0, typeof lastSyncPullAt === 'number' ? lastSyncPullAt : 0);
+      var whenTxt = 'ещё не выполнялась';
+      if (ts > 0) {
+        var diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (diffSec < 60) whenTxt = 'только что';
+        else if (diffSec < 3600) whenTxt = Math.floor(diffSec / 60) + ' мин назад';
+        else if (diffSec < 86400) whenTxt = Math.floor(diffSec / 3600) + ' ч назад';
+        else whenTxt = Math.floor(diffSec / 86400) + ' дн назад';
+      }
+      var accName = (acc && (acc.name || acc.login)) ? String(acc.name || acc.login) : 'Локальный профиль';
+      var syncState = !syncUrl ? 'локальный режим' : (acc && acc.dirty ? 'есть несинхр. изменения' : 'данные актуальны');
+      return {
+        title: '🕒 Последняя синхронизация: ' + whenTxt,
+        subtitle: 'Профиль: ' + accName + ' · ' + syncState,
+        action: 'noop'
+      };
+    }
+
     function renderModal() {
       var items = checks.map(function (c) { return formatRow(c, results[c.id]); });
+      items.push(formatLastSyncRow());
       items.push({ title: '🔄 Проверить заново', subtitle: 'Повторить замер задержки всех узлов', action: 'retry' });
       Lampa.Select.show({
         title: '🚦 Статус системы (светофор)',
@@ -19015,6 +19122,124 @@
           if (doneCount === checks.length) renderModal();
         });
       })(checks[i]);
+    }
+  }
+
+  function offerDeadTorrentReplacement(card, epTarget) {
+    try {
+      if (!card || !window.Lampa || !Lampa.Select) return false;
+      var isTv = isCardTv(card);
+      var seasonNum = isTv ? (Number(epTarget && epTarget.season) || 1) : 0;
+      var epNum = isTv ? (Number(epTarget && epTarget.episode) || 0) : 0;
+      var prefVoice = typeof getPreferredVoiceForCard === 'function' ? getPreferredVoiceForCard(card) : '';
+      var subHint = prefVoice
+        ? ('Поиск самой сидовой живой раздачи (озвучка: ' + prefVoice + ')')
+        : 'Автоподбор рабочей раздачи с максимумом раздающих';
+
+      Lampa.Select.show({
+        title: '⚠ Торрент не отвечает (0 пиров / ошибка)',
+        _ru_custom_select: true,
+        items: [
+          { title: '🔄 Найти живую замену (макс. сидов)', subtitle: subHint, action: 'replace' },
+          { title: '📋 Открыть все торренты', subtitle: 'Выбрать другую раздачу вручную', action: 'list' },
+          { title: '⏳ Подождать ещё', subtitle: 'Оставить текущее окно открытым', action: 'wait' }
+        ],
+        onSelect: function (a) {
+          if (!a || a.action === 'wait') return;
+          if (a.action === 'replace') {
+            runBestTorrentSearch(card, seasonNum, 'watch', {
+              minEpisode: epNum,
+              autoPlayEpisodeNum: epNum,
+              autoPlaySeason: seasonNum,
+              forceMaxSeeders: true
+            });
+          } else if (a.action === 'list') {
+            openDirectTorrentSearch(card);
+          }
+        },
+        onBack: function () {}
+      });
+      return true;
+    } catch (e) {
+      logWarn('offerDeadTorrentReplacement', e);
+      return false;
+    }
+  }
+
+  function offerOngoingUpdatedPackModal(card, epTarget) {
+    try {
+      if (!card || !epTarget || !epTarget.episode || !window.Lampa || !Lampa.Select) return false;
+      var targetSeason = Number(epTarget.season) || 1;
+      var targetEp = Number(epTarget.episode) || 0;
+      var safeCard = normalizeCardForParser(card, targetSeason);
+      var cfg = getBestTorrentConfig();
+
+      function handleFreshResults(results) {
+        var fresh = pickBestTorrentFromResults(safeCard, results || [], targetSeason, cfg, { minEpisode: targetEp });
+        if (!fresh || !fresh.item) {
+          noty('Торшер: ' + targetEp + '-я серия пока не появилась на трекерах');
+          return;
+        }
+        var summary = buildBestTorrentSummaryLine(fresh);
+        Lampa.Select.show({
+          title: '🆕 Найден обновлённый пак (' + (epTarget.label || ('S' + targetSeason + 'E' + targetEp)) + ')',
+          _ru_custom_select: true,
+          items: [
+            { title: '🚀 Переключиться на обновлённый торрент', subtitle: summary, action: 'switch' },
+            { title: '🔍 Открыть все торренты', subtitle: 'Выбрать другую раздачу вручную', action: 'list' },
+            { title: 'Остаться в текущем списке', subtitle: 'Не менять привязанный торрент', action: 'stay' }
+          ],
+          onSelect: function (a) {
+            if (!a || a.action === 'stay') return;
+            if (a.action === 'switch') {
+              if (typeof addToWatching === 'function') addToWatching(safeCard, fresh.item);
+              if (typeof saveDeviceTorrentForCard === 'function') saveDeviceTorrentForCard(safeCard, fresh.item, { userApproved: true });
+              openSavedTorrent(fresh.item, safeCard, {
+                autoPlayEpisode: true,
+                autoPlaySeason: targetSeason,
+                autoPlayEpisodeNum: targetEp,
+                autoMatched: true
+              });
+            } else if (a.action === 'list') {
+              openDirectTorrentSearch(safeCard);
+            }
+          },
+          onBack: function () {}
+        });
+      }
+
+      function fallbackParserQuery() {
+        if (Lampa.Parser && typeof Lampa.Parser.get === 'function') {
+          ensureParserConfigured();
+          var qTitle = safeCard.title || safeCard.name || safeCard.original_title || safeCard.original_name || '';
+          Lampa.Parser.get(
+            { search: qTitle + ' сезон ' + targetSeason, movie: safeCard, page: 1 },
+            function (d) { handleFreshResults(d && Array.isArray(d.Results) ? d.Results : []); },
+            function () { handleFreshResults([]); }
+          );
+        } else {
+          handleFreshResults([]);
+        }
+      }
+
+      if (typeof queryCardTorrentsDirect === 'function') {
+        queryCardTorrentsDirect(
+          safeCard,
+          targetSeason,
+          function (d) {
+            var arr = Array.isArray(d) ? d : (d && Array.isArray(d.Results) ? d.Results : []);
+            if (arr.length) handleFreshResults(arr);
+            else fallbackParserQuery();
+          },
+          fallbackParserQuery
+        );
+      } else {
+        fallbackParserQuery();
+      }
+      return true;
+    } catch (e) {
+      logWarn('offerOngoingUpdatedPackModal', e);
+      return false;
     }
   }
   // =========================================================================
