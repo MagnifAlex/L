@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.71';
+  var PLUGIN_VER = 'v0.99.72';
   var PLUGIN_VER_NUM = 9962;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
@@ -118,6 +118,8 @@
   var lastOpenedCard = null;
   var lastTouchedCardEl = null;
   var lastTouchedAt = 0;
+  var lastPointerCardEl = null;
+  var lastPointerCardAt = 0;
   var isUserTouching = false;
   var lastScrollAt = 0;
 
@@ -1224,6 +1226,23 @@
         '.ru-card-quick-torrents .ru-tor-quick-card { width: 7.8em; }' +
         '.ru-card-quick-loading { font-size: 0.84em; color: rgba(250, 204, 21, 0.78); padding: 0.35em 0.1em; letter-spacing: 0.02em; }' +
         '@media (orientation: landscape) and (max-height: 560px) { .full-start-new__left, .full-start__left { align-self: flex-start !important; } .ru-card-quick-torrents { margin: 0.65em 0 0.25em 0; } .ru-card-quick-torrents .ru-tor-quick-card { width: 6.6em; } }' +
+        '@media (min-width: 760px) {' +
+          'body.ru-cinema-card .full-start-new__left, body.ru-cinema-card .full-start__left { display: none !important; }' +
+          'body.ru-cinema-card .full-start-new__body, body.ru-cinema-card .full-start__body { min-height: 0 !important; padding-top: 1.05em !important; padding-bottom: 0.45em !important; align-items: flex-start !important; }' +
+          'body.ru-cinema-card .full-start-new__right, body.ru-cinema-card .full-start__right { padding-left: 0 !important; width: 100% !important; max-width: 100% !important; text-shadow: 0 2px 10px rgba(0,0,0,0.65); }' +
+          'body.ru-cinema-card .full-start-new__head, body.ru-cinema-card .full-start__head { margin-bottom: 0.2em !important; font-size: 0.92em !important; opacity: 0.88; }' +
+          'body.ru-cinema-card .full-start-new__title, body.ru-cinema-card .full-start__title { font-size: 2.7em !important; line-height: 1.08 !important; margin-bottom: 0.18em !important; }' +
+          'body.ru-cinema-card .full-start-new__tagline, body.ru-cinema-card .full-start__tagline { font-size: 1.05em !important; margin-bottom: 0.48em !important; opacity: 0.86; }' +
+          'body.ru-cinema-card .full-start-new__rate-line, body.ru-cinema-card .full-start__rate-line, body.ru-cinema-card .full-start-new__details, body.ru-cinema-card .full-start__details { display: inline-flex !important; align-items: center !important; vertical-align: middle !important; margin-top: 0 !important; margin-bottom: 0.48em !important; }' +
+          'body.ru-cinema-card .full-start-new__rate-line, body.ru-cinema-card .full-start__rate-line { margin-right: 1.25em !important; }' +
+          'body.ru-cinema-card .full-start-new__reactions, body.ru-cinema-card .full-start__reactions { margin-top: 0 !important; margin-bottom: 0.55em !important; }' +
+          'body.ru-cinema-card .full-start-new__buttons, body.ru-cinema-card .full-start__buttons { margin-top: 0 !important; margin-bottom: 0.35em !important; }' +
+          'body.ru-cinema-card .ru-card-quick-torrents { margin: 0.55em 0 0.2em 0 !important; }' +
+          'body.ru-cinema-card .ru-card-quick-torrents .ru-tor-quick-head { margin-bottom: 0.35em !important; }' +
+          'body.ru-cinema-card .ru-card-quick-torrents .ru-tor-quick-card { width: 7.2em !important; }' +
+          'body.ru-cinema-card .full-descr { padding-top: 0.55em !important; margin-top: 0 !important; }' +
+          'body.ru-cinema-card .full-descr__text { max-width: 72em; line-height: 1.42; }' +
+        '}' +
         '@keyframes ruPetBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }' +
         '@keyframes ruPetTail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(10deg); } }' +
         '@keyframes ruPetEars { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-5deg); } }' +
@@ -1283,6 +1302,7 @@
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
       applyLiteModeClass();
+      if (typeof applyCinemaCardClass === 'function') applyCinemaCardClass();
     } catch (e) {
       logWarn('injectStyles', e);
     }
@@ -1488,6 +1508,15 @@
       if (document && document.body && document.body.classList) {
         if (isLiteMode()) document.body.classList.add('torsher-lite-mode');
         else document.body.classList.remove('torsher-lite-mode');
+      }
+    } catch (e) {}
+  }
+
+  function applyCinemaCardClass() {
+    try {
+      if (document && document.body && document.body.classList) {
+        if (getBool('cinema_movie_card', true)) document.body.classList.add('ru-cinema-card');
+        else document.body.classList.remove('ru-cinema-card');
       }
     } catch (e) {}
   }
@@ -2252,7 +2281,7 @@
       }
       if (changed) {
         setWatchingList(list);
-        if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 120);
+        if (typeof scheduleCardBadges === 'function') scheduleCardBadges(false);
       }
     } catch (e) {}
   }
@@ -2331,7 +2360,7 @@
         if (idx >= watching.length) {
           setNextEpMap(map);
           if (listDirty) setWatchingList(watchingAll);
-          if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 120);
+          if (typeof scheduleCardBadges === 'function') scheduleCardBadges(false);
           return;
         }
         var c = watching[idx++];
@@ -2582,7 +2611,7 @@
           }
           if (anyReturned) {
             if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
-            if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 150);
+            if (typeof scheduleCardBadges === 'function') scheduleCardBadges(false);
           }
           return;
         }
@@ -3802,14 +3831,21 @@
 
       // Пассивные нативные слушатели не блокируют аппаратный скролл в Android/HarmonyOS WebView
       if (typeof document.addEventListener === 'function') {
-        document.addEventListener('touchstart', function (e) {
-          isUserTouching = true;
+        var recordPointerCard = function (e) {
           var cardEl = findClosestCard(e && e.target);
           if (cardEl) {
+            var nowTs = Date.now();
+            lastPointerCardEl = cardEl;
+            lastPointerCardAt = nowTs;
             lastTouchedCardEl = cardEl;
-            lastTouchedAt = Date.now();
+            lastTouchedAt = nowTs;
           }
-        }, { passive: true });
+        };
+
+        document.addEventListener('touchstart', function (e) {
+          isUserTouching = true;
+          recordPointerCard(e);
+        }, { passive: true, capture: true });
 
         var endTouch = function () {
           isUserTouching = false;
@@ -3818,13 +3854,9 @@
         document.addEventListener('touchend', endTouch, { passive: true });
         document.addEventListener('touchcancel', endTouch, { passive: true });
 
-        document.addEventListener('pointerdown', function (e) {
-          var cardEl = findClosestCard(e && e.target);
-          if (cardEl) {
-            lastTouchedCardEl = cardEl;
-            lastTouchedAt = Date.now();
-          }
-        }, { passive: true });
+        document.addEventListener('pointerdown', recordPointerCard, { passive: true, capture: true });
+        document.addEventListener('mousedown', recordPointerCard, { passive: true, capture: true });
+        document.addEventListener('contextmenu', recordPointerCard, { passive: true, capture: true });
 
         document.addEventListener('touchmove', function () {
           lastScrollAt = Date.now();
@@ -3876,8 +3908,11 @@
 
   function findFocusedCard(active) {
     try {
-      var isTouchFresh = (Date.now() - lastTouchedAt) < 3500;
+      var nowTs = Date.now();
+      var isPointerFresh = !!(lastPointerCardEl && (nowTs - lastPointerCardAt) < 4000 && (typeof document === 'undefined' || !document.body || document.body.contains(lastPointerCardEl)));
+      var isTouchFresh = (nowTs - lastTouchedAt) < 3500;
       if (typeof window.$ !== 'function') {
+        if (isPointerFresh) return extractCardFromElement(lastPointerCardEl);
         return (isTouchFresh && lastTouchedCardEl) ? extractCardFromElement(lastTouchedCardEl) : null;
       }
 
@@ -3886,7 +3921,8 @@
           ? active.activity.render()
           : null;
         if ($render && $render.length) {
-          var $target = $render.find('.card.focus').first();
+          var $target = isPointerFresh ? $(lastPointerCardEl) : $render.find('.card.focus').first();
+          if (!$target.length) $target = $render.find('.card.focus').first();
           if (!$target.length && isTouchFresh && lastTouchedCardEl) {
             $target = $(lastTouchedCardEl);
           }
@@ -3917,6 +3953,11 @@
             if (idx >= 0 && idx < list.length) return list[idx];
           }
         }
+      }
+
+      if (isPointerFresh) {
+        var pointerData = extractCardFromElement(lastPointerCardEl);
+        if (pointerData) return pointerData;
       }
 
       var $focused = $('.activity--active .card.focus:not(.hide)').first(); if (!$focused.length) $focused = $('.card.focus:not(.hide)').first();
@@ -6363,9 +6404,16 @@
     return { newEps: newEps, newRecs: newRecs, text: parts.join(' · ') };
   }
 
-  function updateProfileDigestBar() {
+  var lastDigestBarCheckAt = 0;
+  var badgeChunkToken = 0;
+
+  function updateProfileDigestBar(force) {
     try {
       if (typeof window.$ !== 'function') return;
+      if (!force && (isUserTouching || (Date.now() - lastScrollAt < 380))) return;
+      var nowTs = Date.now();
+      if (!force && (nowTs - lastDigestBarCheckAt) < 1200) return;
+      lastDigestBarCheckAt = nowTs;
       var activeAct = typeof getActiveAct === 'function' ? getActiveAct() : null;
       if (!activeAct || activeAct.component !== 'main') return;
       var $body = $('.activity--active .scroll__body').first();
@@ -6390,7 +6438,11 @@
   function decorateVisibleCardBadges(onlyNew) {
     try {
       if (typeof window.$ !== 'function') return;
-      updateProfileDigestBar();
+      if (isUserTouching || (Date.now() - lastScrollAt < 380)) {
+        scheduleCardBadges(onlyNew);
+        return;
+      }
+      updateProfileDigestBar(onlyNew === false);
       var sel = onlyNew ? '.card:not([data-ru-badge-sig])' : '.card';
       var $cards = $('.activity--active ' + sel);
       if (!$cards.length) {
@@ -6403,13 +6455,15 @@
       var watchedMap = getWatchedMap();
       var hiddenMap = getHiddenMap();
       var tvUpdMap = getTvUpdatesMap();
+      var nextEpMap = getNextEpMap();
       var activeAct = getActiveAct();
       var isWatchedGrid = !!(activeAct && activeAct.source === PLUGIN_ID && (activeAct.url === 'watched' || activeAct.url === 'watched_movie' || activeAct.url === 'watched_tv'));
       var showWatchedBadge = !isWatchedGrid && !!(activeAct && (activeAct.component === 'search' || activeAct.component === 'person' || activeAct.component === 'full' || !getBool('hide_watched', true)));
       var isTvViewportThrottle = !!(onlyNew && typeof isAndroidTvDevice === 'function' && isAndroidTvDevice() && typeof window !== 'undefined' && window.innerHeight > 0);
       var maxDecorateBottom = isTvViewportThrottle ? (window.innerHeight * 2.5) : 0;
-      $cards.each(function () {
-        var el = this;
+
+      function processOneCard(el) {
+        if (!el) return;
         if (isTvViewportThrottle && typeof el.getBoundingClientRect === 'function') {
           try {
             var rect = el.getBoundingClientRect();
@@ -6440,7 +6494,6 @@
             upd = { type: 'season', label: ongoingUpd.label };
             updLabel = ongoingUpd.label;
           } else {
-            var nextEpMap = getNextEpMap();
             var nep = nextEpMap[key];
             if (nep && nep.label) {
               upd = { type: 'next', label: nep.label };
@@ -6494,7 +6547,38 @@
           $qb.text(qBadge.text);
           $view.append($qb);
         }
-      });
+      }
+
+      var cardNodes = [];
+      $cards.each(function () { cardNodes.push(this); });
+      if (cardNodes.length <= 24) {
+        for (var i = 0; i < cardNodes.length; i++) processOneCard(cardNodes[i]);
+        return;
+      }
+
+      var myToken = ++badgeChunkToken;
+      var cursor = 0;
+      function runBadgeChunk() {
+        if (myToken !== badgeChunkToken) return;
+        if (isUserTouching || (Date.now() - lastScrollAt < 380)) {
+          setTimeout(runBadgeChunk, 200);
+          return;
+        }
+        var t0 = Date.now();
+        var processed = 0;
+        while (cursor < cardNodes.length && processed < 20 && (Date.now() - t0) < 8) {
+          processOneCard(cardNodes[cursor++]);
+          processed++;
+        }
+        if (cursor < cardNodes.length) {
+          if (typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(runBadgeChunk);
+          } else {
+            setTimeout(runBadgeChunk, 16);
+          }
+        }
+      }
+      runBadgeChunk();
     } catch (e) {}
   }
 
@@ -11990,13 +12074,19 @@
                   setTimeout(addLeftMenuButtons, 250);
                 }
                 if (typeof refreshTopPersonalRowsInPlace === 'function') {
-                  setTimeout(function () { refreshTopPersonalRowsInPlace(); }, 60);
-                }
-                if (typeof decorateVisibleCardBadges === 'function') {
-                  setTimeout(function () { decorateVisibleCardBadges(false); }, 80);
+                  var deferTopRefresh = function () {
+                    if (isUserTouching || (Date.now() - lastScrollAt < 380)) {
+                      setTimeout(deferTopRefresh, 260);
+                      return;
+                    }
+                    refreshTopPersonalRowsInPlace();
+                  };
+                  setTimeout(deferTopRefresh, 80);
                 }
                 if (typeof patchVisibleTimelineBadges === 'function') {
-                  setTimeout(patchVisibleTimelineBadges, 120);
+                  setTimeout(patchVisibleTimelineBadges, 140);
+                } else if (typeof scheduleCardBadges === 'function') {
+                  scheduleCardBadges(false);
                 }
               } else {
                 settingsDirty = false;
@@ -14020,8 +14110,8 @@
         }
         epSeasonMetaCache[cacheKey] = map;
         saveSeasonMetaCacheToStorage();
-        if (typeof decorateVisibleCardBadges === 'function') {
-          setTimeout(decorateVisibleCardBadges, 120);
+        if (typeof scheduleCardBadges === 'function') {
+          scheduleCardBadges(false);
         }
       } catch (e) {}
     }, function () {
@@ -16547,8 +16637,8 @@
         ts: Date.now()
       };
       saveDeviceWatchingTorrentsMap(map);
-      if (typeof decorateVisibleCardBadges === 'function') {
-        setTimeout(function () { decorateVisibleCardBadges(true); }, 60);
+      if (typeof scheduleCardBadges === 'function') {
+        scheduleCardBadges(true);
       }
     } catch (e) {}
   }
@@ -24632,6 +24722,7 @@
       addSettingsTrigger(COMP_UI, 'series_first', 'Сначала сериалы, потом фильмы', 'Поменять порядок сериалов и фильмов внутри разделов', false, markDirty);
       addSettingsTrigger(COMP_UI, 'hide_duplicates', 'Скрывать дубли между рядами', 'Не повторять уже показанные выше фильмы и сериалы на одной странице', false, markDirty);
       addSettingsTrigger(COMP_UI, 'exclude_anime', 'Исключать аниме из мультфильмов «Мир»', 'Убирать японскую анимацию из общих рядов зарубежных мультфильмов', true, function () { clearCache(); settingsDirty = true; });
+      addSettingsTrigger(COMP_UI, 'cinema_movie_card', 'Лаконичная карточка фильма (ТВ/широкий экран)', 'Скрывать дублирующий постер слева на широком экране, поднимать оценки, кнопки и описание фильма выше', true, function () { if (typeof applyCinemaCardClass === 'function') applyCinemaCardClass(); });
 
       // === 2. ТОРРЕНТЫ, ПАРСЕРЫ И СКАЧИВАНИЕ ===
       addBackToMainParam(COMP_TORRENTS);
