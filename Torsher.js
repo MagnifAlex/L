@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.66';
-  var PLUGIN_VER_NUM = 9958;
+  var PLUGIN_VER = 'v0.99.67';
+  var PLUGIN_VER_NUM = 9959;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1205,7 +1205,7 @@
         '}' +
         '.ru-card-progress--next .ru-card-progress__fill { background: #facc15; }' +
         '.card__view.ru-has-progress .ru-card-new-ep { bottom: 2.35em; }' +
-        '.ru-profile-digest-bar { display: inline-flex; align-items: center; gap: 0.6em; margin: 0.45em 0 0.25em 1.5em; padding: 0.42em 0.95em; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: rgba(255,255,255,0.92); font-size: 0.92em; font-weight: 500; letter-spacing: 0.01em; pointer-events: none; user-select: none; max-width: calc(100% - 3em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+        '.ru-profile-digest-bar { display: inline-flex; align-items: center; gap: 0.6em; margin: 0.45em 0 0.25em 1.5em; padding: 0.42em 0.95em; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: rgba(255,255,255,0.92); font-size: 0.92em; font-weight: 500; letter-spacing: 0.01em; pointer-events: none; user-select: none; max-width: calc(100% - 3em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
         '.card__view.ru-tor-has-bg { background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; }' +
         '.card__view.ru-tor-has-bg .card__img { background: transparent !important; }' +
         '.ru-tor-quick-wrap { margin: 0.4em 0 1.1em 0; padding: 0.2em 0; }' +
