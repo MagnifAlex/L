@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.69';
-  var PLUGIN_VER_NUM = 9961;
+  var PLUGIN_VER = 'v0.99.70';
+  var PLUGIN_VER_NUM = 9962;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -18948,8 +18948,6 @@
           if ($scrollBody.length && !$card.closest('.ru-card-quick-torrents').length) {
             $scrollBody.css('transform', 'translate3d(0, 0, 0)');
             if ($scrollHost.length && $scrollHost[0]) $scrollHost[0].scrollTop = 0;
-          } else if (cardEl && typeof cardEl.scrollIntoView === 'function') {
-            try { cardEl.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (eSi) {}
           }
         } catch (eFoc) {}
       });
@@ -19010,11 +19008,12 @@
             var ctrlM = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function')
               ? Lampa.Controller.enabled()
               : null;
-            if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionSet === 'function' && ctrlM && ctrlM.name === 'full_start') {
-              var curF = $render.find('.focus')[0] || null;
-              Lampa.Controller.collectionSet($render);
+            var $startBlock = $host.closest('.full-start-new, .full-start');
+            if ($startBlock.length && window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionSet === 'function' && ctrlM && ctrlM.name === 'full_start') {
+              var curF = $startBlock.find('.focus')[0] || null;
+              Lampa.Controller.collectionSet($startBlock);
               if (curF && typeof Lampa.Controller.collectionFocus === 'function') {
-                Lampa.Controller.collectionFocus(curF, $render[0]);
+                Lampa.Controller.collectionFocus(curF, $startBlock[0]);
               }
             }
           } catch (eNavM) {}
