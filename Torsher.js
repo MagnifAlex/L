@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.73';
+  var PLUGIN_VER = 'v0.99.74';
   var PLUGIN_VER_NUM = 9962;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
@@ -1227,7 +1227,10 @@
         '.ru-card-quick-loading { font-size: 0.84em; color: rgba(250, 204, 21, 0.78); padding: 0.35em 0.1em; letter-spacing: 0.02em; }' +
         '@media (orientation: landscape) and (max-height: 560px) { .full-start-new__left, .full-start__left { align-self: flex-start !important; } .ru-card-quick-torrents { margin: 0.65em 0 0.25em 0; } .ru-card-quick-torrents .ru-tor-quick-card { width: 6.6em; } }' +
         '.full-descr__title, .full-descr-new__title, .ru-hide-details-title { display: none !important; }' +
+        '.ru-card-quick-torrents.ru-quick-fullwidth { width: 100% !important; max-width: 100% !important; margin: 0.9em 0 0.4em 0 !important; box-sizing: border-box !important; overflow: hidden !important; }' +
         '@media (max-width: 759px) {' +
+          '.full-start-new__body, .full-start__body { align-items: flex-start !important; }' +
+          '.full-start-new__left, .full-start__left { align-self: flex-start !important; }' +
           '.full-start-new__reactions, .full-start__reactions { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 0.26em !important; overflow-x: auto !important; scrollbar-width: none; margin-top: 0.35em !important; margin-bottom: 0.55em !important; }' +
           '.full-start-new__reactions::-webkit-scrollbar, .full-start__reactions::-webkit-scrollbar { display: none; }' +
           '.full-start-new__reactions .reaction, .full-start__reactions .reaction { flex: 0 1 auto !important; font-size: 0.72em !important; padding: 0.22em 0.48em !important; margin: 0 !important; white-space: nowrap !important; }' +
@@ -8507,6 +8510,42 @@
               var $row2 = $title.closest('.ru-cinema-title-row');
               if ($row2.length && $reactions.parent()[0] === $row2[0]) {
                 $buttons.before($reactions);
+              }
+            }
+          }
+          // 3. В портретной ориентации на планшете (когда постер слева виден) переносим «Быстрый выбор» под постер на всю ширину страницы
+          var $host = $render.find('.ru-card-quick-torrents').first();
+          var $body = $render.find('.full-start-new__body, .full-start__body').first();
+          var $left = $render.find('.full-start-new__left, .full-start__left').first();
+          if ($host.length && $body.length) {
+            var posterVisible = false;
+            try {
+              if ($left.length && $left[0]) {
+                var csL = (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function')
+                  ? window.getComputedStyle($left[0])
+                  : null;
+                posterVisible = (!csL || csL.display !== 'none') && (($left[0].offsetWidth || 0) > 20);
+              }
+            } catch (ePv) {}
+            if (posterVisible) {
+              if ($host.prev()[0] !== $body[0]) {
+                $body.after($host);
+              }
+              $host.addClass('ru-quick-fullwidth');
+              try {
+                var csB = (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function' && $body[0])
+                  ? window.getComputedStyle($body[0])
+                  : null;
+                if (csB && parseFloat(csB.paddingLeft) > 0) {
+                  $host.css({ paddingLeft: csB.paddingLeft, paddingRight: csB.paddingRight });
+                } else {
+                  $host.css({ paddingLeft: '', paddingRight: '' });
+                }
+              } catch (ePad) {}
+            } else {
+              if ($host.hasClass('ru-quick-fullwidth')) {
+                $host.removeClass('ru-quick-fullwidth').css({ paddingLeft: '', paddingRight: '' });
+                $buttons.after($host);
               }
             }
           }
@@ -19133,7 +19172,31 @@
       if (!cKey) return;
 
       var $host = $('<div class="ru-card-quick-torrents"></div>');
-      $buttons.after($host);
+      var $cardBody = $render.find('.full-start-new__body, .full-start__body').first();
+      var $cardLeft = $render.find('.full-start-new__left, .full-start__left').first();
+      var isPosterShownNow = false;
+      try {
+        if ($cardLeft.length && $cardLeft[0]) {
+          var csLeftNow = (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function')
+            ? window.getComputedStyle($cardLeft[0])
+            : null;
+          isPosterShownNow = (!csLeftNow || csLeftNow.display !== 'none') && (($cardLeft[0].offsetWidth || 0) > 20);
+        }
+      } catch (ePL) {}
+      if (isPosterShownNow && $cardBody.length) {
+        $host.addClass('ru-quick-fullwidth');
+        try {
+          var csBodyNow = (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function' && $cardBody[0])
+            ? window.getComputedStyle($cardBody[0])
+            : null;
+          if (csBodyNow && parseFloat(csBodyNow.paddingLeft) > 0) {
+            $host.css({ paddingLeft: csBodyNow.paddingLeft, paddingRight: csBodyNow.paddingRight });
+          }
+        } catch (ePB) {}
+        $cardBody.after($host);
+      } else {
+        $buttons.after($host);
+      }
 
       function renderFromResults(results) {
         try {
