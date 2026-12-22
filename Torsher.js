@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.67';
-  var PLUGIN_VER_NUM = 9959;
+  var PLUGIN_VER = 'v0.99.69';
+  var PLUGIN_VER_NUM = 9961;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1211,14 +1211,15 @@
         '.ru-tor-quick-wrap { margin: 0.4em 0 1.1em 0; padding: 0.2em 0; }' +
         '.ru-tor-quick-head { font-size: 0.95em; font-weight: 700; color: #facc15; margin: 0 0 0.55em 0.15em; display: flex; align-items: center; gap: 0.5em; }' +
         '.ru-tor-quick-head span.ru-tor-quick-sub { color: #94a3b8; font-weight: 500; font-size: 0.88em; }' +
-        '.ru-tor-quick-row { display: flex; flex-direction: row; gap: 0.75em; overflow-x: auto; padding: 0.25em 0.15em 0.45em 0.15em; -webkit-overflow-scrolling: touch; scrollbar-width: none; }' +
+        '.full-start-new__right, .full-start__right { min-width: 0 !important; max-width: 100% !important; }' +
+        '.ru-tor-quick-row { display: flex; flex-direction: row; gap: 0.75em; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-x: auto; overflow-y: hidden; padding: 0.25em 0.15em 0.45em 0.15em; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; scrollbar-width: none; }' +
         '.ru-tor-quick-row::-webkit-scrollbar { display: none; }' +
         '.ru-tor-quick-card { flex: 0 0 auto; width: 8.6em; border-radius: 0.75em; overflow: hidden; position: relative; background-color: #151922; background-size: cover; background-position: center; border: 2px solid transparent; transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; cursor: pointer; }' +
         '.ru-tor-quick-card img { display: block; width: 100%; height: auto; background: transparent !important; }' +
         '.ru-tor-quick-card.focus, .ru-tor-quick-card:hover { transform: scale(1.04); border-color: #facc15; box-shadow: 0 0 0 2px rgba(250,204,21,0.45), 0 8px 20px rgba(0,0,0,0.55); z-index: 2; }' +
         '.torrent-item.ru-tor-cam-dim { opacity: 0.62; }' +
-        '.ru-card-quick-torrents { margin: 1.05em 0 0.35em 0; width: 100%; max-width: 100%; clear: both; }' +
-        '.ru-card-quick-torrents .ru-tor-quick-wrap { margin: 0; padding: 0; }' +
+        '.ru-card-quick-torrents { margin: 1.05em 0 0.35em 0; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box; clear: both; }' +
+        '.ru-card-quick-torrents .ru-tor-quick-wrap { margin: 0; padding: 0; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box; }' +
         '.ru-card-quick-torrents .ru-tor-quick-head { font-size: 0.92em; margin-bottom: 0.5em; }' +
         '.ru-card-quick-torrents .ru-tor-quick-card { width: 7.8em; }' +
         '.ru-card-quick-loading { font-size: 0.84em; color: rgba(250, 204, 21, 0.78); padding: 0.35em 0.1em; letter-spacing: 0.02em; }' +
@@ -18862,6 +18863,32 @@
         var $body = $render.find('.scroll__body').first();
         if ($body.length) $body.prepend($wrap);
       }
+
+      // v0.99.69: Перерегистрируем коллекцию пульта (Android TV D-pad), чтобы .ru-tor-quick-card
+      // была полноценным рядом между панелью фильтров и списком торрентов, и не обрезалась скроллом.
+      try {
+        var $scrollHost = $wrap.closest('.scroll');
+        var $ctrlTarget = $scrollHost.length ? $scrollHost : $render;
+        var $scrollBody = $wrap.closest('.scroll__body');
+        var $firstQuickCard = $wrap.find('.ru-tor-quick-card').first();
+        var curFocused = $render.find('.focus')[0] || null;
+        var isOnFirstItem = !curFocused || ($anchor.length && curFocused === $anchor[0]);
+        var ctrlNow = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function')
+          ? Lampa.Controller.enabled()
+          : null;
+        if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionSet === 'function') {
+          if (!ctrlNow || ctrlNow.name === 'content') {
+            Lampa.Controller.collectionSet($ctrlTarget);
+            if ($firstQuickCard.length && isOnFirstItem && typeof Lampa.Controller.collectionFocus === 'function') {
+              Lampa.Controller.collectionFocus($firstQuickCard[0], $ctrlTarget[0]);
+              if ($scrollBody.length) $scrollBody.css('transform', 'translate3d(0, 0, 0)');
+              if ($scrollHost.length && $scrollHost[0]) $scrollHost[0].scrollTop = 0;
+            } else if (curFocused && typeof Lampa.Controller.collectionFocus === 'function') {
+              Lampa.Controller.collectionFocus(curFocused, $ctrlTarget[0]);
+            }
+          }
+        }
+      } catch (eNav) {}
     } catch (e) {
       logWarn('injectQuickPickRowIntoTorrentsScreen', e);
     }
@@ -18907,6 +18934,24 @@
         } else {
           launchNow(movie);
         }
+      });
+      $card.on('hover:focus', function () {
+        try {
+          var cardEl = $card[0];
+          var rowEl = $row[0];
+          if (cardEl && rowEl && rowEl.scrollWidth > rowEl.clientWidth) {
+            var targetLeft = cardEl.offsetLeft - Math.max(0, (rowEl.clientWidth - cardEl.offsetWidth) / 2);
+            rowEl.scrollLeft = Math.max(0, targetLeft);
+          }
+          var $scrollBody = $card.closest('.scroll__body');
+          var $scrollHost = $card.closest('.scroll');
+          if ($scrollBody.length && !$card.closest('.ru-card-quick-torrents').length) {
+            $scrollBody.css('transform', 'translate3d(0, 0, 0)');
+            if ($scrollHost.length && $scrollHost[0]) $scrollHost[0].scrollTop = 0;
+          } else if (cardEl && typeof cardEl.scrollIntoView === 'function') {
+            try { cardEl.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (eSi) {}
+          }
+        } catch (eFoc) {}
       });
       $card.on('hover:long', function () {
         openDownloadChoiceMenu(pr.item, movie, false);
@@ -18961,6 +19006,18 @@
             return;
           }
           $host.empty().append($wrap);
+          try {
+            var ctrlM = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function')
+              ? Lampa.Controller.enabled()
+              : null;
+            if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionSet === 'function' && ctrlM && ctrlM.name === 'full_start') {
+              var curF = $render.find('.focus')[0] || null;
+              Lampa.Controller.collectionSet($render);
+              if (curF && typeof Lampa.Controller.collectionFocus === 'function') {
+                Lampa.Controller.collectionFocus(curF, $render[0]);
+              }
+            }
+          } catch (eNavM) {}
         } catch (eR) {
           $host.remove();
         }
