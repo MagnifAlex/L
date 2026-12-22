@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.70';
+  var PLUGIN_VER = 'v0.99.71';
   var PLUGIN_VER_NUM = 9962;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
@@ -1211,7 +1211,7 @@
         '.ru-tor-quick-wrap { margin: 0.4em 0 1.1em 0; padding: 0.2em 0; }' +
         '.ru-tor-quick-head { font-size: 0.95em; font-weight: 700; color: #facc15; margin: 0 0 0.55em 0.15em; display: flex; align-items: center; gap: 0.5em; }' +
         '.ru-tor-quick-head span.ru-tor-quick-sub { color: #94a3b8; font-weight: 500; font-size: 0.88em; }' +
-        '.full-start-new__right, .full-start__right { min-width: 0 !important; max-width: 100% !important; }' +
+        '.full-start-new__right, .full-start__right { min-width: 0 !important; }' +
         '.ru-tor-quick-row { display: flex; flex-direction: row; gap: 0.75em; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-x: auto; overflow-y: hidden; padding: 0.25em 0.15em 0.45em 0.15em; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; scrollbar-width: none; }' +
         '.ru-tor-quick-row::-webkit-scrollbar { display: none; }' +
         '.ru-tor-quick-card { flex: 0 0 auto; width: 8.6em; border-radius: 0.75em; overflow: hidden; position: relative; background-color: #151922; background-size: cover; background-position: center; border: 2px solid transparent; transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; cursor: pointer; }' +
@@ -1223,6 +1223,7 @@
         '.ru-card-quick-torrents .ru-tor-quick-head { font-size: 0.92em; margin-bottom: 0.5em; }' +
         '.ru-card-quick-torrents .ru-tor-quick-card { width: 7.8em; }' +
         '.ru-card-quick-loading { font-size: 0.84em; color: rgba(250, 204, 21, 0.78); padding: 0.35em 0.1em; letter-spacing: 0.02em; }' +
+        '@media (orientation: landscape) and (max-height: 560px) { .full-start-new__left, .full-start__left { align-self: flex-start !important; } .ru-card-quick-torrents { margin: 0.65em 0 0.25em 0; } .ru-card-quick-torrents .ru-tor-quick-card { width: 6.6em; } }' +
         '@keyframes ruPetBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }' +
         '@keyframes ruPetTail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(10deg); } }' +
         '@keyframes ruPetEars { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-5deg); } }' +
