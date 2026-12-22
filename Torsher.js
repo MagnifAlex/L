@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.64';
-  var PLUGIN_VER_NUM = 9956;
+  var PLUGIN_VER = 'v0.99.65';
+  var PLUGIN_VER_NUM = 9957;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -15819,12 +15819,13 @@
           excludeCam: raw.excludeCam !== undefined ? !!raw.excludeCam : def.excludeCam,
           minSeeders: Math.max(0, Number(raw.minSeeders !== undefined ? raw.minSeeders : def.minSeeders) || 0),
           sortBy: String(raw.sortBy || ''),
+          priorityMode: raw.priorityMode === 'quality' ? 'quality' : 'seeders',
           previewSec: Math.max(0, Math.min(10, Number(raw.previewSec) || 0))
         };
       }
     } catch (e) {}
     if (!baseCfg) {
-      baseCfg = Object.assign({ preset: 'optimal_1080', sortBy: '', previewSec: 0 }, def);
+      baseCfg = Object.assign({ preset: 'optimal_1080', sortBy: '', priorityMode: 'seeders', previewSec: 0 }, def);
     }
     if (!ignoreTravel && isTravelModeActive()) {
       return Object.assign({}, baseCfg, {
@@ -15857,7 +15858,7 @@
     var p = getBestPresetById(presetId);
     if (!p) return;
     var cur = getBestTorrentConfig(true);
-    var next = Object.assign({}, p.cfg, { preset: p.id, previewSec: cur.previewSec });
+    var next = Object.assign({}, p.cfg, { preset: p.id, priorityMode: cur.priorityMode || 'seeders', previewSec: cur.previewSec });
     saveBestTorrentConfig(next);
   }
 
@@ -16126,29 +16127,38 @@
       else if (meta.res === 720) score += 55;
     }
 
+    var effPriority = (cfg && cfg._effectivePriority) || (cfg && cfg.priorityMode) || 'seeders';
+    var qMult = effPriority === 'quality' ? 1.4 : 1.0;
+
     // Битрейт / качество потока
     if (cfg.maxBitrate > 0 && meta.estMbps > 0) {
       if (meta.estMbps <= cfg.maxBitrate) {
         // Ближе к потолку битрейта = выше качество в рамках лимита
-        score += 48 * (meta.estMbps / cfg.maxBitrate);
+        score += 48 * qMult * (meta.estMbps / cfg.maxBitrate);
       } else if (meta.estMbps <= cfg.maxBitrate * 1.18) {
         // В пределах допуска 18% — сохраняем высокий балл, без обвала
-        score += 42 - (meta.estMbps - cfg.maxBitrate) * 2;
+        score += (42 - (meta.estMbps - cfg.maxBitrate) * 2) * qMult;
       } else {
         score -= Math.min(70, (meta.estMbps - cfg.maxBitrate * 1.18) * 5);
       }
     } else if (meta.estMbps > 0) {
       // Максимальный битрейт (логарифмически, чтобы битый гигантский файл не ломал всё)
-      score += Math.min(62, Math.log(1 + meta.estMbps) * 18);
+      score += Math.min(62 * qMult, Math.log(1 + meta.estMbps) * 18 * qMult);
     } else if (meta.sizeBytes > 0) {
       // Если estMbps не удалось оценить, учитываем размер файла напрямую
       var szGb = meta.sizeBytes / (1024 * 1024 * 1024);
-      score += Math.min(40, Math.log(1 + szGb) * 12);
+      score += Math.min(40 * qMult, Math.log(1 + szGb) * 12 * qMult);
     }
 
-    // Сиды (логарифмически + штраф за слабые раздачи < 5 сидов)
-    score += Math.min(70, Math.log(1 + meta.seeders) * 15);
-    if (meta.seeders > 0 && meta.seeders < 5) score -= 22;
+    // Сиды: в режиме «Приоритет раздачи» (онлайн) усилены, в «Приоритете качества» (и скачивании) сжаты
+    if (effPriority === 'quality') {
+      score += Math.min(25, Math.log(1 + meta.seeders) * 8);
+      if (meta.seeders > 0 && meta.seeders < 3) score -= 8;
+    } else {
+      score += Math.min(95, Math.log(1 + meta.seeders) * 24);
+      if (meta.seeders > 0 && meta.seeders < 5) score -= 35;
+      else if (meta.seeders >= 5 && meta.seeders < 10) score -= 18;
+    }
 
     // Русская озвучка + бонус за любимую студию этого сериала/фильма
     if (cfg.rusAudio !== 'any') {
@@ -16169,7 +16179,7 @@
     if (cfg.hdrMode === 'exclude' && meta.isHDR) score -= 35;
 
     // Тип релиза
-    score += meta.releaseScore;
+    score += Math.round(meta.releaseScore * qMult);
 
     // Для сериалов: полнота серий и точное совпадение одного сезона
     if (isTv) {
@@ -16190,6 +16200,8 @@
     if (!Array.isArray(results) || !results.length) return null;
     var isTv = isCardTv(card);
     var minEpisode = Number(opts && opts.minEpisode) || 0;
+    var isDownload = !!(opts && opts.isDownload);
+    var effectivePriority = isDownload ? 'quality' : ((cfg && cfg.priorityMode === 'quality') ? 'quality' : 'seeders');
     var preferredVoice = (opts && opts.preferredVoice) ? String(opts.preferredVoice) : (typeof getPreferredVoiceForCard === 'function' ? getPreferredVoiceForCard(card) : '');
     var metas = [];
     for (var i = 0; i < results.length; i++) {
@@ -16197,7 +16209,7 @@
     }
 
     function runPass(strict, cfgOverride) {
-      var activeCfg = cfgOverride || cfg;
+      var activeCfg = Object.assign({}, cfgOverride || cfg, { _effectivePriority: effectivePriority });
       var best = null;
       var bestScore = -Infinity;
       for (var j = 0; j < metas.length; j++) {
@@ -16239,6 +16251,64 @@
       usedFallback = true;
     }
     if (!winner) return null;
+
+    // v0.99.65: Умная корректировка в режиме «Приоритет раздачи» (онлайн) при < 10 сидов:
+    // - 1080p НИКОГДА не уходит вверх на 4K, но может спускаться на 720p (1 шаг) и SD (2 шага);
+    // - 720p и SD могут подниматься в 1080p (Full HD), если разница в размере небольшая, а сидов намного больше.
+    var isMaxSeedPreset = !!(cfg && (cfg.sortBy === 'seeders' || cfg.preset === 'max_seeders'));
+    if (effectivePriority === 'seeders' && !isMaxSeedPreset && winner.seeders < 10 && cfg && cfg.resolution !== 'any') {
+      var wantResStr = String(cfg.resolution);
+      var baseSeeders = Math.max(1, Number(winner.seeders) || 0);
+      var baseSize = Number(winner.sizeBytes) || 0;
+      var GB = 1024 * 1024 * 1024;
+
+      function tryStepCandidate(targetRes, minSeeds, mult, maxSizeRatio, maxSizeExtraGb, relaxBitrate) {
+        var stepCfg = Object.assign({}, cfg, {
+          resolution: String(targetRes),
+          dvMode: cfg.dvMode === 'exclude' ? 'exclude' : 'any',
+          hdrMode: cfg.hdrMode === 'exclude' ? 'exclude' : 'any'
+        });
+        if (relaxBitrate && stepCfg.maxBitrate > 0) {
+          stepCfg.maxBitrate = Math.round(stepCfg.maxBitrate * 1.45);
+        }
+        var cand = runPass(true, stepCfg);
+        if (!cand || cand.seeders < minSeeds || cand.seeders < baseSeeders * mult) return null;
+        if (maxSizeRatio > 0) {
+          var cSize = Number(cand.sizeBytes) || 0;
+          if (baseSize > 0 && cSize > 0) {
+            var withinRatio = cSize <= baseSize * maxSizeRatio;
+            var withinExtra = cSize <= baseSize + (maxSizeExtraGb * GB);
+            if (!withinRatio && !withinExtra) return null;
+          } else if (cSize > 6.5 * GB) {
+            return null;
+          }
+        }
+        return cand;
+      }
+
+      var seedAlt = null;
+      if (wantResStr === '2160') {
+        seedAlt = tryStepCandidate('1080', 20, 2.5, 0, 0, false) ||
+                  tryStepCandidate('720', 30, 4.0, 0, 0, false);
+      } else if (wantResStr === '1080') {
+        seedAlt = tryStepCandidate('720', 20, 2.5, 0, 0, false) ||
+                  tryStepCandidate('480', 30, 4.0, 0, 0, false);
+      } else if (wantResStr === '720') {
+        seedAlt = tryStepCandidate('1080', 20, 2.5, 1.6, 2.5, true) ||
+                  tryStepCandidate('480', 20, 2.5, 0, 0, false);
+      } else if (wantResStr === '480') {
+        seedAlt = tryStepCandidate('720', 20, 2.5, 1.6, 2.0, true) ||
+                  tryStepCandidate('1080', 25, 3.0, 1.75, 2.5, true);
+      }
+
+      if (seedAlt) {
+        seedAlt._ru_seed_fallback = true;
+        seedAlt._ru_seed_fallback_from = winner.seeders;
+        winner = seedAlt;
+        usedFallback = true;
+      }
+    }
+
     winner._softFallback = usedFallback;
     return winner;
   }
@@ -16689,7 +16759,7 @@
 
     function handleParserResults(data) {
         var results = data && Array.isArray(data.Results) ? data.Results : [];
-        var best = pickBestTorrentFromResults(safeCard, results, targetSeason, cfg, { minEpisode: minEpReq });
+        var best = pickBestTorrentFromResults(safeCard, results, targetSeason, cfg, { minEpisode: minEpReq, isDownload: isDownload });
         if (!best) {
           if (Lampa.Noty) {
             if (minEpReq > 0) {
@@ -16956,6 +17026,7 @@
     var items = [
       { title: '🚗 Режим «В дороге» (720p, до 5 Мбит/с): ' + (travelOn ? ('ВКЛ · ' + getTravelModeRemainingText()) : 'Выкл'), subtitle: 'Временно включает лёгкий профиль на 24 ч без сброса домашнего', action: 'travel' },
       { title: 'Профиль устройства: ' + presetLabel, subtitle: 'Готовые пресеты (локально для этого устройства)', action: 'preset' },
+      { title: 'Стратегия подбора (онлайн): ' + (cfg.priorityMode === 'quality' ? 'Приоритет качества' : 'Приоритет раздачи'), subtitle: 'Онлайн: стабильность сидов или макс. качество · При скачивании всегда качество', action: 'priority_mode' },
       { title: 'Режим кнопки Play: ' + modeLabel, subtitle: 'Мгновенный запуск или превью раздачи с таймером', action: 'preview' },
       { title: 'Разрешение: ' + (resLabels[cfg.resolution] || cfg.resolution), subtitle: 'Целевое качество видео', action: 'resolution' },
       { title: 'Битрейт: ' + brLabel, subtitle: 'Ограничение под скорость интернета', action: 'bitrate' },
@@ -16981,6 +17052,25 @@
           setTravelMode24h(nextOn);
           noty(nextOn ? 'Режим «В дороге» включён на 24 ч (720p, до 5 Мбит/с)' : 'Режим «В дороге» выключен (возвращён домашний профиль)');
           reopen();
+          return;
+        }
+        if (a.action === 'priority_mode') {
+          Lampa.Select.show({
+            title: 'Стратегия подбора (онлайн)',
+            _ru_custom_select: true,
+            items: [
+              { title: (cfg.priorityMode !== 'quality' ? '✓ ' : '') + 'Приоритет раздачи (по умолчанию)', subtitle: 'При < 10 сидов подбирает более сидовую раздачу без ухода в 4K', val: 'seeders' },
+              { title: (cfg.priorityMode === 'quality' ? '✓ ' : '') + 'Приоритет качества', subtitle: 'Максимум качества и битрейта в рамках профиля (как при скачивании)', val: 'quality' }
+            ],
+            onSelect: function (sa) {
+              if (sa && sa.val) {
+                updateBestTorrentField({ priorityMode: sa.val });
+                noty('Стратегия: ' + (sa.val === 'quality' ? 'Приоритет качества' : 'Приоритет раздачи'));
+              }
+              reopen();
+            },
+            onBack: reopen
+          });
           return;
         }
         if (a.action === 'preset') {
@@ -18488,10 +18578,13 @@
       var isMaxSeedersDefault = !!(cfg && (cfg.sortBy === 'seeders' || cfg.preset === 'max_seeders'));
       if (bestMeta && bestMeta.item) {
         markUsed(bestMeta.item);
+        var bestRibbon = isMaxSeedersDefault
+          ? '★ МАКС. СИДОВ'
+          : (bestMeta._ru_seed_fallback ? '★ ЛУЧШИЙ · ⚡ СИДЫ' : '★ ЛУЧШИЙ ВЫБОР');
         presets.push({
           key: 'best',
           isBest: true,
-          ribbonText: isMaxSeedersDefault ? '★ МАКС. СИДОВ' : '★ ЛУЧШИЙ ВЫБОР',
+          ribbonText: bestRibbon,
           accent: '#facc15',
           bg: '#1c180e',
           item: bestMeta.item,
@@ -18500,14 +18593,23 @@
         });
       }
 
-      // 1b. 🔥 МАКС. СИДОВ (торрент с самым большим количеством раздающих)
+      // 1b. 🔥 МАКС. СИДОВ (сначала ищем максимум среди HD/720p+, и только если нет — среди всех, включая SD)
       if (!isMaxSeedersDefault) {
+        var bestSeedsFloor = (bestMeta && bestMeta.seeders) ? bestMeta.seeders : 0;
         var maxSeedMeta = pickByFilter('max_seeders', function (m) {
-          if (m.seeders <= 0) return false;
+          if (m.seeders <= bestSeedsFloor) return false;
+          if (m.res < 720) return false;
           if (isTv && targetSeason > 0 && m.seasons && m.seasons.length > 0 && m.seasons.indexOf(targetSeason) === -1) return false;
           return true;
         }, bestSizeBytes);
-        if (maxSeedMeta && maxSeedMeta.item && (!bestMeta || maxSeedMeta.seeders > (bestMeta.seeders || 0))) {
+        if (!maxSeedMeta) {
+          maxSeedMeta = pickByFilter('max_seeders', function (m) {
+            if (m.seeders <= bestSeedsFloor) return false;
+            if (isTv && targetSeason > 0 && m.seasons && m.seasons.length > 0 && m.seasons.indexOf(targetSeason) === -1) return false;
+            return true;
+          }, bestSizeBytes);
+        }
+        if (maxSeedMeta && maxSeedMeta.item && (!bestMeta || maxSeedMeta.seeders > bestSeedsFloor)) {
           markUsed(maxSeedMeta.item);
           presets.push({
             key: 'max_seeders',
