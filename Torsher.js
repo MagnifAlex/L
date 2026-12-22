@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.72';
+  var PLUGIN_VER = 'v0.99.73';
   var PLUGIN_VER_NUM = 9962;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
@@ -1216,9 +1216,9 @@
         '.full-start-new__right, .full-start__right { min-width: 0 !important; }' +
         '.ru-tor-quick-row { display: flex; flex-direction: row; gap: 0.75em; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-x: auto; overflow-y: hidden; padding: 0.25em 0.15em 0.45em 0.15em; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; scrollbar-width: none; }' +
         '.ru-tor-quick-row::-webkit-scrollbar { display: none; }' +
-        '.ru-tor-quick-card { flex: 0 0 auto; width: 8.6em; border-radius: 0.75em; overflow: hidden; position: relative; background-color: #151922; background-size: cover; background-position: center; border: 2px solid transparent; transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; cursor: pointer; }' +
+        '.ru-tor-quick-card { flex: 0 0 auto; width: 8.6em; border-radius: 0.62em; overflow: hidden; position: relative; background-color: #151922; background-size: cover; background-position: center; border: 0; transition: transform 0.14s ease, box-shadow 0.14s ease; cursor: pointer; }' +
         '.ru-tor-quick-card img { display: block; width: 100%; height: auto; background: transparent !important; }' +
-        '.ru-tor-quick-card.focus, .ru-tor-quick-card:hover { transform: scale(1.04); border-color: #facc15; box-shadow: 0 0 0 2px rgba(250,204,21,0.45), 0 8px 20px rgba(0,0,0,0.55); z-index: 2; }' +
+        '.ru-tor-quick-card.focus, .ru-tor-quick-card:hover { transform: scale(1.04); box-shadow: 0 0 0 2.5px #facc15, 0 8px 20px rgba(0,0,0,0.55); z-index: 2; }' +
         '.torrent-item.ru-tor-cam-dim { opacity: 0.62; }' +
         '.ru-card-quick-torrents { margin: 1.05em 0 0.35em 0; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box; clear: both; }' +
         '.ru-card-quick-torrents .ru-tor-quick-wrap { margin: 0; padding: 0; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box; }' +
@@ -1226,22 +1226,38 @@
         '.ru-card-quick-torrents .ru-tor-quick-card { width: 7.8em; }' +
         '.ru-card-quick-loading { font-size: 0.84em; color: rgba(250, 204, 21, 0.78); padding: 0.35em 0.1em; letter-spacing: 0.02em; }' +
         '@media (orientation: landscape) and (max-height: 560px) { .full-start-new__left, .full-start__left { align-self: flex-start !important; } .ru-card-quick-torrents { margin: 0.65em 0 0.25em 0; } .ru-card-quick-torrents .ru-tor-quick-card { width: 6.6em; } }' +
+        '.full-descr__title, .full-descr-new__title, .ru-hide-details-title { display: none !important; }' +
+        '@media (max-width: 759px) {' +
+          '.full-start-new__reactions, .full-start__reactions { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 0.26em !important; overflow-x: auto !important; scrollbar-width: none; margin-top: 0.35em !important; margin-bottom: 0.55em !important; }' +
+          '.full-start-new__reactions::-webkit-scrollbar, .full-start__reactions::-webkit-scrollbar { display: none; }' +
+          '.full-start-new__reactions .reaction, .full-start__reactions .reaction { flex: 0 1 auto !important; font-size: 0.72em !important; padding: 0.22em 0.48em !important; margin: 0 !important; white-space: nowrap !important; }' +
+          '.full-start-new__reactions .reaction__icon, .full-start__reactions .reaction__icon { width: 1.15em !important; height: 1.15em !important; margin-right: 0.22em !important; }' +
+          '.full-start-new__reactions .reaction__count, .full-start__reactions .reaction__count { font-size: 0.95em !important; }' +
+        '}' +
         '@media (min-width: 760px) {' +
           'body.ru-cinema-card .full-start-new__left, body.ru-cinema-card .full-start__left { display: none !important; }' +
-          'body.ru-cinema-card .full-start-new__body, body.ru-cinema-card .full-start__body { min-height: 0 !important; padding-top: 1.05em !important; padding-bottom: 0.45em !important; align-items: flex-start !important; }' +
+          'body.ru-cinema-card .full-start-new, body.ru-cinema-card .full-start { padding-bottom: 0 !important; margin-bottom: 0 !important; }' +
+          'body.ru-cinema-card .full-start-new__body, body.ru-cinema-card .full-start__body { min-height: 0 !important; padding-top: 0.95em !important; padding-bottom: 0.15em !important; align-items: flex-start !important; }' +
           'body.ru-cinema-card .full-start-new__right, body.ru-cinema-card .full-start__right { padding-left: 0 !important; width: 100% !important; max-width: 100% !important; text-shadow: 0 2px 10px rgba(0,0,0,0.65); }' +
-          'body.ru-cinema-card .full-start-new__head, body.ru-cinema-card .full-start__head { margin-bottom: 0.2em !important; font-size: 0.92em !important; opacity: 0.88; }' +
-          'body.ru-cinema-card .full-start-new__title, body.ru-cinema-card .full-start__title { font-size: 2.7em !important; line-height: 1.08 !important; margin-bottom: 0.18em !important; }' +
-          'body.ru-cinema-card .full-start-new__tagline, body.ru-cinema-card .full-start__tagline { font-size: 1.05em !important; margin-bottom: 0.48em !important; opacity: 0.86; }' +
-          'body.ru-cinema-card .full-start-new__rate-line, body.ru-cinema-card .full-start__rate-line, body.ru-cinema-card .full-start-new__details, body.ru-cinema-card .full-start__details { display: inline-flex !important; align-items: center !important; vertical-align: middle !important; margin-top: 0 !important; margin-bottom: 0.48em !important; }' +
-          'body.ru-cinema-card .full-start-new__rate-line, body.ru-cinema-card .full-start__rate-line { margin-right: 1.25em !important; }' +
-          'body.ru-cinema-card .full-start-new__reactions, body.ru-cinema-card .full-start__reactions { margin-top: 0 !important; margin-bottom: 0.55em !important; }' +
-          'body.ru-cinema-card .full-start-new__buttons, body.ru-cinema-card .full-start__buttons { margin-top: 0 !important; margin-bottom: 0.35em !important; }' +
-          'body.ru-cinema-card .ru-card-quick-torrents { margin: 0.55em 0 0.2em 0 !important; }' +
-          'body.ru-cinema-card .ru-card-quick-torrents .ru-tor-quick-head { margin-bottom: 0.35em !important; }' +
+          'body.ru-cinema-card .full-start-new__head, body.ru-cinema-card .full-start__head { margin-bottom: 0.15em !important; font-size: 0.9em !important; opacity: 0.88; }' +
+          'body.ru-cinema-card .ru-cinema-title-row { display: flex !important; align-items: center !important; flex-wrap: wrap !important; gap: 0.25em 1.05em !important; margin-bottom: 0.16em !important; }' +
+          'body.ru-cinema-card .ru-cinema-title-row .full-start-new__title, body.ru-cinema-card .ru-cinema-title-row .full-start__title { margin: 0 !important; }' +
+          'body.ru-cinema-card .full-start-new__title, body.ru-cinema-card .full-start__title { font-size: 2.65em !important; line-height: 1.06 !important; margin-bottom: 0.16em !important; }' +
+          'body.ru-cinema-card .full-start-new__tagline, body.ru-cinema-card .full-start__tagline { font-size: 1.02em !important; margin-bottom: 0.42em !important; opacity: 0.86; }' +
+          'body.ru-cinema-card .full-start-new__rate-line, body.ru-cinema-card .full-start__rate-line, body.ru-cinema-card .full-start-new__details, body.ru-cinema-card .full-start__details { display: inline-flex !important; align-items: center !important; vertical-align: middle !important; margin-top: 0 !important; margin-bottom: 0.45em !important; }' +
+          'body.ru-cinema-card .full-start-new__rate-line, body.ru-cinema-card .full-start__rate-line { margin-right: 1.2em !important; }' +
+          'body.ru-cinema-card .full-start-new__reactions, body.ru-cinema-card .full-start__reactions { margin: 0 !important; display: inline-flex !important; align-items: center !important; gap: 0.32em !important; flex-wrap: wrap !important; }' +
+          'body.ru-cinema-card .full-start-new__reactions .reaction, body.ru-cinema-card .full-start__reactions .reaction { font-size: 0.68em !important; padding: 0.2em 0.5em !important; margin: 0 !important; }' +
+          'body.ru-cinema-card .full-start-new__reactions .reaction__icon, body.ru-cinema-card .full-start__reactions .reaction__icon { width: 1.1em !important; height: 1.1em !important; margin-right: 0.24em !important; }' +
+          'body.ru-cinema-card .full-start-new__buttons, body.ru-cinema-card .full-start__buttons { margin-top: 0 !important; margin-bottom: 0.3em !important; }' +
+          'body.ru-cinema-card .ru-card-quick-torrents { margin: 0.48em 0 0 0 !important; }' +
+          'body.ru-cinema-card .ru-card-quick-torrents .ru-tor-quick-head { margin-bottom: 0.32em !important; }' +
+          'body.ru-cinema-card .ru-card-quick-torrents .ru-tor-quick-row { padding-bottom: 0.2em !important; }' +
           'body.ru-cinema-card .ru-card-quick-torrents .ru-tor-quick-card { width: 7.2em !important; }' +
-          'body.ru-cinema-card .full-descr { padding-top: 0.55em !important; margin-top: 0 !important; }' +
-          'body.ru-cinema-card .full-descr__text { max-width: 72em; line-height: 1.42; }' +
+          'body.ru-cinema-card .items-line.ru-descr-line { margin-top: 0.2em !important; padding-top: 0 !important; }' +
+          'body.ru-cinema-card .items-line.ru-descr-line .items-line__head { display: none !important; }' +
+          'body.ru-cinema-card .full-descr, body.ru-cinema-card .full-descr-new { padding-top: 0.15em !important; margin-top: 0 !important; }' +
+          'body.ru-cinema-card .full-descr__text { max-width: 74em; line-height: 1.42; }' +
         '}' +
         '@keyframes ruPetBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }' +
         '@keyframes ruPetTail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(10deg); } }' +
@@ -8451,6 +8467,7 @@
             btnResizeTimer = setTimeout(function () {
               btnResizeTimer = null;
               layoutAdaptiveCardButtons();
+              syncCinemaCardLayout();
             }, 120);
           };
           window.addEventListener('resize', onCardBtnResize);
@@ -8459,11 +8476,55 @@
         }
       } catch (eBtnObs) {}
 
+      function syncCinemaCardLayout() {
+        try {
+          if (!$render || !$render.length) return;
+          // 1. Убираем лишний заголовок «Подробно» / «Details» в карточке фильма
+          $render.find('.items-line__title, .full-descr__title, .full-descr-new__title').each(function () {
+            var txt = String($(this).text() || '').trim().toLowerCase();
+            if (txt === 'подробно' || txt === 'details' || txt === 'описание') {
+              $(this).addClass('ru-hide-details-title');
+              var $line = $(this).closest('.items-line');
+              if ($line.length) $line.addClass('ru-descr-line');
+            }
+          });
+          // 2. На широком экране переносим иконки оценок в один ряд с названием фильма
+          var isWide = (typeof window !== 'undefined' && window.innerWidth >= 760) && getBool('cinema_movie_card', true);
+          var $title = $render.find('.full-start-new__title, .full-start__title').first();
+          var $reactions = $render.find('.full-start-new__reactions, .full-start__reactions').first();
+          if ($title.length && $reactions.length) {
+            if (isWide) {
+              var $row = $title.closest('.ru-cinema-title-row');
+              if (!$row.length) {
+                $row = $('<div class="ru-cinema-title-row"></div>');
+                $title.before($row);
+                $row.append($title);
+              }
+              if ($reactions.parent()[0] !== $row[0]) {
+                $row.append($reactions);
+              }
+            } else {
+              var $row2 = $title.closest('.ru-cinema-title-row');
+              if ($row2.length && $reactions.parent()[0] === $row2[0]) {
+                $buttons.before($reactions);
+              }
+            }
+          }
+        } catch (eCin) {}
+      }
+
       if (typeof injectCardRecBanner === 'function') {
         injectCardRecBanner($render, card);
       }
-      setTimeout(layoutAdaptiveCardButtons, 40);
-      setTimeout(layoutAdaptiveCardButtons, 260);
+      setTimeout(function () {
+        layoutAdaptiveCardButtons();
+        syncCinemaCardLayout();
+      }, 40);
+      setTimeout(function () {
+        layoutAdaptiveCardButtons();
+        syncCinemaCardLayout();
+      }, 280);
+      setTimeout(syncCinemaCardLayout, 850);
 
       if (typeof injectQuickPickRowIntoMovieCard === 'function') {
         injectQuickPickRowIntoMovieCard($render, $buttons, card);
@@ -18610,9 +18671,9 @@
       : '<rect width="200" height="300" fill="' + bg + '"/>';
 
     var topRibbon = ribbonText
-      ? '<rect x="8" y="8" width="184" height="30" rx="11" fill="' + accent + '"/>' +
-        '<text x="100" y="28" text-anchor="middle" fill="' + (isBest ? '#141108' : '#ffffff') + '" font-family="sans-serif" font-size="12.5" font-weight="900">' + escSvgText(truncSvgText(ribbonText, 19)) + '</text>'
-      : '<rect x="8" y="8" width="184" height="10" rx="5" fill="' + accent + '" fill-opacity="0.9"/>';
+      ? '<path d="M2,16 Q2,2 16,2 H184 Q198,2 198,16 V34 H2 Z" fill="' + accent + '"/>' +
+        '<text x="100" y="23" text-anchor="middle" fill="' + (isBest ? '#141108' : '#ffffff') + '" font-family="sans-serif" font-size="12.5" font-weight="900">' + escSvgText(truncSvgText(ribbonText, 19)) + '</text>'
+      : '<path d="M2,12 Q2,2 12,2 H188 Q198,2 198,12 V14 H2 Z" fill="' + accent + '" fill-opacity="0.92"/>';
 
     var qY = ribbonText ? 76 : 68;
     var vY = ribbonText ? 96 : 90;
@@ -18626,7 +18687,7 @@
     var svg =
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">' +
       bgLayer +
-      '<rect x="8" y="8" width="184" height="284" rx="14" fill="none" stroke="' + accent + '" stroke-opacity="' + (ribbonText ? '0.95' : '0.6') + '" stroke-width="' + (ribbonText ? '3' : '2') + '"/>' +
+      '<rect x="2" y="2" width="196" height="296" rx="15" fill="none" stroke="' + accent + '" stroke-opacity="' + (ribbonText ? '0.96' : '0.72') + '" stroke-width="' + (ribbonText ? '4' : '2.8') + '"/>' +
       topRibbon +
       '<text x="100" y="' + qY + '" text-anchor="middle" fill="' + (isBest ? '#fde047' : '#ffffff') + '" font-family="sans-serif" font-size="38" font-weight="900">' + escSvgText(qLabel) + '</text>' +
       (vTagLine
