@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.81';
-  var PLUGIN_VER_NUM = 9967;
+  var PLUGIN_VER = 'v0.99.82';
+  var PLUGIN_VER_NUM = 9968;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -6357,7 +6357,11 @@
     if (task.row && typeof task.row.endpoint === 'string' && task.row.endpoint.indexOf('kp:') === 0 && typeof fetchKpShelfCards === 'function') {
       fetchKpShelfCards(task.row.endpoint, function (kpCards) {
         if (task.gen !== screenGen) { onComplete(collected, 1, true); return; }
-        onComplete(Array.isArray(kpCards) ? kpCards : [], 1, false);
+        var outCards = Array.isArray(kpCards) ? kpCards : [];
+        if (typeof filterCards === 'function') {
+          outCards = filterCards(outCards, false, false, false, '');
+        }
+        onComplete(outCards, 1, false);
       });
       return;
     }
@@ -24932,7 +24936,7 @@
   var KP_REVIEW_TTL_MS = 24 * 60 * 60 * 1000;
   var KP_CACHE_KEY = PLUGIN_ID + '_kp_cache_v2';
   var KP_MISS_TTL_MS = 15 * 60 * 1000;
-  var KP_SHELVES_KEY = PLUGIN_ID + '_kp_shelves_v1';
+  var KP_SHELVES_KEY = PLUGIN_ID + '_kp_shelves_v2';
   var KP_REVIEWS_KEY = PLUGIN_ID + '_kp_reviews_v1';
   var KP_BRIDGE_KEY = PLUGIN_ID + '_kp_bridge_v1';
   var KP_USAGE_KEY = PLUGIN_ID + '_kp_usage_v1';
@@ -25650,19 +25654,32 @@
     ];
   }
 
-  function mapKpShelfItemToCard(it, forceTv) {
-    if (!it) return null;
+  function isKpShelfItemFreshAndValid(it, endpoint, curYear) {
+    if (!it) return false;
     var kpId = Number(it.kinopoiskId || it.filmId || 0);
-    if (!kpId) return null;
+    if (!kpId) return false;
+    var title = String(it.nameRu || it.nameOriginal || it.nameEn || '').trim();
+    if (!title) return false;
+    var y = parseInt(String(it.year || 0), 10) || 0;
+    // Для «Премьер месяца» отсекаем повторный прокат классики (2001, 2010 и т.д.)
+    if (endpoint === 'kp:premieres') {
+      if (!y || y < (curYear - 1) || y > curYear) return false;
+    }
+    // Для «Популярного» отсекаем невышедшие будущие анонсы без рейтинга (например 2027)
+    if (endpoint === 'kp:popular_all' || endpoint === 'kp:popular_movies') {
+      if (y > curYear) return false;
+      var rk = parseFloat(String(it.ratingKinopoisk || it.rating || 0));
+      if (y === curYear && (isNaN(rk) || rk <= 0)) return false;
+    }
+    return true;
+  }
+
+  function mapKpShelfItemToStub(it, forceTv) {
+    var kpId = Number(it.kinopoiskId || it.filmId || 0);
     var isTv = forceTv || it.type === 'TV_SERIES' || it.type === 'MINI_SERIES' || it.type === 'TV_SHOW';
     var title = String(it.nameRu || it.nameOriginal || it.nameEn || '').trim();
-    if (!title) return null;
     var yearStr = it.year ? String(it.year) : '';
-    var rKp = Number(it.ratingKinopoisk || it.rating || 0);
-    var poster = String(it.posterUrlPreview || it.posterUrl || '');
-    var card = {
-      id: 900000000 + kpId,
-      _ru_kp_bridge: true,
+    return {
       _ru_kp_id: kpId,
       imdb_id: it.imdbId ? String(it.imdbId) : '',
       media_type: isTv ? 'tv' : 'movie',
@@ -25671,13 +25688,57 @@
       original_title: isTv ? undefined : String(it.nameOriginal || it.nameEn || title),
       original_name: isTv ? String(it.nameOriginal || it.nameEn || title) : undefined,
       release_date: isTv ? undefined : (yearStr ? yearStr + '-01-01' : ''),
-      first_air_date: isTv ? (yearStr ? yearStr + '-01-01' : '') : undefined,
-      vote_average: (rKp > 0 && rKp <= 10) ? Math.round(rKp * 10) / 10 : 0,
-      img: poster,
-      poster_path: poster,
-      source: 'tmdb'
+      first_air_date: isTv ? (yearStr ? yearStr + '-01-01' : '') : undefined
     };
-    return card;
+  }
+
+  function resolveKpStubsToNativeTmdbCards(stubs, onDone) {
+    if (!Array.isArray(stubs) || !stubs.length) {
+      if (onDone) onDone([]);
+      return;
+    }
+    var results = new Array(stubs.length);
+    var nextIdx = 0;
+    var active = 0;
+    var finished = false;
+    var CONCURRENCY = 4;
+
+    function maybeFinish() {
+      if (finished) return;
+      if (nextIdx >= stubs.length && active === 0) {
+        finished = true;
+        var out = [];
+        var seenIds = {};
+        for (var i = 0; i < results.length; i++) {
+          var c = results[i];
+          if (!c || !c.id || !c.poster_path) continue;
+          // Исключаем любые не-TMDB URL в poster_path
+          if (String(c.poster_path).indexOf('http') === 0) continue;
+          var key = (c.media_type === 'tv' ? 'tv_' : 'm_') + c.id;
+          if (seenIds[key]) continue;
+          seenIds[key] = true;
+          out.push(c);
+        }
+        if (onDone) onDone(out);
+      }
+    }
+
+    function pump() {
+      while (active < CONCURRENCY && nextIdx < stubs.length) {
+        (function (idx) {
+          active++;
+          resolveKpCardToTmdb(stubs[idx], function (tmdbCard) {
+            results[idx] = tmdbCard || null;
+            active--;
+            pump();
+            maybeFinish();
+          });
+        })(nextIdx++);
+      }
+      maybeFinish();
+    }
+
+    pump();
   }
 
   function fetchKpShelfCards(endpoint, onDone) {
@@ -25687,7 +25748,7 @@
     }
     var shelves = readKpJsonStorage(KP_SHELVES_KEY, {});
     var todayKey = endpoint + '_' + getTodayDateStamp();
-    if (shelves[todayKey] && shelves[todayKey].ts && (Date.now() - shelves[todayKey].ts) < KP_SHELF_TTL_MS && Array.isArray(shelves[todayKey].cards)) {
+    if (shelves[todayKey] && shelves[todayKey].ts && (Date.now() - shelves[todayKey].ts) < KP_SHELF_TTL_MS && Array.isArray(shelves[todayKey].cards) && shelves[todayKey].cards.length) {
       if (onDone) onDone(shelves[todayKey].cards.slice());
       return;
     }
@@ -25696,11 +25757,12 @@
       return;
     }
 
+    var now = new Date();
+    var curYear = now.getFullYear();
     var apiPath = '';
     var forceTv = false;
     if (endpoint === 'kp:premieres') {
-      var now = new Date();
-      apiPath = '/api/v2.2/films/premieres?year=' + now.getFullYear() + '&month=' + KP_MONTH_NAMES[now.getMonth()];
+      apiPath = '/api/v2.2/films/premieres?year=' + curYear + '&month=' + KP_MONTH_NAMES[now.getMonth()];
     } else if (endpoint === 'kp:popular_all') {
       apiPath = '/api/v2.2/films/collections?type=TOP_POPULAR_ALL&page=1';
     } else if (endpoint === 'kp:popular_movies') {
@@ -25719,22 +25781,23 @@
 
     kpRequest(apiPath, function (data) {
       var rawItems = (data && Array.isArray(data.items)) ? data.items : [];
-      var cards = [];
-      for (var i = 0; i < rawItems.length && cards.length < 24; i++) {
-        var c = mapKpShelfItemToCard(rawItems[i], forceTv);
-        if (c) cards.push(c);
+      var stubs = [];
+      for (var i = 0; i < rawItems.length && stubs.length < 20; i++) {
+        if (!isKpShelfItemFreshAndValid(rawItems[i], endpoint, curYear)) continue;
+        stubs.push(mapKpShelfItemToStub(rawItems[i], forceTv));
       }
-      if (cards.length) {
-        shelves[todayKey] = { ts: Date.now(), cards: cards };
-        // Оставляем только последние 6 записей полок
-        var ks = Object.keys(shelves);
-        if (ks.length > 12) {
-          ks.sort(function (a, b) { return ((shelves[a] && shelves[a].ts) || 0) - ((shelves[b] && shelves[b].ts) || 0); });
-          for (var j = 0; j < ks.length - 12; j++) delete shelves[ks[j]];
+      resolveKpStubsToNativeTmdbCards(stubs, function (nativeCards) {
+        if (nativeCards.length) {
+          shelves[todayKey] = { ts: Date.now(), cards: nativeCards };
+          var ks = Object.keys(shelves);
+          if (ks.length > 12) {
+            ks.sort(function (a, b) { return ((shelves[a] && shelves[a].ts) || 0) - ((shelves[b] && shelves[b].ts) || 0); });
+            for (var j = 0; j < ks.length - 12; j++) delete shelves[ks[j]];
+          }
+          writeKpJsonStorage(KP_SHELVES_KEY, shelves);
         }
-        writeKpJsonStorage(KP_SHELVES_KEY, shelves);
-      }
-      if (onDone) onDone(cards);
+        if (onDone) onDone(nativeCards);
+      });
     }, function () {
       if (onDone) onDone([]);
     });
