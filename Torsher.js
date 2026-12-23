@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.85';
-  var PLUGIN_VER_NUM = 9971;
+  var PLUGIN_VER = 'v0.99.86';
+  var PLUGIN_VER_NUM = 9972;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1370,14 +1370,15 @@
         '.ru-onb-btn { padding: 0.65em 1.15em; border-radius: 0.65em; font-size: 0.95em; font-weight: 700; background: rgba(255, 255, 255, 0.09); color: #e2e8f0; border: 2px solid transparent; cursor: pointer; }' +
         '.ru-onb-btn.is-primary { background: #facc15; color: #0b0f19; }' +
         '.ru-onb-btn.focus, .ru-onb-btn:hover { border-color: #fff; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45); }' +
-        '.ru-kp-badges { display: inline-flex; align-items: center; gap: 0.4em; margin-left: 0.55em; vertical-align: middle; flex-wrap: wrap; }' +
-        '.ru-kp-badge { display: inline-flex; align-items: center; padding: 0.16em 0.52em; border-radius: 0.42em; font-size: 0.84em; font-weight: 800; line-height: 1.2; letter-spacing: 0.01em; }' +
+        '.ru-kp-badges { display: inline-flex; align-items: center; gap: 0.36em; margin-left: 0.48em; vertical-align: middle; flex-wrap: nowrap; white-space: nowrap; flex-shrink: 0; }' +
+        '.ru-kp-badge { display: inline-flex; align-items: center; justify-content: center; padding: 0.15em 0.46em; border-radius: 0.38em; font-size: 0.84em; font-weight: 800; line-height: 1.2; letter-spacing: 0.01em; white-space: nowrap; flex-shrink: 0; }' +
         '.ru-kp-badge--kp { background: linear-gradient(135deg, #ff6b00, #f59e0b); color: #0b0f19; cursor: pointer; }' +
         '.ru-kp-badge--kp.focus, .ru-kp-badge--kp:hover { box-shadow: 0 0 0 2px #fff; }' +
         '.ru-kp-badge--imdb { background: #f5c518; color: #0b0f19; }' +
-        '.ru-kp-badge--age { background: rgba(255, 255, 255, 0.14); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.25); }' +
-        '.ru-kp-badge--rev { background: rgba(255, 107, 0, 0.2); color: #fed7aa; border: 1px solid rgba(255, 107, 0, 0.45); cursor: pointer; }' +
-        '.ru-kp-badge--rev.focus, .ru-kp-badge--rev:hover { background: #ff6b00; color: #0b0f19; box-shadow: 0 0 0 2px #fff; }' +
+        '.ru-kp-badge--age { background: rgba(255, 255, 255, 0.12); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.25); }' +
+        '.ru-kp-badge--rev { padding: 0.16em 0.38em; background: rgba(255, 255, 255, 0.12); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.28); cursor: pointer; }' +
+        '.ru-kp-badge--rev svg { width: 1.05em; height: 1.05em; display: block; }' +
+        '.ru-kp-badge--rev.focus, .ru-kp-badge--rev:hover { background: #ff6b00; color: #0b0f19; border-color: #ff6b00; box-shadow: 0 0 0 2px #fff; }' +
         '.ru-kprev-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99993; background: rgba(7, 10, 18, 0.94); display: flex; align-items: center; justify-content: center; padding: 1.2em; box-sizing: border-box; }' +
         '.ru-kprev-card { width: 100%; max-width: 52em; max-height: 92vh; background: #121827; border: 1px solid rgba(255, 107, 0, 0.42); border-radius: 1.1em; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65); }' +
         '.ru-kprev-head { padding: 1em 1.35em 0.75em; border-bottom: 1px solid rgba(255, 255, 255, 0.09); background: linear-gradient(135deg, rgba(255, 107, 0, 0.16), rgba(18, 24, 39, 0.45)); flex-shrink: 0; }' +
@@ -25088,11 +25089,13 @@
 
     var url = KP_API_BASE + path;
     var settled = false;
+    var abortCtrl = (typeof AbortController === 'function') ? new AbortController() : null;
     var timer = setTimeout(function () {
       if (settled) return;
       settled = true;
+      try { if (abortCtrl) abortCtrl.abort(); } catch (eAb) {}
       if (onErr) onErr({ status: 0, reason: 'timeout' });
-    }, opts.timeoutMs || 6500);
+    }, opts.timeoutMs || 11000);
 
     function finishOk(data) {
       if (settled) return;
@@ -25114,13 +25117,15 @@
 
     try {
       if (typeof fetch === 'function') {
-        fetch(url, {
+        var fetchOpts = {
           method: 'GET',
           headers: {
             'X-API-KEY': key,
             'Content-Type': 'application/json'
           }
-        }).then(function (resp) {
+        };
+        if (abortCtrl && abortCtrl.signal) fetchOpts.signal = abortCtrl.signal;
+        fetch(url, fetchOpts).then(function (resp) {
           if (!resp.ok) {
             finishErr({ status: resp.status, reason: resp.status === 401 ? 'invalid_key' : (resp.status === 402 || resp.status === 429 ? 'quota_exceeded' : ('http_' + resp.status)) });
             return null;
@@ -25441,18 +25446,21 @@
         }
         $render.find('.ru-kp-badges').remove();
 
+        var existingText = $target.text() || '';
+        var existingLow = existingText.toLowerCase();
+        var hasAgeAlready = /\b\d{1,2}\+/.test(existingText);
         var parts = [];
         if (kpInfo.ratingKp > 0) {
           parts.push('<span class="ru-kp-badge ru-kp-badge--kp">КП ' + kpInfo.ratingKp.toFixed(1) + '</span>');
         }
-        if (kpInfo.ratingImdb > 0 && $target.text().toLowerCase().indexOf('imdb') === -1) {
+        if (kpInfo.ratingImdb > 0 && existingLow.indexOf('imdb') === -1) {
           parts.push('<span class="ru-kp-badge ru-kp-badge--imdb">IMDb ' + kpInfo.ratingImdb.toFixed(1) + '</span>');
         }
-        if (kpInfo.ageLabel) {
+        if (kpInfo.ageLabel && !hasAgeAlready) {
           parts.push('<span class="ru-kp-badge ru-kp-badge--age">' + kpInfo.ageLabel + '</span>');
         }
         if (kpInfo.kpId) {
-          parts.push('<span class="ru-kp-badge ru-kp-badge--rev">💬 Отзывы КП</span>');
+          parts.push('<span class="ru-kp-badge ru-kp-badge--rev" aria-label="Отзывы Кинопоиска"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>');
         }
         if (!parts.length) return;
         var $badges = $('<span class="ru-kp-badges">' + parts.join('') + '</span>');
@@ -26075,10 +26083,10 @@
       var msg = '🔴 Ошибка Кинопоиск API';
       if (err && err.reason === 'invalid_key') msg = '🔴 Неверный API-ключ Кинопоиска (401)';
       else if (err && (err.reason === 'quota_exceeded' || err.reason === 'daily_limit')) msg = '🟡 Суточный лимит Кинопоиска исчерпан (500/сутки)';
-      else if (err && err.reason === 'timeout') msg = '🔴 Таймаут ответа Кинопоиска';
+      else if (err && err.reason === 'timeout') msg = '🔴 Сервер Кинопоиска не ответил за 10 с (таймаут сети, не лимит)';
       noty(msg);
       if (onResult) onResult({ ok: false, reason: (err && err.reason) || 'error' });
-    }, { bypassLimit: true, timeoutMs: 5500 });
+    }, { bypassLimit: true, timeoutMs: 10000 });
   }
 
   function getKpTrafficLightRow() {
