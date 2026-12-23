@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.77';
-  var PLUGIN_VER_NUM = 9963;
+  var PLUGIN_VER = 'v0.99.78';
+  var PLUGIN_VER_NUM = 9964;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1347,6 +1347,28 @@
         '.ru-help-qr-box svg { width: 100%; height: 100%; display: block; }' +
         '.ru-help-qr-hint { font-size: 0.82em; color: #cbd5e1; line-height: 1.35; }' +
         '.ru-help-qr-url { font-size: 0.76em; color: #94a3b8; word-break: break-all; background: rgba(255,255,255,0.06); padding: 0.3em 0.55em; border-radius: 0.45em; }' +
+        '.ru-onb-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99992; background: rgba(7, 10, 18, 0.94); display: flex; align-items: center; justify-content: center; padding: 1.2em; box-sizing: border-box; }' +
+        '.ru-onb-card { width: 100%; max-width: 46em; max-height: 92vh; background: #121827; border: 1px solid rgba(250, 204, 21, 0.32); border-radius: 1.1em; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65); }' +
+        '.ru-onb-head { padding: 1.1em 1.4em 0.85em; border-bottom: 1px solid rgba(255, 255, 255, 0.09); background: linear-gradient(135deg, rgba(250, 204, 21, 0.12), rgba(18, 24, 39, 0.4)); flex-shrink: 0; }' +
+        '.ru-onb-steps { display: flex; gap: 0.45em; margin-bottom: 0.55em; flex-wrap: wrap; }' +
+        '.ru-onb-pill { font-size: 0.78em; font-weight: 700; padding: 0.22em 0.68em; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #94a3b8; }' +
+        '.ru-onb-pill.is-active { background: #facc15; color: #0b0f19; }' +
+        '.ru-onb-pill.is-done { background: rgba(34, 197, 94, 0.2); color: #86efac; }' +
+        '.ru-onb-title { font-size: 1.32em; font-weight: 800; color: #f8fafc; line-height: 1.2; }' +
+        '.ru-onb-sub { font-size: 0.92em; color: #94a3b8; margin-top: 0.25em; }' +
+        '.ru-onb-body { padding: 0.9em 1.2em; overflow-y: auto; flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.55em; -webkit-overflow-scrolling: touch; }' +
+        '.ru-onb-item { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; padding: 0.78em 1em; border-radius: 0.75em; background: rgba(255, 255, 255, 0.055); border: 2px solid transparent; cursor: pointer; transition: background 0.12s, border-color 0.12s; }' +
+        '.ru-onb-item.is-selected { border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.11); }' +
+        '.ru-onb-item.focus, .ru-onb-item:hover { background: rgba(250, 204, 21, 0.2); border-color: #facc15; }' +
+        '.ru-onb-item__main { flex: 1 1 auto; min-width: 0; }' +
+        '.ru-onb-item__title { font-size: 1.02em; font-weight: 700; color: #fff; line-height: 1.25; }' +
+        '.ru-onb-item__sub { font-size: 0.84em; color: #cbd5e1; margin-top: 0.18em; line-height: 1.3; }' +
+        '.ru-onb-item__badge { font-size: 0.8em; font-weight: 800; color: #facc15; flex-shrink: 0; }' +
+        '.ru-onb-sep { font-size: 0.78em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8; margin: 0.45em 0 0.1em; }' +
+        '.ru-onb-foot { padding: 0.8em 1.2em; border-top: 1px solid rgba(255, 255, 255, 0.09); background: rgba(11, 15, 25, 0.72); display: flex; align-items: center; justify-content: space-between; gap: 0.7em; flex-shrink: 0; }' +
+        '.ru-onb-btn { padding: 0.65em 1.15em; border-radius: 0.65em; font-size: 0.95em; font-weight: 700; background: rgba(255, 255, 255, 0.09); color: #e2e8f0; border: 2px solid transparent; cursor: pointer; }' +
+        '.ru-onb-btn.is-primary { background: #facc15; color: #0b0f19; }' +
+        '.ru-onb-btn.focus, .ru-onb-btn:hover { border-color: #fff; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45); }' +
         'body.ru-kids-profile .full-start__button.view--torrent, body.ru-kids-profile .ru-hide-btn, body.ru-kids-profile .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
@@ -7148,8 +7170,9 @@
       // чтобы фоновые задачи и перезагрузки главной не воровали фокус контроллера на Android TV.
       if (typeof profilePickerOpen !== 'undefined' && profilePickerOpen) return true;
       if (typeof pinModalOpen !== 'undefined' && pinModalOpen) return true;
+      if (typeof onboardingWizardOpen !== 'undefined' && onboardingWizardOpen) return true;
       if (typeof document !== 'undefined' && document.querySelector) {
-        if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, .ru-tvkb-overlay, #ru-torsher-splash')) {
+        if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, .ru-tvkb-overlay, #ru-torsher-splash, #ru-onboarding-overlay, .ru-onb-overlay')) {
           return true;
         }
       }
@@ -7179,6 +7202,7 @@
         cname === 'search' ||
         cname === 'console' ||
         cname === 'ru_profile_picker' ||
+        cname === 'ru_onboarding' ||
         cname === 'ru_pin_pad' ||
         cname === 'ru_tv_kb'
       )) {
@@ -9037,6 +9061,13 @@
                   if ($pkOv.length > 0 && (!$pkOv[0] || !$pkOv[0].style || $pkOv[0].style.display !== 'none')) {
                     prevCtrlName = 'ru_profile_picker';
                     return origToggle.call(this, 'ru_profile_picker');
+                  }
+                }
+                if (cn && cn !== 'ru_onboarding' && cn !== 'ru_pin_pad' && cn !== 'ru_tv_kb' && cn !== 'select' && cn !== 'input' && cn !== 'modal' && typeof onboardingWizardOpen !== 'undefined' && onboardingWizardOpen) {
+                  var $onbOv = $('#ru-onboarding-overlay');
+                  if ($onbOv.length > 0 && (!$onbOv[0] || !$onbOv[0].style || $onbOv[0].style.display !== 'none')) {
+                    prevCtrlName = 'ru_onboarding';
+                    return origToggle.call(this, 'ru_onboarding');
                   }
                 }
               }
@@ -19965,20 +19996,21 @@
   }
 
   // --- Единый вход по ключу (v8.2 — без пароля, с выдачей отзывного токена устройства) ---
-  function openLoginByKeyFlow(acc) {
+  function openLoginByKeyFlow(acc, onDone) {
     var targetAcc = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
     if (!targetAcc) return;
     var srv = getEffectiveServerUrl(targetAcc);
     if (!srv) {
       noty('Сначала укажите адрес сервера синхронизации');
       openSyncServerInput(function (newUrl) {
-        if (newUrl) openLoginByKeyFlow(getActiveAccount());
+        if (newUrl) openLoginByKeyFlow(getActiveAccount(), onDone);
+        else if (typeof onDone === 'function') onDone(false);
       });
       return;
     }
     promptTextValue('Ключ доступа (например: TR-7K9M-4P2X)', targetAcc.key || '', function (keyVal) {
       var cleanKey = String(keyVal || '').trim();
-      if (!cleanKey) return;
+      if (!cleanKey) { if (typeof onDone === 'function') onDone(false); return; }
       noty('Выполняю вход по ключу…');
       var devName = 'Lampa';
       try {
@@ -19998,6 +20030,7 @@
           if (status === 429) noty('Слишком много попыток входа. Попробуйте позже');
           else if (status === 403) noty('Аккаунт заблокирован администратором');
           else noty('Неверный ключ доступа');
+          if (typeof onDone === 'function') onDone(false);
           return;
         }
         var u = data.user || {};
@@ -20029,11 +20062,13 @@
         var linkedList = (!patch.isKids && Array.isArray(data.linkedProfiles)) ? data.linkedProfiles : [];
         if (linkedList.length && typeof promptClaimLinkedProfiles === 'function') {
           var updatedAcc = getAccountsList().filter(function (x) { return x.id === targetAcc.id; })[0] || targetAcc;
-          setTimeout(function () { promptClaimLinkedProfiles(updatedAcc, linkedList); }, 500);
+          setTimeout(function () { promptClaimLinkedProfiles(updatedAcc, linkedList, onDone); }, 500);
         } else if (patch.isKids && typeof maybeOfferAdultPinSetup === 'function') {
-          setTimeout(function () { maybeOfferAdultPinSetup(); }, 600);
+          setTimeout(function () { maybeOfferAdultPinSetup(function () { if (typeof onDone === 'function') onDone(true); }); }, 600);
         } else if (typeof getAccountsList === 'function' && getAccountsList().length >= 2 && typeof promptLinkNewProfileAsFriend === 'function') {
-          setTimeout(function () { promptLinkNewProfileAsFriend(patch.name || targetAcc.name); }, 700);
+          setTimeout(function () { promptLinkNewProfileAsFriend(patch.name || targetAcc.name); if (typeof onDone === 'function') onDone(true); }, 700);
+        } else if (typeof onDone === 'function') {
+          onDone(true);
         }
       }, targetAcc);
     });
@@ -22934,61 +22969,77 @@
 
   // --- Вариант 1А: Быстрый мастер создания локального детского профиля (без сервера) ---
   function openCreateLocalKidsWizard(onCreated) {
+    function finishCancelled() {
+      if (typeof onCreated === 'function') onCreated(null);
+      else backToController('content');
+    }
     promptTextValue('Имя ребёнка (название профиля)', '', function (name) {
-      if (!name) return;
-      Lampa.Select.show({
-        title: 'Возрастная группа для «' + name + '»',
-        _ru_custom_select: true,
-        items: [
-          { title: '👶 Малыши (0–6 лет)', subtitle: 'Только мультфильмы, мультсериалы и советские мультики', val: '0_6' },
-          { title: '🎒 Школьники (7–12 лет)', subtitle: 'Мультфильмы + семейное кино, сказки и доброе аниме', val: '7_12' }
-        ],
-        onSelect: function (ageSel) {
-          if (!ageSel) return;
-          Lampa.Select.show({
-            title: 'Выберите анимированного питомца',
-            _ru_custom_select: true,
-            items: KIDS_AVATARS.map(function (av) { return { title: av.emoji + ' ' + av.name, val: av.id }; }),
-            onSelect: function (avSel) {
-              if (!avSel) return;
+      name = String(name || '').trim();
+      if (!name) {
+        finishCancelled();
+        return;
+      }
+      setTimeout(function () {
+        Lampa.Select.show({
+          title: 'Возрастная группа для «' + name + '»',
+          _ru_custom_select: true,
+          items: [
+            { title: '👶 Малыши (0–6 лет)', subtitle: 'Только мультфильмы, мультсериалы и советские мультики', val: '0_6' },
+            { title: '🎒 Школьники (7–12 лет)', subtitle: 'Мультфильмы + семейное кино, сказки и доброе аниме', val: '7_12' }
+          ],
+          onSelect: function (ageSel) {
+            if (!ageSel) { finishCancelled(); return; }
+            setTimeout(function () {
               Lampa.Select.show({
-                title: 'Выберите цвет питомца',
+                title: 'Выберите анимированного питомца',
                 _ru_custom_select: true,
-                items: KIDS_COLORS.map(function (cl) { return { title: cl.name, val: cl.hex }; }),
-                onSelect: function (colSel) {
-                  if (!colSel) return;
-                  var list = getAccountsList();
-                  var newAcc = {
-                    id: 'acc_' + Date.now(),
-                    name: name,
-                    server: '',
-                    key: '',
-                    color: colSel.val,
-                    isKids: true,
-                    kidsAge: ageSel.val,
-                    kidsAvatar: avSel.val,
-                    kidsColor: colSel.val,
-                    pinHash: '',
-                    lastSyncAt: 0,
-                    lastSyncStatus: 'local',
-                    dirty: false
-                  };
-                  list.push(newAcc);
-                  saveAccountsList(list);
-                  switchAccount(newAcc.id, { force: true, skipPinCheck: true });
-                  noty('🧸 Детский профиль «' + name + '» создан!');
-                  maybeOfferAdultPinSetup(function () {
-                    if (typeof onCreated === 'function') onCreated(newAcc);
-                  });
+                items: KIDS_AVATARS.map(function (av) { return { title: av.emoji + ' ' + av.name, val: av.id }; }),
+                onSelect: function (avSel) {
+                  if (!avSel) { finishCancelled(); return; }
+                  setTimeout(function () {
+                    Lampa.Select.show({
+                      title: 'Выберите цвет питомца',
+                      _ru_custom_select: true,
+                      items: KIDS_COLORS.map(function (cl) { return { title: cl.name, val: cl.hex }; }),
+                      onSelect: function (colSel) {
+                        if (!colSel) { finishCancelled(); return; }
+                        var list = getAccountsList();
+                        var newAcc = {
+                          id: 'acc_' + Date.now(),
+                          name: name,
+                          server: '',
+                          key: '',
+                          color: colSel.val,
+                          isKids: true,
+                          kidsAge: ageSel.val,
+                          kidsAvatar: avSel.val,
+                          kidsColor: colSel.val,
+                          pinHash: '',
+                          lastSyncAt: 0,
+                          lastSyncStatus: 'local',
+                          dirty: false
+                        };
+                        list.push(newAcc);
+                        saveAccountsList(list);
+                        switchAccount(newAcc.id, { force: true, skipPinCheck: true, skipReload: !!(typeof onboardingWizardOpen !== 'undefined' && onboardingWizardOpen) });
+                        noty('🧸 Детский профиль «' + name + '» создан!');
+                        setTimeout(function () {
+                          maybeOfferAdultPinSetup(function () {
+                            if (typeof onCreated === 'function') onCreated(newAcc);
+                          });
+                        }, 160);
+                      },
+                      onBack: finishCancelled
+                    });
+                  }, 160);
                 },
-                onBack: function () { backToController('content'); }
+                onBack: finishCancelled
               });
-            },
-            onBack: function () { backToController('content'); }
-          });
-        },
-        onBack: function () { backToController('content'); }
-      });
+            }, 160);
+          },
+          onBack: finishCancelled
+        });
+      }, 160);
     });
   }
 
@@ -23156,127 +23207,85 @@
     try { setBool('onboarded', true); } catch (e) {}
   }
 
-  function openOnboardingAdvancedMenu(onBack) {
-    if (!window.Lampa || !Lampa.Select) { if (onBack) onBack(); return; }
-    var curPreset = typeof getStr === 'function' ? getStr('best_torrent_preset', 'fullhd') : 'fullhd';
-    var presetName = 'FullHD 1080p (без DV)';
-    if (typeof BEST_TORRENT_PRESETS !== 'undefined' && Array.isArray(BEST_TORRENT_PRESETS)) {
-      for (var i = 0; i < BEST_TORRENT_PRESETS.length; i++) {
-        if (BEST_TORRENT_PRESETS[i].id === curPreset) { presetName = BEST_TORRENT_PRESETS[i].name; break; }
-      }
-    }
-    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
-    var hasPin = isAccountProtectedByPin(acc);
-    var liteOn = getBool('lite_mode', false);
-    var askOn = getBool('sync_ask_account', true);
+  var onboardingWizardOpen = false;
+  var _onbState = null;
 
-    Lampa.Select.show({
-      title: '⚙️ Дополнительно',
-      _ru_custom_select: true,
-      items: [
-        { title: '🎯 Лучший выбор торрентов: ' + presetName, subtitle: 'По умолчанию — наш FullHD (1080p, без DV)', act: 'preset' },
-        { title: hasPin ? '🔒 Изменить PIN-код взрослого' : '🔒 Задать 4-значный PIN-код', subtitle: 'Защита взрослого профиля и настроек', act: 'pin' },
-        { title: '👥 Спрашивать профиль при запуске: ' + (askOn ? 'ВКЛ' : 'ВЫКЛ'), subtitle: 'Выключите, если второй или детский профиль нужен только иногда', act: 'ask_profile' },
-        { title: '⚡ Облегчённый режим: ' + (liteOn ? 'ВКЛ' : 'ВЫКЛ'), subtitle: 'Меньше эффектов — быстрее на слабых ТВ-приставках', act: 'lite' },
-        { title: '← Назад к выбору стартового экрана', act: 'back' }
-      ],
-      onSelect: function (sel) {
-        if (!sel || sel.act === 'back') { if (onBack) onBack(); return; }
-        if (sel.act === 'preset' && typeof BEST_TORRENT_PRESETS !== 'undefined') {
-          Lampa.Select.show({
-            title: 'Выберите пресет качества торрентов',
-            _ru_custom_select: true,
-            items: BEST_TORRENT_PRESETS.map(function (p) {
-              return { title: p.name, subtitle: p.desc, pid: p.id, selected: p.id === curPreset };
-            }),
-            onSelect: function (ps) {
-              if (ps && ps.pid && typeof applyBestTorrentPreset === 'function') {
-                applyBestTorrentPreset(ps.pid);
-                noty('Выбран пресет: ' + ps.title);
-              }
-              openOnboardingAdvancedMenu(onBack);
-            },
-            onBack: function () { openOnboardingAdvancedMenu(onBack); }
-          });
-        } else if (sel.act === 'pin' && acc) {
-          openPinPadModal({
-            mode: 'set',
-            title: 'Задайте 4-значный PIN-код',
-            subtitle: 'Для профиля «' + acc.name + '»',
-            onSuccess: function (pin) {
-              var h = hashPinForAccount(pin, 's' + Date.now().toString(36));
-              updateAccountRecord(acc.id, { pinHash: h });
-              pushProfileMetaToServer(getActiveAccount(), { pinHash: h });
-              noty('🔒 PIN-код сохранён');
-              openOnboardingAdvancedMenu(onBack);
-            },
-            onCancel: function () { openOnboardingAdvancedMenu(onBack); }
-          });
-        } else if (sel.act === 'ask_profile') {
-          setBool('sync_ask_account', !askOn);
-          noty('Выбор профиля при запуске: ' + (!askOn ? 'ВКЛ' : 'ВЫКЛ'));
-          openOnboardingAdvancedMenu(onBack);
-        } else if (sel.act === 'lite') {
-          setBool('lite_mode', !liteOn);
-          if (typeof applyLiteModeClass === 'function') applyLiteModeClass();
-          openOnboardingAdvancedMenu(onBack);
-        }
-      },
-      onBack: function () { if (onBack) onBack(); }
+  function getOnboardingPresetInfo(presetId) {
+    var fallback = { id: 'optimal_1080', name: '⭐ Оптимальный 1080p', desc: 'FullHD 1080p без тяжёлого 4K и Dolby Vision — лучший баланс для ТВ и смартфонов' };
+    var pid = presetId || (typeof getStr === 'function' ? getStr('best_torrent_preset', 'optimal_1080') : 'optimal_1080');
+    if (typeof BEST_TORRENT_PRESETS !== 'undefined' && Array.isArray(BEST_TORRENT_PRESETS) && BEST_TORRENT_PRESETS.length) {
+      for (var i = 0; i < BEST_TORRENT_PRESETS.length; i++) {
+        if (BEST_TORRENT_PRESETS[i].id === pid) return BEST_TORRENT_PRESETS[i];
+      }
+      for (var j = 0; j < BEST_TORRENT_PRESETS.length; j++) {
+        if (BEST_TORRENT_PRESETS[j].id === 'optimal_1080') return BEST_TORRENT_PRESETS[j];
+      }
+      return BEST_TORRENT_PRESETS[0];
+    }
+    return fallback;
+  }
+
+  function closeOnboardingOverlay(opts) {
+    opts = opts || {};
+    onboardingWizardOpen = false;
+    try { $(document).off('keydown.ru_onb'); } catch (e0) {}
+    try { $('#ru-onboarding-overlay').remove(); } catch (e1) {}
+    var st = _onbState;
+    _onbState = null;
+    if (!opts.skipBackController) {
+      backToController('content');
+    }
+    if (opts.invokeComplete && st && typeof st.onComplete === 'function') {
+      try { st.onComplete(); } catch (eCb) {}
+    }
+  }
+
+  function openOnboardingAdvancedMenu(onBack) {
+    openOnboardingWizard({
+      initialStep: 2,
+      onComplete: typeof onBack === 'function' ? onBack : null
     });
   }
 
   function openOnboardingStartScreenStep(opts) {
     opts = opts || {};
-    if (!window.Lampa || !Lampa.Select) {
-      markOnboarded();
-      if (opts.onComplete) opts.onComplete();
-      return;
-    }
-    var curStart = typeof getStartMode === 'function' ? getStartMode() : 'ru';
-    Lampa.Select.show({
-      title: 'Шаг 2: Что открывать при запуске?',
-      _ru_custom_select: true,
-      items: [
-        { title: '🎬 Моя комбинация', subtitle: 'Все лучшие подборки фильмов и сериалов на одном экране', mode: 'combo', selected: curStart === 'combo' },
-        { title: '🇷🇺 Наше кино', subtitle: 'Российские новинки, сериалы и классика', mode: 'ru', selected: curStart === 'ru' },
-        { title: '🌍 Мировое кино', subtitle: 'Зарубежные фильмы, сериалы и хиты', mode: 'world', selected: curStart === 'world' },
-        { title: '❓ Спрашивать каждый раз', subtitle: 'Показывать выбор раздела при запуске Лампы', mode: 'ask', selected: curStart === 'ask' },
-        { title: '⚙️ Дополнительно (торренты, PIN, ТВ)', subtitle: 'Качество торрентов (FullHD), PIN-код и производительность', act: 'advanced' }
-      ],
-      onSelect: function (sel) {
-        if (!sel) return;
-        if (sel.act === 'advanced') {
-          openOnboardingAdvancedMenu(function () { openOnboardingStartScreenStep(opts); });
-          return;
-        }
-        if (sel.mode) {
-          try { Lampa.Storage.set(PLUGIN_ID + '_start_mode', sel.mode); if (typeof markSettingsUpdated === 'function') markSettingsUpdated(); if ((typeof isLocalHomePerDevice !== 'function' || !isLocalHomePerDevice()) && typeof scheduleSyncPush === 'function') scheduleSyncPush('start_mode', 1200); } catch (eSm) {}
-          markOnboarded();
-          var targetMode = sel.mode === 'ask' ? 'ru' : sel.mode;
-          currentMode = targetMode;
-          noty('✅ Настройка завершена! Приятного просмотра');
-          if (typeof reloadMain === 'function') reloadMain(targetMode, false);
-          if (opts.onComplete) opts.onComplete();
-        }
-      },
-      onBack: function () {
-        // Не помечаем onboarded при случайном прерывании/закрытии на старте ТВ —
-        // для осознанного отказа есть пункт «Пропустить настройку».
-        backToController('content');
-        if (opts.onComplete) opts.onComplete();
-      }
+    openOnboardingWizard({
+      initialStep: 3,
+      mode: opts.mode || '',
+      onComplete: opts.onComplete || null
     });
   }
 
+  // --- v0.99.78 (Вариант А): Защищённый полноэкранный 3-шаговый мастер первоначальной настройки ---
   function openOnboardingWizard(opts) {
     opts = opts || {};
-    var isAddUser = opts.mode === 'add_user';
-    if (!window.Lampa || !Lampa.Select) {
+    if (typeof window.$ !== 'function' || !document || !document.body) {
       markOnboarded();
       if (opts.onComplete) opts.onComplete();
       return;
     }
+
+    // Если открыт другой экземпляр — чисто закрываем перед новым запуском
+    closeOnboardingOverlay({ skipBackController: true, invokeComplete: false });
+
+    var isAddUser = opts.mode === 'add_user';
+    var startStep = (opts.initialStep === 2 || opts.initialStep === 3) ? opts.initialStep : 1;
+    var curStartMode = typeof getStartMode === 'function' ? getStartMode() : 'combo';
+    if (curStartMode !== 'combo' && curStartMode !== 'ru' && curStartMode !== 'world' && curStartMode !== 'ask') {
+      curStartMode = 'combo';
+    }
+
+    var state = {
+      step: startStep,
+      isAddUser: isAddUser,
+      onComplete: typeof opts.onComplete === 'function' ? opts.onComplete : null,
+      selectedStartMode: curStartMode,
+      focusIdx: 0,
+      items: [],
+      paused: false
+    };
+    _onbState = state;
+    onboardingWizardOpen = true;
 
     function createLocalAdultAndContinue(name, afterCreate) {
       if (isAddUser) {
@@ -23305,147 +23314,537 @@
       }
     }
 
-    Lampa.Select.show({
-      title: isAddUser ? 'Новый профиль: Шаг 1 — Тип аккаунта' : 'Добро пожаловать в Торшер! Шаг 1 — Профиль',
-      _ru_custom_select: true,
-      items: [
-        { title: '🚀 Локальный взрослый профиль', subtitle: isAddUser ? 'Создать новый автономный профиль (имя, цвет, PIN)' : 'Быстрый старт без сервера и лишних настроек', act: 'local_adult' },
-        { title: '📺 Войти по 6-значному ТВ-коду', subtitle: 'Быстрый вход на телевизоре по коду с телефона или админки', act: 'tv_code' },
-        { title: '🔑 Сетевой профиль (вход по ключу)', subtitle: 'Ввести ключ TR-XXXX-XXXX — подтянет списки, друзей и настройки', act: 'server_key' },
-        { title: '👨‍👩‍👧 Семья (Взрослый с PIN + Детский)', subtitle: 'Защитим взрослый профиль PIN-кодом и добавим ребёнка', act: 'family' },
-        { title: '🧸 Детский профиль (локально, без сервера)', subtitle: 'Детский главный экран, анимированный питомец, без лишних кнопок', act: 'local_kids' },
-        { title: 'Пропустить настройку', subtitle: 'Оставить стандартные параметры (мастер всегда доступен в Настройках)', act: 'skip' }
-      ],
-      onSelect: function (sel) {
-        if (!sel) return;
-        if (sel.act === 'skip') {
-          markOnboarded();
-          backToController('content');
-          if (opts.onComplete) opts.onComplete();
-          return;
-        }
-        if (sel.act === 'tv_code') {
-          markOnboarded();
-          setTimeout(function () {
-            if (isAddUser) {
-              createLocalAdultAndContinue('Сетевой профиль', function (acc) {
-                if (typeof openTvCodeLoginFlow === 'function') openTvCodeLoginFlow(acc, opts.onComplete);
-              });
-            } else if (typeof openTvCodeLoginFlow === 'function') {
-              openTvCodeLoginFlow(getActiveAccount(), opts.onComplete);
-            }
-          }, 160);
-          return;
-        }
-        if (sel.act === 'local_adult') {
-          if (isAddUser) {
-            promptTextValue('Имя нового профиля', '', function (name) {
-              if (!name) return;
-              createLocalAdultAndContinue(name, function (newAcc) {
-                setTimeout(function () {
-                  var colItems = ACCOUNT_COLORS.map(function (c) {
-                    return { title: c.name, hex: c.hex, selected: c.hex === newAcc.color };
-                  });
-                  Lampa.Select.show({
-                    title: 'Шаг 2: Цвет иконки для «' + newAcc.name + '»',
-                    _ru_custom_select: true,
-                    items: colItems,
-                    onSelect: function (cSel) {
-                      if (cSel && cSel.hex) {
-                        updateAccountRecord(newAcc.id, { color: cSel.hex });
-                        updateHeaderAccountIcon();
-                      }
-                      setTimeout(function () {
-                        Lampa.Select.show({
-                          title: 'Шаг 3: Защитить профиль PIN-кодом?',
-                          _ru_custom_select: true,
-                          items: [
-                            { title: '🔓 Без PIN-кода', subtitle: 'Быстрый вход без ввода цифр', pin: false },
-                            { title: '🔒 Задать 4-значный PIN-код', subtitle: 'Защита взрослого профиля от детей', pin: true }
-                          ],
-                          onSelect: function (pSel) {
-                            if (pSel && pSel.pin) {
-                              setTimeout(function () {
-                                openPinPadModal({
-                                  mode: 'set',
-                                  title: 'Задайте 4-значный PIN-код',
-                                  subtitle: 'Для профиля «' + newAcc.name + '»',
-                                  onSuccess: function (pin) {
-                                    updateAccountRecord(newAcc.id, { pinHash: hashPinForAccount(pin, 's' + Date.now().toString(36)) });
-                                    noty('🔒 PIN-код сохранён');
-                                    setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160);
-                                  },
-                                  onCancel: function () {
-                                    setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160);
-                                  }
-                                });
-                              }, 160);
-                            } else {
-                              setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160);
-                            }
-                          },
-                          onBack: function () { setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160); }
-                        });
-                      }, 160);
-                    },
-                    onBack: function () { setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160); }
-                  });
-                }, 160);
-              });
-            });
-          } else {
-            setTimeout(function () { openOnboardingStartScreenStep(opts); }, 160);
-          }
-        } else if (sel.act === 'server_key') {
-          markOnboarded();
-          setTimeout(function () {
-            if (isAddUser) {
-              createLocalAdultAndContinue('Сетевой профиль', function (acc) {
-                if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(acc);
-              });
-            } else if (typeof openLoginByKeyFlow === 'function') {
-              openLoginByKeyFlow(getActiveAccount());
-            }
-          }, 160);
-        } else if (sel.act === 'family') {
-          promptTextValue('Имя взрослого профиля', isAddUser ? '' : (getActiveAccount().name || 'Родитель'), function (adultName) {
-            createLocalAdultAndContinue(adultName || 'Родитель', function (adultAcc) {
-              openPinPadModal({
-                mode: 'set',
-                title: 'Задайте 4-значный PIN-код для взрослого',
-                subtitle: 'Ребёнок не сможет войти без PIN',
-                onSuccess: function (pin) {
-                  var h = hashPinForAccount(pin, 's' + Date.now().toString(36));
-                  updateAccountRecord(adultAcc.id, { pinHash: h });
-                  noty('🔒 PIN-код сохранён! Теперь создадим детский профиль');
-                  openCreateLocalKidsWizard(function () {
-                    // Возвращаемся на взрослого для выбора стартового экрана
-                    switchAccount(adultAcc.id, { force: true, skipPinCheck: true, skipReload: true });
-                    openOnboardingStartScreenStep(opts);
-                  });
-                },
-                onCancel: function () {
-                  openCreateLocalKidsWizard(function () {
-                    switchAccount(adultAcc.id, { force: true, skipPinCheck: true, skipReload: true });
-                    openOnboardingStartScreenStep(opts);
-                  });
-                }
-              });
-            });
-          });
-        } else if (sel.act === 'local_kids') {
-          markOnboarded();
-          openCreateLocalKidsWizard(function () {
-            if (opts.onComplete) opts.onComplete();
-          });
-        }
-      },
-      onBack: function () {
-        markOnboarded();
-        backToController('content');
-        if (opts.onComplete) opts.onComplete();
+    var $overlay = $('<div id="ru-onboarding-overlay" class="ru-onb-overlay"></div>');
+    var $card = $('<div class="ru-onb-card"></div>');
+    var $head = $('<div class="ru-onb-head"></div>');
+    var $body = $('<div class="ru-onb-body"></div>');
+    var $foot = $('<div class="ru-onb-foot"></div>');
+    $card.append($head, $body, $foot);
+    $overlay.append($card);
+    $('body').append($overlay);
+
+    // Защита от случайного закрытия тапом по фону — ничего не делаем при клике вне карточки
+    $overlay.on('click', function (ev) {
+      if (ev && ev.target === $overlay[0]) {
+        ev.stopPropagation();
       }
     });
+
+    function getFocusables() {
+      return $card.find('.ru-onb-focusable');
+    }
+
+    function applyFocus(idx) {
+      var $els = getFocusables();
+      if (!$els.length) return;
+      if (idx < 0) idx = 0;
+      if (idx >= $els.length) idx = $els.length - 1;
+      state.focusIdx = idx;
+      $els.removeClass('focus');
+      var $target = $els.eq(idx);
+      $target.addClass('focus');
+      try {
+        if ($target[0] && typeof $target[0].scrollIntoView === 'function') {
+          $target[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      } catch (eSc) {}
+    }
+
+    function pauseForSubflow(fn) {
+      state.paused = true;
+      $overlay.hide();
+      setTimeout(function () {
+        try { fn(); } catch (eSub) { resumeAtStep(state.step); }
+      }, 150);
+    }
+
+    function resumeAtStep(nextStep) {
+      if (!onboardingWizardOpen || _onbState !== state) return;
+      state.paused = false;
+      state.step = nextStep || state.step;
+      $overlay.show();
+      renderStep();
+      bindController();
+    }
+
+    function finishAndApply() {
+      var modeToSave = state.selectedStartMode || 'combo';
+      try {
+        Lampa.Storage.set(PLUGIN_ID + '_start_mode', modeToSave);
+        if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+        if ((typeof isLocalHomePerDevice !== 'function' || !isLocalHomePerDevice()) && typeof scheduleSyncPush === 'function') {
+          scheduleSyncPush('start_mode', 1200);
+        }
+      } catch (eSm) {}
+      markOnboarded();
+      var targetMode = modeToSave === 'ask' ? 'ru' : modeToSave;
+      currentMode = targetMode;
+      closeOnboardingOverlay({ skipBackController: false, invokeComplete: true });
+      noty('✅ Торшер настроен! Приятного просмотра');
+      setTimeout(function () {
+        if (typeof reloadMain === 'function') reloadMain(targetMode, false);
+        if (typeof syncAllAccounts === 'function') {
+          try { syncAllAccounts('onboarding_finish'); } catch (eSy) {}
+        }
+      }, 120);
+    }
+
+    function handleStepBack() {
+      if (state.step === 3) {
+        state.step = 2;
+        state.focusIdx = 0;
+        renderStep();
+        return;
+      }
+      if (state.step === 2) {
+        state.step = 1;
+        state.focusIdx = 0;
+        renderStep();
+        return;
+      }
+      // На Шаге 1 кнопка «Назад» закрывает мастер БЕЗ markOnboarded(),
+      // чтобы при случайном нажатии Back на ТВ мастер не пропал навсегда.
+      closeOnboardingOverlay({ skipBackController: false, invokeComplete: true });
+    }
+
+    function addOptionItem(cfg) {
+      var $it = $('<div class="ru-onb-item ru-onb-focusable' + (cfg.selected ? ' is-selected' : '') + '"></div>');
+      var $main = $('<div class="ru-onb-item__main"></div>');
+      $main.append($('<div class="ru-onb-item__title"></div>').text(cfg.title));
+      if (cfg.subtitle) {
+        $main.append($('<div class="ru-onb-item__sub"></div>').text(cfg.subtitle));
+      }
+      $it.append($main);
+      if (cfg.badge) {
+        $it.append($('<div class="ru-onb-item__badge"></div>').text(cfg.badge));
+      }
+      $it.on('click hover:enter', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (typeof cfg.onSelect === 'function') cfg.onSelect();
+      });
+      $body.append($it);
+      return $it;
+    }
+
+    function addFooterBtn(label, isPrimary, onClick) {
+      var $btn = $('<div class="ru-onb-btn ru-onb-focusable' + (isPrimary ? ' is-primary' : '') + '"></div>').text(label);
+      $btn.on('click hover:enter', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (typeof onClick === 'function') onClick();
+      });
+      $foot.append($btn);
+      return $btn;
+    }
+
+    function renderStep() {
+      $head.empty();
+      $body.empty();
+      $foot.empty();
+
+      var stepLabels = ['1. Профиль', '2. Качество', '3. Главный экран'];
+      var $steps = $('<div class="ru-onb-steps"></div>');
+      for (var si = 0; si < stepLabels.length; si++) {
+        var sNum = si + 1;
+        var cls = 'ru-onb-pill' + (sNum === state.step ? ' is-active' : (sNum < state.step ? ' is-done' : ''));
+        $steps.append($('<span class="' + cls + '"></span>').text(stepLabels[si]));
+      }
+      $head.append($steps);
+
+      if (state.step === 1) {
+        $head.append($('<div class="ru-onb-title"></div>').text(isAddUser ? 'Новый профиль — Шаг 1 из 3' : 'Добро пожаловать в Торшер!'));
+        $head.append($('<div class="ru-onb-sub"></div>').text('Выберите, как создать или подключить профиль на этом устройстве'));
+
+        addOptionItem({
+          title: '🚀 Локальный взрослый профиль',
+          subtitle: isAddUser ? 'Создать новый автономный профиль (имя, цвет, PIN)' : 'Быстрый старт без сервера и лишних настроек',
+          badge: 'Далее →',
+          onSelect: function () {
+            if (isAddUser) {
+              pauseForSubflow(function () {
+                promptTextValue('Имя нового профиля', '', function (name) {
+                  name = String(name || '').trim();
+                  if (!name) {
+                    resumeAtStep(1);
+                    return;
+                  }
+                  createLocalAdultAndContinue(name, function (newAcc) {
+                    setTimeout(function () {
+                      var colItems = ACCOUNT_COLORS.map(function (c) {
+                        return { title: c.name, hex: c.hex, selected: c.hex === newAcc.color };
+                      });
+                      Lampa.Select.show({
+                        title: 'Шаг 2: Цвет иконки для «' + newAcc.name + '»',
+                        _ru_custom_select: true,
+                        items: colItems,
+                        onSelect: function (cSel) {
+                          if (cSel && cSel.hex) {
+                            updateAccountRecord(newAcc.id, { color: cSel.hex });
+                            updateHeaderAccountIcon();
+                          }
+                          setTimeout(function () {
+                            Lampa.Select.show({
+                              title: 'Шаг 3: Защитить профиль PIN-кодом?',
+                              _ru_custom_select: true,
+                              items: [
+                                { title: '🔓 Без PIN-кода', subtitle: 'Быстрый вход без ввода цифр', pin: false },
+                                { title: '🔒 Задать 4-значный PIN-код', subtitle: 'Защита взрослого профиля от детей', pin: true }
+                              ],
+                              onSelect: function (pSel) {
+                                if (pSel && pSel.pin) {
+                                  setTimeout(function () {
+                                    openPinPadModal({
+                                      mode: 'set',
+                                      title: 'Задайте 4-значный PIN-код',
+                                      subtitle: 'Для профиля «' + newAcc.name + '»',
+                                      onSuccess: function (pin) {
+                                        updateAccountRecord(newAcc.id, { pinHash: hashPinForAccount(pin, 's' + Date.now().toString(36)) });
+                                        noty('🔒 PIN-код сохранён');
+                                        resumeAtStep(2);
+                                      },
+                                      onCancel: function () { resumeAtStep(2); }
+                                    });
+                                  }, 160);
+                                } else {
+                                  resumeAtStep(2);
+                                }
+                              },
+                              onBack: function () { resumeAtStep(2); }
+                            });
+                          }, 160);
+                        },
+                        onBack: function () { resumeAtStep(2); }
+                      });
+                    }, 160);
+                  });
+                });
+              });
+            } else {
+              state.step = 2;
+              state.focusIdx = 0;
+              renderStep();
+            }
+          }
+        });
+
+        addOptionItem({
+          title: '📺 Войти по 6-значному ТВ-коду',
+          subtitle: 'Быстрый вход на телевизоре по коду с телефона или админки',
+          badge: 'Синхр.',
+          onSelect: function () {
+            pauseForSubflow(function () {
+              if (isAddUser) {
+                createLocalAdultAndContinue('Сетевой профиль', function (acc) {
+                  if (typeof openTvCodeLoginFlow === 'function') {
+                    openTvCodeLoginFlow(acc, function () { resumeAtStep(2); });
+                  } else {
+                    resumeAtStep(2);
+                  }
+                });
+              } else if (typeof openTvCodeLoginFlow === 'function') {
+                openTvCodeLoginFlow(getActiveAccount(), function () { resumeAtStep(2); });
+              } else {
+                resumeAtStep(2);
+              }
+            });
+          }
+        });
+
+        addOptionItem({
+          title: '🔑 Сетевой профиль (вход по ключу)',
+          subtitle: 'Ввести ключ TR-XXXX-XXXX — подтянет списки, друзей и настройки',
+          badge: 'Синхр.',
+          onSelect: function () {
+            pauseForSubflow(function () {
+              if (isAddUser) {
+                createLocalAdultAndContinue('Сетевой профиль', function (acc) {
+                  if (typeof openLoginByKeyFlow === 'function') {
+                    openLoginByKeyFlow(acc, function () { resumeAtStep(2); });
+                  } else {
+                    resumeAtStep(2);
+                  }
+                });
+              } else if (typeof openLoginByKeyFlow === 'function') {
+                openLoginByKeyFlow(getActiveAccount(), function () { resumeAtStep(2); });
+              } else {
+                resumeAtStep(2);
+              }
+            });
+          }
+        });
+
+        addOptionItem({
+          title: '👨‍👩‍👧 Семья (Взрослый с PIN + Детский)',
+          subtitle: 'Защитим взрослый профиль PIN-кодом и сразу добавим профиль ребёнка',
+          badge: 'Семья',
+          onSelect: function () {
+            pauseForSubflow(function () {
+              var curAcc = getActiveAccount();
+              promptTextValue('Имя взрослого профиля', isAddUser ? '' : ((curAcc && curAcc.name) || 'Родитель'), function (adultName) {
+                adultName = String(adultName || '').trim();
+                if (!adultName) {
+                  resumeAtStep(1);
+                  return;
+                }
+                createLocalAdultAndContinue(adultName, function (adultAcc) {
+                  setTimeout(function () {
+                    openPinPadModal({
+                      mode: 'set',
+                      title: 'Задайте 4-значный PIN-код для взрослого',
+                      subtitle: 'Ребёнок не сможет войти без PIN',
+                      onSuccess: function (pin) {
+                        var h = hashPinForAccount(pin, 's' + Date.now().toString(36));
+                        updateAccountRecord(adultAcc.id, { pinHash: h });
+                        noty('🔒 PIN-код сохранён! Теперь создадим детский профиль');
+                        setTimeout(function () {
+                          openCreateLocalKidsWizard(function () {
+                            switchAccount(adultAcc.id, { force: true, skipPinCheck: true, skipReload: true });
+                            resumeAtStep(2);
+                          });
+                        }, 160);
+                      },
+                      onCancel: function () {
+                        setTimeout(function () {
+                          openCreateLocalKidsWizard(function () {
+                            switchAccount(adultAcc.id, { force: true, skipPinCheck: true, skipReload: true });
+                            resumeAtStep(2);
+                          });
+                        }, 160);
+                      }
+                    });
+                  }, 150);
+                });
+              });
+            });
+          }
+        });
+
+        addOptionItem({
+          title: '🧸 Детский профиль (локально, без сервера)',
+          subtitle: 'Детский главный экран, анимированный питомец, без лишних кнопок',
+          badge: 'Дети',
+          onSelect: function () {
+            pauseForSubflow(function () {
+              openCreateLocalKidsWizard(function (createdAcc) {
+                if (!createdAcc) {
+                  resumeAtStep(1);
+                  return;
+                }
+                resumeAtStep(2);
+              });
+            });
+          }
+        });
+
+        addFooterBtn('Пропустить настройку', false, function () {
+          markOnboarded();
+          closeOnboardingOverlay({ skipBackController: false, invokeComplete: true });
+          noty('Настройка пропущена — мастер всегда доступен в Настройках');
+        });
+        addFooterBtn('Далее: Качество →', true, function () {
+          state.step = 2;
+          state.focusIdx = 0;
+          renderStep();
+        });
+      } else if (state.step === 2) {
+        var curPresetObj = getOnboardingPresetInfo();
+        $head.append($('<div class="ru-onb-title"></div>').text('Качество торрентов для этого устройства'));
+        $head.append($('<div class="ru-onb-sub"></div>').text('Сохраняется локально — на ТВ можно поставить 4K, а на телефоне Эконом 720p/1080p'));
+
+        var presetsList = (typeof BEST_TORRENT_PRESETS !== 'undefined' && Array.isArray(BEST_TORRENT_PRESETS) && BEST_TORRENT_PRESETS.length)
+          ? BEST_TORRENT_PRESETS
+          : [curPresetObj];
+
+        var selectedIdx = 0;
+        for (var pi = 0; pi < presetsList.length; pi++) {
+          (function (p, idx) {
+            var isSel = p.id === curPresetObj.id;
+            if (isSel) selectedIdx = idx;
+            addOptionItem({
+              title: p.name,
+              subtitle: p.desc || '',
+              badge: isSel ? '✓ Выбрано' : '',
+              selected: isSel,
+              onSelect: function () {
+                if (typeof applyBestTorrentPreset === 'function') {
+                  applyBestTorrentPreset(p.id);
+                }
+                noty('🎯 Пресет: ' + p.name);
+                state.step = 3;
+                state.focusIdx = 0;
+                renderStep();
+              }
+            });
+          })(presetsList[pi], pi);
+        }
+        state.focusIdx = selectedIdx;
+
+        addFooterBtn('← Назад', false, function () {
+          state.step = 1;
+          state.focusIdx = 0;
+          renderStep();
+        });
+        addFooterBtn('Далее: Главный экран →', true, function () {
+          state.step = 3;
+          state.focusIdx = 0;
+          renderStep();
+        });
+      } else {
+        var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+        var hasPin = isAccountProtectedByPin(acc);
+        var askOn = getBool('sync_ask_account', true);
+        var liteOn = getBool('lite_mode', false);
+        var presetLabel = getOnboardingPresetInfo().name;
+
+        $head.append($('<div class="ru-onb-title"></div>').text('Стартовый экран и финальные опции'));
+        $head.append($('<div class="ru-onb-sub"></div>').text('Профиль: ' + ((acc && acc.name) || 'Основной') + ' • Качество: ' + presetLabel));
+
+        $body.append($('<div class="ru-onb-sep"></div>').text('Что открывать при запуске Лампы'));
+
+        var startModes = [
+          { mode: 'combo', title: '🎬 Моя комбинация', subtitle: 'Все лучшие подборки фильмов и сериалов на одном экране' },
+          { mode: 'ru', title: '🇷🇺 Наше кино', subtitle: 'Российские новинки, сериалы и классика' },
+          { mode: 'world', title: '🌍 Мировое кино', subtitle: 'Зарубежные фильмы, сериалы и хиты' },
+          { mode: 'ask', title: '❓ Спрашивать каждый раз', subtitle: 'Показывать выбор раздела при запуске Лампы' }
+        ];
+        for (var mi = 0; mi < startModes.length; mi++) {
+          (function (m) {
+            var isCur = state.selectedStartMode === m.mode;
+            addOptionItem({
+              title: m.title,
+              subtitle: m.subtitle,
+              badge: isCur ? '✓ Выбрано' : '',
+              selected: isCur,
+              onSelect: function () {
+                state.selectedStartMode = m.mode;
+                renderStep();
+              }
+            });
+          })(startModes[mi]);
+        }
+
+        $body.append($('<div class="ru-onb-sep"></div>').text('Быстрые опции (по желанию)'));
+
+        if (acc && !acc.isKids) {
+          addOptionItem({
+            title: hasPin ? '🔒 Изменить PIN-код взрослого' : '🔒 Задать 4-значный PIN-код',
+            subtitle: 'Защита взрослого профиля и настроек от детей',
+            badge: hasPin ? 'Задан' : 'Выкл',
+            onSelect: function () {
+              pauseForSubflow(function () {
+                openPinPadModal({
+                  mode: 'set',
+                  title: 'Задайте 4-значный PIN-код',
+                  subtitle: 'Для профиля «' + acc.name + '»',
+                  onSuccess: function (pin) {
+                    var h = hashPinForAccount(pin, 's' + Date.now().toString(36));
+                    updateAccountRecord(acc.id, { pinHash: h });
+                    pushProfileMetaToServer(getActiveAccount(), { pinHash: h });
+                    noty('🔒 PIN-код сохранён');
+                    resumeAtStep(3);
+                  },
+                  onCancel: function () { resumeAtStep(3); }
+                });
+              });
+            }
+          });
+        }
+
+        addOptionItem({
+          title: '👥 Спрашивать профиль при запуске',
+          subtitle: 'Экран «Кто смотрит?» при каждом открытии Лампы',
+          badge: askOn ? 'ВКЛ' : 'ВЫКЛ',
+          selected: askOn,
+          onSelect: function () {
+            setBool('sync_ask_account', !askOn);
+            renderStep();
+          }
+        });
+
+        addOptionItem({
+          title: '⚡ Режим слабого устройства',
+          subtitle: 'Упрощает эффекты и ускоряет работу на старых ТВ-приставках',
+          badge: liteOn ? 'ВКЛ' : 'ВЫКЛ',
+          selected: liteOn,
+          onSelect: function () {
+            setBool('lite_mode', !liteOn);
+            if (typeof applyLiteModeClass === 'function') applyLiteModeClass();
+            renderStep();
+          }
+        });
+
+        addFooterBtn('← Назад', false, function () {
+          state.step = 2;
+          state.focusIdx = 0;
+          renderStep();
+        });
+        addFooterBtn('✅ Завершить и открыть Торшер', true, finishAndApply);
+      }
+
+      applyFocus(state.focusIdx);
+    }
+
+    function triggerFocused() {
+      var $els = getFocusables();
+      if (!$els.length) return;
+      var $cur = $els.eq(state.focusIdx);
+      if ($cur.length) $cur.trigger('click');
+    }
+
+    function bindController() {
+      try {
+        if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
+          Lampa.Controller.add('ru_onboarding', {
+            toggle: function () { applyFocus(state.focusIdx); },
+            up: function () { applyFocus(state.focusIdx - 1); },
+            down: function () { applyFocus(state.focusIdx + 1); },
+            left: function () { applyFocus(state.focusIdx - 1); },
+            right: function () { applyFocus(state.focusIdx + 1); },
+            enter: function () { triggerFocused(); },
+            back: function () { handleStepBack(); }
+          });
+          Lampa.Controller.toggle('ru_onboarding');
+        }
+      } catch (eCtrl) {}
+    }
+
+    // Резервный перехват клавиш пульта на Android TV (если контроллер перехвачен системой)
+    $(document).off('keydown.ru_onb').on('keydown.ru_onb', function (e) {
+      if (!onboardingWizardOpen || _onbState !== state || state.paused) return;
+      var cname = '';
+      try {
+        var en = window.Lampa && Lampa.Controller && Lampa.Controller.enabled ? Lampa.Controller.enabled() : null;
+        cname = en && en.name ? String(en.name) : '';
+      } catch (eC) {}
+      if (cname === 'ru_onboarding') return;
+      var code = e && (e.keyCode || e.which);
+      var key = e && e.key;
+      if (code === 38 || code === 19 || key === 'ArrowUp') {
+        if (e.preventDefault) e.preventDefault();
+        applyFocus(state.focusIdx - 1);
+        bindController();
+      } else if (code === 40 || code === 20 || key === 'ArrowDown') {
+        if (e.preventDefault) e.preventDefault();
+        applyFocus(state.focusIdx + 1);
+        bindController();
+      } else if (code === 37 || code === 21 || key === 'ArrowLeft') {
+        if (e.preventDefault) e.preventDefault();
+        applyFocus(state.focusIdx - 1);
+        bindController();
+      } else if (code === 39 || code === 22 || key === 'ArrowRight') {
+        if (e.preventDefault) e.preventDefault();
+        applyFocus(state.focusIdx + 1);
+        bindController();
+      } else if (code === 13 || code === 23 || key === 'Enter') {
+        if (e.preventDefault) e.preventDefault();
+        triggerFocused();
+      } else if (code === 27 || code === 8 || code === 4 || code === 10009 || key === 'Escape' || key === 'Backspace') {
+        if (e.preventDefault) e.preventDefault();
+        handleStepBack();
+      }
+    });
+
+    renderStep();
+    bindController();
   }
 
   // --- v0.99.21: Кнопка «👥 Сменить пользователя» в диалоге выхода из Lampa ---
@@ -25662,7 +26061,7 @@
       addSettingsTrigger(COMP_LISTS, 'split_east_asia_menu', 'Разделять «Восток и Азия» на 4 пункта в меню', 'Вынести Турецкое, Корейское, Индийское и Аниме отдельными пунктами в левом меню', false, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
       // Детский режим управляется на уровне профиля (acc.isKids) — старый глобальный тумблер kids_mode убран во избежание конфликтов
 
-      addSettingsButtons(COMP_LISTS, [{ name: '🔄 Запустить мастер первоначальной настройки', desc: 'Выбрать профиль, стартовую страницу и качество торрентов', onChange: function () { if (typeof closeSettingsCompletely === 'function') closeSettingsCompletely(); if (typeof openOnboardingWizard === 'function') setTimeout(function () { openOnboardingWizard({ mode: 'first_run' }); }, 80); } }]);
+      addSettingsButtons(COMP_LISTS, [{ name: '🔄 Запустить мастер первоначальной настройки', desc: 'Выбрать профиль, стартовую страницу и качество торрентов', onChange: function () { if (typeof closeSettingsCompletely === 'function') closeSettingsCompletely(); if (typeof openOnboardingWizard === 'function') setTimeout(function () { openOnboardingWizard({ mode: 'first_run' }); }, 220); } }]);
       addSettingsTitle(COMP_LISTS, 'Управление списками');
       addSettingsButtons(COMP_LISTS, [
         { id: 'favorites_list_btn', name: 'Список избранного', desc: 'Открыть и отредактировать сохранённые фильмы и сериалы', onChange: openFavoritesMenuSelect },
