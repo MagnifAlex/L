@@ -2,7 +2,7 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.74';
+  var PLUGIN_VER = 'v0.99.76';
   var PLUGIN_VER_NUM = 9962;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
@@ -1317,7 +1317,36 @@
         '.ru-tvkb-key--ok { background: #15803d; color: #f0fdf4; font-weight: 700; flex: 1.7 1 0; }' +
         '.ru-tvkb-key.focus, .ru-tvkb-key:hover { background: #facc15 !important; color: #0f172a !important; border-color: #fef08a !important; transform: scale(1.05); }' +
         '.ru-tvkb-hint { font-size: 0.8em; color: #94a3b8; text-align: center; margin-top: 0.45em; }' +
-        'body.ru-kids-profile .full-start__button.view--torrent, body.ru-kids-profile .ru-hide-btn, body.ru-kids-profile .ru-card-quick-torrents { display: none !important; }';
+        '.ru-head-help { position: relative; display: flex; align-items: center; justify-content: center; color: #e2e8f0; }' +
+        '.ru-head-help svg { width: 1.42em; height: 1.42em; display: block; }' +
+        '.ru-head-help.focus, .ru-head-help:hover { color: #facc15 !important; }' +
+        '.ru-help-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; z-index: 99997; background: #0b0f19; display: flex; flex-direction: column; color: #f1f5f9; }' +
+        '.ru-help-topbar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 0.8em; padding: 0.65em 1.1em; background: #111827; border-bottom: 1px solid rgba(148,163,184,0.22); }' +
+        '.ru-help-title { font-size: 1.15em; font-weight: 800; color: #facc15; }' +
+        '.ru-help-actions { display: flex; align-items: center; gap: 0.55em; }' +
+        '.ru-help-btn { padding: 0.45em 0.9em; border-radius: 0.65em; background: rgba(255,255,255,0.09); border: 2px solid transparent; color: #f8fafc; font-size: 0.9em; font-weight: 700; cursor: pointer; white-space: nowrap; }' +
+        '.ru-help-btn--close { background: rgba(239,68,68,0.2); color: #fecaca; }' +
+        '.ru-help-btn.focus, .ru-help-btn:hover { background: #facc15 !important; color: #0f172a !important; border-color: #fef08a !important; }' +
+        '.ru-help-iframe { flex: 1 1 auto; width: 100%; height: 100%; border: 0; background: #0b0f19; }' +
+        '.ru-help-tabs { flex: 0 0 auto; display: flex; gap: 0.45em; padding: 0.6em 1.1em; overflow-x: auto; background: #0f1523; border-bottom: 1px solid rgba(148,163,184,0.16); scrollbar-width: none; }' +
+        '.ru-help-tabs::-webkit-scrollbar { display: none; }' +
+        '.ru-help-tab { flex: 0 0 auto; padding: 0.45em 0.9em; border-radius: 999px; background: rgba(255,255,255,0.07); border: 2px solid transparent; color: #cbd5e1; font-size: 0.9em; font-weight: 700; cursor: pointer; }' +
+        '.ru-help-tab--active { background: rgba(250,204,21,0.18); border-color: rgba(250,204,21,0.65); color: #facc15; }' +
+        '.ru-help-tab.focus, .ru-help-tab:hover { background: #facc15 !important; color: #0f172a !important; border-color: #fef08a !important; }' +
+        '.ru-help-tv-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 1.2em; padding: 1em 1.2em; overflow: hidden; }' +
+        '.ru-help-tv-main { flex: 1 1 auto; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75em; padding-right: 0.4em; }' +
+        '.ru-help-search-banner { font-size: 0.92em; font-weight: 700; color: #fde047; padding: 0.35em 0.6em; background: rgba(250,204,21,0.12); border-radius: 0.55em; }' +
+        '.ru-help-card { padding: 0.9em 1.05em; border-radius: 0.85em; background: #141c2e; border: 2px solid rgba(148,163,184,0.16); }' +
+        '.ru-help-card.focus, .ru-help-card:hover { border-color: #facc15; background: #1a243b; }' +
+        '.ru-help-card__title { font-size: 1.06em; font-weight: 800; color: #ffffff; margin-bottom: 0.35em; }' +
+        '.ru-help-card__text { font-size: 0.94em; color: #cbd5e1; line-height: 1.48; white-space: pre-line; }' +
+        '.ru-help-tv-qr { flex: 0 0 16.5em; background: #121a2c; border: 1px solid rgba(148,163,184,0.22); border-radius: 1em; padding: 1em; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.65em; }' +
+        '.ru-help-qr-title { font-size: 0.95em; font-weight: 800; color: #facc15; }' +
+        '.ru-help-qr-box { width: 11.5em; height: 11.5em; background: #ffffff; border-radius: 0.7em; padding: 0.35em; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }' +
+        '.ru-help-qr-box svg { width: 100%; height: 100%; display: block; }' +
+        '.ru-help-qr-hint { font-size: 0.82em; color: #cbd5e1; line-height: 1.35; }' +
+        '.ru-help-qr-url { font-size: 0.76em; color: #94a3b8; word-break: break-all; background: rgba(255,255,255,0.06); padding: 0.3em 0.55em; border-radius: 0.45em; }' +
+        'body.ru-kids-profile .full-start__button.view--torrent, body.ru-kids-profile .ru-hide-btn, body.ru-kids-profile .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
       applyLiteModeClass();
@@ -13413,6 +13442,7 @@
       var hideStd = getBool('sync_hide_lampa_profile', true);
       $('body').toggleClass('ru-hide-lampa-profile', hideStd);
 
+      if (typeof updateHeaderHelpButton === 'function') updateHeaderHelpButton();
       var $btn = $('.head__actions .ru-head-account');
       if (!$btn.length) return;
 
@@ -13632,7 +13662,7 @@
       // Скрываем кнопку «Добавить друга» / «Совместный просмотр» независимо от сборки Lampa
       $actions.find('.head__action').each(function () {
         var $el = $(this);
-        if ($el.hasClass('ru-head-account') || $el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('full--screen')) return;
+        if ($el.hasClass('ru-head-account') || $el.hasClass('ru-head-help') || $el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('full--screen')) return;
         var meta = (($el.attr('class') || '') + ' ' + ($el.attr('data-action') || '') + ' ' + ($el.attr('title') || '') + ' ' + ($el.attr('aria-label') || '')).toLowerCase();
         if (/friend|invite|broadcast|друг/.test(meta)) {
           $el.css('display', 'none');
@@ -13644,6 +13674,7 @@
       var $existing = $actions.find('.ru-head-account');
       if ($existing.length) {
         updateHeaderAccountIcon();
+        if (typeof injectHeaderHelpButton === 'function') injectHeaderHelpButton($actions);
         return;
       }
 
@@ -13671,6 +13702,7 @@
       else $actions.append($btn);
 
       updateHeaderAccountIcon();
+      if (typeof injectHeaderHelpButton === 'function') injectHeaderHelpButton($actions);
     } catch (e) {
       logWarn('injectHeaderAccountButton', e);
     }
@@ -23607,6 +23639,673 @@
     } catch (eLme) {}
   }
 
+
+  // =========================================================================
+  // СПРАВКА ПОЛЬЗОВАТЕЛЯ (I.html) + ЛОКАЛЬНЫЙ SVG QR-КОД ДЛЯ ANDROID TV
+  // =========================================================================
+
+  var HELP_SYNONYMS = {
+    'тормоз': ['тормозит', 'лагает', 'буферизация', 'зависает', 'сиды', 'дороге'],
+    'лаг': ['тормозит', 'лагает', 'буферизация', 'сиды'],
+    'буфер': ['тормозит', 'буферизация', 'зависает', 'сиды', 'мёртвый'],
+    'завис': ['тормозит', 'зависает', 'мёртвый', 'автозамена', 'светофор'],
+    'перевод': ['озвучка', 'перевод', 'студия', 'дубляж', 'субтитры', 'lostfilm', 'hdrezka'],
+    'озвуч': ['озвучка', 'перевод', 'студия', 'дубляж', 'lostfilm', 'hdrezka'],
+    'ребен': ['ребёнок', 'дети', 'детский', 'мультики', 'пин'],
+    'ребён': ['ребёнок', 'дети', 'детский', 'мультики', 'пин'],
+    'дет': ['дети', 'детский', 'ребёнок', 'мультики', 'пин'],
+    'дорог': ['дороге', 'самолёт', 'мобильный', 'трафик', '720p'],
+    'скач': ['скачать', 'magnet', 'магнет'],
+    'магнет': ['magnet', 'магнет', 'скачать'],
+    'пульт': ['пульт', 'долгое нажатие', 'ok', 'кнопки'],
+    'профил': ['профиль', 'семья', 'кто смотрит', 'дети', 'синхронизация'],
+    'синхрон': ['синхронизация', 'прогресс', 'продолжить'],
+    'сери': ['серия', 'сериалы', 'новая серия', 'онгоинг', 'автозапуск', 'озвучка'],
+    'светофор': ['светофор', 'статус', 'не работает'],
+    'just': ['just', 'jasp', 'плеер', 'интро', 'introdb'],
+    'jasp': ['just', 'jasp', 'плеер', 'интро', 'introdb'],
+    'интро': ['интро', 'introdb', 'just', 'jasp', 'ключ'],
+    'introdb': ['introdb', 'интро', 'ключ', 'just'],
+    'torrserv': ['torrserver', 'торрсервер', 'таймкод', '8090'],
+    'торрсерв': ['torrserver', 'торрсервер', 'таймкод', '8090'],
+    'таймкод': ['таймкод', 'таймкоды', 'позиция', 'torrserver', 'just'],
+    'flud': ['flud', 'libretorrent', 'скачать'],
+    'ошибк': ['не работает', 'светофор', 'статус']
+  };
+
+  var TV_HELP_SECTIONS = [
+    {
+      id: 'quick',
+      label: '⚡ Быстрые решения',
+      cards: [
+        { title: '🐌 Фильм тормозит или долго грузится', text: '1) В ряду «Быстрый выбор Торшера» нажмите зелёную карточку 🔥 МАКС. СИДОВ (или 1080p / 720p).\n2) На слабом интернете включите «🚗 Режим „В дороге“» в меню профиля.', tags: 'тормозит лагает буферизация зависает сиды' },
+        { title: '🎙 Нужна другая озвучка или субтитры', text: '1) Во время просмотра нажмите OK → иконка звуковой дорожки.\n2) Для сериалов Торшер сам запоминает выбранную студию (LostFilm, HDRezka и др.) и в следующий раз подбирает её автоматически.', tags: 'озвучка перевод голос студия дубляж субтитры' },
+        { title: '🔄 Продолжить на другом устройстве', text: 'Просто закройте плеер — прогресс сохранится сам. На телефоне, планшете или другом ТВ откройте ряд «Смотрю сейчас» и продолжайте с той же минуты.', tags: 'синхронизация продолжить прогресс телефон планшет' },
+        { title: '⬇ Скачать фильм или скопировать magnet', text: 'Кнопка ⬇ в карточке фильма сразу выбирает максимум качества. Долгое нажатие OK на кнопку ⬇ (или на любую карточку торрента) копирует magnet-ссылку.', tags: 'скачать magnet магнет' },
+        { title: '👥 Сменить профиль или включить детский', text: 'Нажмите на иконку профиля в правом верхнем углу экрана и выберите нужного члена семьи. В детском профиле только мультфильмы и безопасный контент.', tags: 'профиль дети детский ребёнок пин' },
+        { title: '✨ Вышла новая серия сериала', text: 'На постере появится зелёная плашка «Новая серия». При запуске Торшер сам предложит в 1 клик переключиться на обновлённую раздачу.', tags: 'серия новая серия онгоинг сериал' }
+      ]
+    },
+    {
+      id: 'main',
+      label: '🏠 Главная',
+      cards: [
+        { title: 'Значки на постерах', text: '★ Жёлтая звезда — в Избранном.\n● Синяя точка и полоса внизу — вы смотрите сейчас (показан сезон, серия и прогресс).\n✓ Зелёная галочка — просмотрено.\n👤 От кого-то — рекомендация от семьи или друга.', tags: 'значки иконки постеры звезда прогресс' },
+        { title: 'Быстрое меню прямо на постере', text: 'Удерживайте кнопку OK на пульте на любой карточке на главной — откроется меню: Избранное, Просмотрено, Скрыть (неинтересно) или убрать из «Смотрю сейчас».', tags: 'пульт долгое нажатие ok меню избранное скрыть' },
+        { title: 'Личные разделы в левом меню', text: 'В левом меню всегда под рукой «Смотрю сейчас», «Избранное», «Просмотрено», «Рекомендации» и «Скрытые» с живыми счётчиками.', tags: 'левое меню списки подборки' }
+      ]
+    },
+    {
+      id: 'card',
+      label: '🎬 Карточка',
+      cards: [
+        { title: '▶ Play и ☰ Список торрентов', text: '▶ Play — запуск лучшего торрента в 1 клик без лишних экранов.\n☰ Список торрентов — все найденные раздачи с фильтрами и сортировкой.', tags: 'кнопки play торренты запуск' },
+        { title: '⬇ Скачать · ★ Избранное · ✈ Посоветовать', text: '⬇ Скачать — максимальное качество (долгий OK копирует magnet).\n★ Избранное — отложить на потом.\n✈ Посоветовать — отправить фильм другому профилю семьи.', tags: 'скачать избранное рекомендовать посоветовать' },
+        { title: '👁 Смотрю · ✓ Просмотрено · 🗑 Скрыть · ••• Ещё', text: 'Быстрые статусы фильма. В меню «••• Ещё» спрятаны «Вся серия фильмов» и редкие кнопки.', tags: 'смотрю просмотрено скрыть вся серия' }
+      ]
+    },
+    {
+      id: 'torrents',
+      label: '🧲 Торренты',
+      cards: [
+        { title: 'Цвета рамок «Быстрого выбора»', text: '🟡 ★ ЛУЧШИЙ ВЫБОР — оптимум под ваш экран.\n🟢 🔥 МАКС. СИДОВ — самая быстрая раздача без тормозов.\n🟣 4K SDR · 🔴 4K HDR/DV · 🔵 1080p · 🩵 720p · 🟠 SD.', tags: 'быстрый выбор рамки цвета 4к 1080p 720p сиды' },
+        { title: '⚖️ Приоритет раздачи (по умолчанию)', text: 'Если у лучшего качества меньше 10 сидов, Торшер при онлайн-просмотре сам подстрахуется и возьмёт более живую раздачу. А кнопка «Скачать» всегда выбирает максимум качества.', tags: 'приоритет раздачи приоритет качества сиды' },
+        { title: '🛟 Автозамена «мёртвой» раздачи', text: 'Если выбранный торрент не начал воспроизводиться за 12 секунд, Торшер сам предложит в 1 клик переключиться на самую быструю альтернативу.', tags: 'мёртвый торрент завис автозамена буферизация' }
+      ]
+    },
+    {
+      id: 'travel',
+      label: '🚗 В дороге',
+      cards: [
+        { title: 'Режим «В дороге» на 24 часа', text: 'Откройте меню профиля в правом верхнем углу → «🚗 Режим „В дороге“». Торшер на сутки переключится на лёгкие раздачи 720p (до 5 Мбит/с), чтобы видео шло без пауз на мобильном интернете или в отеле.', tags: 'дороге мобильный трафик 720p отель самолёт' },
+        { title: 'Возврат к домашнему качеству', text: 'Через 24 часа режим отключится сам. Также его можно выключить в любой момент в том же меню профиля.', tags: 'дороге выключить 4к 1080p' }
+      ]
+    },
+    {
+      id: 'profiles',
+      label: '👥 Профили',
+      cards: [
+        { title: 'Семейные профили и экран «Кто смотрит?»', text: 'У каждого члена семьи свои «Смотрю сейчас», «Избранное», «Просмотрено» и рекомендации. Переключение — через иконку в правом верхнем углу.', tags: 'профили семья кто смотрит' },
+        { title: '🧸 Детский профиль и PIN-код', text: 'В детском профиле видны только мультфильмы и безопасный контент, торренты и лишние кнопки скрыты. Выход во взрослый профиль можно защитить PIN-кодом.', tags: 'детский профиль дети мультики пин пароль' }
+      ]
+    },
+    {
+      id: 'series',
+      label: '🎙 Сериалы',
+      cards: [
+        { title: '🧠 Память любимой студии озвучки', text: 'Выберите один раз раздачу с нужной студией (LostFilm, HDRezka, Red Head Sound и др.) — Торшер запомнит её для этого сериала и будет автоматически выбирать в новых сериях.', tags: 'озвучка студия lostfilm hdrezka перевод сериалы' },
+        { title: '⏭ Автозапуск нужной серии', text: 'При запуске сериала из «Смотрю сейчас» плеер сразу включает серию, на которой вы остановились, или следующую, если предыдущая досмотрена.', tags: 'автозапуск серия следующая продолжить' }
+      ]
+    },
+    {
+      id: 'apps',
+      label: '⚙️ Just и TorrServer',
+      cards: [
+        { title: '🎬 Плеер Just (JASP v1.2)', text: 'Скачайте Just-Player.apk с GitHub: github.com/Cxsmo-ai/Just-Another-Skip-Player/releases/tag/v1.2 (вариант под брендом Just). В Lampa → Настройки → Плеер выберите внешний плеер Just Player.', tags: 'just player jasp apk github плеер' },
+        { title: '⏭ Пропуск интро и ключ introdb.app', text: '1) Откройте introdb.app → Account → Generate key (ключ вида idb_...).\n2) В Just Player → Settings → Intro Skip → IntroDB API Key вставьте ключ.\n3) Торшер сам передаёт точное название и серию для пропуска.', tags: 'интро introdb ключ api just jasp' },
+        { title: '📥 Торрент-клиент и TorrServer', text: 'Для скачивания (кнопка ⬇): LibreTorrent или Flud.\nTorrServer: github.com/YouROK/TorrServer/releases (TorrServe MatriX для Android, порт 8090).', tags: 'libretorrent flud torrserver торрсервер скачать' },
+        { title: '⏱ Сохранение таймкодов', text: '1) В Lampa → Настройки → Плеер включите «Запоминать позицию» и выберите Just Player.\n2) В TorrServer оставьте кэш в ОЗУ (64–128 МБ на ТВ, 256+ МБ на сервере) без автоочистки базы.\n3) Торшер сам синхронизирует минуту остановки между устройствами.', tags: 'таймкод таймкоды позиция прогресс torrserver' }
+      ]
+    },
+    {
+      id: 'troubleshoot',
+      label: '🚦 Помощь',
+      cards: [
+        { title: 'Статус системы (светофор)', text: 'Откройте меню профиля → «🚦 Статус системы (светофор)»:\n🟢 Зелёный — всё отлично.\n🟡 Жёлтый — отвечает медленно, выберите 🔥 МАКС. СИДОВ.\n🔴 Красный — нет связи (проверьте Wi-Fi или сообщите администратору, какой пункт красный).', tags: 'светофор статус не работает ошибка красный парсер' }
+      ]
+    }
+  ];
+
+  // --- Локальный генератор QR-кода (ISO/IEC 18004, Byte mode, ECC L, Versions 1..6) ---
+  function buildLocalQrSvg(text) {
+    try {
+      var str = String(text || '');
+      var bytes = [];
+      for (var i = 0; i < str.length; i++) {
+        var c = str.charCodeAt(i);
+        if (c < 0x80) bytes.push(c);
+        else if (c < 0x800) { bytes.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f)); }
+        else { bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f)); }
+      }
+      // Version 1..6 ECC-L tables: [totalCodewords, ecPerBlock, numBlocks, alignCenter]
+      var VERS = [
+        null,
+        [26, 7, 1, 0],     // V1: 21x21, max 17 bytes
+        [44, 10, 1, 18],   // V2: 25x25, max 32 bytes
+        [70, 15, 1, 22],   // V3: 29x29, max 53 bytes
+        [100, 20, 1, 26],  // V4: 33x33, max 78 bytes
+        [134, 26, 1, 30],  // V5: 37x37, max 106 bytes
+        [172, 18, 2, 34]   // V6: 41x41, max 134 bytes
+      ];
+      var ver = 0;
+      for (var v = 1; v <= 6; v++) {
+        var dataCap = VERS[v][0] - VERS[v][1] * VERS[v][2];
+        if (bytes.length + 2 <= dataCap) { ver = v; break; }
+      }
+      if (!ver) return '';
+
+      var totalCw = VERS[ver][0];
+      var ecLen = VERS[ver][1];
+      var numBlocks = VERS[ver][2];
+      var alignPos = VERS[ver][3];
+      var dataCw = totalCw - ecLen * numBlocks;
+      var size = ver * 4 + 17;
+
+      // GF(256) tables
+      var EXP = new Array(512);
+      var LOG = new Array(256);
+      var x = 1;
+      for (var gi = 0; gi < 255; gi++) {
+        EXP[gi] = x;
+        LOG[x] = gi;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (var gi2 = 255; gi2 < 512; gi2++) EXP[gi2] = EXP[gi2 - 255];
+
+      function rsPoly(deg) {
+        var poly = [1];
+        for (var pi = 0; pi < deg; pi++) {
+          var next = new Array(poly.length + 1);
+          for (var z = 0; z < next.length; z++) next[z] = 0;
+          var factor = EXP[pi];
+          for (var j = 0; j < poly.length; j++) {
+            next[j] ^= poly[j];
+            next[j + 1] ^= poly[j] ? EXP[LOG[poly[j]] + LOG[factor]] : 0;
+          }
+          poly = next;
+        }
+        return poly;
+      }
+
+      function rsEncode(data, ecCount) {
+        var gen = rsPoly(ecCount);
+        var rem = data.slice();
+        for (var z = 0; z < ecCount; z++) rem.push(0);
+        for (var i2 = 0; i2 < data.length; i2++) {
+          var coef = rem[i2];
+          if (coef !== 0) {
+            for (var j2 = 0; j2 < gen.length; j2++) {
+              rem[i2 + j2] ^= gen[j2] ? EXP[LOG[gen[j2]] + LOG[coef]] : 0;
+            }
+          }
+        }
+        return rem.slice(data.length);
+      }
+
+      // Build bit stream: Byte mode (0100), 8-bit length, bytes, terminator, padding
+      var bits = [];
+      function pushBits(val, len) {
+        for (var b = len - 1; b >= 0; b--) bits.push((val >> b) & 1);
+      }
+      pushBits(4, 4);
+      pushBits(bytes.length, 8);
+      for (var bi = 0; bi < bytes.length; bi++) pushBits(bytes[bi], 8);
+      var maxBits = dataCw * 8;
+      var term = Math.min(4, maxBits - bits.length);
+      for (var ti = 0; ti < term; ti++) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+      var padBytes = [0xec, 0x11];
+      var padIdx = 0;
+      while (bits.length < maxBits) {
+        pushBits(padBytes[padIdx % 2], 8);
+        padIdx++;
+      }
+
+      var codewords = [];
+      for (var ci = 0; ci < bits.length; ci += 8) {
+        var val = 0;
+        for (var k = 0; k < 8; k++) val = (val << 1) | bits[ci + k];
+        codewords.push(val);
+      }
+
+      // Split into blocks & interleave
+      var blockSize = Math.floor(dataCw / numBlocks);
+      var dataBlocks = [];
+      var ecBlocks = [];
+      for (var blk = 0; blk < numBlocks; blk++) {
+        var chunk = codewords.slice(blk * blockSize, (blk + 1) * blockSize);
+        dataBlocks.push(chunk);
+        ecBlocks.push(rsEncode(chunk, ecLen));
+      }
+      var finalBytes = [];
+      for (var di = 0; di < blockSize; di++) {
+        for (var b1 = 0; b1 < numBlocks; b1++) finalBytes.push(dataBlocks[b1][di]);
+      }
+      for (var ei = 0; ei < ecLen; ei++) {
+        for (var b2 = 0; b2 < numBlocks; b2++) finalBytes.push(ecBlocks[b2][ei]);
+      }
+
+      // Matrix setup: null = empty, 0/1 = module, reserved[] marks function patterns
+      var mat = [];
+      var res = [];
+      for (var r = 0; r < size; r++) {
+        mat.push(new Array(size));
+        res.push(new Array(size));
+        for (var col = 0; col < size; col++) { mat[r][col] = 0; res[r][col] = false; }
+      }
+      function setMod(rr, cc, val, isFunc) {
+        if (rr < 0 || cc < 0 || rr >= size || cc >= size) return;
+        mat[rr][cc] = val ? 1 : 0;
+        if (isFunc) res[rr][cc] = true;
+      }
+      function drawFinder(top, left) {
+        for (var dr = -1; dr <= 7; dr++) {
+          for (var dc = -1; dc <= 7; dc++) {
+            var rr = top + dr;
+            var cc = left + dc;
+            if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+            var inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+            var dark = inOuter && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+            setMod(rr, cc, dark ? 1 : 0, true);
+          }
+        }
+      }
+      drawFinder(0, 0);
+      drawFinder(0, size - 7);
+      drawFinder(size - 7, 0);
+
+      // Alignment pattern (V2..V6 have single center at [alignPos, alignPos])
+      if (alignPos > 0) {
+        for (var ar = -2; ar <= 2; ar++) {
+          for (var ac = -2; ac <= 2; ac++) {
+            var adark = (Math.abs(ar) === 2 || Math.abs(ac) === 2 || (ar === 0 && ac === 0));
+            setMod(alignPos + ar, alignPos + ac, adark ? 1 : 0, true);
+          }
+        }
+      }
+
+      // Timing patterns
+      for (var t = 8; t < size - 8; t++) {
+        setMod(6, t, (t % 2 === 0) ? 1 : 0, true);
+        setMod(t, 6, (t % 2 === 0) ? 1 : 0, true);
+      }
+
+      // Dark module & reserve format info
+      setMod(size - 8, 8, 1, true);
+      for (var f = 0; f < 9; f++) {
+        if (f !== 6) { res[8][f] = true; res[f][8] = true; }
+      }
+      for (var f2 = 0; f2 < 8; f2++) {
+        res[8][size - 1 - f2] = true;
+        res[size - 1 - f2][8] = true;
+      }
+
+      // Place data bits with mask 0: (r + c) % 2 === 0
+      var bitIdx = 0;
+      var totalDataBits = finalBytes.length * 8;
+      var upward = true;
+      for (var rightCol = size - 1; rightCol >= 1; rightCol -= 2) {
+        if (rightCol === 6) rightCol = 5;
+        for (var step = 0; step < size; step++) {
+          var row = upward ? (size - 1 - step) : step;
+          for (var dx = 0; dx < 2; dx++) {
+            var cc2 = rightCol - dx;
+            if (res[row][cc2]) continue;
+            var bit = 0;
+            if (bitIdx < totalDataBits) {
+              bit = (finalBytes[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1;
+              bitIdx++;
+            }
+            if ((row + cc2) % 2 === 0) bit ^= 1;
+            mat[row][cc2] = bit;
+          }
+        }
+        upward = !upward;
+      }
+
+      // Format info for ECC Level L (01) + Mask 0 (000) => 15-bit BCH + XOR mask = 0x77c4
+      var fmtBits = 0x77c4;
+      var fmtCoords1 = [
+        [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
+        [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]
+      ];
+      var fmtCoords2 = [
+        [size - 1, 8], [size - 2, 8], [size - 3, 8], [size - 4, 8], [size - 5, 8], [size - 6, 8], [size - 7, 8],
+        [8, size - 8], [8, size - 7], [8, size - 6], [8, size - 5], [8, size - 4], [8, size - 3], [8, size - 2], [8, size - 1]
+      ];
+      for (var fb = 0; fb < 15; fb++) {
+        var bVal = (fmtBits >> (14 - fb)) & 1;
+        mat[fmtCoords1[fb][0]][fmtCoords1[fb][1]] = bVal;
+        mat[fmtCoords2[fb][0]][fmtCoords2[fb][1]] = bVal;
+      }
+
+      var quiet = 3;
+      var vb = size + quiet * 2;
+      var pathParts = [];
+      for (var pr = 0; pr < size; pr++) {
+        for (var pc = 0; pc < size; pc++) {
+          if (mat[pr][pc]) {
+            pathParts.push('M' + (pc + quiet) + ',' + (pr + quiet) + 'h1v1h-1z');
+          }
+        }
+      }
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + vb + ' ' + vb + '" shape-rendering="crispEdges">' +
+        '<rect width="' + vb + '" height="' + vb + '" rx="2" fill="#ffffff"/>' +
+        '<path d="' + pathParts.join('') + '" fill="#0b0f19"/>' +
+        '</svg>';
+    } catch (eQr) {
+      return '';
+    }
+  }
+
+  function resolveHelpContextSection() {
+    try {
+      var act = typeof getActiveAct === 'function' ? getActiveAct() : null;
+      var comp = act && act.component ? String(act.component).toLowerCase() : '';
+      if (comp === 'full') return 'card';
+      if (comp === 'torrents' || comp === 'torrent') return 'torrents';
+      if (comp === 'main') return 'main';
+    } catch (e) {}
+    return 'quick';
+  }
+
+  function getConfiguredHelpBaseUrl() {
+    try {
+      var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      var srv = typeof getEffectiveServerUrl === 'function' ? getEffectiveServerUrl(acc) : '';
+      srv = String(srv || '').trim().replace(/\/+$/, '');
+      if (!srv) return '';
+      return srv + '/I.html';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function getHelpGuideUrl(section, deviceMode) {
+    var base = getConfiguredHelpBaseUrl();
+    if (!base) return '';
+    var sec = section || resolveHelpContextSection();
+    var dev = deviceMode || (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice() ? 'tv' : 'touch');
+    return base + '?section=' + encodeURIComponent(sec) + '&device=' + encodeURIComponent(dev);
+  }
+
+  function expandHelpSearchTerms(raw) {
+    var q = String(raw || '').toLowerCase().replace(/ё/g, 'е').trim();
+    if (!q) return [];
+    var words = q.split(/\s+/).filter(Boolean);
+    var out = words.slice();
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i];
+      var keys = Object.keys(HELP_SYNONYMS);
+      for (var k = 0; k < keys.length; k++) {
+        var kn = keys[k].replace(/ё/g, 'е');
+        if (w.indexOf(kn) !== -1 || kn.indexOf(w) !== -1) {
+          var arr = HELP_SYNONYMS[keys[k]];
+          for (var j = 0; j < arr.length; j++) {
+            var sn = arr[j].replace(/ё/g, 'е');
+            if (out.indexOf(sn) === -1) out.push(sn);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  function openTorsherHelpOverlay(explicitSection) {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var baseUrl = getConfiguredHelpBaseUrl();
+      if (!baseUrl) {
+        noty('Справка доступна при подключённом сервере синхронизации');
+        return;
+      }
+      $('#ru-help-overlay').remove();
+
+      var prevCtrl = 'content';
+      try {
+        var cur = window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
+        if (cur && cur.name && cur.name !== 'ru_help_overlay') prevCtrl = cur.name;
+      } catch (eC) {}
+
+      var activeSec = explicitSection || resolveHelpContextSection();
+      var isTv = (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice());
+      var fullUrl = getHelpGuideUrl(activeSec, isTv ? 'tv' : 'touch');
+
+      function closeHelp() {
+        try { $('#ru-help-overlay').remove(); } catch (eRm) {}
+        try {
+          if (typeof backToController === 'function') backToController(prevCtrl || 'content');
+          else if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle(prevCtrl || 'content');
+        } catch (eBc) {}
+      }
+
+      if (!isTv) {
+        var $ovTouch = $(
+          '<div id="ru-help-overlay" class="ru-help-overlay">' +
+            '<div class="ru-help-topbar">' +
+              '<div class="ru-help-title">❓ Справка по Торшеру</div>' +
+              '<div class="ru-help-actions">' +
+                '<div class="ru-help-btn selector" data-act="ext">↗ В браузере</div>' +
+                '<div class="ru-help-btn ru-help-btn--close selector" data-act="close">✕ Закрыть</div>' +
+              '</div>' +
+            '</div>' +
+            '<iframe class="ru-help-iframe" src="' + fullUrl.replace(/"/g, '&quot;') + '" allowfullscreen></iframe>' +
+          '</div>'
+        );
+        $ovTouch.find('[data-act="close"]').on('click hover:enter', closeHelp);
+        $ovTouch.find('[data-act="ext"]').on('click hover:enter', function () {
+          try { window.open(fullUrl, '_blank'); } catch (eOp) {}
+        });
+        $('body').append($ovTouch);
+        if (window.Lampa && Lampa.Controller) {
+          Lampa.Controller.add('ru_help_overlay', {
+            toggle: function () {
+              Lampa.Controller.collectionSet($ovTouch);
+              Lampa.Controller.collectionFocus($ovTouch.find('[data-act="close"]')[0], $ovTouch[0]);
+            },
+            back: closeHelp
+          });
+          Lampa.Controller.toggle('ru_help_overlay');
+        }
+        return;
+      }
+
+      // Android TV: нативный полноэкранный ридер под пульт + локальный SVG QR-код
+      var searchQuery = '';
+      var $ovTv = $(
+        '<div id="ru-help-overlay" class="ru-help-overlay ru-help-overlay--tv">' +
+          '<div class="ru-help-topbar">' +
+            '<div class="ru-help-title">❓ Справка по Торшеру</div>' +
+            '<div class="ru-help-actions">' +
+              '<div class="ru-help-btn selector" data-act="search">🔍 Поиск</div>' +
+              '<div class="ru-help-btn ru-help-btn--close selector" data-act="close">✕ Закрыть</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ru-help-tabs"></div>' +
+          '<div class="ru-help-tv-body">' +
+            '<div class="ru-help-tv-main"></div>' +
+            '<div class="ru-help-tv-qr">' +
+              '<div class="ru-help-qr-title">📱 Удобнее читать на телефоне?</div>' +
+              '<div class="ru-help-qr-box"></div>' +
+              '<div class="ru-help-qr-hint">Наведите камеру смартфона, чтобы открыть полную инструкцию с поиском</div>' +
+              '<div class="ru-help-qr-url"></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
+
+      var $tabs = $ovTv.find('.ru-help-tabs');
+      var $main = $ovTv.find('.ru-help-tv-main');
+      var $qrBox = $ovTv.find('.ru-help-qr-box');
+      var $qrUrl = $ovTv.find('.ru-help-qr-url');
+
+      function updateQrPanel() {
+        var qrLink = getHelpGuideUrl(activeSec, 'tv');
+        var svgHtml = buildLocalQrSvg(qrLink);
+        if (svgHtml) {
+          $qrBox.html(svgHtml);
+        } else {
+          $qrBox.text('QR недоступен');
+        }
+        $qrUrl.text(baseUrl.replace(/^https?:\/\//i, ''));
+      }
+
+      function renderTvContent(focusEl) {
+        $tabs.empty();
+        for (var i = 0; i < TV_HELP_SECTIONS.length; i++) {
+          (function (sec) {
+            var isAct = !searchQuery && sec.id === activeSec;
+            var $t = $('<div class="ru-help-tab selector' + (isAct ? ' ru-help-tab--active' : '') + '"></div>').text(sec.label);
+            $t.on('hover:enter click', function () {
+              searchQuery = '';
+              activeSec = sec.id;
+              renderTvContent($t[0]);
+            });
+            $tabs.append($t);
+          })(TV_HELP_SECTIONS[i]);
+        }
+
+        $main.empty();
+        var cardsToShow = [];
+        if (searchQuery) {
+          var terms = expandHelpSearchTerms(searchQuery);
+          for (var si = 0; si < TV_HELP_SECTIONS.length; si++) {
+            var sc = TV_HELP_SECTIONS[si].cards;
+            for (var ci = 0; ci < sc.length; ci++) {
+              var hay = (sc[ci].title + ' ' + sc[ci].text + ' ' + sc[ci].tags).toLowerCase().replace(/ё/g, 'е');
+              var hit = false;
+              for (var ti = 0; ti < terms.length; ti++) {
+                if (hay.indexOf(terms[ti]) !== -1) { hit = true; break; }
+              }
+              if (hit) cardsToShow.push(sc[ci]);
+            }
+          }
+          $main.append($('<div class="ru-help-search-banner"></div>').text('Поиск: «' + searchQuery + '» · найдено: ' + cardsToShow.length));
+        } else {
+          for (var s2 = 0; s2 < TV_HELP_SECTIONS.length; s2++) {
+            if (TV_HELP_SECTIONS[s2].id === activeSec) {
+              cardsToShow = TV_HELP_SECTIONS[s2].cards;
+              break;
+            }
+          }
+        }
+
+        if (!cardsToShow.length) {
+          $main.append('<div class="ru-help-card selector"><div class="ru-help-card__title">Ничего не нашлось</div><div class="ru-help-card__text">Попробуйте другое слово: «тормозит», «озвучка», «дети», «скачать», «светофор».</div></div>');
+        } else {
+          for (var k = 0; k < cardsToShow.length; k++) {
+            var c = cardsToShow[k];
+            var $card = $('<div class="ru-help-card selector"></div>');
+            $card.append($('<div class="ru-help-card__title"></div>').text(c.title));
+            $card.append($('<div class="ru-help-card__text"></div>').text(c.text));
+            $card.on('hover:focus', function () {
+              try {
+                if (typeof this.scrollIntoView === 'function') {
+                  this.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                }
+              } catch (eSc) {}
+            });
+            $main.append($card);
+          }
+        }
+
+        updateQrPanel();
+
+        if (window.Lampa && Lampa.Controller) {
+          Lampa.Controller.collectionSet($ovTv);
+          var fTarget = focusEl && $ovTv[0].contains(focusEl)
+            ? focusEl
+            : ($tabs.find('.ru-help-tab--active')[0] || $main.find('.ru-help-card')[0] || $ovTv.find('[data-act="close"]')[0]);
+          if (fTarget) Lampa.Controller.collectionFocus(fTarget, $ovTv[0]);
+        }
+      }
+
+      $ovTv.find('[data-act="close"]').on('hover:enter click', closeHelp);
+      $ovTv.find('[data-act="search"]').on('hover:enter click', function () {
+        if (typeof openTorsherTvKeyboard === 'function') {
+          openTorsherTvKeyboard({
+            title: 'Поиск по справке Торшера',
+            value: searchQuery,
+            placeholder: 'Например: тормозит, озвучка, дети…',
+            onConfirm: function (val) {
+              searchQuery = String(val || '').trim();
+              if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_help_overlay');
+              renderTvContent(null);
+            },
+            onCancel: function () {
+              if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_help_overlay');
+            }
+          });
+        }
+      });
+
+      $('body').append($ovTv);
+      if (window.Lampa && Lampa.Controller) {
+        Lampa.Controller.add('ru_help_overlay', {
+          toggle: function () {
+            renderTvContent(null);
+          },
+          up: function () { Navigator.move('up'); },
+          down: function () { Navigator.move('down'); },
+          left: function () { Navigator.move('left'); },
+          right: function () { Navigator.move('right'); },
+          back: closeHelp
+        });
+        Lampa.Controller.toggle('ru_help_overlay');
+      } else {
+        renderTvContent(null);
+      }
+    } catch (e) {
+      logWarn('openTorsherHelpOverlay', e);
+    }
+  }
+
+  function updateHeaderHelpButton() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var $btn = $('.head__actions .ru-head-help');
+      var hasServer = !!getConfiguredHelpBaseUrl();
+      if (!hasServer) {
+        if ($btn.length) $btn.hide().removeClass('selector');
+        return;
+      }
+      if ($btn.length) {
+        $btn.show().addClass('selector');
+      }
+    } catch (e) {}
+  }
+
+  function injectHeaderHelpButton($actions) {
+    try {
+      if (typeof window.$ !== 'function' || !$actions || !$actions.length) return;
+      var hasServer = !!getConfiguredHelpBaseUrl();
+      var $existing = $actions.find('.ru-head-help');
+      if (!hasServer) {
+        if ($existing.length) $existing.hide().removeClass('selector');
+        return;
+      }
+      if ($existing.length) {
+        $existing.show().addClass('selector');
+        return;
+      }
+      var $btn = $(
+        '<div class="head__action selector ru-head-help" title="Справка по Торшеру">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+            '<circle cx="12" cy="12" r="9.5"></circle>' +
+            '<path d="M9.4 9.2a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 3.9"></path>' +
+            '<circle cx="12" cy="17.4" r="0.85" fill="currentColor" stroke="none"></circle>' +
+          '</svg>' +
+        '</div>'
+      );
+      var lastTap = 0;
+      $btn.on('hover:enter click', function (ev) {
+        if (ev) {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        }
+        var now = Date.now();
+        if (now - lastTap < 320) return;
+        lastTap = now;
+        openTorsherHelpOverlay();
+      });
+      var $accBtn = $actions.find('.ru-head-account').first();
+      if ($accBtn.length) $accBtn.after($btn);
+      else $actions.append($btn);
+    } catch (e) {
+      logWarn('injectHeaderHelpButton', e);
+    }
+  }
 // === MODULE: 07_search_settings_init.js — Вкладка поиска «Торренты», настройки (декларативные хелперы) и init() ===
   function registerTorrentSearchTab() {
     try {
