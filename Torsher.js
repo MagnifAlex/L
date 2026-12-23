@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.83';
-  var PLUGIN_VER_NUM = 9969;
+  var PLUGIN_VER = 'v0.99.85';
+  var PLUGIN_VER_NUM = 9971;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -3250,6 +3250,13 @@
             oncomplite({ results: rList, page: 1, total_pages: 1, total_results: rList.length });
             return;
           }
+          if (url && url.indexOf('kp:') === 0 && typeof fetchKpShelfCards === 'function') {
+            fetchKpShelfCards(url, function (kpList) {
+              var out = Array.isArray(kpList) ? kpList : [];
+              oncomplite({ results: out, page: 1, total_pages: 1, total_results: out.length });
+            });
+            return;
+          }
           if (url === 'watching' || url === 'watched' || url === 'watched_movie' || url === 'watched_tv' || url === 'favorites' || url === 'favorites_movie' || url === 'favorites_tv' || url === 'hidden' || url === 'hidden_movie' || url === 'hidden_tv') {
             repairStoredCardLists();
             var list = [];
@@ -6361,15 +6368,21 @@
         kpDone = true;
         logWarn('fetchRowPages.kp_timeout', task.row.endpoint);
         onComplete(collected, 1, false);
-      }, 25000);
+      }, 14000);
       fetchKpShelfCards(task.row.endpoint, function (kpCards) {
         if (kpDone) return;
         kpDone = true;
         clearTimeout(kpGuard);
         if (task.gen !== screenGen) { onComplete(collected, 1, true); return; }
-        var outCards = Array.isArray(kpCards) ? kpCards : [];
+        var rawResolved = Array.isArray(kpCards) ? kpCards : [];
+        var outCards = rawResolved;
         if (typeof filterCards === 'function') {
-          outCards = filterCards(outCards, false, false, false, '');
+          outCards = filterCards(rawResolved, false, false, false, '');
+          if (!outCards.length && rawResolved.length) {
+            if (typeof pushDiagEntry === 'function') pushDiagEntry('WARN', 'kp_shelf', task.row.endpoint + ': filterCards dropped all ' + rawResolved.length);
+            var isKidsNow = (typeof isActiveProfileKids === 'function') && isActiveProfileKids();
+            if (!isKidsNow) outCards = rawResolved;
+          }
         }
         onComplete(outCards, 1, false);
       });
@@ -6757,12 +6770,15 @@
       }
       if (!cancelled) {
         var slimResults = cleaned.map(slimCacheCard).filter(Boolean);
-        setResponseCacheEntry(task.row.endpoint, {
-          ts: Date.now(),
-          ttl: slimResults.length > 0 ? CACHE_TTL_MS : EMPTY_CACHE_TTL_MS,
-          results: slimResults,
-          total_pages: totalPages || 1
-        });
+        var isKpEp = task.row && typeof task.row.endpoint === 'string' && task.row.endpoint.indexOf('kp:') === 0;
+        if (!isKpEp || slimResults.length > 0) {
+          setResponseCacheEntry(task.row.endpoint, {
+            ts: Date.now(),
+            ttl: slimResults.length > 0 ? CACHE_TTL_MS : EMPTY_CACHE_TTL_MS,
+            results: slimResults,
+            total_pages: totalPages || 1
+          });
+        }
       }
       if (!cancelled && task.gen === screenGen) {
         deliverRowPayload(task.row, cleaned, totalPages || 1, task.batch, task.slotIndex, task.call);
@@ -7632,7 +7648,8 @@
         }
 
         parts = applyCustomCategoryLayout(mode, parts, gen);
-        Lampa.Api.partNext(parts, parts.length, wrappedComplite, onerror);
+        var initialLimit = mode === 'kp' ? Math.min(parts.length, 4) : parts.length;
+        Lampa.Api.partNext(parts, initialLimit, wrappedComplite, onerror);
       };
     } catch (e) {
       logWarn('patchMainScreen', e);
@@ -24946,12 +24963,15 @@
   var KP_REVIEW_TTL_MS = 24 * 60 * 60 * 1000;
   var KP_CACHE_KEY = PLUGIN_ID + '_kp_cache_v2';
   var KP_MISS_TTL_MS = 15 * 60 * 1000;
-  var KP_SHELVES_KEY = PLUGIN_ID + '_kp_shelves_v3';
+  var KP_SHELVES_KEY = PLUGIN_ID + '_kp_shelves_v5';
   var KP_REVIEWS_KEY = PLUGIN_ID + '_kp_reviews_v1';
-  var KP_BRIDGE_KEY = PLUGIN_ID + '_kp_bridge_v2';
+  var KP_BRIDGE_KEY = PLUGIN_ID + '_kp_bridge_v4';
   var KP_USAGE_KEY = PLUGIN_ID + '_kp_usage_v1';
   var kpReviewsModalOpen = false;
   var kpInFlightMap = {};
+  var kpShelfInFlightMap = {};
+  var kpBridgeMem = null;
+  var kpBridgeFlushTimer = null;
 
   function getKpApiKey() {
     try {
@@ -25036,6 +25056,8 @@
 
   function clearKpCache() {
     try {
+      kpBridgeMem = {};
+      if (kpBridgeFlushTimer) { clearTimeout(kpBridgeFlushTimer); kpBridgeFlushTimer = null; }
       writeKpJsonStorage(KP_CACHE_KEY, {});
       writeKpJsonStorage(KP_SHELVES_KEY, {});
       writeKpJsonStorage(KP_REVIEWS_KEY, {});
@@ -25675,11 +25697,12 @@
     if (endpoint === 'kp:premieres') {
       if (!y || y < (curYear - 1) || y > curYear) return false;
     }
-    // Для «Популярного» отсекаем невышедшие будущие анонсы без рейтинга (например 2027)
+    // Для «Популярного» отсекаем невышедшие будущие анонсы (например 2027) и новинки текущего года без единого рейтинга
     if (endpoint === 'kp:popular_all' || endpoint === 'kp:popular_movies') {
       if (y > curYear) return false;
       var rk = parseFloat(String(it.ratingKinopoisk || it.rating || 0));
-      if (y === curYear && (isNaN(rk) || rk <= 0)) return false;
+      var ri = parseFloat(String(it.ratingImdb || 0));
+      if (y === curYear && (isNaN(rk) || rk <= 0) && (isNaN(ri) || ri <= 0)) return false;
     }
     return true;
   }
@@ -25702,6 +25725,21 @@
     };
   }
 
+  function collectResolvedKpCards(results) {
+    var out = [];
+    var seenIds = {};
+    for (var i = 0; i < results.length; i++) {
+      var c = results[i];
+      if (!c || !c.id || !c.poster_path) continue;
+      if (String(c.poster_path).indexOf('http') === 0) continue;
+      var key = (c.media_type === 'tv' ? 'tv_' : 'm_') + c.id;
+      if (seenIds[key]) continue;
+      seenIds[key] = true;
+      out.push(c);
+    }
+    return out;
+  }
+
   function resolveKpStubsToNativeTmdbCards(stubs, onDone) {
     if (!Array.isArray(stubs) || !stubs.length) {
       if (onDone) onDone([]);
@@ -25711,29 +25749,24 @@
     var nextIdx = 0;
     var active = 0;
     var finished = false;
-    var CONCURRENCY = 4;
+    var CONCURRENCY = 6;
+    var deadlineTimer = setTimeout(function () {
+      if (finished) return;
+      finished = true;
+      if (onDone) onDone(collectResolvedKpCards(results));
+    }, 12000);
 
     function maybeFinish() {
       if (finished) return;
       if (nextIdx >= stubs.length && active === 0) {
         finished = true;
-        var out = [];
-        var seenIds = {};
-        for (var i = 0; i < results.length; i++) {
-          var c = results[i];
-          if (!c || !c.id || !c.poster_path) continue;
-          // Исключаем любые не-TMDB URL в poster_path
-          if (String(c.poster_path).indexOf('http') === 0) continue;
-          var key = (c.media_type === 'tv' ? 'tv_' : 'm_') + c.id;
-          if (seenIds[key]) continue;
-          seenIds[key] = true;
-          out.push(c);
-        }
-        if (onDone) onDone(out);
+        clearTimeout(deadlineTimer);
+        if (onDone) onDone(collectResolvedKpCards(results));
       }
     }
 
     function pump() {
+      if (finished) return;
       while (active < CONCURRENCY && nextIdx < stubs.length) {
         (function (idx) {
           active++;
@@ -25745,7 +25778,7 @@
             active--;
             pump();
             maybeFinish();
-          }, 4500);
+          }, 3500);
           resolveKpCardToTmdb(stubs[idx], function (tmdbCard) {
             if (doneOne) return;
             doneOne = true;
@@ -25763,6 +25796,39 @@
     pump();
   }
 
+  function getKpBridgeMem() {
+    if (!kpBridgeMem) {
+      kpBridgeMem = readKpJsonStorage(KP_BRIDGE_KEY, {});
+    }
+    return kpBridgeMem;
+  }
+
+  function scheduleKpBridgeFlush() {
+    if (kpBridgeFlushTimer) return;
+    kpBridgeFlushTimer = setTimeout(function () {
+      kpBridgeFlushTimer = null;
+      try {
+        var bridge = getKpBridgeMem();
+        var ks = Object.keys(bridge);
+        if (ks.length > 200) {
+          ks.sort(function (a, b) { return ((bridge[a] && bridge[a].ts) || 0) - ((bridge[b] && bridge[b].ts) || 0); });
+          for (var i = 0; i < ks.length - 200; i++) delete bridge[ks[i]];
+        }
+        writeKpJsonStorage(KP_BRIDGE_KEY, bridge);
+      } catch (eFl) {}
+    }, 400);
+  }
+
+  function slimKpTmdbCard(c, isTv) {
+    if (!c || !c.id) return null;
+    var base = (typeof slimCacheCard === 'function') ? slimCacheCard(c) : Object.assign({}, c);
+    if (!base) return null;
+    base.media_type = isTv ? 'tv' : 'movie';
+    base.source = 'tmdb';
+    base._ru_kp_resolved = true;
+    return base;
+  }
+
   function fetchKpShelfCards(endpoint, onDone) {
     if (!isKpEnabled()) {
       if (onDone) onDone([]);
@@ -25777,6 +25843,23 @@
     if (!canMakeKpRequest()) {
       if (onDone) onDone([]);
       return;
+    }
+
+    if (kpShelfInFlightMap[endpoint]) {
+      kpShelfInFlightMap[endpoint].push(onDone);
+      return;
+    }
+    kpShelfInFlightMap[endpoint] = [onDone];
+
+    function emitShelf(cards) {
+      var cbs = kpShelfInFlightMap[endpoint] || [];
+      delete kpShelfInFlightMap[endpoint];
+      var arr = Array.isArray(cards) ? cards : [];
+      for (var i = 0; i < cbs.length; i++) {
+        if (typeof cbs[i] === 'function') {
+          try { cbs[i](arr.slice()); } catch (eCb) {}
+        }
+      }
     }
 
     var now = new Date();
@@ -25797,121 +25880,133 @@
     } else if (endpoint === 'kp:family') {
       apiPath = '/api/v2.2/films/collections?type=FAMILY&page=1';
     } else {
-      if (onDone) onDone([]);
+      emitShelf([]);
       return;
     }
 
     kpRequest(apiPath, function (data) {
       var rawItems = (data && Array.isArray(data.items)) ? data.items : [];
       var stubs = [];
-      for (var i = 0; i < rawItems.length && stubs.length < 20; i++) {
+      for (var i = 0; i < rawItems.length && stubs.length < 15; i++) {
         if (!isKpShelfItemFreshAndValid(rawItems[i], endpoint, curYear)) continue;
         stubs.push(mapKpShelfItemToStub(rawItems[i], forceTv));
       }
+      if (!stubs.length) {
+        if (typeof pushDiagEntry === 'function') pushDiagEntry('WARN', 'kp_shelf', endpoint + ': raw=' + rawItems.length + ', fresh=0');
+        emitShelf([]);
+        return;
+      }
       resolveKpStubsToNativeTmdbCards(stubs, function (nativeCards) {
-        if (nativeCards.length) {
-          shelves[todayKey] = { ts: Date.now(), cards: nativeCards };
-          var ks = Object.keys(shelves);
-          if (ks.length > 12) {
-            ks.sort(function (a, b) { return ((shelves[a] && shelves[a].ts) || 0) - ((shelves[b] && shelves[b].ts) || 0); });
-            for (var j = 0; j < ks.length - 12; j++) delete shelves[ks[j]];
-          }
-          writeKpJsonStorage(KP_SHELVES_KEY, shelves);
+        if (typeof pushDiagEntry === 'function') {
+          pushDiagEntry(nativeCards.length ? 'INFO' : 'WARN', 'kp_shelf', endpoint + ': raw=' + rawItems.length + ', fresh=' + stubs.length + ', tmdb=' + nativeCards.length);
         }
-        if (onDone) onDone(nativeCards);
+        if (nativeCards.length) {
+          var freshShelves = readKpJsonStorage(KP_SHELVES_KEY, {});
+          freshShelves[todayKey] = { ts: Date.now(), cards: nativeCards };
+          var ks = Object.keys(freshShelves);
+          if (ks.length > 12) {
+            ks.sort(function (a, b) { return ((freshShelves[a] && freshShelves[a].ts) || 0) - ((freshShelves[b] && freshShelves[b].ts) || 0); });
+            for (var j = 0; j < ks.length - 12; j++) delete freshShelves[ks[j]];
+          }
+          writeKpJsonStorage(KP_SHELVES_KEY, freshShelves);
+        }
+        emitShelf(nativeCards);
       });
-    }, function () {
-      if (onDone) onDone([]);
+    }, function (err) {
+      if (typeof pushDiagEntry === 'function') pushDiagEntry('WARN', 'kp_shelf', endpoint + ' KP err: ' + (err && (err.reason || err.status)));
+      emitShelf([]);
     });
+  }
+
+  function pickBestTmdbMultiMatch(list, kpCard) {
+    if (!Array.isArray(list) || !list.length) return null;
+    var wantTv = kpCard && kpCard.media_type === 'tv';
+    var dateStr = String((kpCard && (kpCard.release_date || kpCard.first_air_date)) || '');
+    var wantYear = dateStr ? parseInt(dateStr.slice(0, 4), 10) : 0;
+    var wantRu = String((kpCard && (kpCard.title || kpCard.name)) || '').toLowerCase().replace(/ё/g, 'е').trim();
+    var wantOrig = String((kpCard && (kpCard.original_title || kpCard.original_name)) || '').toLowerCase().trim();
+
+    var best = null;
+    var bestScore = -999;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (!it || !it.id || it.media_type === 'person') continue;
+      if (!it.poster_path || String(it.poster_path).indexOf('http') === 0) continue;
+      var score = 0;
+      var isTv = it.media_type === 'tv' || (!it.media_type && !!it.first_air_date && !it.release_date);
+      if (isTv === wantTv) score += 4;
+      var itDate = String(it.release_date || it.first_air_date || '');
+      var itYear = itDate ? parseInt(itDate.slice(0, 4), 10) : 0;
+      if (wantYear && itYear) {
+        var diff = Math.abs(wantYear - itYear);
+        if (diff === 0) score += 6;
+        else if (diff === 1) score += 3;
+        else if (diff > 3) score -= 4;
+      }
+      var tRu = String(it.title || it.name || '').toLowerCase().replace(/ё/g, 'е').trim();
+      var tOrig = String(it.original_title || it.original_name || '').toLowerCase().trim();
+      if (wantRu && (tRu === wantRu || tOrig === wantRu)) score += 6;
+      else if (wantOrig && (tOrig === wantOrig || tRu === wantOrig)) score += 6;
+      else if (wantRu && tRu && (tRu.indexOf(wantRu) !== -1 || wantRu.indexOf(tRu) !== -1)) score += 3;
+      if ((Number(it.vote_count) || 0) > 10) score += 1;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { item: it, isTv: isTv };
+      }
+    }
+    return best;
   }
 
   function resolveKpCardToTmdb(kpCard, onDone) {
     if (!kpCard || !kpCard._ru_kp_id) { if (onDone) onDone(null); return; }
-    var bridge = readKpJsonStorage(KP_BRIDGE_KEY, {});
+    var bridge = getKpBridgeMem();
     var bKey = String(kpCard._ru_kp_id);
     if (bridge[bKey] && bridge[bKey].ts && (Date.now() - bridge[bKey].ts) < KP_FILM_TTL_MS && bridge[bKey].card) {
       if (onDone) onDone(bridge[bKey].card);
       return;
     }
+    if (typeof fetchTmdbEndpoint !== 'function') {
+      if (onDone) onDone(null);
+      return;
+    }
 
     function saveAndReturn(tmdbObj, isTv) {
-      if (!tmdbObj || !tmdbObj.id) { if (onDone) onDone(null); return; }
-      var resolved = Object.assign({}, tmdbObj, {
-        media_type: isTv ? 'tv' : 'movie',
-        source: 'tmdb',
-        _ru_kp_resolved: true
-      });
-      bridge[bKey] = { ts: Date.now(), card: resolved };
-      var ks = Object.keys(bridge);
-      if (ks.length > 200) {
-        ks.sort(function (a, b) { return ((bridge[a] && bridge[a].ts) || 0) - ((bridge[b] && bridge[b].ts) || 0); });
-        for (var i = 0; i < ks.length - 200; i++) delete bridge[ks[i]];
+      var resolved = slimKpTmdbCard(tmdbObj, isTv);
+      if (!resolved) { if (onDone) onDone(null); return; }
+      var curTitle = isTv ? resolved.name : resolved.title;
+      var kpTitle = isTv ? (kpCard.name || kpCard.title) : (kpCard.title || kpCard.name);
+      if (kpTitle && (!curTitle || (typeof hasCyrillic === 'function' && !hasCyrillic(curTitle)))) {
+        if (isTv) resolved.name = kpTitle;
+        else resolved.title = kpTitle;
       }
-      writeKpJsonStorage(KP_BRIDGE_KEY, bridge);
+      bridge[bKey] = { ts: Date.now(), card: resolved };
+      scheduleKpBridgeFlush();
       if (onDone) onDone(resolved);
     }
 
-    function pickBestTmdbResult(list) {
-      if (!Array.isArray(list) || !list.length) return null;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i] && list[i].id && list[i].poster_path && String(list[i].poster_path).indexOf('http') !== 0) {
-          return list[i];
+    // Используем search/multi?query=... — 1 запрос вместо 3-4, работает на всех прокси Lampa и ловит фильмы/сериалы без конфликта типов
+    var qMain = String(kpCard.title || kpCard.name || '').trim();
+    var qOrig = String(kpCard.original_title || kpCard.original_name || '').trim();
+    var queries = [];
+    if (qMain) queries.push(qMain);
+    if (qOrig && qOrig.toLowerCase() !== qMain.toLowerCase()) queries.push(qOrig);
+    if (!queries.length) { if (onDone) onDone(null); return; }
+
+    function runQuery(idx) {
+      if (idx >= queries.length) { if (onDone) onDone(null); return; }
+      fetchTmdbEndpoint('search/multi?query=' + encodeURIComponent(queries[idx]), { page: 1 }, function (res) {
+        var list = (res && Array.isArray(res.results)) ? res.results : [];
+        var matched = pickBestTmdbMultiMatch(list, kpCard);
+        if (matched && matched.item) {
+          saveAndReturn(matched.item, matched.isTv);
+        } else {
+          runQuery(idx + 1);
         }
-      }
-      return list[0] || null;
+      }, function () {
+        runQuery(idx + 1);
+      });
     }
-
-    function searchByTitle() {
-      var wantTv = kpCard.media_type === 'tv';
-      if (typeof fetchTmdbEndpoint !== 'function') { if (onDone) onDone(null); return; }
-      var qMain = String(kpCard.title || kpCard.name || '').trim();
-      var qOrig = String(kpCard.original_title || kpCard.original_name || '').trim();
-      var dateStr = String(kpCard.release_date || kpCard.first_air_date || '');
-      var y = dateStr ? dateStr.slice(0, 4) : '';
-      var yearParam = wantTv ? 'first_air_date_year' : 'year';
-      var baseEp = wantTv ? 'search/tv' : 'search/movie';
-
-      var attempts = [];
-      if (qMain) {
-        if (y) attempts.push(baseEp + '?query=' + encodeURIComponent(qMain) + '&page=1&' + yearParam + '=' + encodeURIComponent(y));
-        attempts.push(baseEp + '?query=' + encodeURIComponent(qMain) + '&page=1');
-      }
-      if (qOrig && qOrig.toLowerCase() !== qMain.toLowerCase()) {
-        if (y) attempts.push(baseEp + '?query=' + encodeURIComponent(qOrig) + '&page=1&' + yearParam + '=' + encodeURIComponent(y));
-        attempts.push(baseEp + '?query=' + encodeURIComponent(qOrig) + '&page=1');
-      }
-      if (!attempts.length) { if (onDone) onDone(null); return; }
-
-      function runAttempt(idx) {
-        if (idx >= attempts.length) { if (onDone) onDone(null); return; }
-        // Lampa.Api.sources.tmdb.get читает query/year только из URL-строки, а не из объекта params
-        fetchTmdbEndpoint(attempts[idx], { page: 1 }, function (res) {
-          var list = (res && Array.isArray(res.results)) ? res.results : [];
-          var best = pickBestTmdbResult(list);
-          if (best) {
-            saveAndReturn(best, wantTv);
-          } else {
-            runAttempt(idx + 1);
-          }
-        }, function () {
-          runAttempt(idx + 1);
-        });
-      }
-      runAttempt(0);
-    }
-
-    if (kpCard.imdb_id && /^tt\d{5,}$/i.test(kpCard.imdb_id) && typeof fetchTmdbEndpoint === 'function') {
-      fetchTmdbEndpoint('find/' + encodeURIComponent(kpCard.imdb_id) + '?external_source=imdb_id', {}, function (res) {
-        var mList = (res && Array.isArray(res.movie_results)) ? res.movie_results : [];
-        var tList = (res && Array.isArray(res.tv_results)) ? res.tv_results : [];
-        if (kpCard.media_type === 'tv' && tList.length) saveAndReturn(pickBestTmdbResult(tList) || tList[0], true);
-        else if (mList.length) saveAndReturn(pickBestTmdbResult(mList) || mList[0], false);
-        else if (tList.length) saveAndReturn(pickBestTmdbResult(tList) || tList[0], true);
-        else searchByTitle();
-      }, searchByTitle);
-    } else {
-      searchByTitle();
-    }
+    runQuery(0);
   }
 
   function installKpTmdbCardBridge() {
