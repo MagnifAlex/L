@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.82';
-  var PLUGIN_VER_NUM = 9968;
+  var PLUGIN_VER = 'v0.99.83';
+  var PLUGIN_VER_NUM = 9969;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -6355,7 +6355,17 @@
     }
 
     if (task.row && typeof task.row.endpoint === 'string' && task.row.endpoint.indexOf('kp:') === 0 && typeof fetchKpShelfCards === 'function') {
+      var kpDone = false;
+      var kpGuard = setTimeout(function () {
+        if (kpDone) return;
+        kpDone = true;
+        logWarn('fetchRowPages.kp_timeout', task.row.endpoint);
+        onComplete(collected, 1, false);
+      }, 25000);
       fetchKpShelfCards(task.row.endpoint, function (kpCards) {
+        if (kpDone) return;
+        kpDone = true;
+        clearTimeout(kpGuard);
         if (task.gen !== screenGen) { onComplete(collected, 1, true); return; }
         var outCards = Array.isArray(kpCards) ? kpCards : [];
         if (typeof filterCards === 'function') {
@@ -24936,9 +24946,9 @@
   var KP_REVIEW_TTL_MS = 24 * 60 * 60 * 1000;
   var KP_CACHE_KEY = PLUGIN_ID + '_kp_cache_v2';
   var KP_MISS_TTL_MS = 15 * 60 * 1000;
-  var KP_SHELVES_KEY = PLUGIN_ID + '_kp_shelves_v2';
+  var KP_SHELVES_KEY = PLUGIN_ID + '_kp_shelves_v3';
   var KP_REVIEWS_KEY = PLUGIN_ID + '_kp_reviews_v1';
-  var KP_BRIDGE_KEY = PLUGIN_ID + '_kp_bridge_v1';
+  var KP_BRIDGE_KEY = PLUGIN_ID + '_kp_bridge_v2';
   var KP_USAGE_KEY = PLUGIN_ID + '_kp_usage_v1';
   var kpReviewsModalOpen = false;
   var kpInFlightMap = {};
@@ -25727,7 +25737,19 @@
       while (active < CONCURRENCY && nextIdx < stubs.length) {
         (function (idx) {
           active++;
+          var doneOne = false;
+          var itemTimer = setTimeout(function () {
+            if (doneOne) return;
+            doneOne = true;
+            results[idx] = null;
+            active--;
+            pump();
+            maybeFinish();
+          }, 4500);
           resolveKpCardToTmdb(stubs[idx], function (tmdbCard) {
+            if (doneOne) return;
+            doneOne = true;
+            clearTimeout(itemTimer);
             results[idx] = tmdbCard || null;
             active--;
             pump();
@@ -25829,32 +25851,62 @@
       if (onDone) onDone(resolved);
     }
 
+    function pickBestTmdbResult(list) {
+      if (!Array.isArray(list) || !list.length) return null;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].id && list[i].poster_path && String(list[i].poster_path).indexOf('http') !== 0) {
+          return list[i];
+        }
+      }
+      return list[0] || null;
+    }
+
     function searchByTitle() {
       var wantTv = kpCard.media_type === 'tv';
-      var q = String(kpCard.title || kpCard.name || kpCard.original_title || kpCard.original_name || '').trim();
-      if (!q || typeof fetchTmdbEndpoint !== 'function') { if (onDone) onDone(null); return; }
-      var ep = wantTv ? 'search/tv' : 'search/movie';
+      if (typeof fetchTmdbEndpoint !== 'function') { if (onDone) onDone(null); return; }
+      var qMain = String(kpCard.title || kpCard.name || '').trim();
+      var qOrig = String(kpCard.original_title || kpCard.original_name || '').trim();
       var dateStr = String(kpCard.release_date || kpCard.first_air_date || '');
       var y = dateStr ? dateStr.slice(0, 4) : '';
-      var params = { query: q, page: 1 };
-      if (y) params[wantTv ? 'first_air_date_year' : 'year'] = y;
-      fetchTmdbEndpoint(ep, params, function (res) {
-        var list = (res && Array.isArray(res.results)) ? res.results : [];
-        if (list.length) {
-          saveAndReturn(list[0], wantTv);
-        } else {
-          onDone(null);
-        }
-      }, function () { onDone(null); });
+      var yearParam = wantTv ? 'first_air_date_year' : 'year';
+      var baseEp = wantTv ? 'search/tv' : 'search/movie';
+
+      var attempts = [];
+      if (qMain) {
+        if (y) attempts.push(baseEp + '?query=' + encodeURIComponent(qMain) + '&page=1&' + yearParam + '=' + encodeURIComponent(y));
+        attempts.push(baseEp + '?query=' + encodeURIComponent(qMain) + '&page=1');
+      }
+      if (qOrig && qOrig.toLowerCase() !== qMain.toLowerCase()) {
+        if (y) attempts.push(baseEp + '?query=' + encodeURIComponent(qOrig) + '&page=1&' + yearParam + '=' + encodeURIComponent(y));
+        attempts.push(baseEp + '?query=' + encodeURIComponent(qOrig) + '&page=1');
+      }
+      if (!attempts.length) { if (onDone) onDone(null); return; }
+
+      function runAttempt(idx) {
+        if (idx >= attempts.length) { if (onDone) onDone(null); return; }
+        // Lampa.Api.sources.tmdb.get читает query/year только из URL-строки, а не из объекта params
+        fetchTmdbEndpoint(attempts[idx], { page: 1 }, function (res) {
+          var list = (res && Array.isArray(res.results)) ? res.results : [];
+          var best = pickBestTmdbResult(list);
+          if (best) {
+            saveAndReturn(best, wantTv);
+          } else {
+            runAttempt(idx + 1);
+          }
+        }, function () {
+          runAttempt(idx + 1);
+        });
+      }
+      runAttempt(0);
     }
 
     if (kpCard.imdb_id && /^tt\d{5,}$/i.test(kpCard.imdb_id) && typeof fetchTmdbEndpoint === 'function') {
-      fetchTmdbEndpoint('find/' + kpCard.imdb_id, { external_source: 'imdb_id' }, function (res) {
+      fetchTmdbEndpoint('find/' + encodeURIComponent(kpCard.imdb_id) + '?external_source=imdb_id', {}, function (res) {
         var mList = (res && Array.isArray(res.movie_results)) ? res.movie_results : [];
         var tList = (res && Array.isArray(res.tv_results)) ? res.tv_results : [];
-        if (kpCard.media_type === 'tv' && tList.length) saveAndReturn(tList[0], true);
-        else if (mList.length) saveAndReturn(mList[0], false);
-        else if (tList.length) saveAndReturn(tList[0], true);
+        if (kpCard.media_type === 'tv' && tList.length) saveAndReturn(pickBestTmdbResult(tList) || tList[0], true);
+        else if (mList.length) saveAndReturn(pickBestTmdbResult(mList) || mList[0], false);
+        else if (tList.length) saveAndReturn(pickBestTmdbResult(tList) || tList[0], true);
         else searchByTitle();
       }, searchByTitle);
     } else {
