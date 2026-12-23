@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.80';
-  var PLUGIN_VER_NUM = 9966;
+  var PLUGIN_VER = 'v0.99.81';
+  var PLUGIN_VER_NUM = 9967;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -812,6 +812,7 @@
       ru: catRu,
       world: catWorld,
       east_asia: catEastAsia,
+      kp: '<svg viewBox="0 0 24 24" fill="none"><rect x="2" y="3" width="20" height="18" rx="4.5" fill="#ff6b00"/><path d="M7.2 7.5v9M7.2 12l4.2-4.5M8.8 10.6l3.2 5.9M14.2 16.5v-9h2.7a2.4 2.4 0 0 1 0 4.8h-2.7" stroke="#0b0f19" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
       tr: catTr,
       kr: catKr,
       in: catIn,
@@ -1523,7 +1524,7 @@
       val === 'kr' || val === 'kr_movies' || val === 'kr_tv' ||
       val === 'in' || val === 'in_movies' || val === 'in_regions' || val === 'in_tv' ||
       val === 'anime' || val === 'anime_tv' || val === 'anime_movies' || val === 'anime_action' ||
-      val === 'east_asia' || val === 'kids_home' ||
+      val === 'east_asia' || val === 'kp' || val === 'kids_home' ||
       val === 'shows' || val === 'shows_genres' || val === 'standard'
     ) return true;
     if (typeof val === 'string' && val.indexOf('combo_') === 0) {
@@ -5494,6 +5495,22 @@
   }
 
 
+  function buildPartsForKp(gen) {
+    var index = getAllRowsIndex();
+    var batch = createScreenBatch(gen);
+    var parts = [];
+    if (shouldShowWatchingRow()) parts.push(makeWatchingNowPart());
+    if (typeof shouldShowFriendsRecsRow === 'function' && shouldShowFriendsRecsRow()) parts.push(makeFriendsRecsPart());
+    if (shouldShowFavoritesRow()) parts.push(makeFavoritesPart());
+
+    var kpIds = ['kp_premieres', 'kp_popular_all', 'kp_popular_movies', 'kp_top250_movies', 'kp_top250_tv', 'kp_family'];
+    var rows = collectLabeledRowsByIds(kpIds, index, false);
+    for (var i = 0; i < rows.length; i++) {
+      parts.push(makeTmdbPart(rows[i], batch));
+    }
+    return parts;
+  }
+
   function buildPartsForEastAsia(gen) {
     var index = getAllRowsIndex();
     var batch = createScreenBatch(gen);
@@ -7090,6 +7107,7 @@
       'anime_movies': 'Японское аниме: Фильмы (жанры)',
       'anime_action': 'Японское аниме: Экшен и приключения',
       'east_asia': 'Восток и Азия',
+      'kp': 'Кинопоиск',
       'kids_home': 'Детский экран',
       'shows': 'ТВ-шоу (РФ)',
       'shows_genres': 'ТВ-шоу (РФ): По направлениям',
@@ -7123,6 +7141,7 @@
       kr: 'Дорамы',
       in: 'Индия',
       east_asia: 'Восток и Азия',
+      kp: 'Кинопоиск',
       anime: 'Аниме',
       shows: 'Шоу'
     };
@@ -7567,6 +7586,7 @@
         else if (mode === 'ru_soviet_kids') parts = buildPartsForCartoons('soviet_kids', gen);
         else if (mode === 'anime_action') parts = buildPartsForAnimeAction(gen);
         else if (mode === 'east_asia') parts = buildPartsForEastAsia(gen);
+        else if (mode === 'kp') parts = buildPartsForKp(gen);
         else if (mode === 'ru_movies') parts = buildPartsForScope('ru', 'movies', gen);
         else if (mode === 'ru_tv') parts = buildPartsForScope('ru', 'tv', gen);
         else if (mode === 'ru_cartoons') parts = buildPartsForScope('ru', 'cartoons', gen);
@@ -9852,7 +9872,14 @@
         ico: icons.east_asia || icons.world,
         onEnter: openEastAsiaMenuSelect
       }
-      ]).concat([
+      ]).concat((typeof isKpEnabled === 'function' && isKpEnabled()) ? [
+      {
+        id: PLUGIN_ID + '_menu_kp',
+        title: 'Кинопоиск',
+        ico: icons.kp || icons.world,
+        onEnter: function () { reloadMain('kp', true); }
+      }
+      ] : []).concat([
       {
         id: PLUGIN_ID + '_menu_watching',
         title: 'Смотрю сейчас',
@@ -10170,6 +10197,7 @@
       for (var d = 0; d < defs.length; d++) ourIdSet[defs[d].id] = true;
 
       // Скрываем все лишние пункты Lampa в верхнем списке и помечаем их для «Прочее → Скрытые разделы»
+      var ruHiddenNativeTitles = [];
       $menuList.children('.menu__item').each(function () {
         var el = this;
         var act = $(el).attr('data-action') || '';
@@ -10182,7 +10210,24 @@
           return;
         }
         $(el).attr('data-ru-hidden-menu', '1').removeClass('selector').addClass('hide').css('display', 'none');
+        var hTxt = $.trim($(el).find('.menu__text').text() || '');
+        if (hTxt) ruHiddenNativeTitles.push(hTxt);
       });
+      // Синхронизируем скрытые штатные пункты Lampa в menu_hide, чтобы в «Редактировать» они были без флажка
+      if (simplifyOn && ruHiddenNativeTitles.length) {
+        try {
+          var curHide = Lampa.Storage.get('menu_hide', []);
+          if (!Array.isArray(curHide)) curHide = [];
+          var changedHide = false;
+          for (var hi = 0; hi < ruHiddenNativeTitles.length; hi++) {
+            if (curHide.indexOf(ruHiddenNativeTitles[hi]) === -1) {
+              curHide.push(ruHiddenNativeTitles[hi]);
+              changedHide = true;
+            }
+          }
+          if (changedHide) Lampa.Storage.set('menu_hide', curHide);
+        } catch (eMh) {}
+      }
 
       // Формируем целевой список: Главная -> все пункты Торшера -> История -> Торренты
       var desiredEls = [];
@@ -10403,7 +10448,7 @@
     if (typeof s.show_watching_now === 'boolean') setBool('show_watching_now', s.show_watching_now);
     if (typeof s.show_friends_recs === 'boolean') setBool('show_friends_recs', s.show_friends_recs);
     if (typeof s.kp_api_key === 'string' && s.kp_api_key.trim()) {
-      try { Lampa.Storage.set(PLUGIN_ID + '_kp_api_key', s.kp_api_key.trim()); cachedRowsIndex = null; } catch (eKpSync) {}
+      try { Lampa.Storage.set(PLUGIN_ID + '_kp_api_key', s.kp_api_key.trim()); cachedRowsIndex = null; if (typeof addLeftMenuButtons === 'function') setTimeout(addLeftMenuButtons, 180); } catch (eKpSync) {}
     }
     if (typeof s.kp_show_card_badges === 'boolean') setBool('kp_show_card_badges', s.kp_show_card_badges);
     if (typeof s.kp_show_shelves === 'boolean') { setBool('kp_show_shelves', s.kp_show_shelves); cachedRowsIndex = null; }
@@ -24013,6 +24058,26 @@
         var wrappedSelectShow = function (opts) {
           try {
             if (opts && typeof opts === 'object' && !opts._ru_custom_select && Array.isArray(opts.items)) {
+              // v0.99.81: В штатном окне «Редактировать» левого меню убираем скрытые Торшером пункты Lampa
+              if (getBool('simplify_lampa_menus', true) && opts.items.length && opts.items.some(function (it) { return it && it.checkbox === true; })) {
+                var tLow = String(opts.title || '').toLowerCase();
+                if (/редактир|edit|меню|menu/.test(tLow) && typeof window.$ === 'function') {
+                  var hiddenMap = {};
+                  $('.menu .menu__list').eq(0).children('.menu__item[data-ru-hidden-menu="1"]').each(function () {
+                    var ht = $.trim($(this).find('.menu__text').text() || '').toLowerCase();
+                    if (ht) hiddenMap[ht] = true;
+                  });
+                  if (Object.keys(hiddenMap).length) {
+                    var filteredEditItems = opts.items.filter(function (it) {
+                      var nameLow = String((it && it.title) || '').trim().toLowerCase();
+                      return !hiddenMap[nameLow];
+                    });
+                    if (filteredEditItems.length) {
+                      opts = Object.assign({}, opts, { items: filteredEditItems });
+                    }
+                  }
+                }
+              }
               if (isExitDialogContext(opts.title, '', opts.items)) {
                 var alreadyHas = opts.items.some(function (it) { return it && (it._ru_exit_switch || /сменить пользователя|добавить профиль/i.test(String(it.title || ''))); });
                 if (!alreadyHas) {
@@ -24887,6 +24952,7 @@
     try {
       Lampa.Storage.set(PLUGIN_ID + '_kp_api_key', clean);
       cachedRowsIndex = null;
+      if (typeof addLeftMenuButtons === 'function') setTimeout(addLeftMenuButtons, 120);
       if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
       if (typeof scheduleSyncPush === 'function') scheduleSyncPush('kp_api_key', 1200);
     } catch (e) {}
@@ -25576,8 +25642,11 @@
     if (!isKpEnabled() || !getBool('kp_show_shelves', true)) return [];
     return [
       { id: 'kp_premieres', title: '🔥 Премьеры месяца (КП)', endpoint: 'kp:premieres', isBest: false },
+      { id: 'kp_popular_all', title: '⭐ Популярное сейчас (КП)', endpoint: 'kp:popular_all', isBest: false },
+      { id: 'kp_popular_movies', title: '🎬 Популярные фильмы (КП)', endpoint: 'kp:popular_movies', isBest: false },
       { id: 'kp_top250_movies', title: '🏆 Топ-250 фильмов (КП)', endpoint: 'kp:top250_movies', isBest: true },
-      { id: 'kp_top250_tv', title: '📺 Топ-250 сериалов (КП)', endpoint: 'kp:top250_tv', isBest: true }
+      { id: 'kp_top250_tv', title: '📺 Топ-250 сериалов (КП)', endpoint: 'kp:top250_tv', isBest: true },
+      { id: 'kp_family', title: '👨‍👩‍👧 Семейное кино (КП)', endpoint: 'kp:family', isBest: false }
     ];
   }
 
@@ -25632,11 +25701,17 @@
     if (endpoint === 'kp:premieres') {
       var now = new Date();
       apiPath = '/api/v2.2/films/premieres?year=' + now.getFullYear() + '&month=' + KP_MONTH_NAMES[now.getMonth()];
+    } else if (endpoint === 'kp:popular_all') {
+      apiPath = '/api/v2.2/films/collections?type=TOP_POPULAR_ALL&page=1';
+    } else if (endpoint === 'kp:popular_movies') {
+      apiPath = '/api/v2.2/films/collections?type=TOP_POPULAR_MOVIES&page=1';
     } else if (endpoint === 'kp:top250_movies') {
       apiPath = '/api/v2.2/films/collections?type=TOP_250_MOVIES&page=1';
     } else if (endpoint === 'kp:top250_tv') {
       apiPath = '/api/v2.2/films/collections?type=TOP_250_TV_SHOWS&page=1';
       forceTv = true;
+    } else if (endpoint === 'kp:family') {
+      apiPath = '/api/v2.2/films/collections?type=FAMILY&page=1';
     } else {
       if (onDone) onDone([]);
       return;
@@ -25653,9 +25728,9 @@
         shelves[todayKey] = { ts: Date.now(), cards: cards };
         // Оставляем только последние 6 записей полок
         var ks = Object.keys(shelves);
-        if (ks.length > 6) {
+        if (ks.length > 12) {
           ks.sort(function (a, b) { return ((shelves[a] && shelves[a].ts) || 0) - ((shelves[b] && shelves[b].ts) || 0); });
-          for (var j = 0; j < ks.length - 6; j++) delete shelves[ks[j]];
+          for (var j = 0; j < ks.length - 12; j++) delete shelves[ks[j]];
         }
         writeKpJsonStorage(KP_SHELVES_KEY, shelves);
       }
