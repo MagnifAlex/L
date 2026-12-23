@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.76';
-  var PLUGIN_VER_NUM = 9962;
+  var PLUGIN_VER = 'v0.99.77';
+  var PLUGIN_VER_NUM = 9963;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1052,6 +1052,7 @@
         '@keyframes ruSpShadeGold { 100% { stroke: #facc15; fill: rgba(250,204,21,0.20); } }' +
         '@keyframes ruSpBrandIn { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: translateY(0); } }' +
         '.head__actions .open--notice, .head__action.open--notice, .head__action.notice--icon { display: none !important; }' +
+        '.head__actions .full--screen, .head__action.full--screen { display: none !important; }' +
         '.head__actions .open--broadcast, .head__action.open--broadcast, .head__actions .open--friends, .head__action.open--friends, .head__actions .open--friend, .head__action.open--friend, .head__actions .open--invite, .head__action.open--invite, .head__actions .head__action--friends { display: none !important; }' +
         '.menu__item .ru-torsher-svg [fill="none"], .menu__item.focus .ru-torsher-svg [fill="none"], .menu__item.hover .ru-torsher-svg [fill="none"] { fill: none !important; }' +
         '.menu__item.focus .ru-torsher-svg [stroke="currentColor"] { stroke: #111111 !important; }' +
@@ -17830,10 +17831,10 @@
     try {
       if (typeof window.$ !== 'function') return;
       $('.head__markers, .head__marker, .head__status').addClass('ru-head-three-dots');
-      $('.ru-head-cfg, .ru-head-account, .ru-head-best12m, .ru-head-friends').removeClass('ru-head-three-dots');
+      $('.ru-head-cfg, .ru-head-account, .ru-head-best12m, .ru-head-friends, .ru-head-help').removeClass('ru-head-three-dots');
       $('.head .head__action, .head__body > div').each(function () {
         var $el = $(this);
-        if ($el.hasClass('ru-head-cfg') || $el.hasClass('ru-head-account') || $el.hasClass('ru-head-best12m') || $el.hasClass('ru-head-friends')) return;
+        if ($el.hasClass('ru-head-cfg') || $el.hasClass('ru-head-account') || $el.hasClass('ru-head-best12m') || $el.hasClass('ru-head-friends') || $el.hasClass('ru-head-help')) return;
         if ($el.hasClass('head__logo') || $el.hasClass('head__title') || $el.hasClass('head__time') || $el.hasClass('head__actions') || $el.hasClass('head__menu-icon')) return;
         if ($el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('open--profile') || $el.hasClass('full--screen') || $el.hasClass('open--feed')) return;
         var cls = String(this.className || '');
@@ -24020,26 +24021,79 @@
     return base + '?section=' + encodeURIComponent(sec) + '&device=' + encodeURIComponent(dev);
   }
 
-  function expandHelpSearchTerms(raw) {
+  var HELP_STOP_WORDS = { 'и': 1, 'в': 1, 'во': 1, 'на': 1, 'с': 1, 'со': 1, 'к': 1, 'о': 1, 'об': 1, 'по': 1, 'из': 1, 'для': 1, 'как': 1, 'что': 1, 'где': 1, 'не': 1, 'или': 1 };
+
+  function buildHelpWordGroups(raw) {
     var q = String(raw || '').toLowerCase().replace(/ё/g, 'е').trim();
     if (!q) return [];
-    var words = q.split(/\s+/).filter(Boolean);
-    var out = words.slice();
+    var rawWords = q.split(/[\s,.;:!?/\\-]+/).filter(Boolean);
+    var words = rawWords.filter(function (w) { return w.length >= 2 && !HELP_STOP_WORDS[w]; });
+    if (!words.length) words = rawWords;
+    var keys = Object.keys(HELP_SYNONYMS);
+    var groups = [];
     for (var i = 0; i < words.length; i++) {
       var w = words[i];
-      var keys = Object.keys(HELP_SYNONYMS);
-      for (var k = 0; k < keys.length; k++) {
-        var kn = keys[k].replace(/ё/g, 'е');
-        if (w.indexOf(kn) !== -1 || kn.indexOf(w) !== -1) {
-          var arr = HELP_SYNONYMS[keys[k]];
-          for (var j = 0; j < arr.length; j++) {
-            var sn = arr[j].replace(/ё/g, 'е');
-            if (out.indexOf(sn) === -1) out.push(sn);
+      var grp = [w];
+      if (w.length >= 3) {
+        for (var k = 0; k < keys.length; k++) {
+          var kn = keys[k].replace(/ё/g, 'е');
+          if (w.indexOf(kn) === 0 || kn.indexOf(w) === 0) {
+            var arr = HELP_SYNONYMS[keys[k]];
+            for (var j = 0; j < arr.length; j++) {
+              var sn = arr[j].replace(/ё/g, 'е');
+              if (grp.indexOf(sn) === -1) grp.push(sn);
+            }
           }
         }
       }
+      groups.push(grp);
     }
-    return out;
+    return groups;
+  }
+
+  function matchesAllHelpGroups(hay, groups) {
+    for (var gi = 0; gi < groups.length; gi++) {
+      var grp = groups[gi];
+      var ok = false;
+      for (var ti = 0; ti < grp.length; ti++) {
+        if (hay.indexOf(grp[ti]) !== -1) { ok = true; break; }
+      }
+      if (!ok) return false;
+    }
+    return true;
+  }
+
+  function openExternalBrowserUrl(url) {
+    var target = String(url || '').trim();
+    if (!/^https?:\/\//i.test(target)) return false;
+    try {
+      if (window.Lampa && Lampa.Android && typeof Lampa.Android.openLink === 'function') {
+        Lampa.Android.openLink(target);
+        return true;
+      }
+    } catch (e1) {}
+    try {
+      if (window.AndroidJS && typeof window.AndroidJS.openLink === 'function') {
+        window.AndroidJS.openLink(target);
+        return true;
+      }
+    } catch (e2) {}
+    var isAndr = false;
+    try {
+      isAndr = (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android')) || /Android/i.test(navigator.userAgent || '');
+    } catch (e3) {}
+    if (!isAndr) {
+      try {
+        window.open(target, '_blank', 'noopener');
+        return true;
+      } catch (e4) {}
+    }
+    if (typeof copyTextToClipboardSafe === 'function' && copyTextToClipboardSafe(target)) {
+      noty('Ссылка скопирована — вставьте в браузер');
+      return true;
+    }
+    noty('Откройте в браузере: ' + target);
+    return false;
   }
 
   function openTorsherHelpOverlay(explicitSection) {
@@ -24062,7 +24116,12 @@
       var isTv = (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice());
       var fullUrl = getHelpGuideUrl(activeSec, isTv ? 'tv' : 'touch');
 
+      var onHelpMessage = null;
       function closeHelp() {
+        if (onHelpMessage) {
+          try { window.removeEventListener('message', onHelpMessage); } catch (eMsgRm) {}
+          onHelpMessage = null;
+        }
         try { $('#ru-help-overlay').remove(); } catch (eRm) {}
         try {
           if (typeof backToController === 'function') backToController(prevCtrl || 'content');
@@ -24071,6 +24130,7 @@
       }
 
       if (!isTv) {
+        var iframeUrl = fullUrl + (fullUrl.indexOf('?') === -1 ? '?' : '&') + 'embed=1';
         var $ovTouch = $(
           '<div id="ru-help-overlay" class="ru-help-overlay">' +
             '<div class="ru-help-topbar">' +
@@ -24080,12 +24140,21 @@
                 '<div class="ru-help-btn ru-help-btn--close selector" data-act="close">✕ Закрыть</div>' +
               '</div>' +
             '</div>' +
-            '<iframe class="ru-help-iframe" src="' + fullUrl.replace(/"/g, '&quot;') + '" allowfullscreen></iframe>' +
+            '<iframe class="ru-help-iframe" src="' + iframeUrl.replace(/"/g, '&quot;') + '" allowfullscreen></iframe>' +
           '</div>'
         );
+        onHelpMessage = function (ev) {
+          try {
+            var d = ev && ev.data;
+            if (d && d.type === 'torsher_open_ext' && d.url) {
+              openExternalBrowserUrl(d.url);
+            }
+          } catch (ePm) {}
+        };
+        try { window.addEventListener('message', onHelpMessage); } catch (ePmAdd) {}
         $ovTouch.find('[data-act="close"]').on('click hover:enter', closeHelp);
         $ovTouch.find('[data-act="ext"]').on('click hover:enter', function () {
-          try { window.open(fullUrl, '_blank'); } catch (eOp) {}
+          openExternalBrowserUrl(fullUrl);
         });
         $('body').append($ovTouch);
         if (window.Lampa && Lampa.Controller) {
@@ -24159,16 +24228,12 @@
         $main.empty();
         var cardsToShow = [];
         if (searchQuery) {
-          var terms = expandHelpSearchTerms(searchQuery);
+          var groups = buildHelpWordGroups(searchQuery);
           for (var si = 0; si < TV_HELP_SECTIONS.length; si++) {
             var sc = TV_HELP_SECTIONS[si].cards;
             for (var ci = 0; ci < sc.length; ci++) {
               var hay = (sc[ci].title + ' ' + sc[ci].text + ' ' + sc[ci].tags).toLowerCase().replace(/ё/g, 'е');
-              var hit = false;
-              for (var ti = 0; ti < terms.length; ti++) {
-                if (hay.indexOf(terms[ti]) !== -1) { hit = true; break; }
-              }
-              if (hit) cardsToShow.push(sc[ci]);
+              if (matchesAllHelpGroups(hay, groups)) cardsToShow.push(sc[ci]);
             }
           }
           $main.append($('<div class="ru-help-search-banner"></div>').text('Поиск: «' + searchQuery + '» · найдено: ' + cardsToShow.length));
