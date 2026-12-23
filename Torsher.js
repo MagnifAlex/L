@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.78';
-  var PLUGIN_VER_NUM = 9964;
+  var PLUGIN_VER = 'v0.99.79';
+  var PLUGIN_VER_NUM = 9965;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1369,6 +1369,30 @@
         '.ru-onb-btn { padding: 0.65em 1.15em; border-radius: 0.65em; font-size: 0.95em; font-weight: 700; background: rgba(255, 255, 255, 0.09); color: #e2e8f0; border: 2px solid transparent; cursor: pointer; }' +
         '.ru-onb-btn.is-primary { background: #facc15; color: #0b0f19; }' +
         '.ru-onb-btn.focus, .ru-onb-btn:hover { border-color: #fff; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45); }' +
+        '.ru-kp-badges { display: inline-flex; align-items: center; gap: 0.4em; margin-left: 0.55em; vertical-align: middle; flex-wrap: wrap; }' +
+        '.ru-kp-badge { display: inline-flex; align-items: center; padding: 0.16em 0.52em; border-radius: 0.42em; font-size: 0.84em; font-weight: 800; line-height: 1.2; letter-spacing: 0.01em; }' +
+        '.ru-kp-badge--kp { background: linear-gradient(135deg, #ff6b00, #f59e0b); color: #0b0f19; cursor: pointer; }' +
+        '.ru-kp-badge--kp.focus, .ru-kp-badge--kp:hover { box-shadow: 0 0 0 2px #fff; }' +
+        '.ru-kp-badge--imdb { background: #f5c518; color: #0b0f19; }' +
+        '.ru-kp-badge--age { background: rgba(255, 255, 255, 0.14); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.25); }' +
+        '.ru-kprev-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99993; background: rgba(7, 10, 18, 0.94); display: flex; align-items: center; justify-content: center; padding: 1.2em; box-sizing: border-box; }' +
+        '.ru-kprev-card { width: 100%; max-width: 52em; max-height: 92vh; background: #121827; border: 1px solid rgba(255, 107, 0, 0.42); border-radius: 1.1em; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65); }' +
+        '.ru-kprev-head { padding: 1em 1.35em 0.75em; border-bottom: 1px solid rgba(255, 255, 255, 0.09); background: linear-gradient(135deg, rgba(255, 107, 0, 0.16), rgba(18, 24, 39, 0.45)); flex-shrink: 0; }' +
+        '.ru-kprev-title { font-size: 1.22em; font-weight: 800; color: #f8fafc; line-height: 1.25; }' +
+        '.ru-kprev-stats { font-size: 0.9em; color: #cbd5e1; margin-top: 0.28em; }' +
+        '.ru-kprev-tabs { display: flex; gap: 0.45em; padding: 0.65em 1.25em; border-bottom: 1px solid rgba(255, 255, 255, 0.08); flex-wrap: wrap; flex-shrink: 0; }' +
+        '.ru-kprev-tab { padding: 0.42em 0.85em; border-radius: 999px; font-size: 0.86em; font-weight: 700; background: rgba(255, 255, 255, 0.08); color: #cbd5e1; border: 2px solid transparent; cursor: pointer; }' +
+        '.ru-kprev-tab.is-active { background: #ff6b00; color: #0b0f19; }' +
+        '.ru-kprev-tab.focus, .ru-kprev-tab:hover { border-color: #fff; }' +
+        '.ru-kprev-body { padding: 1em 1.35em; overflow-y: auto; flex: 1 1 auto; -webkit-overflow-scrolling: touch; }' +
+        '.ru-kprev-meta { display: flex; align-items: center; gap: 0.65em; flex-wrap: wrap; margin-bottom: 0.65em; font-size: 0.88em; color: #94a3b8; }' +
+        '.ru-kprev-tag { padding: 0.18em 0.6em; border-radius: 999px; font-weight: 800; font-size: 0.85em; }' +
+        '.ru-kprev-tag.is-pos { background: rgba(34, 197, 94, 0.22); color: #86efac; }' +
+        '.ru-kprev-tag.is-neu { background: rgba(148, 163, 184, 0.22); color: #e2e8f0; }' +
+        '.ru-kprev-tag.is-neg { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }' +
+        '.ru-kprev-rtitle { font-size: 1.08em; font-weight: 800; color: #f8fafc; margin-bottom: 0.55em; }' +
+        '.ru-kprev-text { font-size: 0.98em; line-height: 1.55; color: #e2e8f0; white-space: pre-wrap; }' +
+        '.ru-kprev-foot { padding: 0.8em 1.25em; border-top: 1px solid rgba(255, 255, 255, 0.09); background: rgba(11, 15, 25, 0.72); display: flex; align-items: center; justify-content: space-between; gap: 0.65em; flex-shrink: 0; }' +
         'body.ru-kids-profile .full-start__button.view--torrent, body.ru-kids-profile .ru-hide-btn, body.ru-kids-profile .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
@@ -5215,6 +5239,21 @@
         }
       }
     }
+    if (typeof getKpCatalogRows === 'function') {
+      var kpRows = getKpCatalogRows();
+      for (var ki = 0; ki < kpRows.length; ki++) {
+        var kr = kpRows[ki];
+        if (kr && kr.id && !map[kr.id]) {
+          map[kr.id] = {
+            row: kr,
+            tag: '[КП]',
+            labeledTitle: kr.title,
+            blockTitle: 'Кинопоиск (API)',
+            scope: 'kp'
+          };
+        }
+      }
+    }
     cachedRowsIndex = map;
     return map;
   }
@@ -6296,6 +6335,14 @@
       return;
     }
 
+    if (task.row && typeof task.row.endpoint === 'string' && task.row.endpoint.indexOf('kp:') === 0 && typeof fetchKpShelfCards === 'function') {
+      fetchKpShelfCards(task.row.endpoint, function (kpCards) {
+        if (task.gen !== screenGen) { onComplete(collected, 1, true); return; }
+        onComplete(Array.isArray(kpCards) ? kpCards : [], 1, false);
+      });
+      return;
+    }
+
     var cleanEndpoint = stripInternalEndpointParams(task.row.endpoint);
     var settled = false;
     var guardTimer = setTimeout(function () {
@@ -7171,6 +7218,7 @@
       if (typeof profilePickerOpen !== 'undefined' && profilePickerOpen) return true;
       if (typeof pinModalOpen !== 'undefined' && pinModalOpen) return true;
       if (typeof onboardingWizardOpen !== 'undefined' && onboardingWizardOpen) return true;
+      if (typeof kpReviewsModalOpen !== 'undefined' && kpReviewsModalOpen) return true;
       if (typeof document !== 'undefined' && document.querySelector) {
         if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, .ru-tvkb-overlay, #ru-torsher-splash, #ru-onboarding-overlay, .ru-onb-overlay')) {
           return true;
@@ -7203,6 +7251,7 @@
         cname === 'console' ||
         cname === 'ru_profile_picker' ||
         cname === 'ru_onboarding' ||
+        cname === 'ru_kp_reviews' ||
         cname === 'ru_pin_pad' ||
         cname === 'ru_tv_kb'
       )) {
@@ -8357,6 +8406,9 @@
         if (overflowHiddenIds.indexOf('recommend') !== -1) {
           mItems.push({ title: '✈ Посоветовать другу / группе', subtitle: 'Отправить в «Друзья рекомендуют»', act: 'recommend' });
         }
+        if (typeof isKpEnabled === 'function' && isKpEnabled()) {
+          mItems.push({ title: '💬 Рецензии Кинопоиска', subtitle: 'Положительные, нейтральные и негативные отзывы зрителей', act: 'kp_reviews' });
+        }
         if (!mItems.length) return;
         Lampa.Select.show({
           title: 'Действия с фильмом',
@@ -8382,6 +8434,8 @@
               doToggleHidden();
             } else if (sel.act === 'collection') {
               openCollectionModal();
+            } else if (sel.act === 'kp_reviews' && typeof openKpReviewsModal === 'function') {
+              setTimeout(function () { openKpReviewsModal(card); }, 150);
             } else {
               backToController('content');
             }
@@ -8621,6 +8675,9 @@
 
       if (typeof injectQuickPickRowIntoMovieCard === 'function') {
         injectQuickPickRowIntoMovieCard($render, $buttons, card);
+      }
+      if (typeof injectKpCardMetadata === 'function') {
+        injectKpCardMetadata($render, card);
       }
     } catch (err) {
       logWarn('injectCardButtons', err);
@@ -9069,6 +9126,10 @@
                     prevCtrlName = 'ru_onboarding';
                     return origToggle.call(this, 'ru_onboarding');
                   }
+                }
+                if (cn && cn !== 'ru_kp_reviews' && typeof kpReviewsModalOpen !== 'undefined' && kpReviewsModalOpen && $('#ru-kp-reviews-overlay').length > 0) {
+                  prevCtrlName = 'ru_kp_reviews';
+                  return origToggle.call(this, 'ru_kp_reviews');
                 }
               }
             } catch (eOvGuard) {}
@@ -10263,6 +10324,9 @@
         watching_click_mode: String(Lampa.Storage.get(PLUGIN_ID + '_watching_click_mode', 'instant')),
         auto_torrent_timer: getBool('auto_torrent_timer', true),
         watching_prefetch_quality: getBool('watching_prefetch_quality', true),
+        kp_api_key: typeof getKpApiKey === 'function' ? getKpApiKey() : '',
+        kp_show_card_badges: getBool('kp_show_card_badges', true),
+        kp_show_shelves: getBool('kp_show_shelves', true),
         combo_rows: getCustomComboRowIds(),
         order_ru: hasCustomMainOrder('ru') ? getSavedMainOrder('ru') : null,
         order_world: hasCustomMainOrder('world') ? getSavedMainOrder('world') : null,
@@ -10336,6 +10400,11 @@
     if (typeof s.exclude_anime === 'boolean') setBool('exclude_anime', s.exclude_anime);
     if (typeof s.show_watching_now === 'boolean') setBool('show_watching_now', s.show_watching_now);
     if (typeof s.show_friends_recs === 'boolean') setBool('show_friends_recs', s.show_friends_recs);
+    if (typeof s.kp_api_key === 'string' && s.kp_api_key.trim()) {
+      try { Lampa.Storage.set(PLUGIN_ID + '_kp_api_key', s.kp_api_key.trim()); cachedRowsIndex = null; } catch (eKpSync) {}
+    }
+    if (typeof s.kp_show_card_badges === 'boolean') setBool('kp_show_card_badges', s.kp_show_card_badges);
+    if (typeof s.kp_show_shelves === 'boolean') { setBool('kp_show_shelves', s.kp_show_shelves); cachedRowsIndex = null; }
     if (typeof s.friends_startup_notify === 'string' && /^(popup_badge|badge_only|off)$/.test(s.friends_startup_notify)) {
       Lampa.Storage.set(PLUGIN_ID + '_friends_startup_notify', s.friends_startup_notify);
     }
@@ -19428,6 +19497,8 @@
 
     function renderModal() {
       var items = checks.map(function (c) { return formatRow(c, results[c.id]); });
+      var kpRow = typeof getKpTrafficLightRow === 'function' ? getKpTrafficLightRow() : null;
+      if (kpRow) items.push(kpRow);
       items.push(formatLastSyncRow());
       items.push({ title: '🔄 Проверить заново', subtitle: 'Повторить замер задержки всех узлов', action: 'retry' });
       Lampa.Select.show({
@@ -24136,6 +24207,7 @@
       id: 'settings',
       label: '⚙️ Все настройки',
       cards: [
+        { title: 'Кинопоиск API (бесплатный ключ)', text: 'Настройки → Профили и синхронизация → API-ключ Кинопоиска. Бесплатный X-API-KEY на 500 запросов/сутки берётся на kinopoiskapiunofficial.tech. Введите ключ на смартфоне — на ТВ он прилетит по синхронизации. Добавляет рейтинг КП/IMDb, возраст РФ, рецензии КП, 3 полки (Премьеры и Топ-250) и подстраховку детского фильтра.', tags: 'кинопоиск кп api ключ kinopoiskapiunofficial рецензии рейтинг топ 250 премьеры' },
         { title: 'Правое меню «Настройки» (5 разделов + Прочее)', text: '1) Главная и интерфейс (15 пунктов) · 2) Торренты и парсеры (9 пунктов + 13 параметров Play) · 3) Списки и просмотры (11 тумблеров + мастер + очистка) · 4) Профили и синхронизация (9 пунктов) · 5) Обслуживание (кэш, JSON-бэкап, диагностика, сброс).', tags: 'настройки правое меню разделы прочее обслуживание бэкап json диагностика' },
         { title: 'Синхронизируемые vs локальные настройки', text: 'Синхронизируются: списки, таймкоды, друзья/группы, озвучки, Моя комбинация.\nЛокальные: качество торрентов, чёрный список DV, скачивание, лайт-режим, заставка, клавиатура ТВ, «Своя главная», «Спрашивать профиль».', tags: 'локально синхронизация настройки устройство' }
       ]
@@ -24778,6 +24850,900 @@
     } catch (e) {
       logWarn('injectHeaderHelpButton', e);
     }
+  }
+  // ===========================================================================
+  // MODULE 06e: KINOPOISK API UNOFFICIAL (v0.99.79)
+  // Бесплатный личный X-API-KEY (500 req/day), LRU-кэш, рейтинги/возраст РФ,
+  // рецензии КП, 3 полки КП с ленивым мостом в TMDB и подстраховка детского фильтра
+  // ===========================================================================
+
+  var KP_API_BASE = 'https://kinopoiskapiunofficial.tech';
+  var KP_DAILY_SOFT_LIMIT = 450;
+  var KP_CACHE_MAX_ITEMS = 400;
+  var KP_FILM_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+  var KP_SHELF_TTL_MS = 24 * 60 * 60 * 1000;
+  var KP_REVIEW_TTL_MS = 24 * 60 * 60 * 1000;
+  var KP_CACHE_KEY = PLUGIN_ID + '_kp_cache_v1';
+  var KP_SHELVES_KEY = PLUGIN_ID + '_kp_shelves_v1';
+  var KP_REVIEWS_KEY = PLUGIN_ID + '_kp_reviews_v1';
+  var KP_BRIDGE_KEY = PLUGIN_ID + '_kp_bridge_v1';
+  var KP_USAGE_KEY = PLUGIN_ID + '_kp_usage_v1';
+  var kpReviewsModalOpen = false;
+  var kpInFlightMap = {};
+
+  function getKpApiKey() {
+    try {
+      return String(Lampa.Storage.get(PLUGIN_ID + '_kp_api_key', '') || '').trim();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function setKpApiKey(key) {
+    var clean = String(key || '').trim();
+    try {
+      Lampa.Storage.set(PLUGIN_ID + '_kp_api_key', clean);
+      cachedRowsIndex = null;
+      if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+      if (typeof scheduleSyncPush === 'function') scheduleSyncPush('kp_api_key', 1200);
+    } catch (e) {}
+    return clean;
+  }
+
+  function isKpEnabled() {
+    return getKpApiKey().length >= 16;
+  }
+
+  function getTodayDateStamp() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1); if (m.length < 2) m = '0' + m;
+    var day = String(d.getDate()); if (day.length < 2) day = '0' + day;
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  function readKpJsonStorage(key, fallback) {
+    try {
+      var raw = (typeof localStorage !== 'undefined' && localStorage.getItem)
+        ? localStorage.getItem(key)
+        : (window.Lampa && Lampa.Storage ? Lampa.Storage.get(key, '') : '');
+      if (!raw) return fallback;
+      var parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return (parsed && typeof parsed === 'object') ? parsed : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function writeKpJsonStorage(key, obj) {
+    try {
+      var str = JSON.stringify(obj);
+      if (typeof localStorage !== 'undefined' && localStorage.setItem) {
+        localStorage.setItem(key, str);
+      } else if (window.Lampa && Lampa.Storage) {
+        Lampa.Storage.set(key, str);
+      }
+    } catch (e) {}
+  }
+
+  function getKpDailyUsage() {
+    var today = getTodayDateStamp();
+    var st = readKpJsonStorage(KP_USAGE_KEY, { day: today, count: 0, exhausted: false });
+    if (st.day !== today) {
+      st = { day: today, count: 0, exhausted: false };
+      writeKpJsonStorage(KP_USAGE_KEY, st);
+    }
+    return st;
+  }
+
+  function incrementKpDailyUsage(markExhausted) {
+    var st = getKpDailyUsage();
+    st.count = (Number(st.count) || 0) + 1;
+    if (markExhausted || st.count >= KP_DAILY_SOFT_LIMIT) {
+      st.exhausted = true;
+    }
+    writeKpJsonStorage(KP_USAGE_KEY, st);
+    return st;
+  }
+
+  function canMakeKpRequest() {
+    if (!isKpEnabled()) return false;
+    var st = getKpDailyUsage();
+    return !st.exhausted && (Number(st.count) || 0) < KP_DAILY_SOFT_LIMIT;
+  }
+
+  function clearKpCache() {
+    try {
+      writeKpJsonStorage(KP_CACHE_KEY, {});
+      writeKpJsonStorage(KP_SHELVES_KEY, {});
+      writeKpJsonStorage(KP_REVIEWS_KEY, {});
+      writeKpJsonStorage(KP_BRIDGE_KEY, {});
+    } catch (e) {}
+  }
+
+  function parseKpAgeLimit(raw) {
+    if (!raw) return { label: '', minAge: -1 };
+    var m = String(raw).match(/(\d+)/);
+    if (!m) return { label: '', minAge: -1 };
+    var n = parseInt(m[1], 10);
+    if (isNaN(n) || n < 0 || n > 21) return { label: '', minAge: -1 };
+    return { label: n + '+', minAge: n };
+  }
+
+  function kpRequest(path, onOk, onErr, opts) {
+    opts = opts || {};
+    var key = opts.apiKey !== undefined ? String(opts.apiKey || '').trim() : getKpApiKey();
+    if (!key) {
+      if (onErr) onErr({ status: 0, reason: 'no_key' });
+      return;
+    }
+    if (!opts.bypassLimit && !canMakeKpRequest()) {
+      if (onErr) onErr({ status: 429, reason: 'daily_limit' });
+      return;
+    }
+
+    var url = KP_API_BASE + path;
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      if (onErr) onErr({ status: 0, reason: 'timeout' });
+    }, opts.timeoutMs || 6500);
+
+    function finishOk(data) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      incrementKpDailyUsage(false);
+      if (onOk) onOk(data);
+    }
+
+    function finishErr(info) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (info && (info.status === 402 || info.status === 429)) {
+        incrementKpDailyUsage(true);
+      }
+      if (onErr) onErr(info || { status: 0, reason: 'network' });
+    }
+
+    try {
+      if (typeof fetch === 'function') {
+        fetch(url, {
+          method: 'GET',
+          headers: {
+            'X-API-KEY': key,
+            'Content-Type': 'application/json'
+          }
+        }).then(function (resp) {
+          if (!resp.ok) {
+            finishErr({ status: resp.status, reason: resp.status === 401 ? 'invalid_key' : (resp.status === 402 || resp.status === 429 ? 'quota_exceeded' : ('http_' + resp.status)) });
+            return null;
+          }
+          return resp.json();
+        }).then(function (json) {
+          if (json !== null && json !== undefined) finishOk(json);
+        }).catch(function () {
+          finishErr({ status: 0, reason: 'network' });
+        });
+      } else if (typeof XMLHttpRequest !== 'undefined') {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.setRequestHeader('X-API-KEY', key);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) return;
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              finishOk(JSON.parse(xhr.responseText || '{}'));
+            } catch (eP) {
+              finishErr({ status: xhr.status, reason: 'parse' });
+            }
+          } else {
+            finishErr({ status: xhr.status, reason: xhr.status === 401 ? 'invalid_key' : (xhr.status === 402 || xhr.status === 429 ? 'quota_exceeded' : ('http_' + xhr.status)) });
+          }
+        };
+        xhr.onerror = function () { finishErr({ status: 0, reason: 'network' }); };
+        xhr.send();
+      } else {
+        finishErr({ status: 0, reason: 'no_http' });
+      }
+    } catch (eReq) {
+      finishErr({ status: 0, reason: 'exception' });
+    }
+  }
+
+  function getKpCardCacheKey(card) {
+    if (!card || !card.id) return '';
+    var mt = (typeof isCardTv === 'function' && isCardTv(card)) ? 'tv' : 'movie';
+    return mt + '_' + String(card.id);
+  }
+
+  function getCachedKpFilm(cacheKey) {
+    if (!cacheKey) return null;
+    var map = readKpJsonStorage(KP_CACHE_KEY, {});
+    var entry = map[cacheKey];
+    if (!entry || !entry.ts) return null;
+    if ((Date.now() - entry.ts) > KP_FILM_TTL_MS) return null;
+    return entry;
+  }
+
+  function putCachedKpFilm(cacheKey, info) {
+    if (!cacheKey || !info) return;
+    var map = readKpJsonStorage(KP_CACHE_KEY, {});
+    info.ts = Date.now();
+    map[cacheKey] = info;
+    var keys = Object.keys(map);
+    if (keys.length > KP_CACHE_MAX_ITEMS) {
+      keys.sort(function (a, b) { return ((map[a] && map[a].ts) || 0) - ((map[b] && map[b].ts) || 0); });
+      var toDrop = keys.length - KP_CACHE_MAX_ITEMS;
+      for (var i = 0; i < toDrop; i++) {
+        delete map[keys[i]];
+      }
+    }
+    writeKpJsonStorage(KP_CACHE_KEY, map);
+  }
+
+  function normalizeKpFilmRecord(item) {
+    if (!item || typeof item !== 'object') return null;
+    var kpId = Number(item.kinopoiskId || item.filmId || 0);
+    if (!kpId) return null;
+    var age = parseKpAgeLimit(item.ratingAgeLimits);
+    var rKp = Number(item.ratingKinopoisk || item.rating || 0);
+    var rImdb = Number(item.ratingImdb || 0);
+    return {
+      kpId: kpId,
+      imdbId: item.imdbId ? String(item.imdbId) : '',
+      nameRu: item.nameRu ? String(item.nameRu) : '',
+      nameOriginal: item.nameOriginal ? String(item.nameOriginal) : '',
+      year: Number(item.year || 0),
+      ratingKp: (rKp > 0 && rKp <= 10) ? Math.round(rKp * 10) / 10 : 0,
+      ratingImdb: (rImdb > 0 && rImdb <= 10) ? Math.round(rImdb * 10) / 10 : 0,
+      ageLabel: age.label,
+      minAge: age.minAge,
+      type: item.type ? String(item.type) : ''
+    };
+  }
+
+  function pickBestKpMatch(items, card) {
+    if (!Array.isArray(items) || !items.length) return null;
+    var wantTv = typeof isCardTv === 'function' ? isCardTv(card) : false;
+    var dateStr = String((card && (card.release_date || card.first_air_date)) || '');
+    var wantYear = dateStr ? parseInt(dateStr.slice(0, 4), 10) : 0;
+    var wantTitle = String((card && (card.title || card.name || card.original_title || card.original_name)) || '').toLowerCase().trim();
+
+    var best = null;
+    var bestScore = -999;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it) continue;
+      var score = 0;
+      var isSeries = it.type === 'TV_SERIES' || it.type === 'MINI_SERIES' || it.type === 'TV_SHOW';
+      if (wantTv === isSeries) score += 4;
+      else score -= 3;
+      var y = Number(it.year || 0);
+      if (wantYear && y) {
+        var diff = Math.abs(wantYear - y);
+        if (diff === 0) score += 6;
+        else if (diff === 1) score += 3;
+        else if (diff > 2) score -= 5;
+      }
+      var tRu = String(it.nameRu || '').toLowerCase().trim();
+      var tOrig = String(it.nameOriginal || '').toLowerCase().trim();
+      if (wantTitle && (tRu === wantTitle || tOrig === wantTitle)) score += 6;
+      if (Number(it.ratingKinopoisk || 0) > 0) score += 1;
+      if (score > bestScore) {
+        bestScore = score;
+        best = it;
+      }
+    }
+    return bestScore >= 2 ? normalizeKpFilmRecord(best) : null;
+  }
+
+  function resolveKpFilmForCard(card, onDone) {
+    if (!card || !isKpEnabled()) {
+      if (onDone) onDone(null);
+      return;
+    }
+    var cacheKey = getKpCardCacheKey(card);
+    var cached = getCachedKpFilm(cacheKey);
+    if (cached) {
+      if (onDone) onDone(cached.miss ? null : cached);
+      return;
+    }
+    if (!canMakeKpRequest()) {
+      if (onDone) onDone(null);
+      return;
+    }
+
+    if (cacheKey && kpInFlightMap[cacheKey]) {
+      kpInFlightMap[cacheKey].push(onDone);
+      return;
+    }
+    if (cacheKey) kpInFlightMap[cacheKey] = [onDone];
+
+    function emitDone(res) {
+      var cbs = cacheKey ? (kpInFlightMap[cacheKey] || []) : [onDone];
+      if (cacheKey) delete kpInFlightMap[cacheKey];
+      for (var i = 0; i < cbs.length; i++) {
+        if (typeof cbs[i] === 'function') {
+          try { cbs[i](res); } catch (eC) {}
+        }
+      }
+    }
+
+    function fetchByKeyword() {
+      var title = String(card.title || card.name || card.original_title || card.original_name || '').trim();
+      if (!title) {
+        if (cacheKey) putCachedKpFilm(cacheKey, { miss: true });
+        emitDone(null);
+        return;
+      }
+      var dateStr = String(card.release_date || card.first_air_date || '');
+      var y = dateStr ? parseInt(dateStr.slice(0, 4), 10) : 0;
+      var q = '/api/v2.2/films?keyword=' + encodeURIComponent(title) + '&page=1';
+      if (y >= 1900 && y <= 2100) {
+        q += '&yearFrom=' + (y - 1) + '&yearTo=' + (y + 1);
+      }
+      kpRequest(q, function (data) {
+        var rec = pickBestKpMatch((data && data.items) || [], card);
+        if (rec) {
+          if (cacheKey) putCachedKpFilm(cacheKey, rec);
+          emitDone(rec);
+        } else {
+          if (cacheKey) putCachedKpFilm(cacheKey, { miss: true });
+          emitDone(null);
+        }
+      }, function () {
+        emitDone(null);
+      });
+    }
+
+    var imdbId = String(card.imdb_id || (card.external_ids && card.external_ids.imdb_id) || '').trim();
+    if (/^tt\d{5,}$/i.test(imdbId)) {
+      kpRequest('/api/v2.2/films?imdbId=' + encodeURIComponent(imdbId), function (data) {
+        var items = (data && Array.isArray(data.items)) ? data.items : [];
+        var rec = items.length ? normalizeKpFilmRecord(items[0]) : null;
+        if (rec) {
+          if (cacheKey) putCachedKpFilm(cacheKey, rec);
+          emitDone(rec);
+        } else {
+          fetchByKeyword();
+        }
+      }, function () {
+        emitDone(null);
+      });
+    } else {
+      fetchByKeyword();
+    }
+  }
+
+  function checkKpKidsAgeGuard(kpInfo, card) {
+    try {
+      if (!kpInfo || kpInfo.minAge < 0) return false;
+      if (typeof isActiveProfileKids !== 'function' || !isActiveProfileKids()) return false;
+      var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      var maxAge = (acc && acc.kidsAge === '0_6') ? 6 : 12;
+      if (kpInfo.minAge <= maxAge) return false;
+      // Показываем мягкий экран блокировки по возрастному цензу РФ из КП
+      if (typeof openPinPadModal === 'function' && typeof window.$ === 'function') {
+        var adultPinAcc = null;
+        var accs = typeof getAccountsList === 'function' ? getAccountsList() : [];
+        for (var i = 0; i < accs.length; i++) {
+          if (accs[i] && !accs[i].isKids && accs[i].pinHash) { adultPinAcc = accs[i]; break; }
+        }
+        noty('🔞 Возрастной рейтинг КП: ' + kpInfo.ageLabel + ' (выше лимита ' + maxAge + '+)');
+        if (adultPinAcc && window.Lampa && Lampa.Select) {
+          Lampa.Select.show({
+            title: '🛡️ Ограничение по возрасту (' + kpInfo.ageLabel + ')',
+            _ru_custom_select: true,
+            items: [
+              { title: '← Вернуться назад', subtitle: 'Этот фильм не подходит для детского профиля (' + maxAge + '+)', act: 'back' },
+              { title: '🔒 Разрешить родителю (ввести PIN)', subtitle: 'Открыть карточку после ввода PIN-кода взрослого', act: 'pin' }
+            ],
+            onSelect: function (sel) {
+              if (sel && sel.act === 'pin') {
+                setTimeout(function () {
+                  openPinPadModal({
+                    mode: 'verify',
+                    title: 'PIN-код взрослого',
+                    subtitle: 'Разрешить просмотр (' + kpInfo.ageLabel + ')',
+                    expectedHash: adultPinAcc.pinHash,
+                    onSuccess: function () { backToController('content'); },
+                    onCancel: function () { try { Lampa.Activity.backward(); } catch (eB) {} }
+                  });
+                }, 150);
+              } else {
+                try { Lampa.Activity.backward(); } catch (eB2) {}
+              }
+            },
+            onBack: function () { try { Lampa.Activity.backward(); } catch (eB3) {} }
+          });
+        }
+      }
+      return true;
+    } catch (eKg) {
+      return false;
+    }
+  }
+
+  function injectKpCardMetadata($render, card) {
+    if (!$render || !$render.length || !card || !isKpEnabled()) return;
+    if (!getBool('kp_show_card_badges', true)) return;
+
+    resolveKpFilmForCard(card, function (kpInfo) {
+      if (!kpInfo) return;
+      try {
+        card._ru_kp_info = kpInfo;
+        checkKpKidsAgeGuard(kpInfo, card);
+
+        var $rateLine = $render.find('.full-start-new__rate-line, .full-start__rate-line').first();
+        if (!$rateLine.length) return;
+        $rateLine.find('.ru-kp-badges').remove();
+
+        var parts = [];
+        if (kpInfo.ratingKp > 0) {
+          parts.push('<span class="ru-kp-badge ru-kp-badge--kp">КП ' + kpInfo.ratingKp.toFixed(1) + '</span>');
+        }
+        if (kpInfo.ratingImdb > 0 && $rateLine.text().toLowerCase().indexOf('imdb') === -1) {
+          parts.push('<span class="ru-kp-badge ru-kp-badge--imdb">IMDb ' + kpInfo.ratingImdb.toFixed(1) + '</span>');
+        }
+        if (kpInfo.ageLabel) {
+          parts.push('<span class="ru-kp-badge ru-kp-badge--age">' + kpInfo.ageLabel + '</span>');
+        }
+        if (!parts.length) return;
+        var $badges = $('<span class="ru-kp-badges">' + parts.join('') + '</span>');
+        $badges.find('.ru-kp-badge--kp').addClass('selector').attr('title', 'Открыть рецензии Кинопоиска').on('click hover:enter', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          openKpReviewsModal(card);
+        });
+        $rateLine.append($badges);
+      } catch (eInj) {}
+    });
+  }
+
+  // --- Модалка «💬 Рецензии КП» ---
+  function fetchKpReviews(kpId, onDone) {
+    if (!kpId) { if (onDone) onDone(null); return; }
+    var store = readKpJsonStorage(KP_REVIEWS_KEY, {});
+    var key = String(kpId);
+    if (store[key] && store[key].ts && (Date.now() - store[key].ts) < KP_REVIEW_TTL_MS) {
+      if (onDone) onDone(store[key].data);
+      return;
+    }
+    if (!canMakeKpRequest()) {
+      if (onDone) onDone(null);
+      return;
+    }
+    kpRequest('/api/v2.2/films/' + kpId + '/reviews?page=1&order=DATE_DESC', function (data) {
+      if (data && Array.isArray(data.items)) {
+        store[key] = { ts: Date.now(), data: data };
+        var keys = Object.keys(store);
+        if (keys.length > 40) {
+          keys.sort(function (a, b) { return ((store[a] && store[a].ts) || 0) - ((store[b] && store[b].ts) || 0); });
+          for (var i = 0; i < keys.length - 40; i++) delete store[keys[i]];
+        }
+        writeKpJsonStorage(KP_REVIEWS_KEY, store);
+        if (onDone) onDone(data);
+      } else {
+        if (onDone) onDone(null);
+      }
+    }, function () {
+      if (onDone) onDone(null);
+    });
+  }
+
+  function closeKpReviewsModal() {
+    kpReviewsModalOpen = false;
+    try { $(document).off('keydown.ru_kprev'); } catch (e0) {}
+    try { $('#ru-kp-reviews-overlay').remove(); } catch (e1) {}
+    backToController('content');
+  }
+
+  function openKpReviewsModal(card) {
+    if (!isKpEnabled()) {
+      noty('Укажите API-ключ Кинопоиска в Настройках Торшера');
+      return;
+    }
+    noty('Загружаем рецензии Кинопоиска...');
+    resolveKpFilmForCard(card, function (kpInfo) {
+      if (!kpInfo || !kpInfo.kpId) {
+        noty('Фильм не найден в базе Кинопоиска');
+        return;
+      }
+      fetchKpReviews(kpInfo.kpId, function (revData) {
+        if (!revData || !Array.isArray(revData.items) || !revData.items.length) {
+          noty('На Кинопоиске пока нет рецензий для этого фильма');
+          return;
+        }
+        if (typeof window.$ !== 'function' || !document || !document.body) return;
+        closeKpReviewsModal();
+        kpReviewsModalOpen = true;
+
+        var filterType = 'ALL';
+        var curIdx = 0;
+        var focusIdx = 0;
+
+        var $ov = $('<div id="ru-kp-reviews-overlay" class="ru-kprev-overlay"></div>');
+        var $card = $('<div class="ru-kprev-card"></div>');
+        var $head = $('<div class="ru-kprev-head"></div>');
+        var $tabs = $('<div class="ru-kprev-tabs"></div>');
+        var $body = $('<div class="ru-kprev-body"></div>');
+        var $foot = $('<div class="ru-kprev-foot"></div>');
+        $card.append($head, $tabs, $body, $foot);
+        $ov.append($card);
+        $('body').append($ov);
+
+        function getFiltered() {
+          if (filterType === 'ALL') return revData.items;
+          return revData.items.filter(function (r) { return r && r.type === filterType; });
+        }
+
+        function getFocusables() {
+          return $card.find('.ru-kprev-focusable');
+        }
+
+        function applyFocus(i) {
+          var $els = getFocusables();
+          if (!$els.length) return;
+          if (i < 0) i = 0;
+          if (i >= $els.length) i = $els.length - 1;
+          focusIdx = i;
+          $els.removeClass('focus');
+          $els.eq(i).addClass('focus');
+        }
+
+        function renderView() {
+          var list = getFiltered();
+          if (curIdx >= list.length) curIdx = 0;
+          var item = list[curIdx] || null;
+          var pos = Number(revData.totalPositiveReviews || 0);
+          var neu = Number(revData.totalNeutralReviews || 0);
+          var neg = Number(revData.totalNegativeReviews || 0);
+
+          $head.empty()
+            .append($('<div class="ru-kprev-title"></div>').text('💬 Рецензии Кинопоиска — ' + (kpInfo.nameRu || card.title || card.name || '')))
+            .append($('<div class="ru-kprev-stats"></div>').text('👍 ' + pos + '  •  😐 ' + neu + '  •  👎 ' + neg + (list.length ? ('   (' + (curIdx + 1) + ' из ' + list.length + ')') : '')));
+
+          $tabs.empty();
+          var tabDefs = [
+            { id: 'ALL', label: 'Все (' + revData.items.length + ')' },
+            { id: 'POSITIVE', label: '👍 Позитив' },
+            { id: 'NEUTRAL', label: '😐 Нейтрал' },
+            { id: 'NEGATIVE', label: '👎 Негатив' }
+          ];
+          for (var ti = 0; ti < tabDefs.length; ti++) {
+            (function (td) {
+              var $t = $('<div class="ru-kprev-tab ru-kprev-focusable' + (filterType === td.id ? ' is-active' : '') + '"></div>').text(td.label);
+              $t.on('click hover:enter', function () {
+                filterType = td.id;
+                curIdx = 0;
+                renderView();
+              });
+              $tabs.append($t);
+            })(tabDefs[ti]);
+          }
+
+          $body.empty();
+          if (!item) {
+            $body.append($('<div class="ru-kprev-text"></div>').text('Нет рецензий в этой категории.'));
+          } else {
+            var badgeCls = item.type === 'POSITIVE' ? 'is-pos' : (item.type === 'NEGATIVE' ? 'is-neg' : 'is-neu');
+            var badgeTxt = item.type === 'POSITIVE' ? 'Положительная' : (item.type === 'NEGATIVE' ? 'Отрицательная' : 'Нейтральная');
+            var dateStr = item.date ? String(item.date).slice(0, 10) : '';
+            var $meta = $('<div class="ru-kprev-meta"></div>');
+            $meta.append($('<span class="ru-kprev-tag ' + badgeCls + '"></span>').text(badgeTxt));
+            $meta.append($('<span></span>').text((item.author || 'Зритель') + (dateStr ? (' · ' + dateStr) : '')));
+            $body.append($meta);
+            if (item.title) {
+              $body.append($('<div class="ru-kprev-rtitle"></div>').text(item.title));
+            }
+            var cleanDesc = String(item.description || '').replace(/<[^>]+>/g, '').trim();
+            $body.append($('<div class="ru-kprev-text"></div>').text(cleanDesc));
+            $body[0].scrollTop = 0;
+          }
+
+          $foot.empty();
+          var $prev = $('<div class="ru-onb-btn ru-kprev-focusable">← Предыдущая</div>');
+          $prev.on('click hover:enter', function () {
+            var l = getFiltered();
+            if (!l.length) return;
+            curIdx = (curIdx - 1 + l.length) % l.length;
+            renderView();
+          });
+          var $next = $('<div class="ru-onb-btn is-primary ru-kprev-focusable">Следующая →</div>');
+          $next.on('click hover:enter', function () {
+            var l = getFiltered();
+            if (!l.length) return;
+            curIdx = (curIdx + 1) % l.length;
+            renderView();
+          });
+          var $close = $('<div class="ru-onb-btn ru-kprev-focusable">✕ Закрыть</div>');
+          $close.on('click hover:enter', closeKpReviewsModal);
+          $foot.append($prev, $next, $close);
+
+          applyFocus(Math.min(focusIdx, getFocusables().length - 1));
+        }
+
+        function triggerCur() {
+          var $els = getFocusables();
+          if ($els.length) $els.eq(focusIdx).trigger('click');
+        }
+
+        function bindRevController() {
+          try {
+            if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
+              Lampa.Controller.add('ru_kp_reviews', {
+                toggle: function () { applyFocus(focusIdx); },
+                left: function () { applyFocus(focusIdx - 1); },
+                right: function () { applyFocus(focusIdx + 1); },
+                up: function () { if ($body[0]) $body[0].scrollTop = Math.max(0, $body[0].scrollTop - 160); },
+                down: function () { if ($body[0]) $body[0].scrollTop += 160; },
+                enter: triggerCur,
+                back: closeKpReviewsModal
+              });
+              Lampa.Controller.toggle('ru_kp_reviews');
+            }
+          } catch (eRc) {}
+        }
+
+        $(document).off('keydown.ru_kprev').on('keydown.ru_kprev', function (e) {
+          if (!kpReviewsModalOpen) return;
+          var cname = '';
+          try {
+            var en = window.Lampa && Lampa.Controller && Lampa.Controller.enabled ? Lampa.Controller.enabled() : null;
+            cname = en && en.name ? String(en.name) : '';
+          } catch (eC) {}
+          if (cname === 'ru_kp_reviews') return;
+          var code = e && (e.keyCode || e.which);
+          if (code === 27 || code === 8 || code === 4 || code === 10009) {
+            if (e.preventDefault) e.preventDefault();
+            closeKpReviewsModal();
+          }
+        });
+
+        renderView();
+        bindRevController();
+      });
+    });
+  }
+
+  // --- 3 полки от Кинопоиска + ленивый мост КП -> TMDB ---
+  var KP_MONTH_NAMES = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+
+  function getKpCatalogRows() {
+    if (!isKpEnabled() || !getBool('kp_show_shelves', true)) return [];
+    return [
+      { id: 'kp_premieres', title: '🔥 Премьеры месяца (КП)', endpoint: 'kp:premieres', isBest: false },
+      { id: 'kp_top250_movies', title: '🏆 Топ-250 фильмов (КП)', endpoint: 'kp:top250_movies', isBest: true },
+      { id: 'kp_top250_tv', title: '📺 Топ-250 сериалов (КП)', endpoint: 'kp:top250_tv', isBest: true }
+    ];
+  }
+
+  function mapKpShelfItemToCard(it, forceTv) {
+    if (!it) return null;
+    var kpId = Number(it.kinopoiskId || it.filmId || 0);
+    if (!kpId) return null;
+    var isTv = forceTv || it.type === 'TV_SERIES' || it.type === 'MINI_SERIES' || it.type === 'TV_SHOW';
+    var title = String(it.nameRu || it.nameOriginal || it.nameEn || '').trim();
+    if (!title) return null;
+    var yearStr = it.year ? String(it.year) : '';
+    var rKp = Number(it.ratingKinopoisk || it.rating || 0);
+    var poster = String(it.posterUrlPreview || it.posterUrl || '');
+    var card = {
+      id: 900000000 + kpId,
+      _ru_kp_bridge: true,
+      _ru_kp_id: kpId,
+      imdb_id: it.imdbId ? String(it.imdbId) : '',
+      media_type: isTv ? 'tv' : 'movie',
+      title: isTv ? undefined : title,
+      name: isTv ? title : undefined,
+      original_title: isTv ? undefined : String(it.nameOriginal || it.nameEn || title),
+      original_name: isTv ? String(it.nameOriginal || it.nameEn || title) : undefined,
+      release_date: isTv ? undefined : (yearStr ? yearStr + '-01-01' : ''),
+      first_air_date: isTv ? (yearStr ? yearStr + '-01-01' : '') : undefined,
+      vote_average: (rKp > 0 && rKp <= 10) ? Math.round(rKp * 10) / 10 : 0,
+      img: poster,
+      poster_path: poster,
+      source: 'tmdb'
+    };
+    return card;
+  }
+
+  function fetchKpShelfCards(endpoint, onDone) {
+    if (!isKpEnabled()) {
+      if (onDone) onDone([]);
+      return;
+    }
+    var shelves = readKpJsonStorage(KP_SHELVES_KEY, {});
+    var todayKey = endpoint + '_' + getTodayDateStamp();
+    if (shelves[todayKey] && shelves[todayKey].ts && (Date.now() - shelves[todayKey].ts) < KP_SHELF_TTL_MS && Array.isArray(shelves[todayKey].cards)) {
+      if (onDone) onDone(shelves[todayKey].cards.slice());
+      return;
+    }
+    if (!canMakeKpRequest()) {
+      if (onDone) onDone([]);
+      return;
+    }
+
+    var apiPath = '';
+    var forceTv = false;
+    if (endpoint === 'kp:premieres') {
+      var now = new Date();
+      apiPath = '/api/v2.2/films/premieres?year=' + now.getFullYear() + '&month=' + KP_MONTH_NAMES[now.getMonth()];
+    } else if (endpoint === 'kp:top250_movies') {
+      apiPath = '/api/v2.2/films/collections?type=TOP_250_MOVIES&page=1';
+    } else if (endpoint === 'kp:top250_tv') {
+      apiPath = '/api/v2.2/films/collections?type=TOP_250_TV_SHOWS&page=1';
+      forceTv = true;
+    } else {
+      if (onDone) onDone([]);
+      return;
+    }
+
+    kpRequest(apiPath, function (data) {
+      var rawItems = (data && Array.isArray(data.items)) ? data.items : [];
+      var cards = [];
+      for (var i = 0; i < rawItems.length && cards.length < 24; i++) {
+        var c = mapKpShelfItemToCard(rawItems[i], forceTv);
+        if (c) cards.push(c);
+      }
+      if (cards.length) {
+        shelves[todayKey] = { ts: Date.now(), cards: cards };
+        // Оставляем только последние 6 записей полок
+        var ks = Object.keys(shelves);
+        if (ks.length > 6) {
+          ks.sort(function (a, b) { return ((shelves[a] && shelves[a].ts) || 0) - ((shelves[b] && shelves[b].ts) || 0); });
+          for (var j = 0; j < ks.length - 6; j++) delete shelves[ks[j]];
+        }
+        writeKpJsonStorage(KP_SHELVES_KEY, shelves);
+      }
+      if (onDone) onDone(cards);
+    }, function () {
+      if (onDone) onDone([]);
+    });
+  }
+
+  function resolveKpCardToTmdb(kpCard, onDone) {
+    if (!kpCard || !kpCard._ru_kp_id) { if (onDone) onDone(null); return; }
+    var bridge = readKpJsonStorage(KP_BRIDGE_KEY, {});
+    var bKey = String(kpCard._ru_kp_id);
+    if (bridge[bKey] && bridge[bKey].ts && (Date.now() - bridge[bKey].ts) < KP_FILM_TTL_MS && bridge[bKey].card) {
+      if (onDone) onDone(bridge[bKey].card);
+      return;
+    }
+
+    function saveAndReturn(tmdbObj, isTv) {
+      if (!tmdbObj || !tmdbObj.id) { if (onDone) onDone(null); return; }
+      var resolved = Object.assign({}, tmdbObj, {
+        media_type: isTv ? 'tv' : 'movie',
+        source: 'tmdb',
+        _ru_kp_resolved: true
+      });
+      bridge[bKey] = { ts: Date.now(), card: resolved };
+      var ks = Object.keys(bridge);
+      if (ks.length > 200) {
+        ks.sort(function (a, b) { return ((bridge[a] && bridge[a].ts) || 0) - ((bridge[b] && bridge[b].ts) || 0); });
+        for (var i = 0; i < ks.length - 200; i++) delete bridge[ks[i]];
+      }
+      writeKpJsonStorage(KP_BRIDGE_KEY, bridge);
+      if (onDone) onDone(resolved);
+    }
+
+    function searchByTitle() {
+      var wantTv = kpCard.media_type === 'tv';
+      var q = String(kpCard.title || kpCard.name || kpCard.original_title || kpCard.original_name || '').trim();
+      if (!q || typeof fetchTmdbEndpoint !== 'function') { if (onDone) onDone(null); return; }
+      var ep = wantTv ? 'search/tv' : 'search/movie';
+      var dateStr = String(kpCard.release_date || kpCard.first_air_date || '');
+      var y = dateStr ? dateStr.slice(0, 4) : '';
+      var params = { query: q, page: 1 };
+      if (y) params[wantTv ? 'first_air_date_year' : 'year'] = y;
+      fetchTmdbEndpoint(ep, params, function (res) {
+        var list = (res && Array.isArray(res.results)) ? res.results : [];
+        if (list.length) {
+          saveAndReturn(list[0], wantTv);
+        } else {
+          onDone(null);
+        }
+      }, function () { onDone(null); });
+    }
+
+    if (kpCard.imdb_id && /^tt\d{5,}$/i.test(kpCard.imdb_id) && typeof fetchTmdbEndpoint === 'function') {
+      fetchTmdbEndpoint('find/' + kpCard.imdb_id, { external_source: 'imdb_id' }, function (res) {
+        var mList = (res && Array.isArray(res.movie_results)) ? res.movie_results : [];
+        var tList = (res && Array.isArray(res.tv_results)) ? res.tv_results : [];
+        if (kpCard.media_type === 'tv' && tList.length) saveAndReturn(tList[0], true);
+        else if (mList.length) saveAndReturn(mList[0], false);
+        else if (tList.length) saveAndReturn(tList[0], true);
+        else searchByTitle();
+      }, searchByTitle);
+    } else {
+      searchByTitle();
+    }
+  }
+
+  function installKpTmdbCardBridge() {
+    try {
+      if (!window.Lampa || !Lampa.Activity || typeof Lampa.Activity.push !== 'function') return;
+      if (Lampa.Activity.push._ruKpBridgeWrapped) return;
+      var origPush = Lampa.Activity.push;
+      var wrappedPush = function (params) {
+        try {
+          if (params && params.component === 'full' && params.card && params.card._ru_kp_bridge && !params.card._ru_kp_resolved) {
+            var kpCard = params.card;
+            noty('Открываем карточку...');
+            resolveKpCardToTmdb(kpCard, function (tmdbCard) {
+              if (!tmdbCard) {
+                noty('Фильм пока не найден в TMDB');
+                return;
+              }
+              var nextParams = Object.assign({}, params, {
+                id: tmdbCard.id,
+                method: tmdbCard.media_type === 'tv' ? 'tv' : 'movie',
+                card: tmdbCard,
+                source: 'tmdb'
+              });
+              origPush.call(Lampa.Activity, nextParams);
+            });
+            return;
+          }
+        } catch (eBr) {}
+        return origPush.apply(this, arguments);
+      };
+      wrappedPush._ruKpBridgeWrapped = true;
+      Lampa.Activity.push = wrappedPush;
+    } catch (eInst) {}
+  }
+
+  // --- Настройки и диагностика Кинопоиска ---
+  function openKpApiKeyInput() {
+    var cur = getKpApiKey();
+    promptTextValue('API-ключ Кинопоиска (kinopoiskapiunofficial.tech)', cur, function (val) {
+      if (val === null || val === undefined) return;
+      var saved = setKpApiKey(val);
+      if (!saved) {
+        noty('API-ключ Кинопоиска очищен (интеграция выключена)');
+      } else {
+        noty('🔑 API-ключ Кинопоиска сохранён! Проверьте его кнопкой «Проверить ключ»');
+      }
+    });
+  }
+
+  function testKpApiKey(onResult) {
+    var key = getKpApiKey();
+    if (!key) {
+      noty('Сначала введите API-ключ Кинопоиска (kinopoiskapiunofficial.tech)');
+      if (onResult) onResult({ ok: false, reason: 'no_key' });
+      return;
+    }
+    noty('Проверяем ключ Кинопоиска...');
+    var started = Date.now();
+    kpRequest('/api/v2.2/films/collections?type=TOP_250_MOVIES&page=1', function () {
+      var ms = Date.now() - started;
+      var st = getKpDailyUsage();
+      noty('🟢 Кинопоиск API работает (' + ms + ' мс) · за сегодня: ' + st.count + ' / ' + KP_DAILY_SOFT_LIMIT);
+      if (onResult) onResult({ ok: true, ms: ms, count: st.count });
+    }, function (err) {
+      var msg = '🔴 Ошибка Кинопоиск API';
+      if (err && err.reason === 'invalid_key') msg = '🔴 Неверный API-ключ Кинопоиска (401)';
+      else if (err && (err.reason === 'quota_exceeded' || err.reason === 'daily_limit')) msg = '🟡 Суточный лимит Кинопоиска исчерпан (500/сутки)';
+      else if (err && err.reason === 'timeout') msg = '🔴 Таймаут ответа Кинопоиска';
+      noty(msg);
+      if (onResult) onResult({ ok: false, reason: (err && err.reason) || 'error' });
+    }, { bypassLimit: true, timeoutMs: 5500 });
+  }
+
+  function getKpTrafficLightRow() {
+    if (!isKpEnabled()) return null;
+    var st = getKpDailyUsage();
+    var icon = st.exhausted ? '🟡' : '🟢';
+    var state = st.exhausted ? 'лимит на сегодня исчерпан (из кэша)' : ('активен · сегодня ' + st.count + ' / ' + KP_DAILY_SOFT_LIMIT);
+    return {
+      title: icon + ' Кинопоиск API Unofficial: ' + state,
+      subtitle: 'kinopoiskapiunofficial.tech · локальный кэш до ' + KP_CACHE_MAX_ITEMS + ' фильмов',
+      action: 'noop'
+    };
   }
 // === MODULE: 07_search_settings_init.js — Вкладка поиска «Торренты», настройки (декларативные хелперы) и init() ===
   function registerTorrentSearchTab() {
@@ -26088,12 +27054,19 @@
       addSettingsButton(COMP_SYNC, 'sync_now_btn', 'Синхронизировать сейчас', 'Запустить обмен списками, просмотрами и таймкодами с сервером', function () {
         syncAllAccounts({ reason: 'manual', manual: true });
       });
+      addSettingsTitle(COMP_SYNC, 'Кинопоиск API (опционально)');
+      addSettingsButtons(COMP_SYNC, [
+        { id: 'kp_api_key_btn', name: '🔑 API-ключ Кинопоиска', desc: 'Бесплатный ключ с kinopoiskapiunofficial.tech (500 запросов/сутки, синхронизируется с профилем)', onChange: function () { if (typeof openKpApiKeyInput === 'function') openKpApiKeyInput(); } },
+        { id: 'kp_test_key_btn', name: '🧪 Проверить ключ Кинопоиска', desc: 'Проверить работу ключа и увидеть расход суточного лимита', onChange: function () { if (typeof testKpApiKey === 'function') testKpApiKey(); } }
+      ]);
+      addSettingsTrigger(COMP_SYNC, 'kp_show_card_badges', 'Рейтинг КП, IMDb и возраст РФ в карточке', 'Показывать оценки Кинопоиска, возрастной ценз и доступ к рецензиям (только при заданном ключе)', true);
+      addSettingsTrigger(COMP_SYNC, 'kp_show_shelves', 'Полки Кинопоиска в конструкторе («Моя комбинация»)', 'Добавить полки «Премьеры месяца», «Топ-250 фильмов» и «Топ-250 сериалов» (обновление раз в сутки)', true, function () { cachedRowsIndex = null; markDirty(); });
 
       // === 5. ОБСЛУЖИВАНИЕ ===
       addBackToMainParam(COMP_MAINT);
       addSettingsButtons(COMP_MAINT, [
         { id: 'apply_now', name: 'Применить и обновить главную', desc: 'Очистить кэш и перерисовать главную с текущими настройками', onChange: applyAndRefreshHome },
-        { id: 'clear_cache', name: 'Очистить кэш подборок', desc: 'Загрузить свежие списки фильмов и сериалов с TMDB', onChange: function () { clearCache(); noty('Кэш подборок очищен'); } }
+        { id: 'clear_cache', name: 'Очистить кэш подборок', desc: 'Загрузить свежие списки фильмов и сериалов с TMDB', onChange: function () { clearCache(); if (typeof clearKpCache === 'function') clearKpCache(); noty('Кэш подборок очищен'); } }
       ]);
 
       addSettingsButtons(COMP_MAINT, [
@@ -26132,6 +27105,7 @@
       getWatchedMap();
       ensureBlocksLoadedForMeta();
       registerCustomApiSource();
+      if (typeof installKpTmdbCardBridge === 'function') installKpTmdbCardBridge();
       addSettingsSection();
       patchMainScreen();
       ensureDefaultAccount();
