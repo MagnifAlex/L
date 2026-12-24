@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.88';
-  var PLUGIN_VER_NUM = 9974;
+  var PLUGIN_VER = 'v0.99.89';
+  var PLUGIN_VER_NUM = 9975;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -1374,6 +1374,7 @@
         '.ru-kp-rev { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; margin-left: 0.45em; margin-right: 0 !important; padding: 0.16em 0.34em; border-radius: 0.32em; border: 1px solid rgba(255, 255, 255, 0.55); transition: background 0.15s ease, box-shadow 0.15s ease; }' +
         '.ru-kp-rev svg { width: 1em; height: 1em; display: block; color: #fff; }' +
         '.ru-kp-rev.focus, .ru-kp-rev:hover { background: rgba(255, 255, 255, 0.2); border-color: #fff; box-shadow: 0 0 0 2px #fff; }' +
+        '.ru-kp-age { margin-left: 0.45em; margin-right: 0 !important; }' +
         '.ru-kprev-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99993; background: rgba(7, 10, 18, 0.94); display: flex; align-items: center; justify-content: center; padding: 1.2em; box-sizing: border-box; }' +
         '.ru-kprev-card { width: 100%; max-width: 52em; max-height: 92vh; background: #121827; border: 1px solid rgba(255, 107, 0, 0.42); border-radius: 1.1em; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65); }' +
         '.ru-kprev-head { padding: 1em 1.35em 0.75em; border-bottom: 1px solid rgba(255, 255, 255, 0.09); background: linear-gradient(135deg, rgba(255, 107, 0, 0.16), rgba(18, 24, 39, 0.45)); flex-shrink: 0; }' +
@@ -10318,7 +10319,8 @@
         watching_click_mode: String(Lampa.Storage.get(PLUGIN_ID + '_watching_click_mode', 'instant')),
         auto_torrent_timer: getBool('auto_torrent_timer', true),
         watching_prefetch_quality: getBool('watching_prefetch_quality', true),
-        kp_api_key: typeof getKpApiKey === 'function' ? getKpApiKey() : '',
+        kp_key_source: typeof getKpKeySource === 'function' ? getKpKeySource() : 'server',
+        kp_api_key: typeof getLocalKpApiKey === 'function' ? getLocalKpApiKey() : '',
         kp_show_card_badges: getBool('kp_show_card_badges', true),
         combo_rows: getCustomComboRowIds(),
         order_ru: hasCustomMainOrder('ru') ? getSavedMainOrder('ru') : null,
@@ -10393,8 +10395,11 @@
     if (typeof s.exclude_anime === 'boolean') setBool('exclude_anime', s.exclude_anime);
     if (typeof s.show_watching_now === 'boolean') setBool('show_watching_now', s.show_watching_now);
     if (typeof s.show_friends_recs === 'boolean') setBool('show_friends_recs', s.show_friends_recs);
+    if (s.kp_key_source === 'server' || s.kp_key_source === 'local') {
+      try { Lampa.Storage.set(PLUGIN_ID + '_kp_key_source', s.kp_key_source); } catch (eKpSrc) {}
+    }
     if (typeof s.kp_api_key === 'string' && s.kp_api_key.trim()) {
-      try { Lampa.Storage.set(PLUGIN_ID + '_kp_api_key', s.kp_api_key.trim()); cachedRowsIndex = null; if (typeof addLeftMenuButtons === 'function') setTimeout(addLeftMenuButtons, 180); } catch (eKpSync) {}
+      try { Lampa.Storage.set(PLUGIN_ID + '_kp_api_key', s.kp_api_key.trim()); } catch (eKpSync) {}
     }
     if (typeof s.kp_show_card_badges === 'boolean') setBool('kp_show_card_badges', s.kp_show_card_badges);
     if (typeof s.friends_startup_notify === 'string' && /^(popup_badge|badge_only|off)$/.test(s.friends_startup_notify)) {
@@ -12404,6 +12409,7 @@
 
       if (!merged) {
         updateAccountRecord(acc.id, { lastSyncStatus: 'ok', lastSyncAt: Date.now(), dirty: false });
+        if (typeof syncServerKpApiKey === 'function') syncServerKpApiKey();
         if (done) done('ok');
         return;
       }
@@ -24219,7 +24225,7 @@
       id: 'settings',
       label: '⚙️ Все настройки',
       cards: [
-        { title: 'Кинопоиск API (бесплатный ключ)', text: 'Настройки → Профили и синхронизация → API-ключ Кинопоиска. Бесплатный X-API-KEY на 500 запросов/сутки берётся на kinopoiskapiunofficial.tech. Введите ключ на смартфоне — на ТВ он прилетит по синхронизации. Добавляет в карточку фильма рейтинг КП в стиле TMDB, компактную иконку рецензий КП и подстраховку детского фильтра.', tags: 'кинопоиск кп api ключ kinopoiskapiunofficial рецензии рейтинг топ 250 премьеры' },
+        { title: 'Кинопоиск API (бесплатный ключ)', text: 'Настройки → Профили и синхронизация → API-ключ Кинопоиска. Бесплатный X-API-KEY на 500 запросов/сутки берётся на kinopoiskapiunofficial.tech. Введите ключ на смартфоне — на ТВ он прилетит по синхронизации. По умолчанию ключ подхватывается с сервера синхронизации (задаётся в админке сервера), либо можно переключиться на свой локальный ключ. Добавляет в карточку фильма рейтинг КП в стиле TMDB, возрастной рейтинг РФ, иконку рецензий КП и подстраховку детского фильтра.', tags: 'кинопоиск кп api ключ kinopoiskapiunofficial рецензии рейтинг топ 250 премьеры' },
         { title: 'Правое меню «Настройки» (5 разделов + Прочее)', text: '1) Главная и интерфейс (15 пунктов) · 2) Торренты и парсеры (9 пунктов + 13 параметров Play) · 3) Списки и просмотры (11 тумблеров + мастер + очистка) · 4) Профили и синхронизация (9 пунктов) · 5) Обслуживание (кэш, JSON-бэкап, диагностика, сброс).', tags: 'настройки правое меню разделы прочее обслуживание бэкап json диагностика' },
         { title: 'Синхронизируемые vs локальные настройки', text: 'Синхронизируются: списки, таймкоды, друзья/группы, озвучки, Моя комбинация.\nЛокальные: качество торрентов, чёрный список DV, скачивание, лайт-режим, заставка, клавиатура ТВ, «Своя главная», «Спрашивать профиль».', tags: 'локально синхронизация настройки устройство' }
       ]
@@ -24883,12 +24889,59 @@
   var kpConsecTimeouts = 0;
   var kpCooldownUntil = 0;
 
-  function getKpApiKey() {
+  function getKpKeySource() {
+    try {
+      var v = String(Lampa.Storage.get(PLUGIN_ID + '_kp_key_source', 'server') || 'server').trim();
+      return v === 'local' ? 'local' : 'server';
+    } catch (e) {
+      return 'server';
+    }
+  }
+
+  function setKpKeySource(src) {
+    var clean = (src === 'local') ? 'local' : 'server';
+    try {
+      Lampa.Storage.set(PLUGIN_ID + '_kp_key_source', clean);
+      if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+      if (typeof scheduleSyncPush === 'function') scheduleSyncPush('kp_key_source', 1200);
+    } catch (e) {}
+    return clean;
+  }
+
+  function getLocalKpApiKey() {
     try {
       return String(Lampa.Storage.get(PLUGIN_ID + '_kp_api_key', '') || '').trim();
     } catch (e) {
       return '';
     }
+  }
+
+  function getCachedServerKpApiKey() {
+    try {
+      return String(Lampa.Storage.get(PLUGIN_ID + '_kp_server_key', '') || '').trim();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function setCachedServerKpApiKey(key) {
+    var clean = String(key || '').trim();
+    try {
+      Lampa.Storage.set(PLUGIN_ID + '_kp_server_key', clean);
+    } catch (e) {}
+    return clean;
+  }
+
+  function getActiveKpKeyInfo() {
+    var src = getKpKeySource();
+    if (src === 'local') {
+      return { source: 'local', key: getLocalKpApiKey() };
+    }
+    return { source: 'server', key: getCachedServerKpApiKey() };
+  }
+
+  function getKpApiKey() {
+    return getActiveKpKeyInfo().key;
   }
 
   function setKpApiKey(key) {
@@ -24899,6 +24952,29 @@
       if (typeof scheduleSyncPush === 'function') scheduleSyncPush('kp_api_key', 1200);
     } catch (e) {}
     return clean;
+  }
+
+  function syncServerKpApiKey(onDone) {
+    try {
+      var acc = (typeof getActiveAccount === 'function') ? getActiveAccount() : null;
+      var server = (typeof getEffectiveServerUrl === 'function') ? getEffectiveServerUrl(acc) : '';
+      var authKey = acc ? String(acc.token || acc.key || '').trim() : '';
+      if (!server || !authKey || typeof httpJsonRequest !== 'function') {
+        if (onDone) onDone(getCachedServerKpApiKey());
+        return;
+      }
+      httpJsonRequest('GET', server + '/api/kp-key', authKey, null, 4500, function (err, status, data) {
+        if (!err && status === 200 && data && data.ok) {
+          var nextKey = String(data.kpApiKey || '').trim();
+          setCachedServerKpApiKey(nextKey);
+          if (onDone) onDone(nextKey);
+        } else {
+          if (onDone) onDone(getCachedServerKpApiKey());
+        }
+      });
+    } catch (eSk) {
+      if (onDone) onDone(getCachedServerKpApiKey());
+    }
   }
 
   function isKpEnabled() {
@@ -25393,19 +25469,27 @@
             return;
           }
         }
-        $render.find('.ru-kp-rate, .ru-kp-rev, .ru-kp-badges').remove();
+        $render.find('.ru-kp-rate, .ru-kp-age, .ru-kp-rev, .ru-kp-badges').remove();
 
+        var existingText = $target.text() || '';
         var $added = $();
+        var $clickable = $();
         if (kpInfo.ratingKp > 0) {
           var $rate = $('<div class="full-start__rate ru-kp-rate selector" title="Открыть рецензии Кинопоиска"><div>' + kpInfo.ratingKp.toFixed(1) + '</div><div>КП</div></div>');
           $added = $added.add($rate);
+          $clickable = $clickable.add($rate);
+        }
+        if (kpInfo.ageLabel && existingText.indexOf(kpInfo.ageLabel) === -1) {
+          var $age = $('<div class="full-start__pg ru-kp-age">' + kpInfo.ageLabel + '</div>');
+          $added = $added.add($age);
         }
         if (kpInfo.kpId) {
           var $rev = $('<div class="full-start__rate ru-kp-rev selector" aria-label="Отзывы Кинопоиска" title="Открыть рецензии Кинопоиска"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>');
           $added = $added.add($rev);
+          $clickable = $clickable.add($rev);
         }
         if (!$added.length) return;
-        $added.on('click hover:enter', function (ev) {
+        $clickable.on('click hover:enter', function (ev) {
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
           openKpReviewsModal(card);
         });
@@ -25622,50 +25706,69 @@
 
   // --- Настройки и диагностика Кинопоиска ---
   function openKpApiKeyInput() {
-    var cur = getKpApiKey();
-    promptTextValue('API-ключ Кинопоиска (kinopoiskapiunofficial.tech)', cur, function (val) {
+    var cur = getLocalKpApiKey();
+    promptTextValue('Свой локальный API-ключ Кинопоиска (kinopoiskapiunofficial.tech)', cur, function (val) {
       if (val === null || val === undefined) return;
       var saved = setKpApiKey(val);
       if (!saved) {
-        noty('API-ключ Кинопоиска очищен (интеграция выключена)');
+        setKpKeySource('server');
+        syncServerKpApiKey();
+        noty('Локальный ключ очищен — переключено на ключ с сервера');
       } else {
-        noty('🔑 API-ключ Кинопоиска сохранён! Проверьте его кнопкой «Проверить ключ»');
+        setKpKeySource('local');
+        noty('🔑 Локальный ключ сохранён — выбран режим «Свой локальный ключ» (ключ сервера игнорируется)');
       }
     });
   }
 
   function testKpApiKey(onResult) {
-    var key = getKpApiKey();
-    if (!key) {
-      noty('Сначала введите API-ключ Кинопоиска (kinopoiskapiunofficial.tech)');
-      if (onResult) onResult({ ok: false, reason: 'no_key' });
-      return;
+    function runCheck(activeInfo) {
+      var key = activeInfo.key;
+      var srcLabel = activeInfo.source === 'local' ? 'свой ключ' : 'сервер';
+      if (!key) {
+        if (activeInfo.source === 'server') {
+          noty('Ключ Кинопоиска не задан на сервере (укажите его в админке сервера или выберите «Свой локальный ключ»)');
+        } else {
+          noty('Сначала введите свой локальный API-ключ Кинопоиска или переключите источник на «С сервера»');
+        }
+        if (onResult) onResult({ ok: false, reason: 'no_key', source: activeInfo.source });
+        return;
+      }
+      noty('Проверяем ключ Кинопоиска [' + srcLabel + ']...');
+      var started = Date.now();
+      kpRequest('/api/v1/api_keys/' + encodeURIComponent(key), function (info) {
+        var ms = Date.now() - started;
+        var dq = info && info.dailyQuota ? info.dailyQuota : null;
+        var quotaTxt = dq ? ('лимит КП: ' + (dq.used || 0) + ' / ' + (dq.value || 500)) : ('за сегодня: ' + getKpDailyUsage().count + ' / ' + KP_DAILY_SOFT_LIMIT);
+        noty('🟢 Кинопоиск API [' + srcLabel + '] работает (' + ms + ' мс) · ' + quotaTxt);
+        if (onResult) onResult({ ok: true, ms: ms, dailyQuota: dq, source: activeInfo.source });
+      }, function (err) {
+        var msg = '🔴 Ошибка Кинопоиск API [' + srcLabel + ']';
+        if (err && err.reason === 'invalid_key') msg = '🔴 Неверный API-ключ Кинопоиска [' + srcLabel + '] (401)';
+        else if (err && (err.reason === 'quota_exceeded' || err.reason === 'daily_limit')) msg = '🟡 Суточный лимит Кинопоиска исчерпан (500/сутки)';
+        else if (err && err.reason === 'timeout') msg = '🔴 Сервер Кинопоиска не ответил за 10 с (таймаут сети, не лимит)';
+        noty(msg);
+        if (onResult) onResult({ ok: false, reason: (err && err.reason) || 'error', source: activeInfo.source });
+      }, { apiKey: key, bypassLimit: true, timeoutMs: 10000 });
     }
-    noty('Проверяем ключ Кинопоиска...');
-    var started = Date.now();
-    kpRequest('/api/v1/api_keys/' + encodeURIComponent(key), function (info) {
-      var ms = Date.now() - started;
-      var dq = info && info.dailyQuota ? info.dailyQuota : null;
-      var quotaTxt = dq ? ('лимит КП: ' + (dq.used || 0) + ' / ' + (dq.value || 500)) : ('за сегодня: ' + getKpDailyUsage().count + ' / ' + KP_DAILY_SOFT_LIMIT);
-      noty('🟢 Кинопоиск API работает (' + ms + ' мс) · ' + quotaTxt);
-      if (onResult) onResult({ ok: true, ms: ms, dailyQuota: dq });
-    }, function (err) {
-      var msg = '🔴 Ошибка Кинопоиск API';
-      if (err && err.reason === 'invalid_key') msg = '🔴 Неверный API-ключ Кинопоиска (401)';
-      else if (err && (err.reason === 'quota_exceeded' || err.reason === 'daily_limit')) msg = '🟡 Суточный лимит Кинопоиска исчерпан (500/сутки)';
-      else if (err && err.reason === 'timeout') msg = '🔴 Сервер Кинопоиска не ответил за 10 с (таймаут сети, не лимит)';
-      noty(msg);
-      if (onResult) onResult({ ok: false, reason: (err && err.reason) || 'error' });
-    }, { bypassLimit: true, timeoutMs: 10000 });
+
+    if (getKpKeySource() === 'server') {
+      syncServerKpApiKey(function () {
+        runCheck(getActiveKpKeyInfo());
+      });
+    } else {
+      runCheck(getActiveKpKeyInfo());
+    }
   }
 
   function getKpTrafficLightRow() {
     if (!isKpEnabled()) return null;
     var st = getKpDailyUsage();
+    var srcLabel = getKpKeySource() === 'local' ? 'свой ключ' : 'сервер';
     var icon = st.exhausted ? '🟡' : '🟢';
     var state = st.exhausted ? 'лимит на сегодня исчерпан (из кэша)' : ('активен · сегодня ' + st.count + ' / ' + KP_DAILY_SOFT_LIMIT);
     return {
-      title: icon + ' Кинопоиск API Unofficial: ' + state,
+      title: icon + ' Кинопоиск API (' + srcLabel + '): ' + state,
       subtitle: 'kinopoiskapiunofficial.tech · локальный кэш до ' + KP_CACHE_MAX_ITEMS + ' фильмов',
       action: 'noop'
     };
@@ -26979,12 +27082,28 @@
       addSettingsButton(COMP_SYNC, 'sync_now_btn', 'Синхронизировать сейчас', 'Запустить обмен списками, просмотрами и таймкодами с сервером', function () {
         syncAllAccounts({ reason: 'manual', manual: true });
       });
-      addSettingsTitle(COMP_SYNC, 'Кинопоиск API (опционально)');
+      addSettingsTitle(COMP_SYNC, 'Кинопоиск API (рейтинг, возраст и отзывы)');
+      addSettingsSelect(
+        COMP_SYNC,
+        'kp_key_source',
+        'Источник ключа Кинопоиска',
+        'По умолчанию ключ подхватывается с сервера синхронизации. При выборе «Свой локальный ключ» ключ сервера игнорируется',
+        {
+          server: 'С сервера (по умолчанию)',
+          local: 'Свой локальный ключ'
+        },
+        'server',
+        function (val) {
+          if (val === 'server' && typeof syncServerKpApiKey === 'function') syncServerKpApiKey();
+          if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+          if (typeof scheduleSyncPush === 'function') scheduleSyncPush('kp_key_source', 1200);
+        }
+      );
       addSettingsButtons(COMP_SYNC, [
-        { id: 'kp_api_key_btn', name: '🔑 API-ключ Кинопоиска', desc: 'Бесплатный ключ с kinopoiskapiunofficial.tech (500 запросов/сутки, синхронизируется с профилем)', onChange: function () { if (typeof openKpApiKeyInput === 'function') openKpApiKeyInput(); } },
-        { id: 'kp_test_key_btn', name: '🧪 Проверить ключ Кинопоиска', desc: 'Проверить работу ключа и увидеть расход суточного лимита', onChange: function () { if (typeof testKpApiKey === 'function') testKpApiKey(); } }
+        { id: 'kp_api_key_btn', name: '🔑 Свой локальный API-ключ', desc: 'Личный X-API-KEY с kinopoiskapiunofficial.tech (500 req/day). Если задан — автоматически включается режим «Свой локальный ключ»', onChange: function () { if (typeof openKpApiKeyInput === 'function') openKpApiKeyInput(); } },
+        { id: 'kp_test_key_btn', name: '🧪 Проверить активный ключ', desc: 'Проверить текущий активный ключ (с сервера или свой локальный) и увидеть расход суточного лимита', onChange: function () { if (typeof testKpApiKey === 'function') testKpApiKey(); } }
       ]);
-      addSettingsTrigger(COMP_SYNC, 'kp_show_card_badges', 'Рейтинг КП и отзывы в карточке', 'Показывать оценку Кинопоиска в стиле TMDB и иконку рецензий в карточке фильма', true);
+      addSettingsTrigger(COMP_SYNC, 'kp_show_card_badges', 'Рейтинг КП, возраст и отзывы в карточке', 'Показывать оценку Кинопоиска в стиле TMDB, возрастной ценз РФ и иконку рецензий в карточке фильма', true);
 
       // === 5. ОБСЛУЖИВАНИЕ ===
       addBackToMainParam(COMP_MAINT);
@@ -27030,6 +27149,7 @@
       ensureBlocksLoadedForMeta();
       registerCustomApiSource();
       addSettingsSection();
+      setTimeout(function () { if (typeof syncServerKpApiKey === 'function') syncServerKpApiKey(); }, 2200);
       patchMainScreen();
       ensureDefaultAccount();
       if (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) {
