@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.93';
-  var PLUGIN_VER_NUM = 9979;
+  var PLUGIN_VER = 'v0.99.94';
+  var PLUGIN_VER_NUM = 9980;
 
   function isAndroidTvDevice() {
     try {
@@ -1424,6 +1424,10 @@
         '.ru-sport-tag--seed { background: rgba(245,158,11,0.22); color: #fcd34d; }' +
         '.ru-sport-tag--trk { opacity: 0.72; }' +
         '.ru-sport-empty { text-align: center; padding: 3em 1em; font-size: 1.12em; color: rgba(255,255,255,0.82); }' +
+        '.ru-sport-tile--fav { border-color: rgba(250,204,21,0.75); background: rgba(250,204,21,0.14); }' +
+        '.ru-sport-tile__star { font-size: 1.35em; color: #facc15; flex-shrink: 0; margin-left: 0.35em; }' +
+        '.ru-sport-subtabs { display: flex; gap: 0.6em; flex-wrap: wrap; margin-bottom: 1em; }' +
+        'body.ru-sport-select-open .selectbox { z-index: 99996 !important; }' +
         '.ru-kprev-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99993; background: rgba(7, 10, 18, 0.94); display: flex; align-items: center; justify-content: center; padding: 1.2em; box-sizing: border-box; }' +
         '.ru-kprev-card { width: 100%; max-width: 52em; max-height: 92vh; background: #121827; border: 1px solid rgba(255, 107, 0, 0.42); border-radius: 1.1em; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65); }' +
         '.ru-kprev-head { padding: 1em 1.35em 0.75em; border-bottom: 1px solid rgba(255, 255, 255, 0.09); background: linear-gradient(135deg, rgba(255, 107, 0, 0.16), rgba(18, 24, 39, 0.45)); flex-shrink: 0; }' +
@@ -9147,6 +9151,13 @@
                   if ($onbOv.length > 0 && (!$onbOv[0] || !$onbOv[0].style || $onbOv[0].style.display !== 'none')) {
                     prevCtrlName = 'ru_onboarding';
                     return origToggle.call(this, 'ru_onboarding');
+                  }
+                }
+                if (cn && cn !== 'ru_sport' && cn !== 'ru_tv_kb' && cn !== 'ru_pin_pad' && cn !== 'select' && cn !== 'input' && cn !== 'modal' && cn !== 'torrents' && cn !== 'torrent' && cn !== 'files' && cn !== 'player' && typeof sportOverlayOpen !== 'undefined' && sportOverlayOpen) {
+                  var $spOv = $('#ru-sport-overlay');
+                  if ($spOv.length > 0 && (!$spOv[0] || !$spOv[0].style || $spOv[0].style.display !== 'none')) {
+                    prevCtrlName = 'ru_sport';
+                    return origToggle.call(this, 'ru_sport');
                   }
                 }
               }
@@ -24966,9 +24977,14 @@
   var sportResultCache = {};
   var sportOverlayOpen = false;
   var sportPrevController = 'content';
+  var sportLastActionAt = 0;
+  var sportKeydownBound = false;
   var sportViewState = {
-    screen: 'hub', // 'hub' | 'feed'
+    screen: 'hub', // 'hub' | 'feed' | 'picker' | 'picker_leagues' | 'picker_teams' | 'picker_search'
     feedConfig: null,
+    pickerSport: 'football',
+    pickerLeague: null,
+    pickerSearchQuery: '',
     sortMode: 'fresh', // 'fresh' | 'archive'
     items: [],
     loading: false,
@@ -25766,7 +25782,23 @@
   }
 
   // --- Гибридный выбор любимой команды (Вариант В: Каталог + Поиск/Своя) ---
+  function setSportSelectBodyGuard(on) {
+    try {
+      if (typeof document !== 'undefined' && document.body && document.body.classList) {
+        document.body.classList.toggle('ru-sport-select-open', !!on);
+      }
+    } catch (e) {}
+  }
+
   function openSportTeamPicker(onDone) {
+    if (sportOverlayOpen && document.getElementById('ru-sport-overlay')) {
+      sportViewState.screen = 'picker';
+      sportViewState.pickerLeague = null;
+      renderSportOverlayContent();
+      if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+      return;
+    }
+    setSportSelectBodyGuard(true);
     if (!window.Lampa || !Lampa.Select) return;
     var favs = getSportFavoriteTeams();
     var items = [
@@ -25800,6 +25832,7 @@
     }
 
     function returnToHub() {
+      setSportSelectBodyGuard(false);
       if (typeof onDone === 'function') onDone();
       else if (sportOverlayOpen) {
         renderSportOverlayContent();
@@ -25977,9 +26010,60 @@
   }
 
   // --- Полноэкранный ТВ-интерфейс раздела «🏆 Спорт» ---
+  function onSportKeydown(e) {
+    if (!sportOverlayOpen) return;
+    try {
+      var curCtrl = window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function'
+        ? Lampa.Controller.enabled()
+        : null;
+      var cn = curCtrl && curCtrl.name ? String(curCtrl.name) : '';
+      // Если поверх открыта клавиатура, Select или плеер — не мешаем им
+      if (cn === 'ru_tv_kb' || cn === 'input' || cn === 'select' || cn === 'modal' || cn === 'player') return;
+      var ov = document.getElementById('ru-sport-overlay');
+      if (!ov) return;
+      var code = e.keyCode || e.which || 0;
+      if (code === 37) { e.preventDefault(); moveSportFocus('left'); }
+      else if (code === 38) { e.preventDefault(); moveSportFocus('up'); }
+      else if (code === 39) { e.preventDefault(); moveSportFocus('right'); }
+      else if (code === 40) { e.preventDefault(); moveSportFocus('down'); }
+      else if (code === 13) {
+        e.preventDefault();
+        var cur = ov.querySelector('.ru-sport-focusable.focus');
+        if (cur) triggerSportElementAction(cur);
+      } else if (code === 8 || code === 27 || code === 461 || code === 10009) {
+        e.preventDefault();
+        handleSportBack();
+      }
+    } catch (eKd) {}
+  }
+
+  function handleSportBack() {
+    if (sportViewState.screen === 'picker_teams' || sportViewState.screen === 'picker_search') {
+      sportViewState.screen = sportViewState.screen === 'picker_teams' ? 'picker_leagues' : 'picker';
+      renderSportOverlayContent();
+      if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+    } else if (sportViewState.screen === 'picker_leagues') {
+      sportViewState.screen = 'picker';
+      renderSportOverlayContent();
+      if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+    } else if (sportViewState.screen === 'picker' || sportViewState.screen === 'feed') {
+      sportViewState.screen = 'hub';
+      sportViewState.feedConfig = null;
+      renderSportOverlayContent();
+      if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+    } else {
+      closeSportOverlay();
+    }
+  }
+
   function closeSportOverlay() {
     sportOverlayOpen = false;
     sportViewState.reqSeq += 1;
+    setSportSelectBodyGuard(false);
+    if (sportKeydownBound && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      try { document.removeEventListener('keydown', onSportKeydown, true); } catch (eRmK) {}
+      sportKeydownBound = false;
+    }
     try {
       var el = document.getElementById('ru-sport-overlay');
       if (el && el.parentNode) el.parentNode.removeChild(el);
@@ -26066,27 +26150,20 @@
       enter: function () {
         var root = document.getElementById('ru-sport-overlay');
         var cur = root && root.querySelector('.ru-sport-focusable.focus');
-        if (cur && typeof cur.click === 'function') cur.click();
+        if (cur) triggerSportElementAction(cur);
       },
-      back: function () {
-        if (sportViewState.screen === 'feed') {
-          sportViewState.screen = 'hub';
-          sportViewState.feedConfig = null;
-          renderSportOverlayContent();
-          Lampa.Controller.toggle('ru_sport');
-        } else {
-          closeSportOverlay();
-        }
-      }
+      back: handleSportBack
     });
   }
 
   function openSportFeed(feedConfig, forceRefresh) {
+    if (!feedConfig) return;
     sportViewState.screen = 'feed';
     sportViewState.feedConfig = feedConfig;
     sportViewState.loading = true;
     sportViewState.errorText = '';
     sportViewState.items = [];
+    sportViewState.rawResults = [];
     sportViewState.parserName = '';
     sportViewState.reqSeq += 1;
     var mySeq = sportViewState.reqSeq;
@@ -26131,15 +26208,42 @@
     var badge = escapeHtmlSimple(opts.badge || '🏆');
     var title = escapeHtmlSimple(opts.title || '');
     var sub = escapeHtmlSimple(opts.subtitle || '');
+    var extraCls = opts.extraCls ? (' ' + escapeHtmlSimple(opts.extraCls)) : '';
+    var rightHtml = opts.starText ? ('<div class="ru-sport-tile__star">' + escapeHtmlSimple(opts.starText) + '</div>') : '';
+    var extraAttr = opts.extraAttr || '';
     return (
-      '<div class="ru-sport-tile ru-sport-focusable" data-sport-act="' + escapeHtmlSimple(opts.act || '') + '" data-sport-id="' + escapeHtmlSimple(opts.id || '') + '" style="border-left:4px solid ' + accent + ';">' +
+      '<div class="ru-sport-tile ru-sport-focusable selector' + extraCls + '" data-sport-act="' + escapeHtmlSimple(opts.act || '') + '" data-sport-id="' + escapeHtmlSimple(opts.id || '') + '"' + extraAttr + ' style="border-left:4px solid ' + accent + ';">' +
         '<div class="ru-sport-tile__badge" style="background:' + accent + ';">' + badge + '</div>' +
         '<div class="ru-sport-tile__body">' +
           '<div class="ru-sport-tile__title">' + title + '</div>' +
           (sub ? '<div class="ru-sport-tile__sub">' + sub + '</div>' : '') +
         '</div>' +
+        rightHtml +
       '</div>'
     );
+  }
+
+  function openInlineSportTeamSearch() {
+    var onVal = function (val) {
+      sportViewState.pickerSearchQuery = String(val || '').trim();
+      sportViewState.screen = 'picker_search';
+      if (sportOverlayOpen) {
+        renderSportOverlayContent();
+        if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+      }
+    };
+    if (typeof promptTextValue === 'function') {
+      promptTextValue('Название команды (напр. Спартак, Реал, Вашингтон)', sportViewState.pickerSearchQuery || '', onVal);
+    } else if (window.Lampa && Lampa.Input && typeof Lampa.Input.edit === 'function') {
+      Lampa.Input.edit({
+        title: 'Название команды (напр. Спартак, Реал, Вашингтон)',
+        value: sportViewState.pickerSearchQuery || '',
+        free: true,
+        nosave: true
+      }, onVal);
+    } else if (typeof window.prompt === 'function') {
+      onVal(window.prompt('Введите название команды:', sportViewState.pickerSearchQuery || '') || '');
+    }
   }
 
   function renderSportOverlayContent() {
@@ -26205,8 +26309,8 @@
           '<div class="ru-sport-head">' +
             '<div class="ru-sport-head__title">🏆 Спорт</div>' +
             '<div class="ru-sport-head__actions">' +
-              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="pick_teams">⭐ Мои команды (' + favs.length + '/' + SPORT_MAX_FAV_TEAMS + ')</div>' +
-              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="close">✕ Закрыть</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="pick_teams">⭐ Мои команды (' + favs.length + '/' + SPORT_MAX_FAV_TEAMS + ')</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="close">✕ Закрыть</div>' +
             '</div>' +
           '</div>' +
           '<div class="ru-sport-scroll">' +
@@ -26228,6 +26332,157 @@
             '</div>' +
           '</div>' +
         '</div>';
+    } else if (sportViewState.screen === 'picker') {
+      var modeTiles = [
+        buildSportTileHtml({ act: 'picker_search_open', id: 'search', title: '🔍 Поиск или добавить свою команду', subtitle: 'Найти в каталоге или ввести любой клуб вручную', color: '#f59e0b', badge: '🔍' }),
+        buildSportTileHtml({ act: 'picker_open_sport', id: 'football', title: '⚽ Футбол — выбрать по лиге', subtitle: 'РПЛ, АПЛ, Ла Лига, Серия А, Бундеслига, Лига 1, Сборные', color: '#10b981', badge: '⚽' }),
+        buildSportTileHtml({ act: 'picker_open_sport', id: 'hockey', title: '🏒 Хоккей — выбрать по лиге', subtitle: 'НХЛ (NHL), КХЛ, Сборные', color: '#38bdf8', badge: '🏒' })
+      ].join('');
+      var selectedHtml = '';
+      if (favs.length) {
+        selectedHtml =
+          '<div class="ru-sport-section">' +
+            '<div class="ru-sport-section__title">Выбранные команды (' + favs.length + '/' + SPORT_MAX_FAV_TEAMS + ') — нажмите, чтобы убрать</div>' +
+            '<div class="ru-sport-grid">' + favs.map(function (t) {
+              return buildSportTileHtml({
+                act: 'toggle_team',
+                id: t.id,
+                title: t.name,
+                subtitle: t.leagueName + ' · убрать из «Моих команд»',
+                color: t.color,
+                badge: t.badge,
+                extraCls: 'ru-sport-tile--fav',
+                starText: '✕'
+              });
+            }).join('') + '</div>' +
+          '</div>';
+      }
+      root.innerHTML =
+        '<div class="ru-sport-shell">' +
+          '<div class="ru-sport-head">' +
+            '<div class="ru-sport-head__title">⭐ Любимые команды (' + favs.length + '/' + SPORT_MAX_FAV_TEAMS + ')</div>' +
+            '<div class="ru-sport-head__actions">' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="back_hub">← Назад в Спорт</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ru-sport-scroll">' +
+            '<div class="ru-sport-section">' +
+              '<div class="ru-sport-section__title">Добавить команду</div>' +
+              '<div class="ru-sport-grid">' + modeTiles + '</div>' +
+            '</div>' +
+            selectedHtml +
+          '</div>' +
+        '</div>';
+    } else if (sportViewState.screen === 'picker_leagues') {
+      var sp = sportViewState.pickerSport === 'hockey' ? 'hockey' : 'football';
+      var leagues = sp === 'hockey'
+        ? SPORT_HOCKEY_LEAGUES
+        : SPORT_FOOTBALL_LEAGUES.filter(function (l) { return l.id !== 'fb_ucl'; });
+      var lgTiles = leagues.map(function (lg) {
+        var cnt = SPORT_TEAMS_CATALOG.filter(function (t) { return t.leagueId === lg.id; }).length;
+        return buildSportTileHtml({
+          act: 'picker_open_league',
+          id: lg.id,
+          title: lg.title,
+          subtitle: lg.subtitle + ' (' + cnt + ' команд)',
+          color: lg.color,
+          badge: lg.badge
+        });
+      }).join('');
+      root.innerHTML =
+        '<div class="ru-sport-shell">' +
+          '<div class="ru-sport-head">' +
+            '<div class="ru-sport-head__title">' + (sp === 'hockey' ? '🏒 Хоккей — выберите лигу' : '⚽ Футбол — выберите лигу') + '</div>' +
+            '<div class="ru-sport-head__actions">' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="pick_teams">← Назад</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="back_hub">🏆 В Спорт</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ru-sport-scroll"><div class="ru-sport-grid">' + lgTiles + '</div></div>' +
+        '</div>';
+    } else if (sportViewState.screen === 'picker_teams') {
+      var curLg = sportViewState.pickerLeague;
+      var teams = curLg ? SPORT_TEAMS_CATALOG.filter(function (t) { return t.leagueId === curLg.id; }) : [];
+      var tmTiles = teams.map(function (t) {
+        var isFav = isSportTeamFavorite(t.id);
+        return buildSportTileHtml({
+          act: 'toggle_team',
+          id: t.id,
+          title: t.name,
+          subtitle: isFav ? 'В «Моих командах» — нажмите, чтобы убрать' : 'Нажмите, чтобы добавить в «Мои команды»',
+          color: t.color,
+          badge: t.badge,
+          extraCls: isFav ? 'ru-sport-tile--fav' : '',
+          starText: isFav ? '★' : '☆'
+        });
+      }).join('');
+      root.innerHTML =
+        '<div class="ru-sport-shell">' +
+          '<div class="ru-sport-head">' +
+            '<div class="ru-sport-head__title">' + escapeHtmlSimple(curLg ? curLg.title : 'Команды') + ' · ' + favs.length + '/' + SPORT_MAX_FAV_TEAMS + '</div>' +
+            '<div class="ru-sport-head__actions">' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="picker_open_sport" data-sport-id="' + escapeHtmlSimple(curLg ? curLg.sport : 'football') + '">← Лиги</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="back_hub">✓ Готово</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ru-sport-scroll"><div class="ru-sport-grid">' + tmTiles + '</div></div>' +
+        '</div>';
+    } else if (sportViewState.screen === 'picker_search') {
+      var sq = String(sportViewState.pickerSearchQuery || '').trim();
+      var sql = sq.toLowerCase();
+      var matches = sq ? SPORT_TEAMS_CATALOG.filter(function (t) {
+        if (t.name.toLowerCase().indexOf(sql) !== -1) return true;
+        if (t.leagueName.toLowerCase().indexOf(sql) !== -1) return true;
+        for (var mi = 0; mi < t.queries.length; mi++) {
+          if (t.queries[mi].toLowerCase().indexOf(sql) !== -1) return true;
+        }
+        return false;
+      }).slice(0, 18) : [];
+      var sTiles = matches.map(function (t) {
+        var isFav = isSportTeamFavorite(t.id);
+        return buildSportTileHtml({
+          act: 'toggle_team',
+          id: t.id,
+          title: t.name,
+          subtitle: t.leagueName + (isFav ? ' · уже в списке' : ' · добавить'),
+          color: t.color,
+          badge: t.badge,
+          extraCls: isFav ? 'ru-sport-tile--fav' : '',
+          starText: isFav ? '★' : '☆'
+        });
+      }).join('');
+      if (sq) {
+        sTiles += buildSportTileHtml({
+          act: 'add_custom_team',
+          id: 'football',
+          title: '➕ Добавить «' + sq + '» (Футбол)',
+          subtitle: 'Своя футбольная команда с фильтром футбола',
+          color: '#10b981',
+          badge: '⚽'
+        });
+        sTiles += buildSportTileHtml({
+          act: 'add_custom_team',
+          id: 'hockey',
+          title: '➕ Добавить «' + sq + '» (Хоккей)',
+          subtitle: 'Своя хоккейная команда с фильтром хоккея',
+          color: '#38bdf8',
+          badge: '🏒'
+        });
+      }
+      root.innerHTML =
+        '<div class="ru-sport-shell">' +
+          '<div class="ru-sport-head">' +
+            '<div class="ru-sport-head__title">🔍 Поиск команды' + (sq ? ': «' + escapeHtmlSimple(sq) + '»' : '') + '</div>' +
+            '<div class="ru-sport-head__actions">' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="picker_search_open">⌨ Новый поиск</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="pick_teams">← Назад</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="back_hub">✓ Готово</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ru-sport-scroll">' +
+            (sTiles ? '<div class="ru-sport-grid">' + sTiles + '</div>' : '<div class="ru-sport-empty">Введите название команды для поиска</div>') +
+          '</div>' +
+        '</div>';
     } else {
       var cfg = sportViewState.feedConfig || {};
       var antiOn = isSportAntiSpoilerEnabled();
@@ -26241,8 +26496,8 @@
           '<div class="ru-sport-empty">' +
             '<div>' + escapeHtmlSimple(sportViewState.errorText) + '</div>' +
             '<div style="margin-top:1em;display:flex;gap:0.7em;justify-content:center;flex-wrap:wrap;">' +
-              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="refresh_feed">🔄 Повторить</div>' +
-              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="fallback_search">🔍 Открыть в поиске торрентов</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="refresh_feed">🔄 Повторить</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="fallback_search">🔍 Открыть в поиске торрентов</div>' +
             '</div>' +
           '</div>';
       } else if (!sportViewState.items.length) {
@@ -26251,8 +26506,8 @@
             '<div>Подходящих видеозаписей пока не найдено.</div>' +
             '<div style="margin-top:0.4em;opacity:0.7;font-size:0.9em;">Совет: для богатой выдачи по спорту подключите RuTracker в настройках Jackett / парсера.</div>' +
             '<div style="margin-top:1em;display:flex;gap:0.7em;justify-content:center;flex-wrap:wrap;">' +
-              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="fallback_search">🔍 Искать вручную в торрентах</div>' +
-              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="back_hub">← Назад в Спорт</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="fallback_search">🔍 Искать вручную в торрентах</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="back_hub">← Назад в Спорт</div>' +
             '</div>' +
           '</div>';
       } else {
@@ -26269,7 +26524,7 @@
           badges.push('<span class="ru-sport-tag ru-sport-tag--seed">▲ ' + m.seeders + '</span>');
           if (m.tracker) badges.push('<span class="ru-sport-tag ru-sport-tag--trk">' + escapeHtmlSimple(m.tracker) + '</span>');
           return (
-            '<div class="ru-sport-match ru-sport-focusable" data-sport-act="play_match" data-match-idx="' + idx + '" style="border-left:4px solid ' + accentColor + ';">' +
+            '<div class="ru-sport-match ru-sport-focusable selector" data-sport-act="play_match" data-match-idx="' + idx + '" style="border-left:4px solid ' + accentColor + ';">' +
               '<div class="ru-sport-match__title">' + escapeHtmlSimple(displayTitle) + '</div>' +
               '<div class="ru-sport-match__meta">' + badges.join('') + '</div>' +
             '</div>'
@@ -26282,19 +26537,165 @@
           '<div class="ru-sport-head">' +
             '<div class="ru-sport-head__title">' + escapeHtmlSimple(cfg.title || 'Спорт') + (sportViewState.parserName ? ' <span style="opacity:0.55;font-size:0.65em;font-weight:400;">· ' + escapeHtmlSimple(sportViewState.parserName) + '</span>' : '') + '</div>' +
             '<div class="ru-sport-head__actions">' +
-              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="back_hub">← Назад</div>' +
-              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="toggle_sort">' + sortLabel + '</div>' +
-              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="toggle_spoiler">' + (antiOn ? '🙈 Анти-спойлер: ВКЛ' : '👁 Анти-спойлер: ВЫКЛ') + '</div>' +
-              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="refresh_feed">🔄</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="back_hub">← Назад</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="toggle_sort">' + sortLabel + '</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="toggle_spoiler">' + (antiOn ? '🙈 Анти-спойлер: ВКЛ' : '👁 Анти-спойлер: ВЫКЛ') + '</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable selector" data-sport-act="refresh_feed">🔄</div>' +
             '</div>' +
           '</div>' +
           '<div class="ru-sport-scroll">' + bodyHtml + '</div>' +
         '</div>';
     }
 
+    var scroller = root.querySelector('.ru-sport-scroll');
+    if (scroller) scroller.scrollTop = 0;
     bindSportOverlayClicks(root);
     var first = root.querySelector('.ru-sport-tile.ru-sport-focusable') || root.querySelector('.ru-sport-match.ru-sport-focusable') || root.querySelector('.ru-sport-focusable');
     if (first) focusSportElement(first);
+  }
+
+  function triggerSportElementAction(el) {
+    if (!el) return;
+    var now = Date.now();
+    if (now - sportLastActionAt < 220) return;
+    sportLastActionAt = now;
+
+    var act = el.getAttribute('data-sport-act');
+    var id = el.getAttribute('data-sport-id');
+    if (act === 'close') {
+      closeSportOverlay();
+    } else if (act === 'pick_teams') {
+      sportViewState.screen = 'picker';
+      sportViewState.pickerLeague = null;
+      renderSportOverlayContent();
+      if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+    } else if (act === 'picker_open_sport') {
+      sportViewState.pickerSport = id === 'hockey' ? 'hockey' : 'football';
+      sportViewState.screen = 'picker_leagues';
+      renderSportOverlayContent();
+      if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+    } else if (act === 'picker_open_league') {
+      var allLgs = SPORT_FOOTBALL_LEAGUES.concat(SPORT_HOCKEY_LEAGUES);
+      for (var li = 0; li < allLgs.length; li++) {
+        if (allLgs[li].id === id) {
+          sportViewState.pickerLeague = allLgs[li];
+          sportViewState.screen = 'picker_teams';
+          renderSportOverlayContent();
+          if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+          return;
+        }
+      }
+    } else if (act === 'picker_search_open') {
+      openInlineSportTeamSearch();
+    } else if (act === 'toggle_team') {
+      var found = null;
+      for (var ti = 0; ti < SPORT_TEAMS_CATALOG.length; ti++) {
+        if (SPORT_TEAMS_CATALOG[ti].id === id) { found = SPORT_TEAMS_CATALOG[ti]; break; }
+      }
+      if (!found) {
+        var curFavs = getSportFavoriteTeams();
+        for (var fi = 0; fi < curFavs.length; fi++) {
+          if (curFavs[fi].id === id) { found = curFavs[fi]; break; }
+        }
+      }
+      if (found) {
+        var res = toggleSportFavoriteTeam(found);
+        if (res.added) noty('Добавлено: ' + found.name);
+        else if (res.removed) noty('Убрано: ' + found.name);
+        renderSportOverlayContent();
+        if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+      }
+    } else if (act === 'add_custom_team') {
+      var sq = String(sportViewState.pickerSearchQuery || '').trim();
+      if (sq) {
+        var sp = id === 'hockey' ? 'hockey' : 'football';
+        var customTeam = {
+          id: 'custom_' + sp + '_' + Date.now(),
+          name: sq,
+          sport: sp,
+          leagueId: sp === 'hockey' ? 'hk_custom' : 'fb_custom',
+          leagueName: sp === 'hockey' ? 'Хоккей (своя)' : 'Футбол (своя)',
+          queries: [sq + (sp === 'hockey' ? ' хоккей' : ' футбол'), sq],
+          color: sp === 'hockey' ? '#38bdf8' : '#10b981',
+          badge: sq.slice(0, 3).toUpperCase(),
+          custom: true
+        };
+        var r2 = toggleSportFavoriteTeam(customTeam);
+        if (r2.added) noty('Добавлена команда: ' + sq);
+        sportViewState.screen = 'picker';
+        renderSportOverlayContent();
+        if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+      }
+    } else if (act === 'open_team') {
+      var favs = getSportFavoriteTeams();
+      for (var k = 0; k < favs.length; k++) {
+        if (favs[k].id === id) {
+          openSportFeed({
+            title: (favs[k].sport === 'hockey' ? '🏒 ' : '⚽ ') + favs[k].name,
+            sport: favs[k].sport,
+            queries: favs[k].queries,
+            exclude: favs[k].exclude,
+            color: favs[k].color,
+            appendYear: false
+          });
+          return;
+        }
+      }
+    } else if (act === 'open_intl') {
+      for (var j = 0; j < SPORT_INTERNATIONAL_ITEMS.length; j++) {
+        if (SPORT_INTERNATIONAL_ITEMS[j].id === id) {
+          openSportFeed(Object.assign({ appendYear: true }, SPORT_INTERNATIONAL_ITEMS[j]));
+          return;
+        }
+      }
+    } else if (act === 'open_fb') {
+      for (var f = 0; f < SPORT_FOOTBALL_LEAGUES.length; f++) {
+        if (SPORT_FOOTBALL_LEAGUES[f].id === id) {
+          openSportFeed(Object.assign({ appendYear: true }, SPORT_FOOTBALL_LEAGUES[f]));
+          return;
+        }
+      }
+    } else if (act === 'open_hk') {
+      for (var h = 0; h < SPORT_HOCKEY_LEAGUES.length; h++) {
+        if (SPORT_HOCKEY_LEAGUES[h].id === id) {
+          openSportFeed(Object.assign({ appendYear: true }, SPORT_HOCKEY_LEAGUES[h]));
+          return;
+        }
+      }
+    } else if (act === 'back_hub') {
+      sportViewState.screen = 'hub';
+      sportViewState.feedConfig = null;
+      renderSportOverlayContent();
+      if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+    } else if (act === 'toggle_sort') {
+      sportViewState.sortMode = sportViewState.sortMode === 'fresh' ? 'archive' : 'fresh';
+      if (sportViewState.feedConfig && Array.isArray(sportViewState.rawResults)) {
+        sportViewState.items = filterAndSortSportTorrents(sportViewState.rawResults, {
+          sport: sportViewState.feedConfig.sport,
+          exclude: sportViewState.feedConfig.exclude || [],
+          sortMode: sportViewState.sortMode
+        });
+      }
+      renderSportOverlayContent();
+      if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+    } else if (act === 'toggle_spoiler') {
+      setSportAntiSpoilerEnabled(!isSportAntiSpoilerEnabled());
+      renderSportOverlayContent();
+      if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+    } else if (act === 'refresh_feed' && sportViewState.feedConfig) {
+      openSportFeed(sportViewState.feedConfig, true);
+    } else if (act === 'fallback_search' && sportViewState.feedConfig) {
+      var qFallback = (sportViewState.feedConfig.queries && sportViewState.feedConfig.queries[0]) || sportViewState.feedConfig.title || 'Спорт';
+      closeSportOverlay();
+      if (typeof openDirectTorrentSearch === 'function') {
+        openDirectTorrentSearch({ id: 0, title: qFallback, original_title: qFallback });
+      }
+    } else if (act === 'play_match') {
+      var idx = Number(el.getAttribute('data-match-idx'));
+      if (isFinite(idx) && sportViewState.items[idx]) {
+        launchSportTorrent(sportViewState.items[idx], sportViewState.feedConfig);
+      }
+    }
   }
 
   function bindSportOverlayClicks(root) {
@@ -26302,89 +26703,18 @@
     for (var i = 0; i < nodes.length; i++) {
       (function (el) {
         el.addEventListener('mouseenter', function () { focusSportElement(el); });
-        el.addEventListener('click', function () {
-          var act = el.getAttribute('data-sport-act');
-          var id = el.getAttribute('data-sport-id');
-          if (act === 'close') {
-            closeSportOverlay();
-          } else if (act === 'pick_teams') {
-            openSportTeamPicker(function () {
-              if (sportOverlayOpen) {
-                renderSportOverlayContent();
-                if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
-              }
-            });
-          } else if (act === 'open_team') {
-            var favs = getSportFavoriteTeams();
-            for (var k = 0; k < favs.length; k++) {
-              if (favs[k].id === id) {
-                openSportFeed({
-                  title: (favs[k].sport === 'hockey' ? '🏒 ' : '⚽ ') + favs[k].name,
-                  sport: favs[k].sport,
-                  queries: favs[k].queries,
-                  exclude: favs[k].exclude,
-                  color: favs[k].color,
-                  appendYear: false
-                });
-                return;
-              }
-            }
-          } else if (act === 'open_intl') {
-            for (var j = 0; j < SPORT_INTERNATIONAL_ITEMS.length; j++) {
-              if (SPORT_INTERNATIONAL_ITEMS[j].id === id) {
-                openSportFeed(Object.assign({ appendYear: true }, SPORT_INTERNATIONAL_ITEMS[j]));
-                return;
-              }
-            }
-          } else if (act === 'open_fb') {
-            for (var f = 0; f < SPORT_FOOTBALL_LEAGUES.length; f++) {
-              if (SPORT_FOOTBALL_LEAGUES[f].id === id) {
-                openSportFeed(Object.assign({ appendYear: true }, SPORT_FOOTBALL_LEAGUES[f]));
-                return;
-              }
-            }
-          } else if (act === 'open_hk') {
-            for (var h = 0; h < SPORT_HOCKEY_LEAGUES.length; h++) {
-              if (SPORT_HOCKEY_LEAGUES[h].id === id) {
-                openSportFeed(Object.assign({ appendYear: true }, SPORT_HOCKEY_LEAGUES[h]));
-                return;
-              }
-            }
-          } else if (act === 'back_hub') {
-            sportViewState.screen = 'hub';
-            sportViewState.feedConfig = null;
-            renderSportOverlayContent();
-            if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
-          } else if (act === 'toggle_sort') {
-            sportViewState.sortMode = sportViewState.sortMode === 'fresh' ? 'archive' : 'fresh';
-            if (sportViewState.feedConfig && Array.isArray(sportViewState.rawResults)) {
-              sportViewState.items = filterAndSortSportTorrents(sportViewState.rawResults, {
-                sport: sportViewState.feedConfig.sport,
-                exclude: sportViewState.feedConfig.exclude || [],
-                sortMode: sportViewState.sortMode
-              });
-            }
-            renderSportOverlayContent();
-            if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
-          } else if (act === 'toggle_spoiler') {
-            setSportAntiSpoilerEnabled(!isSportAntiSpoilerEnabled());
-            renderSportOverlayContent();
-            if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
-          } else if (act === 'refresh_feed' && sportViewState.feedConfig) {
-            openSportFeed(sportViewState.feedConfig, true);
-          } else if (act === 'fallback_search' && sportViewState.feedConfig) {
-            var qFallback = (sportViewState.feedConfig.queries && sportViewState.feedConfig.queries[0]) || sportViewState.feedConfig.title || 'Спорт';
-            closeSportOverlay();
-            if (typeof openDirectTorrentSearch === 'function') {
-              openDirectTorrentSearch({ id: 0, title: qFallback, original_title: qFallback });
-            }
-          } else if (act === 'play_match') {
-            var idx = Number(el.getAttribute('data-match-idx'));
-            if (isFinite(idx) && sportViewState.items[idx]) {
-              launchSportTorrent(sportViewState.items[idx], sportViewState.feedConfig);
-            }
-          }
+        el.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          triggerSportElementAction(el);
         });
+        if (typeof window.$ === 'function') {
+          try {
+            window.$(el).on('hover:enter', function (ev) {
+              if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+              triggerSportElementAction(el);
+            });
+          } catch (eJq) {}
+        }
       })(nodes[i]);
     }
   }
@@ -26409,6 +26739,11 @@
       overlay.id = 'ru-sport-overlay';
       overlay.className = 'ru-sport-overlay';
       document.body.appendChild(overlay);
+
+      if (!sportKeydownBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('keydown', onSportKeydown, true);
+        sportKeydownBound = true;
+      }
 
       registerSportController();
       renderSportOverlayContent();
