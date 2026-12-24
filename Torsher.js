@@ -2,8 +2,34 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.90';
-  var PLUGIN_VER_NUM = 9976;
+  var PLUGIN_VER = 'v0.99.92';
+  var PLUGIN_VER_NUM = 9978;
+
+  function isAndroidTvDevice() {
+    try {
+      if (window.Lampa && Lampa.Platform) {
+        if (typeof Lampa.Platform.tv === 'function' && Lampa.Platform.tv()) return true;
+        if (typeof Lampa.Platform.is === 'function') {
+          if (Lampa.Platform.is('android_tv') || Lampa.Platform.is('tizen') || Lampa.Platform.is('webos') || Lampa.Platform.is('orsay') || Lampa.Platform.is('netcast')) return true;
+        }
+      }
+      if (typeof document !== 'undefined' && document.body && document.body.classList) {
+        if (document.body.classList.contains('platform--tv') || document.body.classList.contains('true--tv')) return true;
+      }
+      if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function') {
+        if (Lampa.Storage.get('is_true_mobile', false)) return false;
+      }
+      var ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? String(navigator.userAgent) : '';
+      if (/(Android\s*TV|AFT[A-Z0-9]|BRAVIA|MIBOX|MiBox|SHIELD|GoogleTV|Leanback|SMART-TV|SmartTV|Tizen|Web0S|WebOS|AppleTV)/i.test(ua)) {
+        return true;
+      }
+      var hasTouch = (typeof window !== 'undefined' && ('ontouchstart' in window || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0)));
+      if (!hasTouch && typeof window !== 'undefined' && window.innerWidth >= 960) {
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -818,6 +844,7 @@
       cartoons: catCartoons,
       anime: catAnime,
       shows: catShows,
+      sport: makeCategoryIcon('<path d="M8 5h12v5a6 6 0 0 1-12 0V5z" style="fill:#f59e0b !important;stroke:#fef08a !important;stroke-width:1.4"/><path d="M8 7H5.2a2.2 2.2 0 0 0 0 4.4H8M20 7h2.8a2.2 2.2 0 0 1 0 4.4H20" style="fill:none !important;stroke:#fbbf24 !important;stroke-width:1.6"/><path d="M14 16v4M10 22h8" style="fill:none !important;stroke:#fef08a !important;stroke-width:1.8;stroke-linecap:round"/>'),
       standard: makeTorsherIcon(innerHome),
       more: makeTorsherIcon(innerMore)
     };
@@ -1369,12 +1396,34 @@
         '.ru-onb-btn { padding: 0.65em 1.15em; border-radius: 0.65em; font-size: 0.95em; font-weight: 700; background: rgba(255, 255, 255, 0.09); color: #e2e8f0; border: 2px solid transparent; cursor: pointer; }' +
         '.ru-onb-btn.is-primary { background: #facc15; color: #0b0f19; }' +
         '.ru-onb-btn.focus, .ru-onb-btn:hover { border-color: #fff; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45); }' +
-        '.ru-kp-rate { cursor: pointer; display: inline-flex; align-items: center; margin-left: 0.5em; margin-right: 0 !important; padding: 0.08em 0.32em; border-radius: 0.32em; transition: background 0.15s ease, box-shadow 0.15s ease; }' +
-        '.ru-kp-rate.focus, .ru-kp-rate:hover { background: rgba(255, 255, 255, 0.16); box-shadow: 0 0 0 2px #fff; }' +
-        '.ru-kp-rev { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; margin-left: 0.45em; margin-right: 0 !important; padding: 0.16em 0.34em; border-radius: 0.32em; border: 1px solid rgba(255, 255, 255, 0.55); transition: background 0.15s ease, box-shadow 0.15s ease; }' +
-        '.ru-kp-rev svg { width: 1em; height: 1em; display: block; color: #fff; }' +
-        '.ru-kp-rev.focus, .ru-kp-rev:hover { background: rgba(255, 255, 255, 0.2); border-color: #fff; box-shadow: 0 0 0 2px #fff; }' +
-        '.ru-kp-age { margin-left: 0.45em; margin-right: 0 !important; }' +
+        '.ru-sport-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9992; background: #121418; color: #f8fafc; display: flex; flex-direction: column; }' +
+        '.ru-sport-shell { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 1.5em 2.2em; box-sizing: border-box; }' +
+        '.ru-sport-head { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding-bottom: 1em; border-bottom: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; flex-wrap: wrap; }' +
+        '.ru-sport-head__title { font-size: 1.75em; font-weight: 700; letter-spacing: -0.01em; }' +
+        '.ru-sport-head__actions { display: flex; align-items: center; gap: 0.65em; flex-wrap: wrap; }' +
+        '.ru-sport-btn { padding: 0.55em 1.05em; border-radius: 0.55em; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16); color: #f8fafc; font-size: 0.98em; font-weight: 600; cursor: pointer; transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease; }' +
+        '.ru-sport-btn.focus, .ru-sport-btn:hover { background: #fff; color: #0f172a; border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.75); transform: scale(1.03); }' +
+        '.ru-sport-scroll { flex: 1 1 auto; overflow-y: auto; padding-top: 1.15em; padding-bottom: 2em; }' +
+        '.ru-sport-section { margin-bottom: 1.65em; }' +
+        '.ru-sport-section__title { font-size: 1.2em; font-weight: 700; margin-bottom: 0.7em; color: rgba(255,255,255,0.92); }' +
+        '.ru-sport-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17.5em, 1fr)); gap: 0.85em; }' +
+        '.ru-sport-tile { display: flex; align-items: center; gap: 0.85em; padding: 0.85em 1em; border-radius: 0.65em; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); cursor: pointer; transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease; }' +
+        '.ru-sport-tile.focus, .ru-sport-tile:hover { background: rgba(255,255,255,0.18); border-color: #fff; box-shadow: 0 0 0 2px #fff; transform: translateY(-2px); }' +
+        '.ru-sport-tile__badge { width: 3.1em; height: 3.1em; border-radius: 0.55em; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.9em; color: #fff; flex-shrink: 0; letter-spacing: 0.02em; text-shadow: 0 1px 2px rgba(0,0,0,0.4); }' +
+        '.ru-sport-tile__body { min-width: 0; flex: 1; }' +
+        '.ru-sport-tile__title { font-size: 1.05em; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+        '.ru-sport-tile__sub { font-size: 0.84em; color: rgba(255,255,255,0.68); margin-top: 0.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+        '.ru-sport-list { display: flex; flex-direction: column; gap: 0.7em; }' +
+        '.ru-sport-match { padding: 0.9em 1.1em; border-radius: 0.6em; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); cursor: pointer; transition: background 0.12s ease, box-shadow 0.12s ease; }' +
+        '.ru-sport-match.focus, .ru-sport-match:hover { background: rgba(255,255,255,0.18); border-color: #fff; box-shadow: 0 0 0 2px #fff; }' +
+        '.ru-sport-match__title { font-size: 1.06em; font-weight: 600; color: #fff; line-height: 1.35; }' +
+        '.ru-sport-match__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45em; margin-top: 0.5em; }' +
+        '.ru-sport-tag { display: inline-block; padding: 0.16em 0.55em; border-radius: 0.35em; font-size: 0.82em; font-weight: 600; background: rgba(255,255,255,0.11); color: rgba(255,255,255,0.88); }' +
+        '.ru-sport-tag--res { background: rgba(56,189,248,0.22); color: #7dd3fc; }' +
+        '.ru-sport-tag--fps { background: rgba(16,185,129,0.25); color: #6ee7b7; }' +
+        '.ru-sport-tag--seed { background: rgba(245,158,11,0.22); color: #fcd34d; }' +
+        '.ru-sport-tag--trk { opacity: 0.72; }' +
+        '.ru-sport-empty { text-align: center; padding: 3em 1em; font-size: 1.12em; color: rgba(255,255,255,0.82); }' +
         '.ru-kprev-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99993; background: rgba(7, 10, 18, 0.94); display: flex; align-items: center; justify-content: center; padding: 1.2em; box-sizing: border-box; }' +
         '.ru-kprev-card { width: 100%; max-width: 52em; max-height: 92vh; background: #121827; border: 1px solid rgba(255, 107, 0, 0.42); border-radius: 1.1em; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65); }' +
         '.ru-kprev-head { padding: 1em 1.35em 0.75em; border-bottom: 1px solid rgba(255, 255, 255, 0.09); background: linear-gradient(135deg, rgba(255, 107, 0, 0.16), rgba(18, 24, 39, 0.45)); flex-shrink: 0; }' +
@@ -7195,9 +7244,9 @@
       if (typeof profilePickerOpen !== 'undefined' && profilePickerOpen) return true;
       if (typeof pinModalOpen !== 'undefined' && pinModalOpen) return true;
       if (typeof onboardingWizardOpen !== 'undefined' && onboardingWizardOpen) return true;
-      if (typeof kpReviewsModalOpen !== 'undefined' && kpReviewsModalOpen) return true;
+      if (typeof sportOverlayOpen !== 'undefined' && sportOverlayOpen) return true;
       if (typeof document !== 'undefined' && document.querySelector) {
-        if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, .ru-tvkb-overlay, #ru-torsher-splash, #ru-onboarding-overlay, .ru-onb-overlay')) {
+        if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, .ru-tvkb-overlay, #ru-torsher-splash, #ru-onboarding-overlay, .ru-onb-overlay, #ru-sport-overlay, #ru-help-overlay')) {
           return true;
         }
       }
@@ -7228,7 +7277,8 @@
         cname === 'console' ||
         cname === 'ru_profile_picker' ||
         cname === 'ru_onboarding' ||
-        cname === 'ru_kp_reviews' ||
+        cname === 'ru_help_overlay' ||
+        cname === 'ru_sport' ||
         cname === 'ru_pin_pad' ||
         cname === 'ru_tv_kb'
       )) {
@@ -8383,9 +8433,6 @@
         if (overflowHiddenIds.indexOf('recommend') !== -1) {
           mItems.push({ title: '✈ Посоветовать другу / группе', subtitle: 'Отправить в «Друзья рекомендуют»', act: 'recommend' });
         }
-        if (typeof isKpEnabled === 'function' && isKpEnabled()) {
-          mItems.push({ title: '💬 Рецензии Кинопоиска', subtitle: 'Положительные, нейтральные и негативные отзывы зрителей', act: 'kp_reviews' });
-        }
         if (!mItems.length) return;
         Lampa.Select.show({
           title: 'Действия с фильмом',
@@ -8411,8 +8458,6 @@
               doToggleHidden();
             } else if (sel.act === 'collection') {
               openCollectionModal();
-            } else if (sel.act === 'kp_reviews' && typeof openKpReviewsModal === 'function') {
-              setTimeout(function () { openKpReviewsModal(card); }, 150);
             } else {
               backToController('content');
             }
@@ -9103,10 +9148,6 @@
                     prevCtrlName = 'ru_onboarding';
                     return origToggle.call(this, 'ru_onboarding');
                   }
-                }
-                if (cn && cn !== 'ru_kp_reviews' && typeof kpReviewsModalOpen !== 'undefined' && kpReviewsModalOpen && $('#ru-kp-reviews-overlay').length > 0) {
-                  prevCtrlName = 'ru_kp_reviews';
-                  return origToggle.call(this, 'ru_kp_reviews');
                 }
               }
             } catch (eOvGuard) {}
@@ -9827,7 +9868,14 @@
         ico: icons.east_asia || icons.world,
         onEnter: openEastAsiaMenuSelect
       }
-      ]).concat([
+      ]).concat((getBool('show_sport_menu', true) && !(typeof isActiveProfileKids === 'function' && isActiveProfileKids())) ? [
+      {
+        id: PLUGIN_ID + '_menu_sport',
+        title: 'Спорт',
+        ico: icons.sport || icons.world,
+        onEnter: function () { if (typeof openSportHub === 'function') openSportHub(); }
+      }
+      ] : []).concat([
       {
         id: PLUGIN_ID + '_menu_watching',
         title: 'Смотрю сейчас',
@@ -10311,6 +10359,8 @@
         hide_watching: getBool('hide_watching', true),
         simplify_lampa_menus: getBool('simplify_lampa_menus', true),
         split_east_asia_menu: getBool('split_east_asia_menu', false),
+        show_sport_menu: getBool('show_sport_menu', true),
+        sport_fav_teams: typeof getSportFavoriteTeams === 'function' ? getSportFavoriteTeams() : [],
         gold_accent: getBool('gold_accent', true),
         hide_head_dots: getBool('hide_head_dots', true),
         torrents_quick_picks: getBool('torrents_quick_picks', true),
@@ -10319,9 +10369,6 @@
         watching_click_mode: String(Lampa.Storage.get(PLUGIN_ID + '_watching_click_mode', 'instant')),
         auto_torrent_timer: getBool('auto_torrent_timer', true),
         watching_prefetch_quality: getBool('watching_prefetch_quality', true),
-        kp_key_source: typeof getKpKeySource === 'function' ? getKpKeySource() : 'server',
-        kp_api_key: typeof getLocalKpApiKey === 'function' ? getLocalKpApiKey() : '',
-        kp_show_card_badges: getBool('kp_show_card_badges', true),
         combo_rows: getCustomComboRowIds(),
         order_ru: hasCustomMainOrder('ru') ? getSavedMainOrder('ru') : null,
         order_world: hasCustomMainOrder('world') ? getSavedMainOrder('world') : null,
@@ -10395,13 +10442,6 @@
     if (typeof s.exclude_anime === 'boolean') setBool('exclude_anime', s.exclude_anime);
     if (typeof s.show_watching_now === 'boolean') setBool('show_watching_now', s.show_watching_now);
     if (typeof s.show_friends_recs === 'boolean') setBool('show_friends_recs', s.show_friends_recs);
-    if (s.kp_key_source === 'server' || s.kp_key_source === 'local') {
-      try { Lampa.Storage.set(PLUGIN_ID + '_kp_key_source', s.kp_key_source); } catch (eKpSrc) {}
-    }
-    if (typeof s.kp_api_key === 'string' && s.kp_api_key.trim()) {
-      try { Lampa.Storage.set(PLUGIN_ID + '_kp_api_key', s.kp_api_key.trim()); } catch (eKpSync) {}
-    }
-    if (typeof s.kp_show_card_badges === 'boolean') setBool('kp_show_card_badges', s.kp_show_card_badges);
     if (typeof s.friends_startup_notify === 'string' && /^(popup_badge|badge_only|off)$/.test(s.friends_startup_notify)) {
       Lampa.Storage.set(PLUGIN_ID + '_friends_startup_notify', s.friends_startup_notify);
     }
@@ -10414,6 +10454,8 @@
     if (typeof s.hide_watching === 'boolean') setBool('hide_watching', s.hide_watching);
     if (typeof s.simplify_lampa_menus === 'boolean') setBool('simplify_lampa_menus', s.simplify_lampa_menus);
     if (typeof s.split_east_asia_menu === 'boolean') setBool('split_east_asia_menu', s.split_east_asia_menu);
+    if (typeof s.show_sport_menu === 'boolean') setBool('show_sport_menu', s.show_sport_menu);
+    if (Array.isArray(s.sport_fav_teams) && typeof saveSportFavoriteTeams === 'function') saveSportFavoriteTeams(s.sport_fav_teams, true);
     if (typeof s.gold_accent === 'boolean') {
       setBool('gold_accent', s.gold_accent);
       if (typeof applyTorsherVisualPrefs === 'function') applyTorsherVisualPrefs();
@@ -12409,7 +12451,6 @@
 
       if (!merged) {
         updateAccountRecord(acc.id, { lastSyncStatus: 'ok', lastSyncAt: Date.now(), dirty: false });
-        if (typeof syncServerKpApiKey === 'function') syncServerKpApiKey();
         if (done) done('ok');
         return;
       }
@@ -12626,6 +12667,28 @@
     } catch (e) {
       logWarn('installTorsherSearchKeyboardHook', e);
     }
+    // Также перехватываем Lampa.Input.edit в режиме «Везде (включая поиск)», чтобы клавиатура Торшера реально открывалась вместо системной Android
+    try {
+      if (window.Lampa && Lampa.Input && typeof Lampa.Input.edit === 'function' && !Lampa.Input.edit._ruTvKbHooked) {
+        var origInputEdit = Lampa.Input.edit;
+        var wrappedInputEdit = function (opts, onVal) {
+          try {
+            var o = (opts && typeof opts === 'object') ? opts : {};
+            if (isTorsherTvKeyboardForSearch() && !o._ru_native_bypass && typeof openTorsherTvKeyboard === 'function') {
+              openTorsherTvKeyboard(o.title || 'Ввод текста', String(o.value || ''), function (val) {
+                if (typeof onVal === 'function') onVal(String(val == null ? '' : val));
+              });
+              return;
+            }
+          } catch (eInHook) {}
+          return origInputEdit.apply(this, arguments);
+        };
+        wrappedInputEdit._ruTvKbHooked = true;
+        Lampa.Input.edit = wrappedInputEdit;
+      }
+    } catch (eInWrap) {
+      logWarn('installTorsherInputKeyboardHook', eInWrap);
+    }
   }
 
   function openNativeLampaInput(title, currentValue, onDone) {
@@ -12659,7 +12722,8 @@
             title: title,
             value: String(currentValue || ''),
             free: true,
-            nosave: true
+            nosave: true,
+            _ru_native_bypass: true
           }, function (newVal) {
             finishGuard(false);
             if (typeof newVal === 'string') onDone(newVal.trim());
@@ -12712,6 +12776,14 @@
   }
 
   function openTorsherTvKeyboard(title, currentValue, onDone) {
+    var onCancelCb = null;
+    if (title && typeof title === 'object') {
+      var cfg = title;
+      title = cfg.title || 'Ввод текста';
+      currentValue = cfg.value != null ? cfg.value : '';
+      onDone = typeof cfg.onConfirm === 'function' ? cfg.onConfirm : (typeof cfg.onDone === 'function' ? cfg.onDone : function () {});
+      onCancelCb = typeof cfg.onCancel === 'function' ? cfg.onCancel : null;
+    }
     if (typeof window.$ !== 'function') {
       openNativeLampaInput(title, currentValue, onDone);
       return;
@@ -24225,7 +24297,7 @@
       id: 'settings',
       label: '⚙️ Все настройки',
       cards: [
-        { title: 'Кинопоиск API (бесплатный ключ)', text: 'Настройки → Профили и синхронизация → API-ключ Кинопоиска. Бесплатный X-API-KEY на 500 запросов/сутки берётся на kinopoiskapiunofficial.tech. Введите ключ на смартфоне — на ТВ он прилетит по синхронизации. По умолчанию ключ подхватывается с сервера синхронизации (задаётся в админке сервера), либо можно переключиться на свой локальный ключ. Добавляет в карточку фильма рейтинг КП в стиле TMDB, возрастной рейтинг РФ, иконку рецензий КП и подстраховку детского фильтра.', tags: 'кинопоиск кп api ключ kinopoiskapiunofficial рецензии рейтинг топ 250 премьеры' },
+        { title: '🏆 Раздел «Спорт» и любимые команды', text: 'Левое меню → Спорт: Международные соревнования, Футбол (вкл. Лигу чемпионов) и Хоккей (НХЛ, КХЛ, Сборные). Выберите до 6 любимых команд (каталог лиг + поиск своей команды) — список синхронизируется между устройствами. Работает автономно через ваши торрент-парсеры, с анти-спойлером и бейджами 50fps/4K.', tags: 'спорт футбол хоккей лига чемпионов нхл кхл любимые команды антиспойлер' },
         { title: 'Правое меню «Настройки» (5 разделов + Прочее)', text: '1) Главная и интерфейс (15 пунктов) · 2) Торренты и парсеры (9 пунктов + 13 параметров Play) · 3) Списки и просмотры (11 тумблеров + мастер + очистка) · 4) Профили и синхронизация (9 пунктов) · 5) Обслуживание (кэш, JSON-бэкап, диагностика, сброс).', tags: 'настройки правое меню разделы прочее обслуживание бэкап json диагностика' },
         { title: 'Синхронизируемые vs локальные настройки', text: 'Синхронизируются: списки, таймкоды, друзья/группы, озвучки, Моя комбинация.\nЛокальные: качество торрентов, чёрный список DV, скачивание, лайт-режим, заставка, клавиатура ТВ, «Своя главная», «Спрашивать профиль».', tags: 'локально синхронизация настройки устройство' }
       ]
@@ -24611,7 +24683,8 @@
       } catch (eC) {}
 
       var activeSec = explicitSection || resolveHelpContextSection();
-      var isTv = (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice());
+      var isTv = explicitSection === '__force_tv__' ? true : (explicitSection === '__force_touch__' ? false : (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice()));
+      if (activeSec === '__force_tv__' || activeSec === '__force_touch__') activeSec = resolveHelpContextSection();
       var fullUrl = getHelpGuideUrl(activeSec, isTv ? 'tv' : 'touch');
 
       var onHelpMessage = null;
@@ -24634,6 +24707,7 @@
             '<div class="ru-help-topbar">' +
               '<div class="ru-help-title">❓ Справка по Торшеру</div>' +
               '<div class="ru-help-actions">' +
+                '<div class="ru-help-btn selector" data-act="tv_mode">📺 Режим пульта + QR</div>' +
                 '<div class="ru-help-btn selector" data-act="ext">↗ В браузере</div>' +
                 '<div class="ru-help-btn ru-help-btn--close selector" data-act="close">✕ Закрыть</div>' +
               '</div>' +
@@ -24651,6 +24725,9 @@
         };
         try { window.addEventListener('message', onHelpMessage); } catch (ePmAdd) {}
         $ovTouch.find('[data-act="close"]').on('click hover:enter', closeHelp);
+        $ovTouch.find('[data-act="tv_mode"]').on('click hover:enter', function () {
+          openTorsherHelpOverlay('__force_tv__');
+        });
         $ovTouch.find('[data-act="ext"]').on('click hover:enter', function () {
           openExternalBrowserUrl(fullUrl);
         });
@@ -24869,936 +24946,1469 @@
       logWarn('injectHeaderHelpButton', e);
     }
   }
-  // ===========================================================================
-  // MODULE 06e: KINOPOISK API UNOFFICIAL (v0.99.79)
-  // Бесплатный личный X-API-KEY (500 req/day), LRU-кэш, рейтинги/возраст РФ,
-  // рецензии КП, 3 полки КП с ленивым мостом в TMDB и подстраховка детского фильтра
-  // ===========================================================================
+  // =========================================================================
+  // МОДУЛЬ 06F: РАЗДЕЛ «🏆 СПОРТ» (МЕЖДУНАРОДНЫЕ ТУРНИРЫ, ФУТБОЛ, ХОККЕЙ)
+  // v0.99.91 — Автономный Уровень 1 (торрент-парсеры) + гибрид любимых команд
+  // =========================================================================
 
-  var KP_API_BASE = 'https://kinopoiskapiunofficial.tech';
-  var KP_DAILY_SOFT_LIMIT = 450;
-  var KP_CACHE_MAX_ITEMS = 400;
-  var KP_FILM_TTL_MS = 14 * 24 * 60 * 60 * 1000;
-  var KP_REVIEW_TTL_MS = 24 * 60 * 60 * 1000;
-  var KP_CACHE_KEY = PLUGIN_ID + '_kp_cache_v2';
-  var KP_MISS_TTL_MS = 15 * 60 * 1000;
-  var KP_REVIEWS_KEY = PLUGIN_ID + '_kp_reviews_v1';
-  var KP_USAGE_KEY = PLUGIN_ID + '_kp_usage_v1';
-  var kpReviewsModalOpen = false;
-  var kpInFlightMap = {};
+  var SPORT_FAV_KEY = PLUGIN_ID + '_sport_fav_teams';
+  var SPORT_ANTISPOILER_KEY = PLUGIN_ID + '_sport_antispoiler';
+  var SPORT_MAX_FAV_TEAMS = 6;
+  var SPORT_CACHE_TTL_MS = 10 * 60 * 1000;
+  var sportResultCache = {};
+  var sportOverlayOpen = false;
+  var sportPrevController = 'content';
+  var sportViewState = {
+    screen: 'hub', // 'hub' | 'feed'
+    feedConfig: null,
+    sortMode: 'fresh', // 'fresh' | 'archive'
+    items: [],
+    loading: false,
+    errorText: '',
+    reqSeq: 0
+  };
 
-  function getKpKeySource() {
-    try {
-      var v = String(Lampa.Storage.get(PLUGIN_ID + '_kp_key_source', 'server') || 'server').trim();
-      return v === 'local' ? 'local' : 'server';
-    } catch (e) {
-      return 'server';
+  var SPORT_GARBAGE_RE = /\b(repack|fitgirl|dodi|xatab|codex|skidrow|cpy|plaza|elamigos|ps3|ps4|ps5|xbox|nintendo|switch|nsp|xci|pkg|iso|crack|pc\s*game|fifa\s*2\d|ea\s*sports\s*fc|efootball|pes\s*20\d\d|nhl\s*2\d\s*(ps|xbox|pc|repack)|football\s*manager|soundtrack|ost|flac|mp3|epub|fb2|pdf|djvu|cbr|cbz|magazine|wallpaper|обои|книга|журнал|аудиокнига|комикс|торрент\s*игр)/i;
+  var SPORT_HOCKEY_MARKERS_RE = /(хоккей|hockey|кхл|khl|нхл|nhl|мхл|вхл|кубок\s*гагарина|кубок\s*стэнли|stanley\s*cup|iihf|мчм)/i;
+  var SPORT_FOOTBALL_MARKERS_RE = /(футбол|football|soccer|рпл|rpl|апл|epl|premier\s*league|ла\s*лига|la\s*liga|серия\s*а|serie\s*a|бундеслига|bundesliga|лига\s*чемпионов|champions\s*league|лига\s*европы|europa\s*league|уефа|uefa|фифа|fifa|евро[\s-]*20\d\d|euro\s*20\d\d|лига\s*наций)/i;
+
+  function getSportCurrentYears() {
+    var y = (new Date()).getFullYear();
+    return [String(y), String(y - 1)];
+  }
+
+  // --- Справочник международных соревнований ---
+  var SPORT_INTERNATIONAL_ITEMS = [
+    {
+      id: 'intl_olympics',
+      title: 'Олимпийские игры',
+      subtitle: 'Летние и зимние: церемонии, финалы, главные виды',
+      sport: 'international',
+      color: '#eab308',
+      badge: 'OLY',
+      queries: ['Олимпийские игры', 'Олимпиада', 'Olympics'],
+      exclude: []
+    },
+    {
+      id: 'intl_fifa_euro',
+      title: 'ЧМ и Евро по футболу',
+      subtitle: 'Чемпионат мира, Евро, Лига Наций',
+      sport: 'football',
+      color: '#10b981',
+      badge: 'FIFA',
+      queries: ['Чемпионат мира футбол', 'Лига наций УЕФА', 'Евро футбол'],
+      exclude: ['хоккей', 'кхл', 'нхл', 'nhl']
+    },
+    {
+      id: 'intl_iihf',
+      title: 'ЧМ и МЧМ по хоккею',
+      subtitle: 'Чемпионат мира, молодёжный ЧМ, турниры сборных',
+      sport: 'hockey',
+      color: '#38bdf8',
+      badge: 'IIHF',
+      queries: ['Чемпионат мира хоккей', 'МЧМ хоккей', 'IIHF World Championship'],
+      exclude: ['футбол', 'рпл', 'апл', 'уефа']
+    },
+    {
+      id: 'intl_finals',
+      title: 'Главные финалы',
+      subtitle: 'Финал ЛЧ, Кубок Стэнли, Кубок Гагарина',
+      sport: 'international',
+      color: '#f59e0b',
+      badge: 'FINAL',
+      queries: ['Лига чемпионов финал', 'Кубок Стэнли финал', 'Кубок Гагарина финал'],
+      exclude: []
     }
-  }
+  ];
 
-  function setKpKeySource(src) {
-    var clean = (src === 'local') ? 'local' : 'server';
-    try {
-      Lampa.Storage.set(PLUGIN_ID + '_kp_key_source', clean);
-      if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
-      if (typeof scheduleSyncPush === 'function') scheduleSyncPush('kp_key_source', 1200);
-    } catch (e) {}
-    return clean;
-  }
-
-  function getLocalKpApiKey() {
-    try {
-      return String(Lampa.Storage.get(PLUGIN_ID + '_kp_api_key', '') || '').trim();
-    } catch (e) {
-      return '';
+  // --- Справочник футбольных лиг (Лига чемпионов внутри Футбола) ---
+  var SPORT_FOOTBALL_LEAGUES = [
+    {
+      id: 'fb_ucl',
+      title: 'Лига чемпионов УЕФА',
+      subtitle: 'Лига чемпионов и Лига Европы',
+      sport: 'football',
+      color: '#2563eb',
+      badge: 'UCL',
+      showOnHub: true,
+      queries: ['Лига чемпионов', 'Champions League', 'Лига Европы'],
+      exclude: ['хоккей', 'кхл', 'нхл', 'nhl']
+    },
+    {
+      id: 'fb_epl',
+      title: 'АПЛ (Англия)',
+      subtitle: 'Английская Премьер-лига',
+      sport: 'football',
+      color: '#7c3aed',
+      badge: 'EPL',
+      showOnHub: true,
+      queries: ['АПЛ футбол', 'Премьер-лига Англия', 'Premier League'],
+      exclude: ['хоккей', 'кхл', 'нхл', 'nhl']
+    },
+    {
+      id: 'fb_laliga',
+      title: 'Ла Лига (Испания)',
+      subtitle: 'Чемпионат Испании по футболу',
+      sport: 'football',
+      color: '#dc2626',
+      badge: 'ESP',
+      showOnHub: true,
+      queries: ['Ла Лига футбол', 'Чемпионат Испании футбол', 'La Liga'],
+      exclude: ['хоккей', 'кхл', 'нхл', 'nhl']
+    },
+    {
+      id: 'fb_rpl',
+      title: 'РПЛ (Россия)',
+      subtitle: 'Российская Премьер-лига и Кубок России',
+      sport: 'football',
+      color: '#059669',
+      badge: 'РПЛ',
+      showOnHub: true,
+      queries: ['РПЛ футбол', 'Чемпионат России футбол', 'Кубок России футбол'],
+      exclude: ['хоккей', 'кхл', 'нхл', 'nhl']
+    },
+    {
+      id: 'fb_ita_ger',
+      title: 'Серия А и Бундеслига',
+      subtitle: 'Италия и Германия',
+      sport: 'football',
+      color: '#0284c7',
+      badge: 'IT/DE',
+      showOnHub: true,
+      queries: ['Серия А футбол', 'Бундеслига футбол', 'Serie A', 'Bundesliga'],
+      exclude: ['хоккей', 'кхл', 'нхл', 'nhl']
+    },
+    {
+      id: 'fb_national',
+      title: 'Сборные (Футбол)',
+      subtitle: 'Отборы, товарищеские матчи, Лига Наций',
+      sport: 'football',
+      color: '#16a34a',
+      badge: 'INTL',
+      showOnHub: true,
+      queries: ['Сборная футбол', 'Лига Наций футбол', 'Отбор ЧМ футбол'],
+      exclude: ['хоккей', 'кхл', 'нхл', 'nhl']
+    },
+    {
+      id: 'fb_other_eu',
+      title: 'Лига 1 и другие клубы Европы',
+      subtitle: 'Франция, Нидерланды, Португалия, Турция',
+      sport: 'football',
+      color: '#4f46e5',
+      badge: 'EU',
+      showOnHub: false,
+      queries: ['Лига 1 футбол', 'Ligue 1'],
+      exclude: ['хоккей', 'кхл', 'нхл', 'nhl']
     }
-  }
+  ];
 
-  function getCachedServerKpApiKey() {
-    try {
-      return String(Lampa.Storage.get(PLUGIN_ID + '_kp_server_key', '') || '').trim();
-    } catch (e) {
-      return '';
+  // --- Справочник хоккейных лиг ---
+  var SPORT_HOCKEY_LEAGUES = [
+    {
+      id: 'hk_nhl',
+      title: 'НХЛ (NHL)',
+      subtitle: 'Регулярный чемпионат и Кубок Стэнли',
+      sport: 'hockey',
+      color: '#0ea5e9',
+      badge: 'NHL',
+      showOnHub: true,
+      queries: ['NHL', 'НХЛ хоккей', 'Кубок Стэнли'],
+      exclude: ['футбол', 'рпл', 'апл', 'уефа']
+    },
+    {
+      id: 'hk_khl',
+      title: 'КХЛ',
+      subtitle: 'Регулярный чемпионат и Кубок Гагарина',
+      sport: 'hockey',
+      color: '#1d4ed8',
+      badge: 'КХЛ',
+      showOnHub: true,
+      queries: ['КХЛ хоккей', 'Кубок Гагарина', 'KHL'],
+      exclude: ['футбол', 'рпл', 'апл', 'уефа']
+    },
+    {
+      id: 'hk_national',
+      title: 'Сборные (Хоккей)',
+      subtitle: 'ЧМ, МЧМ, Кубок Первого канала',
+      sport: 'hockey',
+      color: '#0284c7',
+      badge: 'IIHF',
+      showOnHub: true,
+      queries: ['Сборная хоккей', 'Чемпионат мира хоккей', 'Кубок Первого канала хоккей'],
+      exclude: ['футбол', 'рпл', 'апл', 'уефа']
     }
-  }
+  ];
 
-  function setCachedServerKpApiKey(key) {
-    var clean = String(key || '').trim();
-    try {
-      Lampa.Storage.set(PLUGIN_ID + '_kp_server_key', clean);
-    } catch (e) {}
-    return clean;
-  }
-
-  function getActiveKpKeyInfo() {
-    var src = getKpKeySource();
-    if (src === 'local') {
-      return { source: 'local', key: getLocalKpApiKey() };
-    }
-    return { source: 'server', key: getCachedServerKpApiKey() };
-  }
-
-  function getKpApiKey() {
-    return getActiveKpKeyInfo().key;
-  }
-
-  function setKpApiKey(key) {
-    var clean = String(key || '').trim();
-    try {
-      Lampa.Storage.set(PLUGIN_ID + '_kp_api_key', clean);
-      if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
-      if (typeof scheduleSyncPush === 'function') scheduleSyncPush('kp_api_key', 1200);
-    } catch (e) {}
-    return clean;
-  }
-
-  function syncServerKpApiKey(onDone) {
-    try {
-      var acc = (typeof getActiveAccount === 'function') ? getActiveAccount() : null;
-      var server = (typeof getEffectiveServerUrl === 'function') ? getEffectiveServerUrl(acc) : '';
-      var authKey = acc ? String(acc.token || acc.key || '').trim() : '';
-      if (!server || !authKey || typeof httpJsonRequest !== 'function') {
-        if (onDone) onDone(getCachedServerKpApiKey());
-        return;
-      }
-      httpJsonRequest('GET', server + '/api/kp-key', authKey, null, 4500, function (err, status, data) {
-        if (!err && status === 200 && data && data.ok) {
-          var nextKey = String(data.kpApiKey || '').trim();
-          setCachedServerKpApiKey(nextKey);
-          if (onDone) onDone(nextKey);
-        } else {
-          if (onDone) onDone(getCachedServerKpApiKey());
-        }
-      });
-    } catch (eSk) {
-      if (onDone) onDone(getCachedServerKpApiKey());
-    }
-  }
-
-  function isKpEnabled() {
-    return getKpApiKey().length >= 16;
-  }
-
-  function getTodayDateStamp() {
-    var d = new Date();
-    var m = String(d.getMonth() + 1); if (m.length < 2) m = '0' + m;
-    var day = String(d.getDate()); if (day.length < 2) day = '0' + day;
-    return d.getFullYear() + '-' + m + '-' + day;
-  }
-
-  function readKpJsonStorage(key, fallback) {
-    try {
-      var raw = (typeof localStorage !== 'undefined' && localStorage.getItem)
-        ? localStorage.getItem(key)
-        : (window.Lampa && Lampa.Storage ? Lampa.Storage.get(key, '') : '');
-      if (!raw) return fallback;
-      var parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      return (parsed && typeof parsed === 'object') ? parsed : fallback;
-    } catch (e) {
-      return fallback;
-    }
-  }
-
-  function writeKpJsonStorage(key, obj) {
-    try {
-      var str = JSON.stringify(obj);
-      if (typeof localStorage !== 'undefined' && localStorage.setItem) {
-        localStorage.setItem(key, str);
-      } else if (window.Lampa && Lampa.Storage) {
-        Lampa.Storage.set(key, str);
-      }
-    } catch (e) {}
-  }
-
-  function getKpDailyUsage() {
-    var today = getTodayDateStamp();
-    var st = readKpJsonStorage(KP_USAGE_KEY, { day: today, count: 0, exhausted: false });
-    if (st.day !== today) {
-      st = { day: today, count: 0, exhausted: false };
-      writeKpJsonStorage(KP_USAGE_KEY, st);
-    }
-    return st;
-  }
-
-  function incrementKpDailyUsage(markExhausted) {
-    var st = getKpDailyUsage();
-    st.count = (Number(st.count) || 0) + 1;
-    if (markExhausted || st.count >= KP_DAILY_SOFT_LIMIT) {
-      st.exhausted = true;
-    }
-    writeKpJsonStorage(KP_USAGE_KEY, st);
-    return st;
-  }
-
-  function canMakeKpRequest() {
-    if (!isKpEnabled()) return false;
-    var st = getKpDailyUsage();
-    return !st.exhausted && (Number(st.count) || 0) < KP_DAILY_SOFT_LIMIT;
-  }
-
-  function clearKpCache() {
-    try {
-      writeKpJsonStorage(KP_CACHE_KEY, {});
-      writeKpJsonStorage(KP_REVIEWS_KEY, {});
-    } catch (e) {}
-  }
-
-  function parseKpAgeLimit(raw) {
-    if (!raw) return { label: '', minAge: -1 };
-    var m = String(raw).match(/(\d+)/);
-    if (!m) return { label: '', minAge: -1 };
-    var n = parseInt(m[1], 10);
-    if (isNaN(n) || n < 0 || n > 21) return { label: '', minAge: -1 };
-    return { label: n + '+', minAge: n };
-  }
-
-  function kpRequest(path, onOk, onErr, opts) {
-    opts = opts || {};
-    var key = opts.apiKey !== undefined ? String(opts.apiKey || '').trim() : getKpApiKey();
-    if (!key) {
-      if (onErr) onErr({ status: 0, reason: 'no_key' });
-      return;
-    }
-    if (!opts.bypassLimit && !canMakeKpRequest()) {
-      if (onErr) onErr({ status: 429, reason: 'daily_limit' });
-      return;
-    }
-
-    var url = KP_API_BASE + path;
-    var perTryMs = opts.timeoutMs || 7500;
-    var settled = false;
-
-    function finishOk(data) {
-      if (settled) return;
-      settled = true;
-      incrementKpDailyUsage(false);
-      if (onOk) onOk(data);
-    }
-
-    function finishErr(info) {
-      if (settled) return;
-      settled = true;
-      if (info && (info.status === 402 || info.status === 429)) {
-        incrementKpDailyUsage(true);
-      }
-      if (onErr) onErr(info || { status: 0, reason: 'network' });
-    }
-
-    function mapHttpReason(st) {
-      if (st === 401) return 'invalid_key';
-      if (st === 402 || st === 429) return 'quota_exceeded';
-      return st ? ('http_' + st) : 'network';
-    }
-
-    function runFetchOrXhr() {
-      if (settled) return;
-      var stepDone = false;
-      var abortCtrl = (typeof AbortController === 'function') ? new AbortController() : null;
-      var t2 = setTimeout(function () {
-        if (stepDone || settled) return;
-        stepDone = true;
-        try { if (abortCtrl) abortCtrl.abort(); } catch (eAb) {}
-        finishErr({ status: 0, reason: 'timeout' });
-      }, perTryMs);
-
-      function stepOk(data) {
-        if (stepDone || settled) return;
-        stepDone = true;
-        clearTimeout(t2);
-        finishOk(data);
-      }
-
-      function stepErr(info) {
-        if (stepDone || settled) return;
-        stepDone = true;
-        clearTimeout(t2);
-        finishErr(info);
-      }
-
-      try {
-        if (typeof fetch === 'function') {
-          var fetchOpts = {
-            method: 'GET',
-            headers: {
-              'X-API-KEY': key
-            }
-          };
-          if (abortCtrl && abortCtrl.signal) fetchOpts.signal = abortCtrl.signal;
-          fetch(url, fetchOpts).then(function (resp) {
-            if (!resp.ok) {
-              stepErr({ status: resp.status, reason: mapHttpReason(resp.status) });
-              return null;
-            }
-            return resp.json();
-          }).then(function (json) {
-            if (json !== null && json !== undefined) stepOk(json);
-          }).catch(function () {
-            stepErr({ status: 0, reason: 'network' });
-          });
-        } else if (typeof XMLHttpRequest !== 'undefined') {
-          var xhr = new XMLHttpRequest();
-          xhr.open('GET', url, true);
-          xhr.setRequestHeader('X-API-KEY', key);
-          xhr.onreadystatechange = function () {
-            if (xhr.readyState !== 4) return;
-            if (xhr.status >= 200 && xhr.status < 300) {
-              try {
-                stepOk(JSON.parse(xhr.responseText || '{}'));
-              } catch (eP) {
-                stepErr({ status: xhr.status, reason: 'parse' });
-              }
-            } else {
-              stepErr({ status: xhr.status, reason: mapHttpReason(xhr.status) });
-            }
-          };
-          xhr.onerror = function () { stepErr({ status: 0, reason: 'network' }); };
-          xhr.send();
-        } else {
-          stepErr({ status: 0, reason: 'no_http' });
-        }
-      } catch (eReq) {
-        stepErr({ status: 0, reason: 'exception' });
-      }
-    }
-
-    try {
-      // На Android/TV (top.rootu.lampa) сначала пробуем нативный Lampa.Reguest; при сетевом сбое/таймауте делаем 1 автоматический ретрай через fetch
-      if (window.Lampa && typeof Lampa.Reguest === 'function') {
-        var step1Done = false;
-        var activeReguest = new Lampa.Reguest();
-        if (typeof activeReguest.timeout === 'function') activeReguest.timeout(perTryMs);
-        var t1 = setTimeout(function () {
-          if (step1Done || settled) return;
-          step1Done = true;
-          try { if (typeof activeReguest.clear === 'function') activeReguest.clear(); } catch (eClr) {}
-          runFetchOrXhr();
-        }, perTryMs);
-
-        activeReguest.silent(
-          url,
-          function (raw) {
-            if (step1Done || settled) return;
-            step1Done = true;
-            clearTimeout(t1);
-            try {
-              var parsed = (typeof raw === 'string') ? JSON.parse(raw || '{}') : raw;
-              if (parsed !== null && parsed !== undefined) finishOk(parsed);
-              else runFetchOrXhr();
-            } catch (eP) {
-              runFetchOrXhr();
-            }
-          },
-          function (xhr) {
-            if (step1Done || settled) return;
-            step1Done = true;
-            clearTimeout(t1);
-            var st = (xhr && typeof xhr.status === 'number') ? xhr.status : 0;
-            if (st === 401 || st === 402 || st === 429 || (st >= 400 && st < 500)) {
-              finishErr({ status: st, reason: mapHttpReason(st) });
-            } else {
-              runFetchOrXhr();
-            }
-          },
-          false,
-          {
-            dataType: 'text',
-            headers: {
-              'X-API-KEY': key
-            }
-          }
-        );
-        return;
-      }
-      runFetchOrXhr();
-    } catch (eOuter) {
-      runFetchOrXhr();
-    }
-  }
-
-  function getKpCardCacheKey(card) {
-    if (!card || !card.id) return '';
-    var mt = (typeof isCardTv === 'function' && isCardTv(card)) ? 'tv' : 'movie';
-    return mt + '_' + String(card.id);
-  }
-
-  function getCachedKpFilm(cacheKey) {
-    if (!cacheKey) return null;
-    var map = readKpJsonStorage(KP_CACHE_KEY, {});
-    var entry = map[cacheKey];
-    if (!entry || !entry.ts) return null;
-    var ttl = entry.miss ? KP_MISS_TTL_MS : KP_FILM_TTL_MS;
-    if ((Date.now() - entry.ts) > ttl) return null;
-    return entry;
-  }
-
-  function putCachedKpFilm(cacheKey, info) {
-    if (!cacheKey || !info) return;
-    var map = readKpJsonStorage(KP_CACHE_KEY, {});
-    info.ts = Date.now();
-    map[cacheKey] = info;
-    var keys = Object.keys(map);
-    if (keys.length > KP_CACHE_MAX_ITEMS) {
-      keys.sort(function (a, b) { return ((map[a] && map[a].ts) || 0) - ((map[b] && map[b].ts) || 0); });
-      var toDrop = keys.length - KP_CACHE_MAX_ITEMS;
-      for (var i = 0; i < toDrop; i++) {
-        delete map[keys[i]];
-      }
-    }
-    writeKpJsonStorage(KP_CACHE_KEY, map);
-  }
-
-  function normalizeKpFilmRecord(item) {
-    if (!item || typeof item !== 'object') return null;
-    var kpId = Number(item.kinopoiskId || item.filmId || 0);
-    if (!kpId) return null;
-    var age = parseKpAgeLimit(item.ratingAgeLimits);
-    var rawKp = item.ratingKinopoisk !== undefined && item.ratingKinopoisk !== null ? item.ratingKinopoisk : item.rating;
-    var rKp = (rawKp && String(rawKp).indexOf('%') === -1) ? parseFloat(String(rawKp)) : 0;
-    if (isNaN(rKp)) rKp = 0;
-    var rImdb = parseFloat(String(item.ratingImdb || 0));
-    if (isNaN(rImdb)) rImdb = 0;
+  function mkTeam(id, name, sport, leagueId, leagueName, queries, color, badge) {
+    var ex = sport === 'football'
+      ? ['хоккей', 'кхл', 'нхл', 'nhl', 'мхл', 'вхл']
+      : ['футбол', 'рпл', 'апл', 'ла лига', 'серия а', 'бундеслига', 'уефа', 'лига чемпионов'];
     return {
-      kpId: kpId,
-      imdbId: item.imdbId ? String(item.imdbId) : '',
-      nameRu: item.nameRu ? String(item.nameRu) : '',
-      nameOriginal: item.nameOriginal ? String(item.nameOriginal) : (item.nameEn ? String(item.nameEn) : ''),
-      year: parseInt(String(item.year || 0), 10) || 0,
-      ratingKp: (rKp > 0 && rKp <= 10) ? Math.round(rKp * 10) / 10 : 0,
-      ratingImdb: (rImdb > 0 && rImdb <= 10) ? Math.round(rImdb * 10) / 10 : 0,
-      ageLabel: age.label,
-      minAge: age.minAge,
-      type: item.type ? String(item.type) : ''
+      id: id,
+      name: name,
+      sport: sport,
+      leagueId: leagueId,
+      leagueName: leagueName,
+      queries: queries,
+      exclude: ex,
+      color: color || (sport === 'football' ? '#10b981' : '#38bdf8'),
+      badge: badge || (sport === 'football' ? '⚽' : '🏒')
     };
   }
 
-  function pickBestKpMatch(items, card) {
-    if (!Array.isArray(items) || !items.length) return null;
-    var wantTv = typeof isCardTv === 'function' ? isCardTv(card) : false;
-    var dateStr = String((card && (card.release_date || card.first_air_date)) || '');
-    var wantYear = dateStr ? parseInt(dateStr.slice(0, 4), 10) : 0;
-    var wantTitle = String((card && (card.title || card.name || card.original_title || card.original_name)) || '').toLowerCase().trim();
+  // --- Встроенный каталог клубов и сборных (Гибрид: Вариант В) ---
+  var SPORT_TEAMS_CATALOG = [
+    // Футбол — РПЛ
+    mkTeam('fb_rpl_spartak', 'Спартак Москва', 'football', 'fb_rpl', 'РПЛ', ['Спартак футбол', 'Спартак РПЛ', 'Spartak Moscow'], '#dc2626', 'СП'),
+    mkTeam('fb_rpl_zenit', 'Зенит', 'football', 'fb_rpl', 'РПЛ', ['Зенит футбол', 'Зенит РПЛ', 'Zenit'], '#0284c7', 'ЗЕН'),
+    mkTeam('fb_rpl_cska', 'ЦСКА Москва', 'football', 'fb_rpl', 'РПЛ', ['ЦСКА футбол', 'ЦСКА РПЛ', 'CSKA Moscow football'], '#1d4ed8', 'ЦСК'),
+    mkTeam('fb_rpl_dynamo', 'Динамо Москва', 'football', 'fb_rpl', 'РПЛ', ['Динамо Москва футбол', 'Динамо РПЛ'], '#2563eb', 'ДИН'),
+    mkTeam('fb_rpl_loko', 'Локомотив Москва', 'football', 'fb_rpl', 'РПЛ', ['Локомотив футбол', 'Локомотив РПЛ'], '#16a34a', 'ЛОК'),
+    mkTeam('fb_rpl_krasnodar', 'Краснодар', 'football', 'fb_rpl', 'РПЛ', ['Краснодар футбол', 'Краснодар РПЛ'], '#15803d', 'КРС'),
+    mkTeam('fb_rpl_rostov', 'Ростов', 'football', 'fb_rpl', 'РПЛ', ['Ростов футбол', 'Ростов РПЛ'], '#eab308', 'РОС'),
+    mkTeam('fb_rpl_rubin', 'Рубин', 'football', 'fb_rpl', 'РПЛ', ['Рубин футбол', 'Рубин РПЛ'], '#991b1b', 'РУБ'),
+    mkTeam('fb_rpl_krylia', 'Крылья Советов', 'football', 'fb_rpl', 'РПЛ', ['Крылья Советов футбол', 'Крылья Советов РПЛ'], '#0ea5e9', 'КС'),
+    mkTeam('fb_rpl_akhmat', 'Ахмат', 'football', 'fb_rpl', 'РПЛ', ['Ахмат футбол', 'Ахмат РПЛ'], '#16a34a', 'АХМ'),
+    mkTeam('fb_rpl_parinn', 'Пари НН', 'football', 'fb_rpl', 'РПЛ', ['Пари НН футбол', 'Пари НН РПЛ'], '#0284c7', 'ПНН'),
+    mkTeam('fb_rpl_fakel', 'Факел', 'football', 'fb_rpl', 'РПЛ', ['Факел футбол', 'Факел РПЛ'], '#2563eb', 'ФАК'),
+    mkTeam('fb_rpl_akron', 'Акрон', 'football', 'fb_rpl', 'РПЛ', ['Акрон футбол', 'Акрон РПЛ'], '#dc2626', 'АКР'),
+    mkTeam('fb_rpl_orenburg', 'Оренбург', 'football', 'fb_rpl', 'РПЛ', ['Оренбург футбол', 'Оренбург РПЛ'], '#2563eb', 'ОРН'),
+    mkTeam('fb_rpl_khimki', 'Химки', 'football', 'fb_rpl', 'РПЛ', ['Химки футбол', 'Химки РПЛ'], '#b91c1c', 'ХИМ'),
+    mkTeam('fb_rpl_dyn_makh', 'Динамо Махачкала', 'football', 'fb_rpl', 'РПЛ', ['Динамо Махачкала футбол', 'Динамо Махачкала РПЛ'], '#1d4ed8', 'ДМХ'),
 
-    var best = null;
-    var bestScore = -999;
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i];
-      if (!it) continue;
-      var score = 0;
-      var isSeries = it.type === 'TV_SERIES' || it.type === 'MINI_SERIES' || it.type === 'TV_SHOW';
-      if (wantTv === isSeries) score += 4;
-      else score -= 3;
-      var y = Number(it.year || 0);
-      if (wantYear && y) {
-        var diff = Math.abs(wantYear - y);
-        if (diff === 0) score += 6;
-        else if (diff === 1) score += 3;
-        else if (diff > 2) score -= 5;
-      }
-      var tRu = String(it.nameRu || '').toLowerCase().replace(/ё/g, 'е').trim();
-      var tOrig = String(it.nameOriginal || it.nameEn || '').toLowerCase().trim();
-      var wNorm = wantTitle.replace(/ё/g, 'е');
-      var wOrig = String((card && (card.original_title || card.original_name)) || '').toLowerCase().trim();
-      if (wNorm && (tRu === wNorm || tOrig === wNorm)) score += 7;
-      else if (wOrig && (tOrig === wOrig || tRu === wOrig)) score += 7;
-      else if (wNorm && tRu && (tRu.indexOf(wNorm) !== -1 || wNorm.indexOf(tRu) !== -1)) score += 4;
-      else if (wOrig && tOrig && (tOrig.indexOf(wOrig) !== -1 || wOrig.indexOf(tOrig) !== -1)) score += 4;
-      var rk = parseFloat(String(it.ratingKinopoisk || it.rating || 0));
-      if (!isNaN(rk) && rk > 0) score += 1;
-      if (score > bestScore) {
-        bestScore = score;
-        best = it;
+    // Футбол — АПЛ
+    mkTeam('fb_epl_arsenal', 'Арсенал', 'football', 'fb_epl', 'АПЛ', ['Арсенал футбол', 'Arsenal'], '#dc2626', 'ARS'),
+    mkTeam('fb_epl_liverpool', 'Ливерпуль', 'football', 'fb_epl', 'АПЛ', ['Ливерпуль футбол', 'Liverpool'], '#b91c1c', 'LIV'),
+    mkTeam('fb_epl_mancity', 'Манчестер Сити', 'football', 'fb_epl', 'АПЛ', ['Манчестер Сити', 'Manchester City'], '#38bdf8', 'MCI'),
+    mkTeam('fb_epl_manutd', 'Манчестер Юнайтед', 'football', 'fb_epl', 'АПЛ', ['Манчестер Юнайтед', 'Manchester United'], '#dc2626', 'MUN'),
+    mkTeam('fb_epl_chelsea', 'Челси', 'football', 'fb_epl', 'АПЛ', ['Челси футбол', 'Chelsea'], '#1d4ed8', 'CHE'),
+    mkTeam('fb_epl_tottenham', 'Тоттенхэм', 'football', 'fb_epl', 'АПЛ', ['Тоттенхэм', 'Tottenham'], '#475569', 'TOT'),
+    mkTeam('fb_epl_newcastle', 'Ньюкасл', 'football', 'fb_epl', 'АПЛ', ['Ньюкасл футбол', 'Newcastle'], '#334155', 'NEW'),
+    mkTeam('fb_epl_astonvilla', 'Астон Вилла', 'football', 'fb_epl', 'АПЛ', ['Астон Вилла', 'Aston Villa'], '#9f1239', 'AVL'),
+    mkTeam('fb_epl_brighton', 'Брайтон', 'football', 'fb_epl', 'АПЛ', ['Брайтон футбол', 'Brighton'], '#0284c7', 'BHA'),
+    mkTeam('fb_epl_westham', 'Вест Хэм', 'football', 'fb_epl', 'АПЛ', ['Вест Хэм', 'West Ham'], '#881337', 'WHU'),
+    mkTeam('fb_epl_forest', 'Ноттингем Форест', 'football', 'fb_epl', 'АПЛ', ['Ноттингем Форест', 'Nottingham Forest'], '#dc2626', 'NFO'),
+
+    // Футбол — Ла Лига
+    mkTeam('fb_esp_real', 'Реал Мадрид', 'football', 'fb_laliga', 'Ла Лига', ['Реал Мадрид', 'Real Madrid'], '#eab308', 'RMA'),
+    mkTeam('fb_esp_barca', 'Барселона', 'football', 'fb_laliga', 'Ла Лига', ['Барселона футбол', 'Barcelona'], '#1d4ed8', 'BAR'),
+    mkTeam('fb_esp_atletico', 'Атлетико Мадрид', 'football', 'fb_laliga', 'Ла Лига', ['Атлетико Мадрид', 'Atletico Madrid'], '#dc2626', 'ATM'),
+    mkTeam('fb_esp_bilbao', 'Атлетик Бильбао', 'football', 'fb_laliga', 'Ла Лига', ['Атлетик Бильбао', 'Athletic Bilbao'], '#b91c1c', 'ATH'),
+    mkTeam('fb_esp_sociedad', 'Реал Сосьедад', 'football', 'fb_laliga', 'Ла Лига', ['Реал Сосьедад', 'Real Sociedad'], '#0284c7', 'RSO'),
+    mkTeam('fb_esp_villarreal', 'Вильярреал', 'football', 'fb_laliga', 'Ла Лига', ['Вильярреал', 'Villarreal'], '#ca8a04', 'VIL'),
+    mkTeam('fb_esp_sevilla', 'Севилья', 'football', 'fb_laliga', 'Ла Лига', ['Севилья футбол', 'Sevilla'], '#dc2626', 'SEV'),
+    mkTeam('fb_esp_betis', 'Бетис', 'football', 'fb_laliga', 'Ла Лига', ['Бетис футбол', 'Real Betis'], '#16a34a', 'BET'),
+    mkTeam('fb_esp_valencia', 'Валенсия', 'football', 'fb_laliga', 'Ла Лига', ['Валенсия футбол', 'Valencia'], '#f97316', 'VAL'),
+    mkTeam('fb_esp_girona', 'Жирона', 'football', 'fb_laliga', 'Ла Лига', ['Жирона футбол', 'Girona'], '#dc2626', 'GIR'),
+
+    // Футбол — Серия А и Бундеслига
+    mkTeam('fb_ita_inter', 'Интер', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Интер Милан футбол', 'Inter Milan'], '#1d4ed8', 'INT'),
+    mkTeam('fb_ita_milan', 'Милан', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Милан футбол', 'AC Milan'], '#dc2626', 'MIL'),
+    mkTeam('fb_ita_juve', 'Ювентус', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Ювентус', 'Juventus'], '#475569', 'JUV'),
+    mkTeam('fb_ita_napoli', 'Наполи', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Наполи', 'Napoli'], '#0ea5e9', 'NAP'),
+    mkTeam('fb_ita_roma', 'Рома', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Рома футбол', 'AS Roma'], '#991b1b', 'ROM'),
+    mkTeam('fb_ita_atalanta', 'Аталанта', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Аталанта', 'Atalanta'], '#1d4ed8', 'ATA'),
+    mkTeam('fb_ita_lazio', 'Лацио', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Лацио', 'Lazio'], '#38bdf8', 'LAZ'),
+    mkTeam('fb_ita_fiorentina', 'Фиорентина', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Фиорентина', 'Fiorentina'], '#7c3aed', 'FIO'),
+    mkTeam('fb_ger_bayern', 'Бавария', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Бавария футбол', 'Bayern Munich'], '#dc2626', 'BAY'),
+    mkTeam('fb_ger_bvb', 'Боруссия Дортмунд', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Боруссия Дортмунд', 'Borussia Dortmund'], '#eab308', 'BVB'),
+    mkTeam('fb_ger_bayer', 'Байер Леверкузен', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Байер Леверкузен', 'Bayer Leverkusen'], '#b91c1c', 'LEV'),
+    mkTeam('fb_ger_leipzig', 'РБ Лейпциг', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Лейпциг футбол', 'RB Leipzig'], '#dc2626', 'RBL'),
+    mkTeam('fb_ger_stuttgart', 'Штутгарт', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Штутгарт футбол', 'VfB Stuttgart'], '#ef4444', 'VFB'),
+    mkTeam('fb_ger_frankfurt', 'Айнтрахт Франкфурт', 'football', 'fb_ita_ger', 'Серия А / Бундеслига', ['Айнтрахт Франкфурт', 'Eintracht Frankfurt'], '#dc2626', 'SGE'),
+
+    // Футбол — Лига 1 и другие клубы Европы
+    mkTeam('fb_eu_psg', 'ПСЖ (Пари Сен-Жермен)', 'football', 'fb_other_eu', 'Лига 1 / Европа', ['ПСЖ футбол', 'Paris Saint-Germain', 'PSG'], '#1d4ed8', 'PSG'),
+    mkTeam('fb_eu_monaco', 'Монако', 'football', 'fb_other_eu', 'Лига 1 / Европа', ['Монако футбол', 'AS Monaco'], '#dc2626', 'MON'),
+    mkTeam('fb_eu_marseille', 'Марсель', 'football', 'fb_other_eu', 'Лига 1 / Европа', ['Марсель футбол', 'Marseille'], '#38bdf8', 'OM'),
+    mkTeam('fb_eu_lyon', 'Лион', 'football', 'fb_other_eu', 'Лига 1 / Европа', ['Лион футбол', 'Lyon'], '#2563eb', 'OL'),
+    mkTeam('fb_eu_ajax', 'Аякс', 'football', 'fb_other_eu', 'Лига 1 / Европа', ['Аякс футбол', 'Ajax'], '#dc2626', 'AJX'),
+    mkTeam('fb_eu_psv', 'ПСВ', 'football', 'fb_other_eu', 'Лига 1 / Европа', ['ПСВ футбол', 'PSV'], '#dc2626', 'PSV'),
+    mkTeam('fb_eu_benfica', 'Бенфика', 'football', 'fb_other_eu', 'Лига 1 / Европа', ['Бенфика', 'Benfica'], '#b91c1c', 'BEN'),
+    mkTeam('fb_eu_porto', 'Порту', 'football', 'fb_other_eu', 'Лига 1 / Европа', ['Порту футбол', 'FC Porto'], '#1d4ed8', 'POR'),
+    mkTeam('fb_eu_sporting', 'Спортинг', 'football', 'fb_other_eu', 'Лига 1 / Европа', ['Спортинг футбол', 'Sporting CP'], '#16a34a', 'SCP'),
+    mkTeam('fb_eu_galatasaray', 'Галатасарай', 'football', 'fb_other_eu', 'Лига 1 / Европа', ['Галатасарай', 'Galatasaray'], '#ea580c', 'GAL'),
+    mkTeam('fb_eu_fenerbahce', 'Фенербахче', 'football', 'fb_other_eu', 'Лига 1 / Европа', ['Фенербахче', 'Fenerbahce'], '#eab308', 'FEN'),
+
+    // Футбол — Сборные
+    mkTeam('fb_nat_rus', 'Сборная России (Футбол)', 'football', 'fb_national', 'Сборные (Футбол)', ['Сборная России футбол', 'Россия футбол'], '#dc2626', 'RUS'),
+    mkTeam('fb_nat_arg', 'Сборная Аргентины', 'football', 'fb_national', 'Сборные (Футбол)', ['Аргентина футбол', 'Argentina football'], '#38bdf8', 'ARG'),
+    mkTeam('fb_nat_bra', 'Сборная Бразилии', 'football', 'fb_national', 'Сборные (Футбол)', ['Бразилия футбол', 'Brazil football'], '#eab308', 'BRA'),
+    mkTeam('fb_nat_esp', 'Сборная Испании', 'football', 'fb_national', 'Сборные (Футбол)', ['Испания футбол', 'Spain football'], '#dc2626', 'ESP'),
+    mkTeam('fb_nat_fra', 'Сборная Франции', 'football', 'fb_national', 'Сборные (Футбол)', ['Франция футбол', 'France football'], '#1d4ed8', 'FRA'),
+    mkTeam('fb_nat_eng', 'Сборная Англии', 'football', 'fb_national', 'Сборные (Футбол)', ['Англия футбол', 'England football'], '#ef4444', 'ENG'),
+    mkTeam('fb_nat_ger', 'Сборная Германии', 'football', 'fb_national', 'Сборные (Футбол)', ['Германия футбол', 'Germany football'], '#475569', 'GER'),
+    mkTeam('fb_nat_ita', 'Сборная Италии', 'football', 'fb_national', 'Сборные (Футбол)', ['Италия футбол', 'Italy football'], '#2563eb', 'ITA'),
+    mkTeam('fb_nat_por', 'Сборная Португалии', 'football', 'fb_national', 'Сборные (Футбол)', ['Португалия футбол', 'Portugal football'], '#16a34a', 'POR'),
+    mkTeam('fb_nat_ned', 'Сборная Нидерландов', 'football', 'fb_national', 'Сборные (Футбол)', ['Нидерланды футбол', 'Голландия футбол'], '#f97316', 'NED'),
+
+    // Хоккей — НХЛ (все 32 клуба)
+    mkTeam('hk_nhl_wsh', 'Вашингтон Кэпиталз', 'hockey', 'hk_nhl', 'НХЛ', ['Вашингтон НХЛ', 'Washington Capitals', 'Capitals NHL'], '#dc2626', 'WSH'),
+    mkTeam('hk_nhl_tbl', 'Тампа-Бэй Лайтнинг', 'hockey', 'hk_nhl', 'НХЛ', ['Тампа-Бэй НХЛ', 'Tampa Bay Lightning'], '#1d4ed8', 'TBL'),
+    mkTeam('hk_nhl_fla', 'Флорида Пантерз', 'hockey', 'hk_nhl', 'НХЛ', ['Флорида НХЛ', 'Florida Panthers'], '#b91c1c', 'FLA'),
+    mkTeam('hk_nhl_nyr', 'Нью-Йорк Рейнджерс', 'hockey', 'hk_nhl', 'НХЛ', ['Рейнджерс НХЛ', 'New York Rangers'], '#2563eb', 'NYR'),
+    mkTeam('hk_nhl_pit', 'Питтсбург Пингвинз', 'hockey', 'hk_nhl', 'НХЛ', ['Питтсбург НХЛ', 'Pittsburgh Penguins'], '#eab308', 'PIT'),
+    mkTeam('hk_nhl_edm', 'Эдмонтон Ойлерз', 'hockey', 'hk_nhl', 'НХЛ', ['Эдмонтон НХЛ', 'Edmonton Oilers'], '#ea580c', 'EDM'),
+    mkTeam('hk_nhl_tor', 'Торонто Мэйпл Лифс', 'hockey', 'hk_nhl', 'НХЛ', ['Торонто НХЛ', 'Toronto Maple Leafs'], '#1d4ed8', 'TOR'),
+    mkTeam('hk_nhl_col', 'Колорадо Эвеланш', 'hockey', 'hk_nhl', 'НХЛ', ['Колорадо НХЛ', 'Colorado Avalanche'], '#9f1239', 'COL'),
+    mkTeam('hk_nhl_bos', 'Бостон Брюинз', 'hockey', 'hk_nhl', 'НХЛ', ['Бостон НХЛ', 'Boston Bruins'], '#eab308', 'BOS'),
+    mkTeam('hk_nhl_vgk', 'Вегас Голден Найтс', 'hockey', 'hk_nhl', 'НХЛ', ['Вегас НХЛ', 'Vegas Golden Knights'], '#ca8a04', 'VGK'),
+    mkTeam('hk_nhl_dal', 'Даллас Старз', 'hockey', 'hk_nhl', 'НХЛ', ['Даллас НХЛ', 'Dallas Stars'], '#15803d', 'DAL'),
+    mkTeam('hk_nhl_car', 'Каролина Харрикейнз', 'hockey', 'hk_nhl', 'НХЛ', ['Каролина НХЛ', 'Carolina Hurricanes'], '#dc2626', 'CAR'),
+    mkTeam('hk_nhl_min', 'Миннесота Уайлд', 'hockey', 'hk_nhl', 'НХЛ', ['Миннесота НХЛ', 'Minnesota Wild'], '#15803d', 'MIN'),
+    mkTeam('hk_nhl_chi', 'Чикаго Блэкхокс', 'hockey', 'hk_nhl', 'НХЛ', ['Чикаго НХЛ', 'Chicago Blackhawks'], '#dc2626', 'CHI'),
+    mkTeam('hk_nhl_lak', 'Лос-Анджелес Кингз', 'hockey', 'hk_nhl', 'НХЛ', ['Лос-Анджелес НХЛ', 'Los Angeles Kings'], '#475569', 'LAK'),
+    mkTeam('hk_nhl_det', 'Детройт Ред Уингз', 'hockey', 'hk_nhl', 'НХЛ', ['Детройт НХЛ', 'Detroit Red Wings'], '#dc2626', 'DET'),
+    mkTeam('hk_nhl_mtl', 'Монреаль Канадиенс', 'hockey', 'hk_nhl', 'НХЛ', ['Монреаль НХЛ', 'Montreal Canadiens'], '#b91c1c', 'MTL'),
+    mkTeam('hk_nhl_njd', 'Нью-Джерси Девилз', 'hockey', 'hk_nhl', 'НХЛ', ['Нью-Джерси НХЛ', 'New Jersey Devils'], '#dc2626', 'NJD'),
+    mkTeam('hk_nhl_nyi', 'Нью-Йорк Айлендерс', 'hockey', 'hk_nhl', 'НХЛ', ['Айлендерс НХЛ', 'New York Islanders'], '#0284c7', 'NYI'),
+    mkTeam('hk_nhl_wpg', 'Виннипег Джетс', 'hockey', 'hk_nhl', 'НХЛ', ['Виннипег НХЛ', 'Winnipeg Jets'], '#1d4ed8', 'WPG'),
+    mkTeam('hk_nhl_van', 'Ванкувер Кэнакс', 'hockey', 'hk_nhl', 'НХЛ', ['Ванкувер НХЛ', 'Vancouver Canucks'], '#1d4ed8', 'VAN'),
+    mkTeam('hk_nhl_stl', 'Сент-Луис Блюз', 'hockey', 'hk_nhl', 'НХЛ', ['Сент-Луис НХЛ', 'St. Louis Blues'], '#2563eb', 'STL'),
+    mkTeam('hk_nhl_phi', 'Филадельфия Флайерз', 'hockey', 'hk_nhl', 'НХЛ', ['Филадельфия НХЛ', 'Philadelphia Flyers'], '#ea580c', 'PHI'),
+    mkTeam('hk_nhl_ott', 'Оттава Сенаторз', 'hockey', 'hk_nhl', 'НХЛ', ['Оттава НХЛ', 'Ottawa Senators'], '#b91c1c', 'OTT'),
+    mkTeam('hk_nhl_cgy', 'Калгари Флэймз', 'hockey', 'hk_nhl', 'НХЛ', ['Калгари НХЛ', 'Calgary Flames'], '#dc2626', 'CGY'),
+    mkTeam('hk_nhl_nsh', 'Нэшвилл Предаторз', 'hockey', 'hk_nhl', 'НХЛ', ['Нэшвилл НХЛ', 'Nashville Predators'], '#eab308', 'NSH'),
+    mkTeam('hk_nhl_buf', 'Баффало Сэйбрз', 'hockey', 'hk_nhl', 'НХЛ', ['Баффало НХЛ', 'Buffalo Sabres'], '#1d4ed8', 'BUF'),
+    mkTeam('hk_nhl_cbj', 'Коламбус Блю Джекетс', 'hockey', 'hk_nhl', 'НХЛ', ['Коламбус НХЛ', 'Columbus Blue Jackets'], '#1e40af', 'CBJ'),
+    mkTeam('hk_nhl_sea', 'Сиэтл Кракен', 'hockey', 'hk_nhl', 'НХЛ', ['Сиэтл НХЛ', 'Seattle Kraken'], '#0891b2', 'SEA'),
+    mkTeam('hk_nhl_uta', 'Юта (Utah Hockey Club)', 'hockey', 'hk_nhl', 'НХЛ', ['Юта НХЛ', 'Utah Hockey Club'], '#38bdf8', 'UTA'),
+    mkTeam('hk_nhl_sjs', 'Сан-Хосе Шаркс', 'hockey', 'hk_nhl', 'НХЛ', ['Сан-Хосе НХЛ', 'San Jose Sharks'], '#0d9488', 'SJS'),
+    mkTeam('hk_nhl_ana', 'Анахайм Дакс', 'hockey', 'hk_nhl', 'НХЛ', ['Анахайм НХЛ', 'Anaheim Ducks'], '#ea580c', 'ANA'),
+
+    // Хоккей — КХЛ
+    mkTeam('hk_khl_ska', 'СКА', 'hockey', 'hk_khl', 'КХЛ', ['СКА КХЛ', 'СКА хоккей'], '#1d4ed8', 'СКА'),
+    mkTeam('hk_khl_cska', 'ЦСКА (Хоккей)', 'hockey', 'hk_khl', 'КХЛ', ['ЦСКА КХЛ', 'ЦСКА хоккей'], '#dc2626', 'ЦСК'),
+    mkTeam('hk_khl_spartak', 'Спартак (Хоккей)', 'hockey', 'hk_khl', 'КХЛ', ['Спартак КХЛ', 'Спартак хоккей'], '#dc2626', 'СП'),
+    mkTeam('hk_khl_dynamo', 'Динамо Москва (Хоккей)', 'hockey', 'hk_khl', 'КХЛ', ['Динамо Москва КХЛ', 'Динамо хоккей'], '#2563eb', 'ДИН'),
+    mkTeam('hk_khl_loko', 'Локомотив Ярославль', 'hockey', 'hk_khl', 'КХЛ', ['Локомотив КХЛ', 'Локомотив хоккей'], '#b91c1c', 'ЛОК'),
+    mkTeam('hk_khl_akbars', 'Ак Барс', 'hockey', 'hk_khl', 'КХЛ', ['Ак Барс КХЛ', 'Ак Барс хоккей'], '#15803d', 'АКБ'),
+    mkTeam('hk_khl_mmg', 'Металлург Мг', 'hockey', 'hk_khl', 'КХЛ', ['Металлург КХЛ', 'Металлург Магнитогорск хоккей'], '#1d4ed8', 'ММГ'),
+    mkTeam('hk_khl_avangard', 'Авангард', 'hockey', 'hk_khl', 'КХЛ', ['Авангард КХЛ', 'Авангард хоккей'], '#dc2626', 'АВГ'),
+    mkTeam('hk_khl_salavat', 'Салават Юлаев', 'hockey', 'hk_khl', 'КХЛ', ['Салават Юлаев КХЛ', 'Салават Юлаев хоккей'], '#16a34a', 'СЮЛ'),
+    mkTeam('hk_khl_traktor', 'Трактор', 'hockey', 'hk_khl', 'КХЛ', ['Трактор КХЛ', 'Трактор хоккей'], '#475569', 'ТРК'),
+    mkTeam('hk_khl_avto', 'Автомобилист', 'hockey', 'hk_khl', 'КХЛ', ['Автомобилист КХЛ', 'Автомобилист хоккей'], '#dc2626', 'АВТ'),
+    mkTeam('hk_khl_torpedo', 'Торпедо НН', 'hockey', 'hk_khl', 'КХЛ', ['Торпедо КХЛ', 'Торпедо хоккей'], '#1d4ed8', 'ТОР'),
+    mkTeam('hk_khl_sibir', 'Сибирь', 'hockey', 'hk_khl', 'КХЛ', ['Сибирь КХЛ', 'Сибирь хоккей'], '#0284c7', 'СИБ'),
+    mkTeam('hk_khl_severstal', 'Северсталь', 'hockey', 'hk_khl', 'КХЛ', ['Северсталь КХЛ', 'Северсталь хоккей'], '#eab308', 'СЕВ'),
+    mkTeam('hk_khl_dyn_minsk', 'Динамо Минск', 'hockey', 'hk_khl', 'КХЛ', ['Динамо Минск КХЛ', 'Динамо Минск хоккей'], '#0284c7', 'ДМН'),
+    mkTeam('hk_khl_lada', 'Лада', 'hockey', 'hk_khl', 'КХЛ', ['Лада КХЛ', 'Лада хоккей'], '#1d4ed8', 'ЛАД'),
+    mkTeam('hk_khl_neftekhimik', 'Нефтехимик', 'hockey', 'hk_khl', 'КХЛ', ['Нефтехимик КХЛ', 'Нефтехимик хоккей'], '#0284c7', 'НФХ'),
+    mkTeam('hk_khl_amur', 'Амур', 'hockey', 'hk_khl', 'КХЛ', ['Амур КХЛ', 'Амур хоккей'], '#ea580c', 'АМР'),
+    mkTeam('hk_khl_admiral', 'Адмирал', 'hockey', 'hk_khl', 'КХЛ', ['Адмирал КХЛ', 'Адмирал хоккей'], '#1e40af', 'АДМ'),
+    mkTeam('hk_khl_barys', 'Барыс', 'hockey', 'hk_khl', 'КХЛ', ['Барыс КХЛ', 'Барыс хоккей'], '#0284c7', 'БАР'),
+    mkTeam('hk_khl_sochi', 'ХК Сочи', 'hockey', 'hk_khl', 'КХЛ', ['Сочи КХЛ', 'ХК Сочи хоккей'], '#0ea5e9', 'СОЧ'),
+
+    // Хоккей — Сборные
+    mkTeam('hk_nat_rus', 'Сборная России (Хоккей)', 'hockey', 'hk_national', 'Сборные (Хоккей)', ['Сборная России хоккей', 'Россия хоккей'], '#dc2626', 'RUS'),
+    mkTeam('hk_nat_can', 'Сборная Канады', 'hockey', 'hk_national', 'Сборные (Хоккей)', ['Канада хоккей', 'Canada hockey'], '#dc2626', 'CAN'),
+    mkTeam('hk_nat_usa', 'Сборная США', 'hockey', 'hk_national', 'Сборные (Хоккей)', ['США хоккей', 'USA hockey'], '#1d4ed8', 'USA'),
+    mkTeam('hk_nat_swe', 'Сборная Швеции', 'hockey', 'hk_national', 'Сборные (Хоккей)', ['Швеция хоккей', 'Sweden hockey'], '#eab308', 'SWE'),
+    mkTeam('hk_nat_fin', 'Сборная Финляндии', 'hockey', 'hk_national', 'Сборные (Хоккей)', ['Финляндия хоккей', 'Finland hockey'], '#0284c7', 'FIN'),
+    mkTeam('hk_nat_cze', 'Сборная Чехии', 'hockey', 'hk_national', 'Сборные (Хоккей)', ['Чехия хоккей', 'Czechia hockey'], '#dc2626', 'CZE')
+  ];
+
+  // --- Хранение и синхронизация любимых команд ---
+  function sanitizeSportFavTeam(t) {
+    if (!t || typeof t !== 'object') return null;
+    var name = String(t.name || '').trim();
+    if (!name) return null;
+    var sport = t.sport === 'hockey' ? 'hockey' : 'football';
+    var id = String(t.id || ('custom_' + sport + '_' + name.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_'))).slice(0, 64);
+    // Если команда есть в каталоге — обогащаем свежими алиасами
+    for (var i = 0; i < SPORT_TEAMS_CATALOG.length; i++) {
+      if (SPORT_TEAMS_CATALOG[i].id === id) {
+        return Object.assign({}, SPORT_TEAMS_CATALOG[i]);
       }
     }
-    return bestScore >= 1 ? normalizeKpFilmRecord(best) : null;
+    var queries = Array.isArray(t.queries) && t.queries.length
+      ? t.queries.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 4)
+      : [name + (sport === 'hockey' ? ' хоккей' : ' футбол'), name];
+    var ex = sport === 'football'
+      ? ['хоккей', 'кхл', 'нхл', 'nhl', 'мхл', 'вхл']
+      : ['футбол', 'рпл', 'апл', 'ла лига', 'серия а', 'бундеслига', 'уефа', 'лига чемпионов'];
+    return {
+      id: id,
+      name: name.slice(0, 60),
+      sport: sport,
+      leagueId: String(t.leagueId || (sport === 'hockey' ? 'hk_custom' : 'fb_custom')),
+      leagueName: String(t.leagueName || (sport === 'hockey' ? 'Хоккей (своя)' : 'Футбол (своя)')),
+      queries: queries,
+      exclude: ex,
+      color: String(t.color || (sport === 'hockey' ? '#38bdf8' : '#10b981')),
+      badge: String(t.badge || name.slice(0, 3).toUpperCase()),
+      custom: !!t.custom
+    };
   }
 
-  function resolveKpFilmForCard(card, onDone) {
-    if (!card || !isKpEnabled()) {
-      if (onDone) onDone(null);
-      return;
-    }
-    var cacheKey = getKpCardCacheKey(card);
-    var cached = getCachedKpFilm(cacheKey);
-    if (cached) {
-      if (onDone) onDone(cached.miss ? null : cached);
-      return;
-    }
-    if (!canMakeKpRequest()) {
-      if (onDone) onDone(null);
-      return;
-    }
-
-    if (cacheKey && kpInFlightMap[cacheKey]) {
-      kpInFlightMap[cacheKey].push(onDone);
-      return;
-    }
-    if (cacheKey) kpInFlightMap[cacheKey] = [onDone];
-
-    function emitDone(res) {
-      var cbs = cacheKey ? (kpInFlightMap[cacheKey] || []) : [onDone];
-      if (cacheKey) delete kpInFlightMap[cacheKey];
-      for (var i = 0; i < cbs.length; i++) {
-        if (typeof cbs[i] === 'function') {
-          try { cbs[i](res); } catch (eC) {}
-        }
-      }
-    }
-
-    function enrichAndFinish(baseRec) {
-      if (!baseRec || !baseRec.kpId) {
-        if (cacheKey) putCachedKpFilm(cacheKey, { miss: true });
-        emitDone(null);
-        return;
-      }
-      // Список v2.1/v2.2 часто не содержит ratingAgeLimits и/или ratingImdb — догружаем карточку 1 раз и кэшируем на 14 дней
-      if ((!baseRec.ageLabel || !baseRec.ratingKp) && canMakeKpRequest()) {
-        kpRequest('/api/v2.2/films/' + baseRec.kpId, function (fullData) {
-          var fullRec = normalizeKpFilmRecord(fullData) || baseRec;
-          if (!fullRec.ratingKp && baseRec.ratingKp) fullRec.ratingKp = baseRec.ratingKp;
-          if (!fullRec.ratingImdb && baseRec.ratingImdb) fullRec.ratingImdb = baseRec.ratingImdb;
-          if (cacheKey) putCachedKpFilm(cacheKey, fullRec);
-          emitDone(fullRec);
-        }, function () {
-          if (cacheKey) putCachedKpFilm(cacheKey, baseRec);
-          emitDone(baseRec);
-        });
-      } else {
-        if (cacheKey) putCachedKpFilm(cacheKey, baseRec);
-        emitDone(baseRec);
-      }
-    }
-
-    function searchByKeywordList(queries, idx) {
-      if (idx >= queries.length) {
-        if (cacheKey) putCachedKpFilm(cacheKey, { miss: true });
-        emitDone(null);
-        return;
-      }
-      var kw = queries[idx];
-      kpRequest('/api/v2.1/films/search-by-keyword?keyword=' + encodeURIComponent(kw) + '&page=1', function (data) {
-        var list = (data && Array.isArray(data.films)) ? data.films : ((data && Array.isArray(data.items)) ? data.items : []);
-        var rec = pickBestKpMatch(list, card);
-        if (rec) {
-          enrichAndFinish(rec);
-        } else {
-          searchByKeywordList(queries, idx + 1);
-        }
-      }, function (err) {
-        if (typeof pushDiagEntry === 'function') pushDiagEntry('WARN', 'kp_api', 'search-by-keyword fail: ' + (err && err.reason));
-        emitDone(null);
-      });
-    }
-
-    function fetchByKeyword() {
-      var q1 = String(card.title || card.name || '').trim();
-      var q2 = String(card.original_title || card.original_name || '').trim();
-      var queries = [];
-      if (q1) queries.push(q1);
-      if (q2 && q2.toLowerCase() !== q1.toLowerCase()) queries.push(q2);
-      if (!queries.length) {
-        if (cacheKey) putCachedKpFilm(cacheKey, { miss: true });
-        emitDone(null);
-        return;
-      }
-      searchByKeywordList(queries, 0);
-    }
-
-    var imdbId = String(card.imdb_id || (card.external_ids && card.external_ids.imdb_id) || '').trim();
-    if (/^tt\d{5,}$/i.test(imdbId)) {
-      kpRequest('/api/v2.2/films?imdbId=' + encodeURIComponent(imdbId), function (data) {
-        var items = (data && Array.isArray(data.items)) ? data.items : [];
-        var rec = items.length ? normalizeKpFilmRecord(items[0]) : null;
-        if (rec) {
-          enrichAndFinish(rec);
-        } else {
-          fetchByKeyword();
-        }
-      }, function (err) {
-        if (typeof pushDiagEntry === 'function') pushDiagEntry('WARN', 'kp_api', 'imdbId fail: ' + (err && err.reason));
-        fetchByKeyword();
-      });
-    } else {
-      fetchByKeyword();
-    }
-  }
-
-  function checkKpKidsAgeGuard(kpInfo, card) {
+  function getSportFavoriteTeams() {
     try {
-      if (!kpInfo || kpInfo.minAge < 0) return false;
-      if (typeof isActiveProfileKids !== 'function' || !isActiveProfileKids()) return false;
-      var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
-      var maxAge = (acc && acc.kidsAge === '0_6') ? 6 : 12;
-      if (kpInfo.minAge <= maxAge) return false;
-      // Показываем мягкий экран блокировки по возрастному цензу РФ из КП
-      if (typeof openPinPadModal === 'function' && typeof window.$ === 'function') {
-        var adultPinAcc = null;
-        var accs = typeof getAccountsList === 'function' ? getAccountsList() : [];
-        for (var i = 0; i < accs.length; i++) {
-          if (accs[i] && !accs[i].isKids && accs[i].pinHash) { adultPinAcc = accs[i]; break; }
-        }
-        noty('🔞 Возрастной рейтинг КП: ' + kpInfo.ageLabel + ' (выше лимита ' + maxAge + '+)');
-        if (adultPinAcc && window.Lampa && Lampa.Select) {
-          Lampa.Select.show({
-            title: '🛡️ Ограничение по возрасту (' + kpInfo.ageLabel + ')',
-            _ru_custom_select: true,
-            items: [
-              { title: '← Вернуться назад', subtitle: 'Этот фильм не подходит для детского профиля (' + maxAge + '+)', act: 'back' },
-              { title: '🔒 Разрешить родителю (ввести PIN)', subtitle: 'Открыть карточку после ввода PIN-кода взрослого', act: 'pin' }
-            ],
-            onSelect: function (sel) {
-              if (sel && sel.act === 'pin') {
-                setTimeout(function () {
-                  openPinPadModal({
-                    mode: 'verify',
-                    title: 'PIN-код взрослого',
-                    subtitle: 'Разрешить просмотр (' + kpInfo.ageLabel + ')',
-                    expectedHash: adultPinAcc.pinHash,
-                    onSuccess: function () { backToController('content'); },
-                    onCancel: function () { try { Lampa.Activity.backward(); } catch (eB) {} }
-                  });
-                }, 150);
-              } else {
-                try { Lampa.Activity.backward(); } catch (eB2) {}
-              }
-            },
-            onBack: function () { try { Lampa.Activity.backward(); } catch (eB3) {} }
-          });
+      var raw = window.Lampa && Lampa.Storage ? Lampa.Storage.get(SPORT_FAV_KEY, []) : [];
+      if (typeof raw === 'string') {
+        try { raw = JSON.parse(raw); } catch (eP) { raw = []; }
+      }
+      if (!Array.isArray(raw)) return [];
+      var out = [];
+      var seen = {};
+      for (var i = 0; i < raw.length && out.length < SPORT_MAX_FAV_TEAMS; i++) {
+        var clean = sanitizeSportFavTeam(raw[i]);
+        if (clean && !seen[clean.id]) {
+          seen[clean.id] = true;
+          out.push(clean);
         }
       }
-      return true;
-    } catch (eKg) {
+      return out;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveSportFavoriteTeams(list, skipSync) {
+    var clean = [];
+    var seen = {};
+    var arr = Array.isArray(list) ? list : [];
+    for (var i = 0; i < arr.length && clean.length < SPORT_MAX_FAV_TEAMS; i++) {
+      var item = sanitizeSportFavTeam(arr[i]);
+      if (item && !seen[item.id]) {
+        seen[item.id] = true;
+        clean.push(item);
+      }
+    }
+    try {
+      if (window.Lampa && Lampa.Storage) Lampa.Storage.set(SPORT_FAV_KEY, clean);
+    } catch (eS) {}
+    if (!skipSync && typeof scheduleSyncPush === 'function') {
+      try { scheduleSyncPush('sport_fav'); } catch (eP) {}
+    }
+    return clean;
+  }
+
+  function isSportTeamFavorite(teamId) {
+    var list = getSportFavoriteTeams();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === teamId) return true;
+    }
+    return false;
+  }
+
+  function toggleSportFavoriteTeam(team) {
+    var clean = sanitizeSportFavTeam(team);
+    if (!clean) return { added: false, list: getSportFavoriteTeams() };
+    var list = getSportFavoriteTeams();
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === clean.id) { idx = i; break; }
+    }
+    if (idx !== -1) {
+      list.splice(idx, 1);
+      saveSportFavoriteTeams(list);
+      return { added: false, removed: true, list: list };
+    }
+    if (list.length >= SPORT_MAX_FAV_TEAMS) {
+      noty('Максимум ' + SPORT_MAX_FAV_TEAMS + ' любимых команд. Удалите одну, чтобы добавить новую.');
+      return { added: false, limitReached: true, list: list };
+    }
+    list.push(clean);
+    saveSportFavoriteTeams(list);
+    return { added: true, removed: false, list: list };
+  }
+
+  function isSportAntiSpoilerEnabled() {
+    try {
+      if (window.Lampa && Lampa.Storage) {
+        var v = Lampa.Storage.get(SPORT_ANTISPOILER_KEY, true);
+        return v !== false && v !== 'false' && v !== 0 && v !== '0';
+      }
+    } catch (e) {}
+    return true;
+  }
+
+  function setSportAntiSpoilerEnabled(on) {
+    try {
+      if (window.Lampa && Lampa.Storage) Lampa.Storage.set(SPORT_ANTISPOILER_KEY, !!on);
+    } catch (e) {}
+  }
+
+  // --- Анти-мусор, анти-спойлер и разбор метаданных спортивных раздач ---
+  function isSportGarbageTitle(title) {
+    return SPORT_GARBAGE_RE.test(String(title || ''));
+  }
+
+  function matchesSportContext(title, sport, extraExclude) {
+    var t = String(title || '').toLowerCase();
+    if (!t) return false;
+    if (isSportGarbageTitle(t)) return false;
+    if (Array.isArray(extraExclude)) {
+      for (var i = 0; i < extraExclude.length; i++) {
+        var ex = String(extraExclude[i] || '').trim().toLowerCase();
+        if (ex && t.indexOf(ex) !== -1) return false;
+      }
+    }
+    if (sport === 'football' && SPORT_HOCKEY_MARKERS_RE.test(t) && !SPORT_FOOTBALL_MARKERS_RE.test(t)) {
       return false;
     }
+    if (sport === 'hockey' && SPORT_FOOTBALL_MARKERS_RE.test(t) && !SPORT_HOCKEY_MARKERS_RE.test(t)) {
+      return false;
+    }
+    return true;
   }
 
-  function injectKpCardMetadata($render, card) {
-    if (!$render || !$render.length || !card || !isKpEnabled()) return;
-    if (!getBool('kp_show_card_badges', true)) return;
-
-    resolveKpFilmForCard(card, function (kpInfo) {
-      if (!kpInfo) return;
-      try {
-        card._ru_kp_info = kpInfo;
-        checkKpKidsAgeGuard(kpInfo, card);
-
-        var $target = $render.find('.full-start-new__rate-line, .full-start__rate-line').first();
-        if ($target.length) {
-          $target.removeClass('hide');
-        } else {
-          $target = $render.find('.full-start-new__details, .full-start__details, .full-start-new__head, .full-start__head').first();
-        }
-        if (!$target.length) {
-          var $btns = $render.find('.full-start-new__buttons, .full-start__buttons').first();
-          if ($btns.length) {
-            $target = $('<div class="full-start-new__rate-line ru-kp-fallback-line"></div>');
-            $btns.before($target);
-          } else {
-            return;
-          }
-        }
-        $render.find('.ru-kp-rate, .ru-kp-age, .ru-kp-rev, .ru-kp-badges').remove();
-
-        var existingText = $target.text() || '';
-        var $added = $();
-        var $clickable = $();
-        if (kpInfo.ratingKp > 0) {
-          var $rate = $('<div class="full-start__rate ru-kp-rate selector" title="Открыть рецензии Кинопоиска"><div>' + kpInfo.ratingKp.toFixed(1) + '</div><div>КП</div></div>');
-          $added = $added.add($rate);
-          $clickable = $clickable.add($rate);
-        }
-        if (kpInfo.ageLabel && existingText.indexOf(kpInfo.ageLabel) === -1) {
-          var $age = $('<div class="full-start__pg ru-kp-age">' + kpInfo.ageLabel + '</div>');
-          $added = $added.add($age);
-        }
-        if (kpInfo.kpId) {
-          var $rev = $('<div class="full-start__rate ru-kp-rev selector" aria-label="Отзывы Кинопоиска" title="Открыть рецензии Кинопоиска"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>');
-          $added = $added.add($rev);
-          $clickable = $clickable.add($rev);
-        }
-        if (!$added.length) return;
-        $clickable.on('click hover:enter', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          openKpReviewsModal(card);
-        });
-        $target.append($added);
-      } catch (eInj) {}
-    });
+  function sanitizeSportSpoilerTitle(title, antiSpoilerOn) {
+    var s = String(title || '').trim();
+    if (!antiSpoilerOn || !s) return s;
+    // Скрываем явные счета вида (3:1), [2-0], « 3:2 », « 4-1 », не трогая даты (24.12), годы (2026) и 1/4
+    s = s.replace(/[\(\[]\s*\d{1,2}\s*[:\-–]\s*\d{1,2}(?:\s*(?:ОТ|OT|SO|Б|пен\.?|п\.))?\s*[\)\]]/gi, '');
+    s = s.replace(/(\s)\d{1,2}\s*:\s*\d{1,2}(\s|$|,|\/|\|)/g, '$1$2');
+    s = s.replace(/\s{2,}/g, ' ').trim();
+    return s;
   }
 
-  // --- Модалка «💬 Рецензии КП» ---
-  function fetchKpReviews(kpId, onDone) {
-    if (!kpId) { if (onDone) onDone(null); return; }
-    var store = readKpJsonStorage(KP_REVIEWS_KEY, {});
-    var key = String(kpId);
-    if (store[key] && store[key].ts && (Date.now() - store[key].ts) < KP_REVIEW_TTL_MS) {
-      if (onDone) onDone(store[key].data);
-      return;
+  function parseSportTorrentMeta(t) {
+    var rawTitle = String((t && (t.Title || t.title)) || '').trim();
+    var lower = rawTitle.toLowerCase();
+    var res = '';
+    if (/(2160p|4k|uhd)/i.test(lower)) res = '4K';
+    else if (/(1080p|1080i|full\s*hd|fhd)/i.test(lower)) res = '1080p';
+    else if (/(720p|hdrip|hdtv)/i.test(lower)) res = '720p';
+
+    var fps = '';
+    var fpsMatch = rawTitle.match(/\b(50|60)\s*(?:fps|к\/с|кадр)/i);
+    if (fpsMatch) fps = fpsMatch[1] + 'fps';
+    else if (/(50p|60p|1080p50|720p50|2160p50)/i.test(lower)) fps = /60p/i.test(lower) ? '60fps' : '50fps';
+
+    var lang = '';
+    if (/(матч\s*тв|окко|okko|кхл\s*тв|сетанта|setanta|rus|ru\b|рус)/i.test(lower)) lang = 'RU';
+    else if (/(eng|en\b|espn|sky\s*sports|tnt\s*sports|bt\s*sport|sportsnet|tsn)/i.test(lower)) lang = 'EN';
+
+    var seeders = Number((t && (t.Seeders != null ? t.Seeders : t.seeders)) || 0) || 0;
+    var sizeBytes = Number((t && (t.Size != null ? t.Size : t.size)) || 0) || 0;
+    var sizeText = '';
+    if (sizeBytes > 0) {
+      if (sizeBytes >= 1073741824) sizeText = (sizeBytes / 1073741824).toFixed(1) + ' ГБ';
+      else if (sizeBytes >= 1048576) sizeText = Math.round(sizeBytes / 1048576) + ' МБ';
+    } else if (t && t.sizeName) {
+      sizeText = String(t.sizeName);
     }
-    if (!canMakeKpRequest()) {
-      if (onDone) onDone(null);
-      return;
+
+    var pubMs = 0;
+    var pubRaw = t && (t.PublishDate || t.publishDate || t.createTime || t.date || '');
+    if (pubRaw) {
+      var parsed = Date.parse(pubRaw);
+      if (isFinite(parsed) && parsed > 0) pubMs = parsed;
     }
-    kpRequest('/api/v2.2/films/' + kpId + '/reviews?page=1&order=DATE_DESC', function (data) {
-      if (data && Array.isArray(data.items)) {
-        store[key] = { ts: Date.now(), data: data };
-        var keys = Object.keys(store);
-        if (keys.length > 40) {
-          keys.sort(function (a, b) { return ((store[a] && store[a].ts) || 0) - ((store[b] && store[b].ts) || 0); });
-          for (var i = 0; i < keys.length - 40; i++) delete store[keys[i]];
+    var dateText = '';
+    if (pubMs > 0) {
+      var d = new Date(pubMs);
+      var dd = d.getDate();
+      var mm = d.getMonth() + 1;
+      dateText = (dd < 10 ? '0' : '') + dd + '.' + (mm < 10 ? '0' : '') + mm + '.' + d.getFullYear();
+    }
+
+    var tracker = String((t && (t.Tracker || t.tracker || t.trackerName)) || '').trim();
+    var qualityScore = (res === '4K' ? 30 : res === '1080p' ? 20 : res === '720p' ? 10 : 0) + (fps ? 15 : 0) + (lang === 'RU' ? 5 : 0);
+
+    return {
+      rawTitle: rawTitle,
+      res: res,
+      fps: fps,
+      lang: lang,
+      seeders: seeders,
+      sizeBytes: sizeBytes,
+      sizeText: sizeText,
+      pubMs: pubMs,
+      dateText: dateText,
+      tracker: tracker,
+      qualityScore: qualityScore
+    };
+  }
+
+  function filterAndSortSportTorrents(rawList, opts) {
+    var sport = (opts && opts.sport) || 'international';
+    var extraExclude = (opts && opts.exclude) || [];
+    var sortMode = (opts && opts.sortMode) || 'fresh';
+    var deduped = (typeof dedupeAndSortTorrentResults === 'function') ? dedupeAndSortTorrentResults(rawList || []) : (rawList || []);
+    var nowMs = Date.now();
+    var freshWindowMs = 30 * 24 * 60 * 60 * 1000;
+    var out = [];
+
+    for (var i = 0; i < deduped.length; i++) {
+      var t = deduped[i];
+      if (!t || typeof t !== 'object') continue;
+      var meta = parseSportTorrentMeta(t);
+      if (!matchesSportContext(meta.rawTitle, sport, extraExclude)) continue;
+      var isFresh = meta.pubMs > 0 && (nowMs - meta.pubMs) <= freshWindowMs;
+      out.push({
+        torrent: t,
+        meta: meta,
+        isFresh: isFresh
+      });
+    }
+
+    out.sort(function (a, b) {
+      if (sortMode === 'fresh') {
+        if (a.isFresh !== b.isFresh) return a.isFresh ? -1 : 1;
+        if (a.meta.pubMs && b.meta.pubMs && Math.abs(a.meta.pubMs - b.meta.pubMs) > 43200000) {
+          return b.meta.pubMs - a.meta.pubMs;
         }
-        writeKpJsonStorage(KP_REVIEWS_KEY, store);
-        if (onDone) onDone(data);
-      } else {
-        if (onDone) onDone(null);
+        if (b.meta.qualityScore !== a.meta.qualityScore) return b.meta.qualityScore - a.meta.qualityScore;
+        return b.meta.seeders - a.meta.seeders;
       }
-    }, function () {
-      if (onDone) onDone(null);
+      // archive mode: seeders -> quality -> date
+      if (b.meta.seeders !== a.meta.seeders) return b.meta.seeders - a.meta.seeders;
+      if (b.meta.qualityScore !== a.meta.qualityScore) return b.meta.qualityScore - a.meta.qualityScore;
+      return b.meta.pubMs - a.meta.pubMs;
     });
+
+    return out.slice(0, 60);
   }
 
-  function closeKpReviewsModal() {
-    kpReviewsModalOpen = false;
-    try { $(document).off('keydown.ru_kprev'); } catch (e0) {}
-    try { $('#ru-kp-reviews-overlay').remove(); } catch (e1) {}
-    backToController('content');
-  }
-
-  function openKpReviewsModal(card) {
-    if (!isKpEnabled()) {
-      noty('Укажите API-ключ Кинопоиска в Настройках Торшера');
-      return;
-    }
-    noty('Загружаем рецензии Кинопоиска...');
-    resolveKpFilmForCard(card, function (kpInfo) {
-      if (!kpInfo || !kpInfo.kpId) {
-        noty('Фильм не найден в базе Кинопоиска');
+  // --- Прямой поиск спортивных торрентов через парсеры (без TMDB-подсказок) ---
+  function querySportTorrents(queriesList, opts, onSuccess, onFail) {
+    try {
+      var cleanQueries = (Array.isArray(queriesList) ? queriesList : [queriesList])
+        .map(function (q) { return String(q || '').trim(); })
+        .filter(Boolean)
+        .slice(0, 3);
+      if (!cleanQueries.length) {
+        if (typeof onFail === 'function') onFail('Пустой поисковый запрос');
         return;
       }
-      fetchKpReviews(kpInfo.kpId, function (revData) {
-        if (!revData || !Array.isArray(revData.items) || !revData.items.length) {
-          noty('На Кинопоиске пока нет рецензий для этого фильма');
+
+      var cacheKey = cleanQueries.join('|').toLowerCase() + '::' + ((opts && opts.sport) || '');
+      if (!(opts && opts.forceRefresh)) {
+        var cached = sportResultCache[cacheKey];
+        if (cached && (Date.now() - cached.ts) < SPORT_CACHE_TTL_MS) {
+          if (typeof onSuccess === 'function') onSuccess(cached.results, cached.parserName);
           return;
         }
-        if (typeof window.$ !== 'function' || !document || !document.body) return;
-        closeKpReviewsModal();
-        kpReviewsModalOpen = true;
-
-        var filterType = 'ALL';
-        var curIdx = 0;
-        var focusIdx = 0;
-
-        var $ov = $('<div id="ru-kp-reviews-overlay" class="ru-kprev-overlay"></div>');
-        var $card = $('<div class="ru-kprev-card"></div>');
-        var $head = $('<div class="ru-kprev-head"></div>');
-        var $tabs = $('<div class="ru-kprev-tabs"></div>');
-        var $body = $('<div class="ru-kprev-body"></div>');
-        var $foot = $('<div class="ru-kprev-foot"></div>');
-        $card.append($head, $tabs, $body, $foot);
-        $ov.append($card);
-        $('body').append($ov);
-
-        function getFiltered() {
-          if (filterType === 'ALL') return revData.items;
-          return revData.items.filter(function (r) { return r && r.type === filterType; });
-        }
-
-        function getFocusables() {
-          return $card.find('.ru-kprev-focusable');
-        }
-
-        function applyFocus(i) {
-          var $els = getFocusables();
-          if (!$els.length) return;
-          if (i < 0) i = 0;
-          if (i >= $els.length) i = $els.length - 1;
-          focusIdx = i;
-          $els.removeClass('focus');
-          $els.eq(i).addClass('focus');
-        }
-
-        function renderView() {
-          var list = getFiltered();
-          if (curIdx >= list.length) curIdx = 0;
-          var item = list[curIdx] || null;
-          var pos = Number(revData.totalPositiveReviews || 0);
-          var neu = Number(revData.totalNeutralReviews || 0);
-          var neg = Number(revData.totalNegativeReviews || 0);
-
-          $head.empty()
-            .append($('<div class="ru-kprev-title"></div>').text('💬 Рецензии Кинопоиска — ' + (kpInfo.nameRu || card.title || card.name || '')))
-            .append($('<div class="ru-kprev-stats"></div>').text('👍 ' + pos + '  •  😐 ' + neu + '  •  👎 ' + neg + (list.length ? ('   (' + (curIdx + 1) + ' из ' + list.length + ')') : '')));
-
-          $tabs.empty();
-          var tabDefs = [
-            { id: 'ALL', label: 'Все (' + revData.items.length + ')' },
-            { id: 'POSITIVE', label: '👍 Позитив' },
-            { id: 'NEUTRAL', label: '😐 Нейтрал' },
-            { id: 'NEGATIVE', label: '👎 Негатив' }
-          ];
-          for (var ti = 0; ti < tabDefs.length; ti++) {
-            (function (td) {
-              var $t = $('<div class="ru-kprev-tab ru-kprev-focusable' + (filterType === td.id ? ' is-active' : '') + '"></div>').text(td.label);
-              $t.on('click hover:enter', function () {
-                filterType = td.id;
-                curIdx = 0;
-                renderView();
-              });
-              $tabs.append($t);
-            })(tabDefs[ti]);
-          }
-
-          $body.empty();
-          if (!item) {
-            $body.append($('<div class="ru-kprev-text"></div>').text('Нет рецензий в этой категории.'));
-          } else {
-            var badgeCls = item.type === 'POSITIVE' ? 'is-pos' : (item.type === 'NEGATIVE' ? 'is-neg' : 'is-neu');
-            var badgeTxt = item.type === 'POSITIVE' ? 'Положительная' : (item.type === 'NEGATIVE' ? 'Отрицательная' : 'Нейтральная');
-            var dateStr = item.date ? String(item.date).slice(0, 10) : '';
-            var $meta = $('<div class="ru-kprev-meta"></div>');
-            $meta.append($('<span class="ru-kprev-tag ' + badgeCls + '"></span>').text(badgeTxt));
-            $meta.append($('<span></span>').text((item.author || 'Зритель') + (dateStr ? (' · ' + dateStr) : '')));
-            $body.append($meta);
-            if (item.title) {
-              $body.append($('<div class="ru-kprev-rtitle"></div>').text(item.title));
-            }
-            var cleanDesc = String(item.description || '').replace(/<[^>]+>/g, '').trim();
-            $body.append($('<div class="ru-kprev-text"></div>').text(cleanDesc));
-            $body[0].scrollTop = 0;
-          }
-
-          $foot.empty();
-          var $prev = $('<div class="ru-onb-btn ru-kprev-focusable">← Предыдущая</div>');
-          $prev.on('click hover:enter', function () {
-            var l = getFiltered();
-            if (!l.length) return;
-            curIdx = (curIdx - 1 + l.length) % l.length;
-            renderView();
-          });
-          var $next = $('<div class="ru-onb-btn is-primary ru-kprev-focusable">Следующая →</div>');
-          $next.on('click hover:enter', function () {
-            var l = getFiltered();
-            if (!l.length) return;
-            curIdx = (curIdx + 1) % l.length;
-            renderView();
-          });
-          var $close = $('<div class="ru-onb-btn ru-kprev-focusable">✕ Закрыть</div>');
-          $close.on('click hover:enter', closeKpReviewsModal);
-          $foot.append($prev, $next, $close);
-
-          applyFocus(Math.min(focusIdx, getFocusables().length - 1));
-        }
-
-        function triggerCur() {
-          var $els = getFocusables();
-          if ($els.length) $els.eq(focusIdx).trigger('click');
-        }
-
-        function bindRevController() {
-          try {
-            if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.add === 'function') {
-              Lampa.Controller.add('ru_kp_reviews', {
-                toggle: function () { applyFocus(focusIdx); },
-                left: function () { applyFocus(focusIdx - 1); },
-                right: function () { applyFocus(focusIdx + 1); },
-                up: function () { if ($body[0]) $body[0].scrollTop = Math.max(0, $body[0].scrollTop - 160); },
-                down: function () { if ($body[0]) $body[0].scrollTop += 160; },
-                enter: triggerCur,
-                back: closeKpReviewsModal
-              });
-              Lampa.Controller.toggle('ru_kp_reviews');
-            }
-          } catch (eRc) {}
-        }
-
-        $(document).off('keydown.ru_kprev').on('keydown.ru_kprev', function (e) {
-          if (!kpReviewsModalOpen) return;
-          var cname = '';
-          try {
-            var en = window.Lampa && Lampa.Controller && Lampa.Controller.enabled ? Lampa.Controller.enabled() : null;
-            cname = en && en.name ? String(en.name) : '';
-          } catch (eC) {}
-          if (cname === 'ru_kp_reviews') return;
-          var code = e && (e.keyCode || e.which);
-          if (code === 27 || code === 8 || code === 4 || code === 10009) {
-            if (e.preventDefault) e.preventDefault();
-            closeKpReviewsModal();
-          }
-        });
-
-        renderView();
-        bindRevController();
-      });
-    });
-  }
-
-  // --- Настройки и диагностика Кинопоиска ---
-  function openKpApiKeyInput() {
-    var cur = getLocalKpApiKey();
-    promptTextValue('Свой локальный API-ключ Кинопоиска (kinopoiskapiunofficial.tech)', cur, function (val) {
-      if (val === null || val === undefined) return;
-      var saved = setKpApiKey(val);
-      if (!saved) {
-        setKpKeySource('server');
-        syncServerKpApiKey();
-        noty('Локальный ключ очищен — переключено на ключ с сервера');
-      } else {
-        setKpKeySource('local');
-        noty('🔑 Локальный ключ сохранён — выбран режим «Свой локальный ключ» (ключ сервера игнорируется)');
       }
-    });
-  }
 
-  function testKpApiKey(onResult) {
-    function runCheck(activeInfo) {
-      var key = activeInfo.key;
-      var srcLabel = activeInfo.source === 'local' ? 'свой ключ' : 'сервер';
-      if (!key) {
-        if (activeInfo.source === 'server') {
-          noty('Ключ Кинопоиска не задан на сервере (укажите его в админке сервера или выберите «Свой локальный ключ»)');
-        } else {
-          noty('Сначала введите свой локальный API-ключ Кинопоиска или переключите источник на «С сервера»');
-        }
-        if (onResult) onResult({ ok: false, reason: 'no_key', source: activeInfo.source });
+      var chain = (typeof isParserAutoFallbackEnabled === 'function' && isParserAutoFallbackEnabled() && typeof buildParserFallbackChain === 'function')
+        ? buildParserFallbackChain()
+        : (typeof getPrimaryParser === 'function' ? [getPrimaryParser()].filter(Boolean) : []);
+      var customUrl = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('jackett_url', '')) || '').trim();
+      var customKey = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('jackett_key', '')) || '').trim();
+      if (!chain.length && customUrl) {
+        chain = [{ id: 'custom', name: 'Текущий парсер', url: customUrl, key: customKey }];
+      }
+      if (!chain.length) {
+        if (typeof onFail === 'function') onFail('Не настроен торрент-парсер (Jackett / JacRed)');
         return;
       }
-      noty('Проверяем ключ Кинопоиска [' + srcLabel + ']...');
-      var started = Date.now();
-      kpRequest('/api/v1/api_keys/' + encodeURIComponent(key), function (info) {
-        var ms = Date.now() - started;
-        var dq = info && info.dailyQuota ? info.dailyQuota : null;
-        var quotaTxt = dq ? ('лимит КП: ' + (dq.used || 0) + ' / ' + (dq.value || 500)) : ('за сегодня: ' + getKpDailyUsage().count + ' / ' + KP_DAILY_SOFT_LIMIT);
-        noty('🟢 Кинопоиск API [' + srcLabel + '] работает (' + ms + ' мс) · ' + quotaTxt);
-        if (onResult) onResult({ ok: true, ms: ms, dailyQuota: dq, source: activeInfo.source });
-      }, function (err) {
-        var msg = '🔴 Ошибка Кинопоиск API [' + srcLabel + ']';
-        if (err && err.reason === 'invalid_key') msg = '🔴 Неверный API-ключ Кинопоиска [' + srcLabel + '] (401)';
-        else if (err && (err.reason === 'quota_exceeded' || err.reason === 'daily_limit')) msg = '🟡 Суточный лимит Кинопоиска исчерпан (500/сутки)';
-        else if (err && err.reason === 'timeout') msg = '🔴 Сервер Кинопоиска не ответил за 10 с (таймаут сети, не лимит)';
-        noty(msg);
-        if (onResult) onResult({ ok: false, reason: (err && err.reason) || 'error', source: activeInfo.source });
-      }, { apiKey: key, bypassLimit: true, timeoutMs: 10000 });
-    }
 
-    if (getKpKeySource() === 'server') {
-      syncServerKpApiKey(function () {
-        runCheck(getActiveKpKeyInfo());
-      });
-    } else {
-      runCheck(getActiveKpKeyInfo());
+      function fetchSportJson(u, cb) {
+        var done = false;
+        function finish(arr) {
+          if (done) return;
+          done = true;
+          cb(Array.isArray(arr) ? arr : []);
+        }
+        function parseRaw(raw) {
+          try {
+            var parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            var arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.Results) ? parsed.Results : []);
+            finish(arr);
+            return true;
+          } catch (eP) {
+            return false;
+          }
+        }
+        function runXhrFallback() {
+          try {
+            if (typeof fetch === 'function') {
+              var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+              var ft = setTimeout(function () { if (ctrl) try { ctrl.abort(); } catch (eA) {} finish([]); }, 6500);
+              fetch(u, ctrl ? { signal: ctrl.signal } : {})
+                .then(function (r) { return r.ok ? r.text() : ''; })
+                .then(function (txt) { clearTimeout(ft); if (!parseRaw(txt)) finish([]); })
+                .catch(function () { clearTimeout(ft); finish([]); });
+              return;
+            }
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', u, true);
+            xhr.timeout = 6500;
+            xhr.onload = function () {
+              if (xhr.status >= 200 && xhr.status < 300) {
+                if (!parseRaw(xhr.responseText || '{}')) finish([]);
+              } else finish([]);
+            };
+            xhr.onerror = function () { finish([]); };
+            xhr.ontimeout = function () { finish([]); };
+            xhr.send();
+          } catch (eX) {
+            finish([]);
+          }
+        }
+        try {
+          if (window.Lampa && typeof Lampa.Reguest === 'function') {
+            var retried = false;
+            var tmr = setTimeout(function () {
+              if (done || retried) return;
+              retried = true;
+              runXhrFallback();
+            }, 6000);
+            var req = new Lampa.Reguest();
+            req.silent(u, function (raw) {
+              clearTimeout(tmr);
+              if (!parseRaw(raw) && !retried) {
+                retried = true;
+                runXhrFallback();
+              }
+            }, function () {
+              clearTimeout(tmr);
+              if (!done && !retried) {
+                retried = true;
+                runXhrFallback();
+              }
+            }, false, { dataType: 'text' });
+            return;
+          }
+          runXhrFallback();
+        } catch (eR) {
+          runXhrFallback();
+        }
+      }
+
+      function tryParser(idx) {
+        if (idx >= chain.length) {
+          if (typeof onFail === 'function') onFail('Не удалось получить раздачи от парсеров');
+          return;
+        }
+        var p = chain[idx];
+        var base = String((p && p.url) || '').trim().replace(/\/+$/, '');
+        if (!base) { tryParser(idx + 1); return; }
+        if (!/^https?:\/\//i.test(base)) base = 'https://' + base;
+        var apiKey = String((p && p.key) || customKey || '').trim();
+        var reqStart = Date.now();
+
+        var urls = cleanQueries.map(function (q) {
+          return base + '/api/v2.0/indexers/all/results?apikey=' + encodeURIComponent(apiKey) +
+            '&Query=' + encodeURIComponent(q) + '&query=' + encodeURIComponent(q);
+        });
+
+        var collected = [];
+        var pending = urls.length;
+        urls.forEach(function (u) {
+          fetchSportJson(u, function (arr) {
+            if (arr.length) collected = collected.concat(arr);
+            pending -= 1;
+            if (pending <= 0) {
+              if (collected.length) {
+                if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, true, Date.now() - reqStart);
+                sportResultCache[cacheKey] = { ts: Date.now(), results: collected, parserName: (p && p.name) || 'Парсер' };
+                if (typeof onSuccess === 'function') onSuccess(collected, (p && p.name) || 'Парсер');
+                return;
+              }
+              // Резервный JacRed Native API v1.0 по основному запросу
+              var v1Url = base + '/api/v1.0/torrents?search=' + encodeURIComponent(cleanQueries[0]) + '&exact=false';
+              fetchSportJson(v1Url, function (v1Arr) {
+                if (v1Arr.length) {
+                  if (p && p.id && typeof markParserHealth === 'function') markParserHealth(p.id, true, Date.now() - reqStart);
+                  sportResultCache[cacheKey] = { ts: Date.now(), results: v1Arr, parserName: (p && p.name) || 'Парсер' };
+                  if (typeof onSuccess === 'function') onSuccess(v1Arr, (p && p.name) || 'Парсер');
+                  return;
+                }
+                tryParser(idx + 1);
+              });
+            }
+          });
+        });
+      }
+
+      tryParser(0);
+    } catch (e) {
+      logWarn('querySportTorrents', e);
+      if (typeof onFail === 'function') onFail('Ошибка поиска раздач');
     }
   }
 
-  function getKpTrafficLightRow() {
-    if (!isKpEnabled()) return null;
-    var st = getKpDailyUsage();
-    var srcLabel = getKpKeySource() === 'local' ? 'свой ключ' : 'сервер';
-    var icon = st.exhausted ? '🟡' : '🟢';
-    var state = st.exhausted ? 'лимит на сегодня исчерпан (из кэша)' : ('активен · сегодня ' + st.count + ' / ' + KP_DAILY_SOFT_LIMIT);
-    return {
-      title: icon + ' Кинопоиск API (' + srcLabel + '): ' + state,
-      subtitle: 'kinopoiskapiunofficial.tech · локальный кэш до ' + KP_CACHE_MAX_ITEMS + ' фильмов',
-      action: 'noop'
-    };
+  // --- Запуск выбранной спортивной раздачи в плеере Lampa (TorrServer) ---
+  function launchSportTorrent(item, feedConfig) {
+    try {
+      var t = item && item.torrent;
+      if (!t) return;
+      var cleanTitle = sanitizeSportSpoilerTitle(item.meta.rawTitle, isSportAntiSpoilerEnabled()) || item.meta.rawTitle;
+      var syntheticCard = {
+        id: 0,
+        title: cleanTitle,
+        original_title: item.meta.rawTitle,
+        release_date: item.meta.dateText || '',
+        overview: (feedConfig && feedConfig.title ? feedConfig.title + ' · ' : '') + (item.meta.tracker || 'Спорт'),
+        poster_path: ''
+      };
+      var magnet = String(t.MagnetUri || t.magnet || t.Link || t.link || '').trim();
+      closeSportOverlay();
+      if (magnet && window.Lampa && Lampa.Torrent && typeof Lampa.Torrent.start === 'function') {
+        var tObj = Object.assign({}, t, {
+          title: cleanTitle,
+          Title: cleanTitle,
+          MagnetUri: t.MagnetUri || t.magnet || magnet,
+          Link: t.Link || t.link || magnet
+        });
+        Lampa.Torrent.start(tObj, syntheticCard);
+        return;
+      }
+      if (typeof openDirectTorrentSearch === 'function') {
+        openDirectTorrentSearch(syntheticCard);
+      }
+    } catch (e) {
+      logWarn('launchSportTorrent', e);
+      noty('Не удалось запустить раздачу');
+    }
+  }
+
+  // --- Гибридный выбор любимой команды (Вариант В: Каталог + Поиск/Своя) ---
+  function openSportTeamPicker(onDone) {
+    if (!window.Lampa || !Lampa.Select) return;
+    var favs = getSportFavoriteTeams();
+    var items = [
+      {
+        title: '🔍 Поиск или добавить свою команду',
+        subtitle: 'Найти в каталоге или ввести любой клуб вручную',
+        act: 'search'
+      },
+      {
+        title: '⚽ Футбол — выбрать по лиге',
+        subtitle: 'РПЛ, АПЛ, Ла Лига, Серия А, Бундеслига, Лига 1, Сборные',
+        act: 'league_football'
+      },
+      {
+        title: '🏒 Хоккей — выбрать по лиге',
+        subtitle: 'НХЛ (NHL), КХЛ, Сборные',
+        act: 'league_hockey'
+      }
+    ];
+
+    if (favs.length) {
+      items.push({ title: '— Выбранные команды (' + favs.length + '/' + SPORT_MAX_FAV_TEAMS + ') —', subtitle: 'Нажмите на команду, чтобы удалить из списка', act: 'sep' });
+      favs.forEach(function (team) {
+        items.push({
+          title: '✕ ' + (team.sport === 'hockey' ? '🏒 ' : '⚽ ') + team.name,
+          subtitle: team.leagueName + ' · убрать из «Моих команд»',
+          act: 'remove',
+          team: team
+        });
+      });
+    }
+
+    function returnToHub() {
+      if (typeof onDone === 'function') onDone();
+      else if (sportOverlayOpen) {
+        renderSportOverlayContent();
+        Lampa.Controller.toggle('ru_sport');
+      } else {
+        backToController('content');
+      }
+    }
+
+    Lampa.Select.show({
+      title: '⭐ Любимые команды (' + favs.length + '/' + SPORT_MAX_FAV_TEAMS + ')',
+      items: items,
+      onSelect: function (a) {
+        if (!a || a.act === 'sep') {
+          setTimeout(function () { openSportTeamPicker(onDone); }, 40);
+          return;
+        }
+        if (a.act === 'remove' && a.team) {
+          toggleSportFavoriteTeam(a.team);
+          noty('Убрано: ' + a.team.name);
+          setTimeout(function () { openSportTeamPicker(onDone); }, 60);
+          return;
+        }
+        if (a.act === 'league_football') {
+          openSportLeaguePickerForTeams('football', onDone);
+          return;
+        }
+        if (a.act === 'league_hockey') {
+          openSportLeaguePickerForTeams('hockey', onDone);
+          return;
+        }
+        if (a.act === 'search') {
+          openSportTeamSearchInput(onDone);
+        }
+      },
+      onBack: returnToHub
+    });
+  }
+
+  function openSportLeaguePickerForTeams(sport, onDone) {
+    var leagues = sport === 'hockey'
+      ? SPORT_HOCKEY_LEAGUES
+      : SPORT_FOOTBALL_LEAGUES.filter(function (l) { return l.id !== 'fb_ucl'; });
+    var items = leagues.map(function (lg) {
+      var cnt = SPORT_TEAMS_CATALOG.filter(function (t) { return t.leagueId === lg.id; }).length;
+      return {
+        title: (sport === 'hockey' ? '🏒 ' : '⚽ ') + lg.title,
+        subtitle: lg.subtitle + ' (' + cnt + ' команд)',
+        league: lg
+      };
+    });
+    Lampa.Select.show({
+      title: sport === 'hockey' ? '🏒 Хоккей — выберите лигу' : '⚽ Футбол — выберите лигу',
+      items: items,
+      onSelect: function (a) {
+        if (a && a.league) openSportTeamListInLeague(a.league, onDone);
+      },
+      onBack: function () { openSportTeamPicker(onDone); }
+    });
+  }
+
+  function openSportTeamListInLeague(league, onDone) {
+    var teams = SPORT_TEAMS_CATALOG.filter(function (t) { return t.leagueId === league.id; });
+    var items = teams.map(function (t) {
+      var fav = isSportTeamFavorite(t.id);
+      return {
+        title: (fav ? '★ ' : '☆ ') + t.name,
+        subtitle: fav ? 'В «Моих командах» — нажмите, чтобы убрать' : 'Нажмите, чтобы добавить в «Мои команды»',
+        selected: fav,
+        team: t
+      };
+    });
+    Lampa.Select.show({
+      title: league.title,
+      items: items,
+      onSelect: function (a) {
+        if (a && a.team) {
+          var res = toggleSportFavoriteTeam(a.team);
+          if (res.added) noty('Добавлено: ' + a.team.name);
+          else if (res.removed) noty('Убрано: ' + a.team.name);
+        }
+        setTimeout(function () { openSportTeamListInLeague(league, onDone); }, 60);
+      },
+      onBack: function () { openSportLeaguePickerForTeams(league.sport, onDone); }
+    });
+  }
+
+  function openSportTeamSearchInput(onDone) {
+    function handleQuery(rawVal) {
+      var q = String(rawVal || '').trim();
+      if (!q) {
+        openSportTeamPicker(onDone);
+        return;
+      }
+      var ql = q.toLowerCase();
+      var matches = SPORT_TEAMS_CATALOG.filter(function (t) {
+        if (t.name.toLowerCase().indexOf(ql) !== -1) return true;
+        if (t.leagueName.toLowerCase().indexOf(ql) !== -1) return true;
+        for (var i = 0; i < t.queries.length; i++) {
+          if (t.queries[i].toLowerCase().indexOf(ql) !== -1) return true;
+        }
+        return false;
+      }).slice(0, 15);
+
+      var items = matches.map(function (t) {
+        var fav = isSportTeamFavorite(t.id);
+        return {
+          title: (fav ? '★ ' : '☆ ') + (t.sport === 'hockey' ? '🏒 ' : '⚽ ') + t.name,
+          subtitle: t.leagueName + (fav ? ' · уже в списке' : ' · добавить в «Мои команды»'),
+          act: 'catalog',
+          team: t
+        };
+      });
+
+      items.push({
+        title: '➕ Добавить «' + q + '» (Футбол)',
+        subtitle: 'Своя футбольная команда — поиск свежих матчей с фильтром футбола',
+        act: 'custom_football',
+        customName: q
+      });
+      items.push({
+        title: '➕ Добавить «' + q + '» (Хоккей)',
+        subtitle: 'Своя хоккейная команда — поиск свежих матчей с фильтром хоккея',
+        act: 'custom_hockey',
+        customName: q
+      });
+
+      Lampa.Select.show({
+        title: '🔍 Поиск: «' + q + '»',
+        items: items,
+        onSelect: function (a) {
+          if (!a) return;
+          if (a.act === 'catalog' && a.team) {
+            var r1 = toggleSportFavoriteTeam(a.team);
+            if (r1.added) noty('Добавлено: ' + a.team.name);
+            else if (r1.removed) noty('Убрано: ' + a.team.name);
+          } else if (a.act === 'custom_football' || a.act === 'custom_hockey') {
+            var sp = a.act === 'custom_hockey' ? 'hockey' : 'football';
+            var customTeam = {
+              id: 'custom_' + sp + '_' + Date.now(),
+              name: a.customName,
+              sport: sp,
+              leagueId: sp === 'hockey' ? 'hk_custom' : 'fb_custom',
+              leagueName: sp === 'hockey' ? 'Хоккей (своя)' : 'Футбол (своя)',
+              queries: [a.customName + (sp === 'hockey' ? ' хоккей' : ' футбол'), a.customName],
+              color: sp === 'hockey' ? '#38bdf8' : '#10b981',
+              badge: a.customName.slice(0, 3).toUpperCase(),
+              custom: true
+            };
+            var r2 = toggleSportFavoriteTeam(customTeam);
+            if (r2.added) noty('Добавлена команда: ' + a.customName);
+          }
+          setTimeout(function () { openSportTeamPicker(onDone); }, 60);
+        },
+        onBack: function () { openSportTeamPicker(onDone); }
+      });
+    }
+
+    if (typeof promptTextValue === 'function') {
+      promptTextValue('Название команды (напр. Спартак, Реал, Вашингтон)', '', function (val) {
+        setTimeout(function () { handleQuery(val); }, 80);
+      });
+    } else if (window.Lampa && Lampa.Input && typeof Lampa.Input.edit === 'function') {
+      Lampa.Input.edit({
+        title: 'Название команды (напр. Спартак, Реал, Вашингтон)',
+        value: '',
+        free: true,
+        nosave: true
+      }, function (val) {
+        setTimeout(function () { handleQuery(val); }, 80);
+      });
+    } else if (typeof window.prompt === 'function') {
+      handleQuery(window.prompt('Введите название команды:', '') || '');
+    }
+  }
+
+  // --- Полноэкранный ТВ-интерфейс раздела «🏆 Спорт» ---
+  function closeSportOverlay() {
+    sportOverlayOpen = false;
+    sportViewState.reqSeq += 1;
+    try {
+      var el = document.getElementById('ru-sport-overlay');
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    } catch (eR) {}
+    try {
+      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
+        Lampa.Controller.toggle(sportPrevController || 'content');
+      }
+    } catch (eC) {}
+  }
+
+  function focusSportElement(el) {
+    try {
+      if (!el) return;
+      var root = document.getElementById('ru-sport-overlay');
+      if (!root) return;
+      var prev = root.querySelectorAll('.ru-sport-focusable.focus');
+      for (var i = 0; i < prev.length; i++) prev[i].classList.remove('focus');
+      el.classList.add('focus');
+      if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    } catch (e) {}
+  }
+
+  function moveSportFocus(dir) {
+    var root = document.getElementById('ru-sport-overlay');
+    if (!root) return;
+    var nodes = Array.prototype.slice.call(root.querySelectorAll('.ru-sport-focusable'));
+    if (!nodes.length) return;
+    var cur = root.querySelector('.ru-sport-focusable.focus') || nodes[0];
+    var curIdx = nodes.indexOf(cur);
+    if (curIdx === -1) { focusSportElement(nodes[0]); return; }
+
+    var cr = cur.getBoundingClientRect();
+    var cx = cr.left + cr.width / 2;
+    var cy = cr.top + cr.height / 2;
+    var best = null;
+    var bestScore = Infinity;
+
+    for (var i = 0; i < nodes.length; i++) {
+      if (i === curIdx) continue;
+      var r = nodes[i].getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      var nx = r.left + r.width / 2;
+      var ny = r.top + r.height / 2;
+      var dx = nx - cx;
+      var dy = ny - cy;
+      if (dir === 'right' && dx <= 6) continue;
+      if (dir === 'left' && dx >= -6) continue;
+      if (dir === 'down' && dy <= 6) continue;
+      if (dir === 'up' && dy >= -6) continue;
+      var primary = (dir === 'left' || dir === 'right') ? Math.abs(dx) : Math.abs(dy);
+      var secondary = (dir === 'left' || dir === 'right') ? Math.abs(dy) : Math.abs(dx);
+      var score = primary + secondary * 2.4;
+      if (score < bestScore) {
+        bestScore = score;
+        best = nodes[i];
+      }
+    }
+
+    if (best) {
+      focusSportElement(best);
+    } else if (dir === 'right' && curIdx + 1 < nodes.length) {
+      focusSportElement(nodes[curIdx + 1]);
+    } else if (dir === 'left' && curIdx - 1 >= 0) {
+      focusSportElement(nodes[curIdx - 1]);
+    }
+  }
+
+  function registerSportController() {
+    if (!window.Lampa || !Lampa.Controller || typeof Lampa.Controller.add !== 'function') return;
+    Lampa.Controller.add('ru_sport', {
+      toggle: function () {
+        var root = document.getElementById('ru-sport-overlay');
+        if (!root) return;
+        var cur = root.querySelector('.ru-sport-focusable.focus') || root.querySelector('.ru-sport-focusable');
+        if (cur) focusSportElement(cur);
+      },
+      up: function () { moveSportFocus('up'); },
+      down: function () { moveSportFocus('down'); },
+      left: function () { moveSportFocus('left'); },
+      right: function () { moveSportFocus('right'); },
+      enter: function () {
+        var root = document.getElementById('ru-sport-overlay');
+        var cur = root && root.querySelector('.ru-sport-focusable.focus');
+        if (cur && typeof cur.click === 'function') cur.click();
+      },
+      back: function () {
+        if (sportViewState.screen === 'feed') {
+          sportViewState.screen = 'hub';
+          sportViewState.feedConfig = null;
+          renderSportOverlayContent();
+          Lampa.Controller.toggle('ru_sport');
+        } else {
+          closeSportOverlay();
+        }
+      }
+    });
+  }
+
+  function openSportFeed(feedConfig, forceRefresh) {
+    sportViewState.screen = 'feed';
+    sportViewState.feedConfig = feedConfig;
+    sportViewState.loading = true;
+    sportViewState.errorText = '';
+    sportViewState.items = [];
+    sportViewState.parserName = '';
+    sportViewState.reqSeq += 1;
+    var mySeq = sportViewState.reqSeq;
+
+    renderSportOverlayContent();
+    if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+
+    var years = getSportCurrentYears();
+    var qList = (feedConfig.queries || []).slice(0, 2);
+    if (feedConfig.appendYear && qList.length) {
+      qList = [qList[0] + ' ' + years[0]].concat(qList);
+    }
+
+    querySportTorrents(
+      qList,
+      { sport: feedConfig.sport, forceRefresh: !!forceRefresh },
+      function (rawResults, parserName) {
+        if (!sportOverlayOpen || sportViewState.reqSeq !== mySeq) return;
+        sportViewState.loading = false;
+        sportViewState.parserName = parserName || '';
+        sportViewState.rawResults = rawResults || [];
+        sportViewState.items = filterAndSortSportTorrents(rawResults || [], {
+          sport: feedConfig.sport,
+          exclude: feedConfig.exclude || [],
+          sortMode: sportViewState.sortMode
+        });
+        renderSportOverlayContent();
+        if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+      },
+      function (errMsg) {
+        if (!sportOverlayOpen || sportViewState.reqSeq !== mySeq) return;
+        sportViewState.loading = false;
+        sportViewState.errorText = errMsg || 'Раздачи не найдены';
+        renderSportOverlayContent();
+        if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+      }
+    );
+  }
+
+  function buildSportTileHtml(opts) {
+    var accent = escapeHtmlSimple(opts.color || '#38bdf8');
+    var badge = escapeHtmlSimple(opts.badge || '🏆');
+    var title = escapeHtmlSimple(opts.title || '');
+    var sub = escapeHtmlSimple(opts.subtitle || '');
+    return (
+      '<div class="ru-sport-tile ru-sport-focusable" data-sport-act="' + escapeHtmlSimple(opts.act || '') + '" data-sport-id="' + escapeHtmlSimple(opts.id || '') + '" style="border-left:4px solid ' + accent + ';">' +
+        '<div class="ru-sport-tile__badge" style="background:' + accent + ';">' + badge + '</div>' +
+        '<div class="ru-sport-tile__body">' +
+          '<div class="ru-sport-tile__title">' + title + '</div>' +
+          (sub ? '<div class="ru-sport-tile__sub">' + sub + '</div>' : '') +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderSportOverlayContent() {
+    var root = document.getElementById('ru-sport-overlay');
+    if (!root) return;
+    var favs = getSportFavoriteTeams();
+
+    if (sportViewState.screen === 'hub') {
+      var favTiles = favs.map(function (t) {
+        return buildSportTileHtml({
+          act: 'open_team',
+          id: t.id,
+          title: t.name,
+          subtitle: t.leagueName + ' · свежие матчи',
+          color: t.color,
+          badge: t.badge
+        });
+      }).join('');
+      favTiles += buildSportTileHtml({
+        act: 'pick_teams',
+        id: 'add',
+        title: favs.length ? '⚙ Настроить команды (' + favs.length + '/' + SPORT_MAX_FAV_TEAMS + ')' : '+ Выбрать любимую команду',
+        subtitle: 'Футбол и хоккей: каталог лиг + поиск своей команды',
+        color: '#f59e0b',
+        badge: '★'
+      });
+
+      var intlTiles = SPORT_INTERNATIONAL_ITEMS.map(function (it) {
+        return buildSportTileHtml({
+          act: 'open_intl',
+          id: it.id,
+          title: it.title,
+          subtitle: it.subtitle,
+          color: it.color,
+          badge: it.badge
+        });
+      }).join('');
+
+      var fbTiles = SPORT_FOOTBALL_LEAGUES.filter(function (l) { return l.showOnHub; }).map(function (lg) {
+        return buildSportTileHtml({
+          act: 'open_fb',
+          id: lg.id,
+          title: lg.title,
+          subtitle: lg.subtitle,
+          color: lg.color,
+          badge: lg.badge
+        });
+      }).join('');
+
+      var hkTiles = SPORT_HOCKEY_LEAGUES.filter(function (l) { return l.showOnHub; }).map(function (lg) {
+        return buildSportTileHtml({
+          act: 'open_hk',
+          id: lg.id,
+          title: lg.title,
+          subtitle: lg.subtitle,
+          color: lg.color,
+          badge: lg.badge
+        });
+      }).join('');
+
+      root.innerHTML =
+        '<div class="ru-sport-shell">' +
+          '<div class="ru-sport-head">' +
+            '<div class="ru-sport-head__title">🏆 Спорт</div>' +
+            '<div class="ru-sport-head__actions">' +
+              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="pick_teams">⭐ Мои команды (' + favs.length + '/' + SPORT_MAX_FAV_TEAMS + ')</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="close">✕ Закрыть</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ru-sport-scroll">' +
+            '<div class="ru-sport-section">' +
+              '<div class="ru-sport-section__title">⭐ Мои команды</div>' +
+              '<div class="ru-sport-grid">' + favTiles + '</div>' +
+            '</div>' +
+            '<div class="ru-sport-section">' +
+              '<div class="ru-sport-section__title">🌍 Международные соревнования</div>' +
+              '<div class="ru-sport-grid">' + intlTiles + '</div>' +
+            '</div>' +
+            '<div class="ru-sport-section">' +
+              '<div class="ru-sport-section__title">⚽ Футбол</div>' +
+              '<div class="ru-sport-grid">' + fbTiles + '</div>' +
+            '</div>' +
+            '<div class="ru-sport-section">' +
+              '<div class="ru-sport-section__title">🏒 Хоккей</div>' +
+              '<div class="ru-sport-grid">' + hkTiles + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+    } else {
+      var cfg = sportViewState.feedConfig || {};
+      var antiOn = isSportAntiSpoilerEnabled();
+      var sortLabel = sportViewState.sortMode === 'fresh' ? '🕒 Сначала свежие' : '🏛 Архив (по сидам)';
+      var bodyHtml = '';
+
+      if (sportViewState.loading) {
+        bodyHtml = '<div class="ru-sport-empty">Ищу свежие записи матчей на трекерах…</div>';
+      } else if (sportViewState.errorText) {
+        bodyHtml =
+          '<div class="ru-sport-empty">' +
+            '<div>' + escapeHtmlSimple(sportViewState.errorText) + '</div>' +
+            '<div style="margin-top:1em;display:flex;gap:0.7em;justify-content:center;flex-wrap:wrap;">' +
+              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="refresh_feed">🔄 Повторить</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="fallback_search">🔍 Открыть в поиске торрентов</div>' +
+            '</div>' +
+          '</div>';
+      } else if (!sportViewState.items.length) {
+        bodyHtml =
+          '<div class="ru-sport-empty">' +
+            '<div>Подходящих видеозаписей пока не найдено.</div>' +
+            '<div style="margin-top:0.4em;opacity:0.7;font-size:0.9em;">Совет: для богатой выдачи по спорту подключите RuTracker в настройках Jackett / парсера.</div>' +
+            '<div style="margin-top:1em;display:flex;gap:0.7em;justify-content:center;flex-wrap:wrap;">' +
+              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="fallback_search">🔍 Искать вручную в торрентах</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="back_hub">← Назад в Спорт</div>' +
+            '</div>' +
+          '</div>';
+      } else {
+        var accentColor = escapeHtmlSimple(cfg.color || '#38bdf8');
+        bodyHtml = '<div class="ru-sport-list">' + sportViewState.items.map(function (it, idx) {
+          var m = it.meta;
+          var displayTitle = sanitizeSportSpoilerTitle(m.rawTitle, antiOn) || m.rawTitle;
+          var badges = [];
+          if (m.res) badges.push('<span class="ru-sport-tag ru-sport-tag--res">' + escapeHtmlSimple(m.res) + '</span>');
+          if (m.fps) badges.push('<span class="ru-sport-tag ru-sport-tag--fps">' + escapeHtmlSimple(m.fps) + '</span>');
+          if (m.lang) badges.push('<span class="ru-sport-tag">' + escapeHtmlSimple(m.lang) + '</span>');
+          if (m.dateText) badges.push('<span class="ru-sport-tag">' + escapeHtmlSimple(m.dateText) + '</span>');
+          if (m.sizeText) badges.push('<span class="ru-sport-tag">' + escapeHtmlSimple(m.sizeText) + '</span>');
+          badges.push('<span class="ru-sport-tag ru-sport-tag--seed">▲ ' + m.seeders + '</span>');
+          if (m.tracker) badges.push('<span class="ru-sport-tag ru-sport-tag--trk">' + escapeHtmlSimple(m.tracker) + '</span>');
+          return (
+            '<div class="ru-sport-match ru-sport-focusable" data-sport-act="play_match" data-match-idx="' + idx + '" style="border-left:4px solid ' + accentColor + ';">' +
+              '<div class="ru-sport-match__title">' + escapeHtmlSimple(displayTitle) + '</div>' +
+              '<div class="ru-sport-match__meta">' + badges.join('') + '</div>' +
+            '</div>'
+          );
+        }).join('') + '</div>';
+      }
+
+      root.innerHTML =
+        '<div class="ru-sport-shell">' +
+          '<div class="ru-sport-head">' +
+            '<div class="ru-sport-head__title">' + escapeHtmlSimple(cfg.title || 'Спорт') + (sportViewState.parserName ? ' <span style="opacity:0.55;font-size:0.65em;font-weight:400;">· ' + escapeHtmlSimple(sportViewState.parserName) + '</span>' : '') + '</div>' +
+            '<div class="ru-sport-head__actions">' +
+              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="back_hub">← Назад</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="toggle_sort">' + sortLabel + '</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="toggle_spoiler">' + (antiOn ? '🙈 Анти-спойлер: ВКЛ' : '👁 Анти-спойлер: ВЫКЛ') + '</div>' +
+              '<div class="ru-sport-btn ru-sport-focusable" data-sport-act="refresh_feed">🔄</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ru-sport-scroll">' + bodyHtml + '</div>' +
+        '</div>';
+    }
+
+    bindSportOverlayClicks(root);
+    var first = root.querySelector('.ru-sport-tile.ru-sport-focusable') || root.querySelector('.ru-sport-match.ru-sport-focusable') || root.querySelector('.ru-sport-focusable');
+    if (first) focusSportElement(first);
+  }
+
+  function bindSportOverlayClicks(root) {
+    var nodes = root.querySelectorAll('.ru-sport-focusable');
+    for (var i = 0; i < nodes.length; i++) {
+      (function (el) {
+        el.addEventListener('mouseenter', function () { focusSportElement(el); });
+        el.addEventListener('click', function () {
+          var act = el.getAttribute('data-sport-act');
+          var id = el.getAttribute('data-sport-id');
+          if (act === 'close') {
+            closeSportOverlay();
+          } else if (act === 'pick_teams') {
+            openSportTeamPicker(function () {
+              if (sportOverlayOpen) {
+                renderSportOverlayContent();
+                if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+              }
+            });
+          } else if (act === 'open_team') {
+            var favs = getSportFavoriteTeams();
+            for (var k = 0; k < favs.length; k++) {
+              if (favs[k].id === id) {
+                openSportFeed({
+                  title: (favs[k].sport === 'hockey' ? '🏒 ' : '⚽ ') + favs[k].name,
+                  sport: favs[k].sport,
+                  queries: favs[k].queries,
+                  exclude: favs[k].exclude,
+                  color: favs[k].color,
+                  appendYear: false
+                });
+                return;
+              }
+            }
+          } else if (act === 'open_intl') {
+            for (var j = 0; j < SPORT_INTERNATIONAL_ITEMS.length; j++) {
+              if (SPORT_INTERNATIONAL_ITEMS[j].id === id) {
+                openSportFeed(Object.assign({ appendYear: true }, SPORT_INTERNATIONAL_ITEMS[j]));
+                return;
+              }
+            }
+          } else if (act === 'open_fb') {
+            for (var f = 0; f < SPORT_FOOTBALL_LEAGUES.length; f++) {
+              if (SPORT_FOOTBALL_LEAGUES[f].id === id) {
+                openSportFeed(Object.assign({ appendYear: true }, SPORT_FOOTBALL_LEAGUES[f]));
+                return;
+              }
+            }
+          } else if (act === 'open_hk') {
+            for (var h = 0; h < SPORT_HOCKEY_LEAGUES.length; h++) {
+              if (SPORT_HOCKEY_LEAGUES[h].id === id) {
+                openSportFeed(Object.assign({ appendYear: true }, SPORT_HOCKEY_LEAGUES[h]));
+                return;
+              }
+            }
+          } else if (act === 'back_hub') {
+            sportViewState.screen = 'hub';
+            sportViewState.feedConfig = null;
+            renderSportOverlayContent();
+            if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+          } else if (act === 'toggle_sort') {
+            sportViewState.sortMode = sportViewState.sortMode === 'fresh' ? 'archive' : 'fresh';
+            if (sportViewState.feedConfig && Array.isArray(sportViewState.rawResults)) {
+              sportViewState.items = filterAndSortSportTorrents(sportViewState.rawResults, {
+                sport: sportViewState.feedConfig.sport,
+                exclude: sportViewState.feedConfig.exclude || [],
+                sortMode: sportViewState.sortMode
+              });
+            }
+            renderSportOverlayContent();
+            if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+          } else if (act === 'toggle_spoiler') {
+            setSportAntiSpoilerEnabled(!isSportAntiSpoilerEnabled());
+            renderSportOverlayContent();
+            if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+          } else if (act === 'refresh_feed' && sportViewState.feedConfig) {
+            openSportFeed(sportViewState.feedConfig, true);
+          } else if (act === 'fallback_search' && sportViewState.feedConfig) {
+            var qFallback = (sportViewState.feedConfig.queries && sportViewState.feedConfig.queries[0]) || sportViewState.feedConfig.title || 'Спорт';
+            closeSportOverlay();
+            if (typeof openDirectTorrentSearch === 'function') {
+              openDirectTorrentSearch({ id: 0, title: qFallback, original_title: qFallback });
+            }
+          } else if (act === 'play_match') {
+            var idx = Number(el.getAttribute('data-match-idx'));
+            if (isFinite(idx) && sportViewState.items[idx]) {
+              launchSportTorrent(sportViewState.items[idx], sportViewState.feedConfig);
+            }
+          }
+        });
+      })(nodes[i]);
+    }
+  }
+
+  function openSportHub() {
+    try {
+      if (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) {
+        noty('Раздел «Спорт» скрыт в детском профиле');
+        return;
+      }
+      var prev = window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function'
+        ? Lampa.Controller.enabled()
+        : null;
+      sportPrevController = (prev && prev.name && prev.name !== 'ru_sport') ? prev.name : 'content';
+      sportOverlayOpen = true;
+      sportViewState.screen = 'hub';
+      sportViewState.feedConfig = null;
+
+      var existing = document.getElementById('ru-sport-overlay');
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      var overlay = document.createElement('div');
+      overlay.id = 'ru-sport-overlay';
+      overlay.className = 'ru-sport-overlay';
+      document.body.appendChild(overlay);
+
+      registerSportController();
+      renderSportOverlayContent();
+      if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_sport');
+    } catch (e) {
+      logWarn('openSportHub', e);
+      noty('Не удалось открыть раздел «Спорт»');
+    }
   }
 // === MODULE: 07_search_settings_init.js — Вкладка поиска «Торренты», настройки (декларативные хелперы) и init() ===
   function registerTorrentSearchTab() {
@@ -27022,7 +27632,25 @@
       addSettingsTrigger(COMP_UI, 'local_home_per_device', 'Своя главная страница для этого устройства', 'По умолчанию главная страница профиля синхронизируется между устройствами. Включите, чтобы задавать свой стартовый экран отдельно', false);
       addSettingsSelect(COMP_UI, 'start_timer_sec', 'Таймер стартового окна', 'Через сколько секунд автоматически открыть последний режим', { '0': 'Выкл (без автозапуска)', '5': '5 секунд', '8': '8 секунд', '12': '12 секунд' }, '8');
       addSettingsSelect(COMP_UI, 'splash_mode', 'Анимация Торшера при запуске', 'Золотая заставка с версией ' + PLUGIN_VER + ' (автоотключение в лайт-режиме)', { splash: 'Заставка (абажур + цепочка)', icon: 'Только свечение иконки', off: 'Выкл' }, 'splash');
-      addSettingsSelect(COMP_UI, 'tv_keyboard_mode', 'Клавиатура Торшера (Android TV)', 'Выберите, где использовать D-pad клавиатуру Торшера вместо штатной (локально для устройства)', { off: 'Выкл (штатная Lampa)', fields: 'Только поля Торшера (сервер, профиль, ключ)', all: 'Везде (включая поиск)' }, getTvKeyboardMode());
+      addSettingsSelect(COMP_UI, 'tv_keyboard_mode', 'Клавиатура Торшера (Android TV)', 'Выберите, где использовать D-pad клавиатуру Торшера вместо штатной (локально для устройства)', { off: 'Выкл (штатная Lampa)', fields: 'Только поля Торшера (сервер, профиль, ключ)', all: 'Везде (включая поиск и все поля Lampa)' }, getTvKeyboardMode());
+      addSettingsButton(COMP_UI, 'lampa_keyboard_type_btn', 'Тип штатной клавиатуры Lampa (пульт / Android)', 'Переключить встроенную экранную клавиатуру Lampa для пульта (lampa) или системную Android (integrate)', function () {
+        var curKt = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('keyboard_type', 'lampa')) || 'lampa');
+        Lampa.Select.show({
+          title: 'Штатная клавиатура Lampa',
+          items: [
+            { title: (curKt === 'lampa' ? '✓ ' : '') + 'Встроенная Lampa (удобна с пульта)', subtitle: 'Стандартная экранная клавиатура Lampa с управлением стрелками', val: 'lampa', selected: curKt === 'lampa' },
+            { title: (curKt === 'integrate' ? '✓ ' : '') + 'Системная Android / ТВ', subtitle: 'Стандартная клавиатура операционной системы', val: 'integrate', selected: curKt === 'integrate' }
+          ],
+          onSelect: function (a) {
+            if (a && a.val && window.Lampa && Lampa.Storage) {
+              Lampa.Storage.set('keyboard_type', a.val);
+              noty(a.val === 'lampa' ? 'Включена встроенная клавиатура Lampa (для пульта)' : 'Включена системная клавиатура');
+            }
+            backToController('settings_component');
+          },
+          onBack: function () { backToController('settings_component'); }
+        });
+      });
       addSettingsTrigger(COMP_UI, 'gold_accent', 'Золотой стиль Торшера', 'Золотистые акценты иконки, прогресс-баров и активных элементов', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'hide_head_dots', 'Скрыть 3-точечный индикатор в шапке', 'Убирает узкую вертикальную иконку из 3 точек рядом с иконкой Торшера', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'lite_mode', 'Режим слабого устройства (Android TV)', 'Отключает заставку, фоновый опрос и облегчает ряды (локально для устройства)', false, markDirty);
@@ -27080,6 +27708,8 @@
       addSettingsTrigger(COMP_LISTS, 'auto_unfav_on_watched', 'Убирать из «Избранного» при отметке «Просмотрено»', 'Автоматически удалять фильм/сериал из избранного после просмотра', false);
       addSettingsTrigger(COMP_LISTS, 'simplify_lampa_menus', 'Упрощать меню Lampa (убирать лишнее в «Прочее»)', 'Скрывает лишние пункты левого и правого меню Lampa в компактный раздел «Прочее»', true, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); if (typeof applyRightSettingsMenuSimplifier === 'function') applyRightSettingsMenuSimplifier(); });
       addSettingsTrigger(COMP_LISTS, 'split_east_asia_menu', 'Разделять «Восток и Азия» на 4 пункта в меню', 'Вынести Турецкое, Корейское, Индийское и Аниме отдельными пунктами в левом меню', false, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
+      addSettingsTrigger(COMP_LISTS, 'show_sport_menu', 'Показывать раздел «Спорт» в левом меню', 'Международные турниры, футбол (вкл. ЛЧ), хоккей и любимые команды (скрыто в детском профиле)', true, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
+      addSettingsButtons(COMP_LISTS, [{ id: 'sport_fav_teams_btn', name: '⭐ Любимые команды (Спорт)', desc: 'Выбрать до 6 любимых команд в футболе и хоккее (каталог лиг + поиск)', onChange: function () { if (typeof openSportTeamPicker === 'function') openSportTeamPicker(); } }]);
       // Детский режим управляется на уровне профиля (acc.isKids) — старый глобальный тумблер kids_mode убран во избежание конфликтов
 
       addSettingsButtons(COMP_LISTS, [{ name: '🔄 Запустить мастер первоначальной настройки', desc: 'Выбрать профиль, стартовую страницу и качество торрентов', onChange: function () { if (typeof closeSettingsCompletely === 'function') closeSettingsCompletely(); if (typeof openOnboardingWizard === 'function') setTimeout(function () { openOnboardingWizard({ mode: 'first_run' }); }, 220); } }]);
@@ -27109,34 +27739,12 @@
       addSettingsButton(COMP_SYNC, 'sync_now_btn', 'Синхронизировать сейчас', 'Запустить обмен списками, просмотрами и таймкодами с сервером', function () {
         syncAllAccounts({ reason: 'manual', manual: true });
       });
-      addSettingsTitle(COMP_SYNC, 'Кинопоиск API (рейтинг, возраст и отзывы)');
-      addSettingsSelect(
-        COMP_SYNC,
-        'kp_key_source',
-        'Источник ключа Кинопоиска',
-        'По умолчанию ключ подхватывается с сервера синхронизации. При выборе «Свой локальный ключ» ключ сервера игнорируется',
-        {
-          server: 'С сервера (по умолчанию)',
-          local: 'Свой локальный ключ'
-        },
-        'server',
-        function (val) {
-          if (val === 'server' && typeof syncServerKpApiKey === 'function') syncServerKpApiKey();
-          if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
-          if (typeof scheduleSyncPush === 'function') scheduleSyncPush('kp_key_source', 1200);
-        }
-      );
-      addSettingsButtons(COMP_SYNC, [
-        { id: 'kp_api_key_btn', name: '🔑 Свой локальный API-ключ', desc: 'Личный X-API-KEY с kinopoiskapiunofficial.tech (500 req/day). Если задан — автоматически включается режим «Свой локальный ключ»', onChange: function () { if (typeof openKpApiKeyInput === 'function') openKpApiKeyInput(); } },
-        { id: 'kp_test_key_btn', name: '🧪 Проверить активный ключ', desc: 'Проверить текущий активный ключ (с сервера или свой локальный) и увидеть расход суточного лимита', onChange: function () { if (typeof testKpApiKey === 'function') testKpApiKey(); } }
-      ]);
-      addSettingsTrigger(COMP_SYNC, 'kp_show_card_badges', 'Рейтинг КП, возраст и отзывы в карточке', 'Показывать оценку Кинопоиска в стиле TMDB, возрастной ценз РФ и иконку рецензий в карточке фильма', true);
 
       // === 5. ОБСЛУЖИВАНИЕ ===
       addBackToMainParam(COMP_MAINT);
       addSettingsButtons(COMP_MAINT, [
         { id: 'apply_now', name: 'Применить и обновить главную', desc: 'Очистить кэш и перерисовать главную с текущими настройками', onChange: applyAndRefreshHome },
-        { id: 'clear_cache', name: 'Очистить кэш подборок', desc: 'Загрузить свежие списки фильмов и сериалов с TMDB', onChange: function () { clearCache(); if (typeof clearKpCache === 'function') clearKpCache(); noty('Кэш подборок очищен'); } }
+        { id: 'clear_cache', name: 'Очистить кэш подборок', desc: 'Загрузить свежие списки фильмов и сериалов с TMDB', onChange: function () { clearCache(); noty('Кэш подборок очищен'); } }
       ]);
 
       addSettingsButtons(COMP_MAINT, [
@@ -27176,7 +27784,6 @@
       ensureBlocksLoadedForMeta();
       registerCustomApiSource();
       addSettingsSection();
-      setTimeout(function () { if (typeof syncServerKpApiKey === 'function') syncServerKpApiKey(); }, 2200);
       patchMainScreen();
       ensureDefaultAccount();
       if (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) {
