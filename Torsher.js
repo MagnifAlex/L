@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.99';
-  var PLUGIN_VER_NUM = 9985;
+  var PLUGIN_VER = 'v0.99.100';
+  var PLUGIN_VER_NUM = 9986;
 
   function isAndroidTvDevice() {
     try {
@@ -1229,7 +1229,7 @@
         '.full-start-new__right, .full-start__right { min-width: 0 !important; }' +
         '.ru-tor-quick-row { display: flex; flex-direction: row; gap: 0.75em; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-x: auto; overflow-y: hidden; padding: 0.25em 0.15em 0.45em 0.15em; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; scrollbar-width: none; }' +
         '.ru-tor-quick-row::-webkit-scrollbar { display: none; }' +
-        '.ru-tor-quick-card { flex: 0 0 auto; width: 8.6em; aspect-ratio: 2 / 3; border-radius: 0.68em; overflow: hidden !important; position: relative; background-color: #151922; background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; background-clip: padding-box !important; border: 0; box-sizing: border-box; transition: transform 0.14s ease, box-shadow 0.14s ease; cursor: pointer; }' +
+        '.ru-tor-quick-card { flex: 0 0 auto; width: 8.6em; height: 12.9em; aspect-ratio: 2 / 3; border-radius: 0.68em; overflow: hidden !important; position: relative; background-color: #151922; background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; background-clip: padding-box !important; border: 0; box-sizing: border-box; transition: transform 0.14s ease, box-shadow 0.14s ease; cursor: pointer; }' +
         '.ru-tor-quick-card img { display: block !important; width: 100% !important; height: 100% !important; max-width: 100% !important; max-height: 100% !important; object-fit: fill !important; border-radius: inherit !important; background: transparent !important; }' +
         '.head__action.ru-head-travel { position: relative; }' +
         '.head__action.ru-head-travel.is-active { color: #facc15 !important; background: rgba(250, 204, 21, 0.18) !important; box-shadow: inset 0 0 0 1.5px rgba(250, 204, 21, 0.65); }' +
@@ -1241,9 +1241,9 @@
         '.ru-card-quick-torrents { margin: 1.05em 0 0.35em 0; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box; clear: both; }' +
         '.ru-card-quick-torrents .ru-tor-quick-wrap { margin: 0; padding: 0; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box; }' +
         '.ru-card-quick-torrents .ru-tor-quick-head { font-size: 0.92em; margin-bottom: 0.5em; }' +
-        '.ru-card-quick-torrents .ru-tor-quick-card { width: 7.8em; }' +
+        '.ru-card-quick-torrents .ru-tor-quick-card { width: 7.8em; height: 11.7em; }' +
         '.ru-card-quick-loading { font-size: 0.84em; color: rgba(250, 204, 21, 0.78); padding: 0.35em 0.1em; letter-spacing: 0.02em; }' +
-        '@media (orientation: landscape) and (max-height: 560px) { .full-start-new__left, .full-start__left { align-self: flex-start !important; } .ru-card-quick-torrents { margin: 0.65em 0 0.25em 0; } .ru-card-quick-torrents .ru-tor-quick-card { width: 6.6em; } }' +
+        '@media (orientation: landscape) and (max-height: 560px) { .full-start-new__left, .full-start__left { align-self: flex-start !important; } .ru-card-quick-torrents { margin: 0.65em 0 0.25em 0; } .ru-card-quick-torrents .ru-tor-quick-card { width: 6.6em; height: 9.9em; } }' +
         '.full-descr__title, .full-descr-new__title, .ru-hide-details-title { display: none !important; }' +
         '.ru-card-quick-torrents.ru-quick-fullwidth { width: 100% !important; max-width: 100% !important; margin: 0.9em 0 0.4em 0 !important; box-sizing: border-box !important; overflow: hidden !important; }' +
         '@media (max-width: 759px) {' +
@@ -1274,7 +1274,7 @@
           'body.ru-cinema-card .ru-card-quick-torrents { margin: 0.48em 0 0 0 !important; }' +
           'body.ru-cinema-card .ru-card-quick-torrents .ru-tor-quick-head { margin-bottom: 0.32em !important; }' +
           'body.ru-cinema-card .ru-card-quick-torrents .ru-tor-quick-row { padding-bottom: 0.2em !important; }' +
-          'body.ru-cinema-card .ru-card-quick-torrents .ru-tor-quick-card { width: 7.2em !important; }' +
+          'body.ru-cinema-card .ru-card-quick-torrents .ru-tor-quick-card { width: 7.2em !important; height: 10.8em !important; }' +
           'body.ru-cinema-card .items-line.ru-descr-line { margin-top: 0.2em !important; padding-top: 0 !important; }' +
           'body.ru-cinema-card .items-line.ru-descr-line .items-line__head { display: none !important; }' +
           'body.ru-cinema-card .full-descr, body.ru-cinema-card .full-descr-new { padding-top: 0.15em !important; margin-top: 0 !important; }' +
@@ -9287,17 +9287,14 @@
         Lampa.Settings.listener.follow('close', function () {
           activeTorsherSettingsSub = '';
           if (typeof setKeyboardOpenBodyGuard === 'function') setKeyboardOpenBodyGuard(false);
-          var wasTorsher = torsherSettingsVisited;
           torsherSettingsVisited = false;
-          if (wasTorsher) {
-            settingsDirty = true;
-          }
+          // Обновляем главную страницу при выходе из настроек ТОЛЬКО если реально были изменены настройки главной (settingsDirty / startModeDirty / watchingRowDirty)
           if (settingsDirty || startModeDirty || watchingRowDirty) {
             if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
+            // Lampa переключает контроллер с 'settings' на 'content' ПОСЛЕ события close — ждём 220мс (и контрольный повтор через 650мс)
+            setTimeout(function () { applyDirtySettings(true); }, 220);
+            setTimeout(function () { applyDirtySettings(true); }, 650);
           }
-          // Lampa переключает контроллер с 'settings' на 'content' ПОСЛЕ события close — ждём 220мс (и контрольный повтор через 650мс)
-          setTimeout(function () { applyDirtySettings(true); }, 220);
-          setTimeout(function () { applyDirtySettings(true); }, 650);
         });
       }
 
@@ -18701,14 +18698,11 @@
     if (trackerRaw) footerParts.push(trackerRaw);
     var footerLine = truncSvgText(footerParts.join(' · ') || 'torrent', 21);
 
+    // Без url(#...) внутри data-URI SVG: на части Android TV WebView ссылки на #id внутри <img> ломают отрисовку постера
     var bgLayer = hasBgPoster
-      ? '<defs><linearGradient id="bgv" x1="0" y1="0" x2="0" y2="1">' +
-        '<stop offset="0%" stop-color="' + bg + '" stop-opacity="0.62"/>' +
-        '<stop offset="48%" stop-color="' + bg + '" stop-opacity="0.50"/>' +
-        '<stop offset="100%" stop-color="' + bg + '" stop-opacity="0.90"/>' +
-        '</linearGradient></defs>' +
-        '<rect width="200" height="300" fill="url(#bgv)"/>'
-      : '<rect width="200" height="300" fill="' + bg + '"/>';
+      ? '<rect width="200" height="300" rx="14" fill="' + bg + '" fill-opacity="0.62"/>' +
+        '<rect x="0" y="180" width="200" height="120" rx="14" fill="' + bg + '" fill-opacity="0.48"/>'
+      : '<rect width="200" height="300" rx="14" fill="' + bg + '"/>';
 
     var topRibbon = ribbonText
       ? '<path d="M2,16 Q2,2 16,2 H184 Q198,2 198,16 V34 H2 Z" fill="' + accent + '"/>' +
@@ -18725,9 +18719,7 @@
       : '<line x1="26" y1="120" x2="174" y2="120" stroke="' + accent + '" stroke-opacity="0.32" stroke-width="1.2"/>';
 
     var svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" preserveAspectRatio="none">' +
-      '<defs><clipPath id="ruTorClip"><rect x="0" y="0" width="200" height="300" rx="14"/></clipPath></defs>' +
-      '<g clip-path="url(#ruTorClip)">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300" viewBox="0 0 200 300" preserveAspectRatio="none">' +
       bgLayer +
       topRibbon +
       '<rect x="1.5" y="1.5" width="197" height="297" rx="13.5" fill="none" stroke="' + accent + '" stroke-opacity="' + (ribbonText ? '0.96' : '0.72') + '" stroke-width="' + (ribbonText ? '3.5' : '2.6') + '"/>' +
@@ -18741,7 +18733,7 @@
       '<text x="100" y="' + seedY + '" text-anchor="middle" fill="' + seedColor + '" font-family="sans-serif" font-size="18" font-weight="800">' + escSvgText(seedStr) + '</text>' +
       '<rect x="20" y="250" width="160" height="28" rx="14" fill="rgba(10,14,22,0.72)"/>' +
       '<text x="100" y="269" text-anchor="middle" fill="#e2e8f0" font-family="sans-serif" font-size="12" font-weight="700">' + escSvgText(footerLine) + '</text>' +
-      '</g></svg>';
+      '</svg>';
     return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
   }
 
