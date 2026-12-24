@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.95';
-  var PLUGIN_VER_NUM = 9981;
+  var PLUGIN_VER = 'v0.99.96';
+  var PLUGIN_VER_NUM = 9982;
 
   function isAndroidTvDevice() {
     try {
@@ -125,8 +125,6 @@
   var startModeDirty = false;
   var watchingRowDirty = false;
   var pendingInPlaceCards = [];
-  var pendingTopWatchingRefresh = false;
-  var topRefreshWatcherTimer = null;
   var listDataRev = 1;
   var timelineDataRev = 1;
   var isReorderingMenu = false;
@@ -880,8 +878,6 @@
           'display: none !important;' +
         '}' +
         '.ru-settings-hidden { display: none !important; }' +
-        '.ru-picker-disable-btn { display:inline-block; margin-top:16px; padding:10px 18px; border-radius:999px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:rgba(255,255,255,0.85); font-size:0.95em; cursor:pointer; transition:all .15s ease; }' +
-        '.ru-picker-disable-btn.focus, .ru-picker-disable-btn:hover { background:#f5c518; color:#111; border-color:#f5c518; transform:scale(1.04); }' +
         '.button--ru-watching.ru-is-active {' +
           'background-color: rgba(56, 189, 248, 0.22) !important;' +
           'box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.8) !important;' +
@@ -1003,23 +999,6 @@
         '.ru-card-q-badge--4k { background: rgba(154, 52, 18, 0.92); color: #fed7aa; border-color: rgba(251, 146, 60, 0.7); }' +
         '.ru-card-q-badge--1080 { background: rgba(12, 74, 110, 0.92); color: #bae6fd; border-color: rgba(56, 189, 248, 0.65); }' +
         '.ru-card-q-badge--720 { background: rgba(30, 41, 59, 0.9); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.5); }' +
-        '.ru-side-toast {' +
-          'position: fixed; right: 1.4em; bottom: 1.6em; z-index: 99980; min-width: 17em; max-width: 24em;' +
-          'background: rgba(16, 19, 27, 0.96); border: 1.5px solid rgba(250, 204, 21, 0.72); border-radius: 0.75em;' +
-          'padding: 0.85em 1.05em 0.7em; color: #f8fafc; box-shadow: 0 12px 32px rgba(0,0,0,0.65);' +
-          'transform: translateX(120%); opacity: 0; transition: transform 0.28s cubic-bezier(0.22,1,0.36,1), opacity 0.25s ease;' +
-          'cursor: pointer; overflow: hidden;' +
-        '}' +
-        '.ru-side-toast.is-open { transform: translateX(0); opacity: 1; }' +
-        '.ru-side-toast__row { display: flex; align-items: center; justify-content: space-between; gap: 0.75em; }' +
-        '.ru-side-toast__title { font-size: 0.92em; font-weight: 700; color: #facc15; line-height: 1.25; }' +
-        '.ru-side-toast__sub { font-size: 0.8em; color: rgba(248,250,252,0.82); margin-top: 0.22em; line-height: 1.25; }' +
-        '.ru-side-toast__act {' +
-          'flex: 0 0 auto; padding: 0.32em 0.68em; border-radius: 0.45em; font-size: 0.8em; font-weight: 700;' +
-          'background: rgba(250, 204, 21, 0.18); border: 1px solid rgba(250, 204, 21, 0.7); color: #fde047;' +
-        '}' +
-        '.ru-side-toast__bar { margin-top: 0.62em; height: 3px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }' +
-        '.ru-side-toast__fill { height: 100%; width: 100%; background: linear-gradient(90deg, #eab308, #facc15); transition: width 0.2s linear; }' +
         'body.ru-hide-head-dots .head__markers,' +
         'body.ru-hide-head-dots .head__marker,' +
         'body.ru-hide-head-dots .head__status,' +
@@ -1402,25 +1381,7 @@
         '.ru-onb-btn { padding: 0.65em 1.15em; border-radius: 0.65em; font-size: 0.95em; font-weight: 700; background: rgba(255, 255, 255, 0.09); color: #e2e8f0; border: 2px solid transparent; cursor: pointer; }' +
         '.ru-onb-btn.is-primary { background: #facc15; color: #0b0f19; }' +
         '.ru-onb-btn.focus, .ru-onb-btn:hover { border-color: #fff; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45); }' +
-        '.ru-kprev-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99993; background: rgba(7, 10, 18, 0.94); display: flex; align-items: center; justify-content: center; padding: 1.2em; box-sizing: border-box; }' +
-        '.ru-kprev-card { width: 100%; max-width: 52em; max-height: 92vh; background: #121827; border: 1px solid rgba(255, 107, 0, 0.42); border-radius: 1.1em; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65); }' +
-        '.ru-kprev-head { padding: 1em 1.35em 0.75em; border-bottom: 1px solid rgba(255, 255, 255, 0.09); background: linear-gradient(135deg, rgba(255, 107, 0, 0.16), rgba(18, 24, 39, 0.45)); flex-shrink: 0; }' +
-        '.ru-kprev-title { font-size: 1.22em; font-weight: 800; color: #f8fafc; line-height: 1.25; }' +
-        '.ru-kprev-stats { font-size: 0.9em; color: #cbd5e1; margin-top: 0.28em; }' +
-        '.ru-kprev-tabs { display: flex; gap: 0.45em; padding: 0.65em 1.25em; border-bottom: 1px solid rgba(255, 255, 255, 0.08); flex-wrap: wrap; flex-shrink: 0; }' +
-        '.ru-kprev-tab { padding: 0.42em 0.85em; border-radius: 999px; font-size: 0.86em; font-weight: 700; background: rgba(255, 255, 255, 0.08); color: #cbd5e1; border: 2px solid transparent; cursor: pointer; }' +
-        '.ru-kprev-tab.is-active { background: #ff6b00; color: #0b0f19; }' +
-        '.ru-kprev-tab.focus, .ru-kprev-tab:hover { border-color: #fff; }' +
-        '.ru-kprev-body { padding: 1em 1.35em; overflow-y: auto; flex: 1 1 auto; -webkit-overflow-scrolling: touch; }' +
-        '.ru-kprev-meta { display: flex; align-items: center; gap: 0.65em; flex-wrap: wrap; margin-bottom: 0.65em; font-size: 0.88em; color: #94a3b8; }' +
-        '.ru-kprev-tag { padding: 0.18em 0.6em; border-radius: 999px; font-weight: 800; font-size: 0.85em; }' +
-        '.ru-kprev-tag.is-pos { background: rgba(34, 197, 94, 0.22); color: #86efac; }' +
-        '.ru-kprev-tag.is-neu { background: rgba(148, 163, 184, 0.22); color: #e2e8f0; }' +
-        '.ru-kprev-tag.is-neg { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }' +
-        '.ru-kprev-rtitle { font-size: 1.08em; font-weight: 800; color: #f8fafc; margin-bottom: 0.55em; }' +
-        '.ru-kprev-text { font-size: 0.98em; line-height: 1.55; color: #e2e8f0; white-space: pre-wrap; }' +
-        '.ru-kprev-foot { padding: 0.8em 1.25em; border-top: 1px solid rgba(255, 255, 255, 0.09); background: rgba(11, 15, 25, 0.72); display: flex; align-items: center; justify-content: space-between; gap: 0.65em; flex-shrink: 0; }' +
-        'body.ru-kids-profile .full-start__button.view--torrent, body.ru-kids-profile .ru-hide-btn, body.ru-kids-profile .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
+        'body.ru-kids-profile .full-start__button.view--torrent, body.ru-kids-profile .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
       applyLiteModeClass();
@@ -3967,6 +3928,11 @@
         document.addEventListener('touchstart', function (e) {
           isUserTouching = true;
           recordPointerCard(e);
+          var t = e && e.target;
+          if (t && typeof t.closest === 'function' && !t.closest('.card')) {
+            var torEl = t.closest('.torrent-item');
+            if (torEl) lastFocusedTorrentEl = torEl;
+          }
         }, { passive: true, capture: true });
 
         var endTouch = function () {
@@ -3992,13 +3958,6 @@
           lastScrollAt = Date.now();
         }, { passive: true, capture: true });
 
-        document.addEventListener('touchstart', function (e) {
-          var t = e && e.target;
-          if (t && typeof t.closest === 'function') {
-            var torEl = t.closest('.torrent-item');
-            if (torEl) lastFocusedTorrentEl = torEl;
-          }
-        }, { passive: true, capture: true });
       }
 
       // Для пульта ТВ — минимальный обработчик без непассивных touchstart на document
@@ -4385,10 +4344,14 @@
           detachCancel();
           logWarn('selectGridContextMenu', err);
         }
+        if (typeof transformExitAndEditSelectOpts === 'function') {
+          try { params = transformExitAndEditSelectOpts(params); } catch (eTrSel) {}
+        }
         return origShow.call(this, params);
       };
 
       wrappedShow._ruGridMenuPatched = true;
+      wrappedShow._ruExitSwitcherVer = PLUGIN_VER_NUM;
       wrappedShow._ruGridMenuPatchedVer = PLUGIN_VER_NUM;
       wrappedShow._ruGridMenuOriginal = origShow;
       Lampa.Select.show = wrappedShow;
@@ -4405,9 +4368,13 @@
             ) {
               return;
             }
-            return origModalOpen.apply(this, arguments);
+            if (typeof transformExitModalOpts === 'function') {
+              try { mParams = transformExitModalOpts(mParams); } catch (eTrMod) {}
+            }
+            return origModalOpen.call(this, mParams);
           };
           wrappedModalOpen._ruStartGuardVer = PLUGIN_VER_NUM;
+          wrappedModalOpen._ruExitSwitcherVer = PLUGIN_VER_NUM;
           wrappedModalOpen._ruStartGuardOrig = origModalOpen;
           Lampa.Modal.open = wrappedModalOpen;
         }
@@ -6585,20 +6552,29 @@
       var maxDecorateBottom = isTvViewportThrottle ? (window.innerHeight * 2.5) : 0;
 
       function syncCardEpisodePopupHighlight($view, prog) {
-        if (!$view || !$view.length || !prog || !prog.isTv || !prog.isNext) return;
-        var targetEp = Number(prog.episode) || 0;
-        var doneEp = Number(prog.lastEp) || 0;
-        if (targetEp <= 0) return;
+        if (!$view || !$view.length) return;
+        if (!prog || !prog.isTv || !prog.isNext || !(Number(prog.episode) > 0)) {
+          $view.removeAttr('data-ru-next-ep data-ru-done-ep');
+          return;
+        }
+        $view.attr('data-ru-next-ep', String(Number(prog.episode) || 0));
+        $view.attr('data-ru-done-ep', String(Number(prog.lastEp) || 0));
+        var $card = $view.closest('.card');
+        var $scope = $card.length ? $card : $view;
         var applyNow = function () {
           try {
-            var $pop = $view.find('.card-watched, .watched-history, .card__episodes, .card-episodes');
-            var $items = $pop.length ? $pop.find('.card-watched__item, .watched-history__item, .card-episode__item, div') : $();
+            var targetEp = Number($view.attr('data-ru-next-ep')) || 0;
+            var doneEp = Number($view.attr('data-ru-done-ep')) || 0;
+            if (targetEp <= 0) return;
+            var $pop = $scope.find('.card-watched, .watched-history, .card__episodes, .card-episodes, .card-episode, .episodes-list');
+            var $items = $pop.length ? $pop.find('.card-watched__item, .watched-history__item, .card-episode__item, div, li') : $scope.find('div, li');
             if (!$items.length) return;
             var epRe = new RegExp('^\\s*' + targetEp + '\\s*[-–·.:)]');
             var doneRe = doneEp > 0 ? new RegExp('^\\s*' + doneEp + '\\s*[-–·.:)]') : null;
             $items.each(function () {
               var $it = $(this);
-              if ($it.children('div').length > 2) return;
+              if ($it.hasClass('ru-card-progress') || $it.closest('.ru-card-progress').length) return;
+              if ($it.children('div, li').length > 2) return;
               var txt = $.trim($it.text() || '');
               if (!txt || txt.length > 120) return;
               $it.removeClass('ru-card-ep-next ru-card-ep-done ru-card-ep-has-line');
@@ -6614,9 +6590,18 @@
         applyNow();
         if (!$view.data('ru-ep-pop-bound')) {
           $view.data('ru-ep-pop-bound', 1);
-          $view.closest('.card').on('hover:focus mouseenter', function () {
+          $scope.on('hover:focus mouseenter', function () {
             setTimeout(applyNow, 40);
-            setTimeout(applyNow, 220);
+            setTimeout(applyNow, 260);
+            if (typeof MutationObserver === 'function' && $scope[0]) {
+              try {
+                if ($scope[0]._ruEpPopObs) $scope[0]._ruEpPopObs.disconnect();
+                var epObs = new MutationObserver(function () { applyNow(); });
+                epObs.observe($scope[0], { childList: true, subtree: true });
+                $scope[0]._ruEpPopObs = epObs;
+                setTimeout(function () { try { epObs.disconnect(); } catch (eD) {} }, 1500);
+              } catch (eMo) {}
+            }
           });
         }
       }
@@ -6701,9 +6686,7 @@
           }
           $view.append($prog);
         }
-        if (prog && prog.isTv && prog.isNext && prog.episode > 0) {
-          try { syncCardEpisodePopupHighlight($view, prog); } catch (eEpPop) {}
-        }
+        try { syncCardEpisodePopupHighlight($view, prog); } catch (eEpPop) {}
         if (qBadge && qBadge.text) {
           var $qb = $('<div class="ru-card-q-badge' + (qBadge.cls ? (' ru-card-q-badge--' + qBadge.cls) : '') + '"></div>');
           $qb.text(qBadge.text);
@@ -7378,37 +7361,6 @@
     return false;
   }
 
-  function stopTopWatchingRefreshWatcher() {
-    if (topRefreshWatcherTimer) {
-      clearInterval(topRefreshWatcherTimer);
-      topRefreshWatcherTimer = null;
-    }
-  }
-
-  function armTopWatchingRefreshWatcher() {
-    if (topRefreshWatcherTimer) return;
-    try {
-      topRefreshWatcherTimer = setInterval(function () {
-        try {
-          if (!pendingTopWatchingRefresh) {
-            stopTopWatchingRefreshWatcher();
-            return;
-          }
-          var act = getActiveAct();
-          if (act && act.component !== 'main') return;
-          if (isBlockingOverlayActive() || isUserTouching) return;
-          if (isMainScrolledDown()) return;
-          // Пользователь вернулся в самый верх главной — мягко обновляем ряд «Смотрю сейчас»
-          pendingTopWatchingRefresh = false;
-          stopTopWatchingRefreshWatcher();
-          var targetMode = (act && act.ru_mode) ? act.ru_mode : currentMode;
-          if (typeof clearBoolCache === 'function') clearBoolCache();
-          reloadMain(targetMode, false);
-        } catch (eTw) {}
-      }, 500);
-    } catch (e) {}
-  }
-
   function applyDirtySettings(includeWatchingRow) {
     var needReload = settingsDirty || startModeDirty || (!!includeWatchingRow && watchingRowDirty);
     if (!needReload) return;
@@ -7441,8 +7393,6 @@
         // НИКОГДА не вызываем reloadMain(): обновляем карточки и верхние ряды («Смотрю сейчас», «Избранное») прямо в DOM без сброса скролла.
         if (!settingsDirty && !startModeDirty && includeWatchingRow && watchingRowDirty) {
           watchingRowDirty = false;
-          pendingTopWatchingRefresh = false;
-          stopTopWatchingRefreshWatcher();
           if (active) {
             active._ru_list_rev = listDataRev;
             active._ru_tl_rev = timelineDataRev;
@@ -7450,8 +7400,6 @@
           if (typeof updateAllPendingCardsInPlace === 'function') updateAllPendingCardsInPlace();
           return;
         }
-        pendingTopWatchingRefresh = false;
-        stopTopWatchingRefreshWatcher();
         var useStartMode = startModeDirty && getStartMode() !== 'ask';
         var hadSettings = settingsDirty;
         var hadStartMode = startModeDirty;
@@ -8601,27 +8549,34 @@
           btnBoxEl._ruBtnObs = btnObs;
           setTimeout(function () { try { btnObs.disconnect(); } catch (eD2) {} }, 15000);
         }
-        if (typeof window !== 'undefined' && window.addEventListener && $buttons[0] && !$buttons[0]._ruBtnResize) {
+        if (typeof window !== 'undefined' && window.addEventListener && $buttons[0]) {
           var btnResizeEl = $buttons[0];
-          var btnResizeTimer = null;
-          var onCardBtnResize = function () {
-            if (!document.body || !document.body.contains(btnResizeEl)) {
-              try {
-                window.removeEventListener('resize', onCardBtnResize);
-                window.removeEventListener('orientationchange', onCardBtnResize);
-              } catch (eR) {}
-              return;
-            }
-            if (btnResizeTimer) clearTimeout(btnResizeTimer);
-            btnResizeTimer = setTimeout(function () {
-              btnResizeTimer = null;
+          window.__ru_active_card_resize_ref = {
+            el: btnResizeEl,
+            run: function () {
               layoutAdaptiveCardButtons();
               syncCinemaCardLayout();
-            }, 120);
+            }
           };
-          window.addEventListener('resize', onCardBtnResize);
-          window.addEventListener('orientationchange', onCardBtnResize);
-          btnResizeEl._ruBtnResize = onCardBtnResize;
+          if (!window.__ru_card_btn_resize_bound) {
+            window.__ru_card_btn_resize_bound = true;
+            var globalCardResizeTimer = null;
+            var onGlobalCardResize = function () {
+              var ref = window.__ru_active_card_resize_ref;
+              if (!ref || !ref.el || !document.body || !document.body.contains(ref.el)) {
+                window.__ru_active_card_resize_ref = null;
+                return;
+              }
+              if (globalCardResizeTimer) clearTimeout(globalCardResizeTimer);
+              globalCardResizeTimer = setTimeout(function () {
+                globalCardResizeTimer = null;
+                var cur = window.__ru_active_card_resize_ref;
+                if (cur && cur.el && document.body && document.body.contains(cur.el) && typeof cur.run === 'function') cur.run();
+              }, 120);
+            };
+            window.addEventListener('resize', onGlobalCardResize);
+            window.addEventListener('orientationchange', onGlobalCardResize);
+          }
         }
       } catch (eBtnObs) {}
 
@@ -9196,6 +9151,10 @@
                 scheduleUiTask('inject_tor_parser_btn_1', injectParserPickerButtonIntoTorrentsBar, 120);
                 scheduleUiTask('inject_tor_parser_btn_2', injectParserPickerButtonIntoTorrentsBar, 500);
               }
+              if ((cn === 'settings' || cn === 'settings_main') && typeof applyRightSettingsMenuSimplifier === 'function') {
+                setTimeout(applyRightSettingsMenuSimplifier, 0);
+                setTimeout(applyRightSettingsMenuSimplifier, 90);
+              }
               if (cn === 'menu' && !isModalOpen) {
                 scheduleMenuCheck();
               } else if (cn === 'content') {
@@ -9215,6 +9174,7 @@
             return res;
           };
           wrappedToggle._ruToggleWrapped = true;
+          wrappedToggle._ruSettingsSimpVer = PLUGIN_VER_NUM;
           Lampa.Controller.toggle = wrappedToggle;
         } catch (e) {
           logWarn('patchControllerToggleHook', e);
@@ -12688,8 +12648,15 @@
           try {
             var o = (opts && typeof opts === 'object') ? opts : {};
             if (isTorsherTvKeyboardForSearch() && !o._ru_native_bypass && typeof openTorsherTvKeyboard === 'function') {
-              openTorsherTvKeyboard(o.title || 'Ввод текста', String(o.value || ''), function (val) {
-                if (typeof onVal === 'function') onVal(String(val == null ? '' : val));
+              openTorsherTvKeyboard({
+                title: o.title || 'Ввод текста',
+                value: String(o.value || ''),
+                onConfirm: function (val) {
+                  if (typeof onVal === 'function') onVal(String(val == null ? '' : val));
+                },
+                onCancel: function () {
+                  if (typeof o.onBack === 'function') o.onBack();
+                }
               });
               return;
             }
@@ -13072,7 +13039,7 @@
     try {
       if (typeof closeSelectOnly === 'function') closeSelectOnly();
       if (typeof window.$ === 'function') {
-        $('.ru-picker-overlay, .ru-pin-overlay, .ru-side-toast').remove();
+        $('.ru-picker-overlay, .ru-pin-overlay').remove();
       }
       if (typeof profilePickerOpen !== 'undefined') profilePickerOpen = false;
       if (typeof pinModalOpen !== 'undefined') pinModalOpen = false;
@@ -13318,18 +13285,6 @@
       updateHeaderAccountIcon();
       noty(norm ? ('Сервер сохранён: ' + norm) : 'Сервер синхронизации очищен');
       if (typeof onSaved === 'function') onSaved(norm);
-    });
-  }
-
-  function openSyncKeyInput(acc, onSaved) {
-    var targetAcc = acc || getActiveAccount();
-    if (!targetAcc) return;
-    promptTextValue('Ключ синхронизации для «' + (targetAcc.name || 'Основной') + '»', targetAcc.key || '', function (val) {
-      var cleanKey = String(val || '').trim();
-      updateAccountRecord(targetAcc.id, { key: cleanKey });
-      updateHeaderAccountIcon();
-      noty(cleanKey ? 'Ключ синхронизации обновлён' : 'Ключ синхронизации очищен');
-      if (typeof onSaved === 'function') onSaved(cleanKey);
     });
   }
 
@@ -14164,10 +14119,45 @@
           var isDoneEp = bestPct >= 90;
           var targetEl = bestEl;
           var badgeTxt = 'Последняя';
-          if (isDoneEp && bestIdx >= 0 && bestIdx + 1 < items.length) {
-            bestEl.addClass('ru-completed-ep');
-            targetEl = $(items[bestIdx + 1]);
-            badgeTxt = 'Далее';
+          if (isDoneEp) {
+            var isJunkFile = function (txt) {
+              return /\b(sample|trailer|teaser|extras?|bonus|featurette|preview)\b|трейлер|бонус|сэмпл/i.test(String(txt || ''));
+            };
+            var parseEpNum = function (rowEl) {
+              var tTxt = String($(rowEl).find('.torrent-file__title, .torrent-serial__title').first().text() || $(rowEl).text() || '');
+              var mSe = tTxt.match(/S(\d{1,2})\s*[._\-xX ]*E(\d{1,3})/i) || tTxt.match(/(\d{1,2})x(\d{1,3})/i);
+              if (mSe) return { s: parseInt(mSe[1], 10), e: parseInt(mSe[2], 10), junk: isJunkFile(tTxt) };
+              var mE = tTxt.match(/(?:^|[\s._\-])(?:E|Ep\.?|Episode\s*|Серия\s*)(\d{1,3})(?:\b|[\s._\-])/i) || tTxt.match(/^\s*(\d{1,3})\s*[-–·.:)]/);
+              if (mE) return { s: 0, e: parseInt(mE[1], 10), junk: isJunkFile(tTxt) };
+              return { s: 0, e: 0, junk: isJunkFile(tTxt) };
+            };
+            var bestMeta = parseEpNum(bestEl[0]);
+            var nextCandidate = null;
+            if (bestMeta.e > 0) {
+              for (var k = 0; k < items.length; k++) {
+                if (k === bestIdx) continue;
+                var km = parseEpNum(items[k]);
+                if (km.junk) continue;
+                if (km.s === bestMeta.s && km.e === bestMeta.e + 1) { nextCandidate = $(items[k]); break; }
+              }
+              if (!nextCandidate && bestMeta.s > 0) {
+                for (var k2 = 0; k2 < items.length; k2++) {
+                  if (k2 === bestIdx) continue;
+                  var km2 = parseEpNum(items[k2]);
+                  if (km2.junk) continue;
+                  if (km2.s === bestMeta.s + 1 && km2.e === 1) { nextCandidate = $(items[k2]); break; }
+                }
+              }
+            } else if (bestIdx >= 0) {
+              for (var k3 = bestIdx + 1; k3 < items.length; k3++) {
+                if (!parseEpNum(items[k3]).junk) { nextCandidate = $(items[k3]); break; }
+              }
+            }
+            if (nextCandidate) {
+              bestEl.addClass('ru-completed-ep');
+              targetEl = nextCandidate;
+              badgeTxt = 'Далее';
+            }
           }
           targetEl.addClass('ru-last-watched-ep');
           var $title = targetEl.find('.torrent-file__title, .torrent-serial__title').first();
@@ -23404,22 +23394,6 @@
     }
   }
 
-  function openOnboardingAdvancedMenu(onBack) {
-    openOnboardingWizard({
-      initialStep: 2,
-      onComplete: typeof onBack === 'function' ? onBack : null
-    });
-  }
-
-  function openOnboardingStartScreenStep(opts) {
-    opts = opts || {};
-    openOnboardingWizard({
-      initialStep: 3,
-      mode: opts.mode || '',
-      onComplete: opts.onComplete || null
-    });
-  }
-
   // --- v0.99.78 (Вариант А): Защищённый полноэкранный 3-шаговый мастер первоначальной настройки ---
   function openOnboardingWizard(opts) {
     opts = opts || {};
@@ -24055,55 +24029,40 @@
     };
   }
 
-  function installExitModalProfileSwitcher() {
+  function transformExitModalOpts(opts) {
     try {
-      if (window.__ru_exit_modal_switcher_ver && window.__ru_exit_modal_switcher_ver >= PLUGIN_VER_NUM) return;
-      window.__ru_exit_modal_switcher_ver = PLUGIN_VER_NUM;
-
-      // 1) Перехват Lampa.Modal.open (основной диалог выхода Lampa на ТВ/Android/Web — Вариант 1Б)
-      if (window.Lampa && Lampa.Modal && typeof Lampa.Modal.open === 'function' && !Lampa.Modal.open._ruExitSwitcherVer) {
-        var origModalOpen = Lampa.Modal.open;
-        var wrappedModalOpen = function (opts) {
-          try {
-            if (opts && typeof opts === 'object' && !opts._ru_custom_modal) {
-              var bodyTxt = '';
-              try {
-                if (opts.html) {
-                  bodyTxt = (typeof opts.html === 'string')
-                    ? opts.html.replace(/<[^>]+>/g, ' ')
-                    : (typeof opts.html.text === 'function' ? opts.html.text() : String(opts.html.textContent || ''));
-                }
-              } catch (eT) {}
-              if (isExitDialogContext(opts.title, bodyTxt, opts.buttons)) {
-                var btns = Array.isArray(opts.buttons) ? opts.buttons.slice() : [];
-                var alreadyHas = btns.some(function (b) { return b && /сменить пользователя|добавить профиль/i.test(String(b.name || '')); });
-                if (!alreadyHas && btns.length) {
-                  var spec = getExitProfileActionSpec();
-                  btns.push({
-                    name: spec.label,
-                    onSelect: function () {
-                      try { if (Lampa.Modal && typeof Lampa.Modal.close === 'function') Lampa.Modal.close(); } catch (eC) {}
-                      setTimeout(function () { spec.run(); }, 180);
-                    }
-                  });
-                  opts = Object.assign({}, opts, { buttons: btns });
-                }
+      if (opts && typeof opts === 'object' && !opts._ru_custom_modal) {
+        var bodyTxt = '';
+        try {
+          if (opts.html) {
+            bodyTxt = (typeof opts.html === 'string')
+              ? opts.html.replace(/<[^>]+>/g, ' ')
+              : (typeof opts.html.text === 'function' ? opts.html.text() : String(opts.html.textContent || ''));
+          }
+        } catch (eT) {}
+        if (isExitDialogContext(opts.title, bodyTxt, opts.buttons)) {
+          var btns = Array.isArray(opts.buttons) ? opts.buttons.slice() : [];
+          var alreadyHas = btns.some(function (b) { return b && /сменить пользователя|добавить профиль/i.test(String(b.name || '')); });
+          if (!alreadyHas && btns.length) {
+            var spec = getExitProfileActionSpec();
+            btns.push({
+              name: spec.label,
+              onSelect: function () {
+                try { if (Lampa.Modal && typeof Lampa.Modal.close === 'function') Lampa.Modal.close(); } catch (eC) {}
+                setTimeout(function () { spec.run(); }, 180);
               }
-            }
-          } catch (eEx) {}
-          return origModalOpen.call(this, opts);
-        };
-        wrappedModalOpen._ruExitSwitcherVer = PLUGIN_VER_NUM;
-        if (origModalOpen._ruStartGuardVer) wrappedModalOpen._ruStartGuardVer = origModalOpen._ruStartGuardVer;
-        Lampa.Modal.open = wrappedModalOpen;
+            });
+            opts = Object.assign({}, opts, { buttons: btns });
+          }
+        }
       }
+    } catch (eEx) {}
+    return opts;
+  }
 
-      // 2) Перехват Lampa.Select.show (для сборок Android/Lampa, где выход оформлен через Select — Вариант 1Б)
-      if (window.Lampa && Lampa.Select && typeof Lampa.Select.show === 'function' && !Lampa.Select.show._ruExitSwitcherVer) {
-        var origSelectShow = Lampa.Select.show;
-        var wrappedSelectShow = function (opts) {
-          try {
-            if (opts && typeof opts === 'object' && !opts._ru_custom_select && Array.isArray(opts.items)) {
+  function transformExitAndEditSelectOpts(opts) {
+    try {
+      if (opts && typeof opts === 'object' && !opts._ru_custom_select && Array.isArray(opts.items)) {
               // v0.99.81: В штатном окне «Редактировать» левого меню убираем скрытые Торшером пункты Lampa
               if (getBool('simplify_lampa_menus', true) && opts.items.length && opts.items.some(function (it) { return it && it.checkbox === true; })) {
                 var tLow = String(opts.title || '').toLowerCase();
@@ -24149,8 +24108,31 @@
                 }
               }
             }
-          } catch (eSel) {}
-          return origSelectShow.call(this, opts);
+          
+    } catch (eSel) {}
+    return opts;
+  }
+
+  function installExitModalProfileSwitcher() {
+    try {
+      if (window.__ru_exit_modal_switcher_ver && window.__ru_exit_modal_switcher_ver >= PLUGIN_VER_NUM) return;
+      window.__ru_exit_modal_switcher_ver = PLUGIN_VER_NUM;
+      // Единые перехватчики Lampa.Modal.open и Lampa.Select.show устанавливаются в patchSelectForGridContextMenu
+      // и напрямую вызывают transformExitModalOpts / transformExitAndEditSelectOpts.
+      // Резервный перехват на случай вызова до patchSelectForGridContextMenu:
+      if (window.Lampa && Lampa.Modal && typeof Lampa.Modal.open === 'function' && !Lampa.Modal.open._ruExitSwitcherVer) {
+        var origModalOpen = Lampa.Modal.open;
+        var wrappedModalOpen = function (opts) {
+          return origModalOpen.call(this, transformExitModalOpts(opts));
+        };
+        wrappedModalOpen._ruExitSwitcherVer = PLUGIN_VER_NUM;
+        if (origModalOpen._ruStartGuardVer) wrappedModalOpen._ruStartGuardVer = origModalOpen._ruStartGuardVer;
+        Lampa.Modal.open = wrappedModalOpen;
+      }
+      if (window.Lampa && Lampa.Select && typeof Lampa.Select.show === 'function' && !Lampa.Select.show._ruExitSwitcherVer) {
+        var origSelectShow = Lampa.Select.show;
+        var wrappedSelectShow = function (opts) {
+          return origSelectShow.call(this, transformExitAndEditSelectOpts(opts));
         };
         wrappedSelectShow._ruExitSwitcherVer = PLUGIN_VER_NUM;
         if (origSelectShow._ruGridMenuPatchedVer) wrappedSelectShow._ruGridMenuPatchedVer = origSelectShow._ruGridMenuPatchedVer;
@@ -24320,7 +24302,7 @@
       id: 'settings',
       label: '⚙️ Все настройки',
       cards: [
-        { title: 'Правое меню «Настройки» (5 разделов + Прочее)', text: '1) Главная и интерфейс (15 пунктов) · 2) Торренты и парсеры (9 пунктов + 13 параметров Play) · 3) Списки и просмотры (11 тумблеров + мастер + очистка) · 4) Профили и синхронизация (9 пунктов) · 5) Обслуживание (кэш, JSON-бэкап, диагностика, сброс).', tags: 'настройки правое меню разделы прочее обслуживание бэкап json диагностика' },
+        { title: 'Правое меню «Настройки» (5 разделов + Прочее)', text: '1) Главная и интерфейс (вид, заставка, клавиатура ТВ и Lampa) · 2) Торренты и парсеры (качество, быстрый запуск Play, озвучки) · 3) Списки и просмотры (фильтры, мастер настройки, очистка) · 4) Профили и синхронизация (сервер, ключ/код, детские профили) · 5) Обслуживание (кэш, JSON-бэкап, диагностика, сброс).', tags: 'настройки правое меню разделы прочее обслуживание бэкап json диагностика' },
         { title: 'Синхронизируемые vs локальные настройки', text: 'Синхронизируются: списки, таймкоды, друзья/группы, озвучки, Моя комбинация.\nЛокальные: качество торрентов, чёрный список DV, скачивание, лайт-режим, заставка, клавиатура ТВ, «Своя главная», «Спрашивать профиль».', tags: 'локально синхронизация настройки устройство' }
       ]
     },
@@ -25760,19 +25742,7 @@
         });
       }
 
-      // 3) Обёртка Lampa.Controller.toggle при переходе в правое меню Настройки
-      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function' && !Lampa.Controller.toggle._ruSettingsSimpVer) {
-        var origCtrlToggle = Lampa.Controller.toggle;
-        var wrappedCtrlToggle = function (name) {
-          var res = origCtrlToggle.apply(this, arguments);
-          try {
-            if (name === 'settings' || name === 'settings_main') scheduleApply();
-          } catch (eTg) {}
-          return res;
-        };
-        wrappedCtrlToggle._ruSettingsSimpVer = PLUGIN_VER_NUM;
-        Lampa.Controller.toggle = wrappedCtrlToggle;
-      }
+      // 3) Вызов applyRightSettingsMenuSimplifier при переходе в Настройки встроен в единый Lampa.Controller.toggle (04_ui_events_menu.js)
 
       // 4) MutationObserver: реагирует только на появление новых необработанных .settings-folder (игнорирует собственные правки)
       if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.body && !window.__ru_settings_mut_obs) {
