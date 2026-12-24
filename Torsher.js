@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.86';
-  var PLUGIN_VER_NUM = 9972;
+  var PLUGIN_VER = 'v0.99.87';
+  var PLUGIN_VER_NUM = 9973;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -24973,6 +24973,8 @@
   var kpShelfInFlightMap = {};
   var kpBridgeMem = null;
   var kpBridgeFlushTimer = null;
+  var kpConsecTimeouts = 0;
+  var kpCooldownUntil = 0;
 
   function getKpApiKey() {
     try {
@@ -25086,21 +25088,33 @@
       if (onErr) onErr({ status: 429, reason: 'daily_limit' });
       return;
     }
+    if (!opts.bypassLimit && kpCooldownUntil && Date.now() < kpCooldownUntil) {
+      if (onErr) onErr({ status: 0, reason: 'cooldown' });
+      return;
+    }
 
     var url = KP_API_BASE + path;
+    var timeoutMs = opts.timeoutMs || 11000;
     var settled = false;
     var abortCtrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    var activeReguest = null;
+
     var timer = setTimeout(function () {
       if (settled) return;
       settled = true;
       try { if (abortCtrl) abortCtrl.abort(); } catch (eAb) {}
+      try { if (activeReguest && typeof activeReguest.clear === 'function') activeReguest.clear(); } catch (eClr) {}
+      kpConsecTimeouts++;
+      if (kpConsecTimeouts >= 2) kpCooldownUntil = Date.now() + 30000;
       if (onErr) onErr({ status: 0, reason: 'timeout' });
-    }, opts.timeoutMs || 11000);
+    }, timeoutMs);
 
     function finishOk(data) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      kpConsecTimeouts = 0;
+      kpCooldownUntil = 0;
       incrementKpDailyUsage(false);
       if (onOk) onOk(data);
     }
@@ -25115,19 +25129,54 @@
       if (onErr) onErr(info || { status: 0, reason: 'network' });
     }
 
+    function mapHttpReason(st) {
+      if (st === 401) return 'invalid_key';
+      if (st === 402 || st === 429) return 'quota_exceeded';
+      return st ? ('http_' + st) : 'network';
+    }
+
     try {
+      // На Android/TV (top.rootu.lampa) нативный Lampa.Reguest ходит через встроенный транспорт без CORS/WebView-зависаний fetch()
+      if (window.Lampa && typeof Lampa.Reguest === 'function') {
+        activeReguest = new Lampa.Reguest();
+        if (typeof activeReguest.timeout === 'function') activeReguest.timeout(timeoutMs);
+        activeReguest.silent(
+          url,
+          function (raw) {
+            try {
+              var parsed = (typeof raw === 'string') ? JSON.parse(raw || '{}') : raw;
+              if (parsed !== null && parsed !== undefined) finishOk(parsed);
+              else finishErr({ status: 0, reason: 'parse' });
+            } catch (eP) {
+              finishErr({ status: 0, reason: 'parse' });
+            }
+          },
+          function (xhr) {
+            var st = (xhr && typeof xhr.status === 'number') ? xhr.status : 0;
+            finishErr({ status: st, reason: mapHttpReason(st) });
+          },
+          false,
+          {
+            dataType: 'text',
+            headers: {
+              'X-API-KEY': key
+            }
+          }
+        );
+        return;
+      }
+
       if (typeof fetch === 'function') {
         var fetchOpts = {
           method: 'GET',
           headers: {
-            'X-API-KEY': key,
-            'Content-Type': 'application/json'
+            'X-API-KEY': key
           }
         };
         if (abortCtrl && abortCtrl.signal) fetchOpts.signal = abortCtrl.signal;
         fetch(url, fetchOpts).then(function (resp) {
           if (!resp.ok) {
-            finishErr({ status: resp.status, reason: resp.status === 401 ? 'invalid_key' : (resp.status === 402 || resp.status === 429 ? 'quota_exceeded' : ('http_' + resp.status)) });
+            finishErr({ status: resp.status, reason: mapHttpReason(resp.status) });
             return null;
           }
           return resp.json();
@@ -25140,7 +25189,6 @@
         var xhr = new XMLHttpRequest();
         xhr.open('GET', url, true);
         xhr.setRequestHeader('X-API-KEY', key);
-        xhr.setRequestHeader('Content-Type', 'application/json');
         xhr.onreadystatechange = function () {
           if (xhr.readyState !== 4) return;
           if (xhr.status >= 200 && xhr.status < 300) {
@@ -25150,7 +25198,7 @@
               finishErr({ status: xhr.status, reason: 'parse' });
             }
           } else {
-            finishErr({ status: xhr.status, reason: xhr.status === 401 ? 'invalid_key' : (xhr.status === 402 || xhr.status === 429 ? 'quota_exceeded' : ('http_' + xhr.status)) });
+            finishErr({ status: xhr.status, reason: mapHttpReason(xhr.status) });
           }
         };
         xhr.onerror = function () { finishErr({ status: 0, reason: 'network' }); };
@@ -25922,7 +25970,24 @@
       });
     }, function (err) {
       if (typeof pushDiagEntry === 'function') pushDiagEntry('WARN', 'kp_shelf', endpoint + ' KP err: ' + (err && (err.reason || err.status)));
-      emitShelf([]);
+      // Если КП временно недоступен, отдаём вчерашний/прошлый кэш этой полки вместо пустого экрана
+      var staleCards = [];
+      try {
+        var allShelves = readKpJsonStorage(KP_SHELVES_KEY, {});
+        var bestTs = 0;
+        var prefix = endpoint + '_';
+        var skeys = Object.keys(allShelves);
+        for (var si2 = 0; si2 < skeys.length; si2++) {
+          var sk = skeys[si2];
+          if (sk.indexOf(prefix) === 0 && allShelves[sk] && Array.isArray(allShelves[sk].cards) && allShelves[sk].cards.length) {
+            if ((allShelves[sk].ts || 0) >= bestTs) {
+              bestTs = allShelves[sk].ts || 0;
+              staleCards = allShelves[sk].cards.slice();
+            }
+          }
+        }
+      } catch (eSt) {}
+      emitShelf(staleCards);
     });
   }
 
