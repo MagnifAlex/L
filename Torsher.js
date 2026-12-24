@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.89';
-  var PLUGIN_VER_NUM = 9975;
+  var PLUGIN_VER = 'v0.99.90';
+  var PLUGIN_VER_NUM = 9976;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -24886,8 +24886,6 @@
   var KP_USAGE_KEY = PLUGIN_ID + '_kp_usage_v1';
   var kpReviewsModalOpen = false;
   var kpInFlightMap = {};
-  var kpConsecTimeouts = 0;
-  var kpCooldownUntil = 0;
 
   function getKpKeySource() {
     try {
@@ -25065,33 +25063,14 @@
       if (onErr) onErr({ status: 429, reason: 'daily_limit' });
       return;
     }
-    if (!opts.bypassLimit && kpCooldownUntil && Date.now() < kpCooldownUntil) {
-      if (onErr) onErr({ status: 0, reason: 'cooldown' });
-      return;
-    }
 
     var url = KP_API_BASE + path;
-    var timeoutMs = opts.timeoutMs || 11000;
+    var perTryMs = opts.timeoutMs || 7500;
     var settled = false;
-    var abortCtrl = (typeof AbortController === 'function') ? new AbortController() : null;
-    var activeReguest = null;
-
-    var timer = setTimeout(function () {
-      if (settled) return;
-      settled = true;
-      try { if (abortCtrl) abortCtrl.abort(); } catch (eAb) {}
-      try { if (activeReguest && typeof activeReguest.clear === 'function') activeReguest.clear(); } catch (eClr) {}
-      kpConsecTimeouts++;
-      if (kpConsecTimeouts >= 2) kpCooldownUntil = Date.now() + 30000;
-      if (onErr) onErr({ status: 0, reason: 'timeout' });
-    }, timeoutMs);
 
     function finishOk(data) {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
-      kpConsecTimeouts = 0;
-      kpCooldownUntil = 0;
       incrementKpDailyUsage(false);
       if (onOk) onOk(data);
     }
@@ -25099,7 +25078,6 @@
     function finishErr(info) {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
       if (info && (info.status === 402 || info.status === 429)) {
         incrementKpDailyUsage(true);
       }
@@ -25112,25 +25090,114 @@
       return st ? ('http_' + st) : 'network';
     }
 
+    function runFetchOrXhr() {
+      if (settled) return;
+      var stepDone = false;
+      var abortCtrl = (typeof AbortController === 'function') ? new AbortController() : null;
+      var t2 = setTimeout(function () {
+        if (stepDone || settled) return;
+        stepDone = true;
+        try { if (abortCtrl) abortCtrl.abort(); } catch (eAb) {}
+        finishErr({ status: 0, reason: 'timeout' });
+      }, perTryMs);
+
+      function stepOk(data) {
+        if (stepDone || settled) return;
+        stepDone = true;
+        clearTimeout(t2);
+        finishOk(data);
+      }
+
+      function stepErr(info) {
+        if (stepDone || settled) return;
+        stepDone = true;
+        clearTimeout(t2);
+        finishErr(info);
+      }
+
+      try {
+        if (typeof fetch === 'function') {
+          var fetchOpts = {
+            method: 'GET',
+            headers: {
+              'X-API-KEY': key
+            }
+          };
+          if (abortCtrl && abortCtrl.signal) fetchOpts.signal = abortCtrl.signal;
+          fetch(url, fetchOpts).then(function (resp) {
+            if (!resp.ok) {
+              stepErr({ status: resp.status, reason: mapHttpReason(resp.status) });
+              return null;
+            }
+            return resp.json();
+          }).then(function (json) {
+            if (json !== null && json !== undefined) stepOk(json);
+          }).catch(function () {
+            stepErr({ status: 0, reason: 'network' });
+          });
+        } else if (typeof XMLHttpRequest !== 'undefined') {
+          var xhr = new XMLHttpRequest();
+          xhr.open('GET', url, true);
+          xhr.setRequestHeader('X-API-KEY', key);
+          xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) return;
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                stepOk(JSON.parse(xhr.responseText || '{}'));
+              } catch (eP) {
+                stepErr({ status: xhr.status, reason: 'parse' });
+              }
+            } else {
+              stepErr({ status: xhr.status, reason: mapHttpReason(xhr.status) });
+            }
+          };
+          xhr.onerror = function () { stepErr({ status: 0, reason: 'network' }); };
+          xhr.send();
+        } else {
+          stepErr({ status: 0, reason: 'no_http' });
+        }
+      } catch (eReq) {
+        stepErr({ status: 0, reason: 'exception' });
+      }
+    }
+
     try {
-      // На Android/TV (top.rootu.lampa) нативный Lampa.Reguest ходит через встроенный транспорт без CORS/WebView-зависаний fetch()
+      // На Android/TV (top.rootu.lampa) сначала пробуем нативный Lampa.Reguest; при сетевом сбое/таймауте делаем 1 автоматический ретрай через fetch
       if (window.Lampa && typeof Lampa.Reguest === 'function') {
-        activeReguest = new Lampa.Reguest();
-        if (typeof activeReguest.timeout === 'function') activeReguest.timeout(timeoutMs);
+        var step1Done = false;
+        var activeReguest = new Lampa.Reguest();
+        if (typeof activeReguest.timeout === 'function') activeReguest.timeout(perTryMs);
+        var t1 = setTimeout(function () {
+          if (step1Done || settled) return;
+          step1Done = true;
+          try { if (typeof activeReguest.clear === 'function') activeReguest.clear(); } catch (eClr) {}
+          runFetchOrXhr();
+        }, perTryMs);
+
         activeReguest.silent(
           url,
           function (raw) {
+            if (step1Done || settled) return;
+            step1Done = true;
+            clearTimeout(t1);
             try {
               var parsed = (typeof raw === 'string') ? JSON.parse(raw || '{}') : raw;
               if (parsed !== null && parsed !== undefined) finishOk(parsed);
-              else finishErr({ status: 0, reason: 'parse' });
+              else runFetchOrXhr();
             } catch (eP) {
-              finishErr({ status: 0, reason: 'parse' });
+              runFetchOrXhr();
             }
           },
           function (xhr) {
+            if (step1Done || settled) return;
+            step1Done = true;
+            clearTimeout(t1);
             var st = (xhr && typeof xhr.status === 'number') ? xhr.status : 0;
-            finishErr({ status: st, reason: mapHttpReason(st) });
+            if (st === 401 || st === 402 || st === 429 || (st >= 400 && st < 500)) {
+              finishErr({ status: st, reason: mapHttpReason(st) });
+            } else {
+              runFetchOrXhr();
+            }
           },
           false,
           {
@@ -25142,49 +25209,9 @@
         );
         return;
       }
-
-      if (typeof fetch === 'function') {
-        var fetchOpts = {
-          method: 'GET',
-          headers: {
-            'X-API-KEY': key
-          }
-        };
-        if (abortCtrl && abortCtrl.signal) fetchOpts.signal = abortCtrl.signal;
-        fetch(url, fetchOpts).then(function (resp) {
-          if (!resp.ok) {
-            finishErr({ status: resp.status, reason: mapHttpReason(resp.status) });
-            return null;
-          }
-          return resp.json();
-        }).then(function (json) {
-          if (json !== null && json !== undefined) finishOk(json);
-        }).catch(function () {
-          finishErr({ status: 0, reason: 'network' });
-        });
-      } else if (typeof XMLHttpRequest !== 'undefined') {
-        var xhr = new XMLHttpRequest();
-        xhr.open('GET', url, true);
-        xhr.setRequestHeader('X-API-KEY', key);
-        xhr.onreadystatechange = function () {
-          if (xhr.readyState !== 4) return;
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              finishOk(JSON.parse(xhr.responseText || '{}'));
-            } catch (eP) {
-              finishErr({ status: xhr.status, reason: 'parse' });
-            }
-          } else {
-            finishErr({ status: xhr.status, reason: mapHttpReason(xhr.status) });
-          }
-        };
-        xhr.onerror = function () { finishErr({ status: 0, reason: 'network' }); };
-        xhr.send();
-      } else {
-        finishErr({ status: 0, reason: 'no_http' });
-      }
-    } catch (eReq) {
-      finishErr({ status: 0, reason: 'exception' });
+      runFetchOrXhr();
+    } catch (eOuter) {
+      runFetchOrXhr();
     }
   }
 
