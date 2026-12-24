@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.87';
-  var PLUGIN_VER_NUM = 9973;
+  var PLUGIN_VER = 'v0.99.88';
+  var PLUGIN_VER_NUM = 9974;
   if (typeof window !== 'undefined') {
     if (window.__ru_only_main_loaded_ver && window.__ru_only_main_loaded_ver >= PLUGIN_VER_NUM) {
       return;
@@ -812,7 +812,6 @@
       ru: catRu,
       world: catWorld,
       east_asia: catEastAsia,
-      kp: '<svg viewBox="0 0 24 24" fill="none"><rect x="2" y="3" width="20" height="18" rx="4.5" fill="#ff6b00"/><path d="M7.2 7.5v9M7.2 12l4.2-4.5M8.8 10.6l3.2 5.9M14.2 16.5v-9h2.7a2.4 2.4 0 0 1 0 4.8h-2.7" stroke="#0b0f19" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
       tr: catTr,
       kr: catKr,
       in: catIn,
@@ -1370,15 +1369,11 @@
         '.ru-onb-btn { padding: 0.65em 1.15em; border-radius: 0.65em; font-size: 0.95em; font-weight: 700; background: rgba(255, 255, 255, 0.09); color: #e2e8f0; border: 2px solid transparent; cursor: pointer; }' +
         '.ru-onb-btn.is-primary { background: #facc15; color: #0b0f19; }' +
         '.ru-onb-btn.focus, .ru-onb-btn:hover { border-color: #fff; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45); }' +
-        '.ru-kp-badges { display: inline-flex; align-items: center; gap: 0.36em; margin-left: 0.48em; vertical-align: middle; flex-wrap: nowrap; white-space: nowrap; flex-shrink: 0; }' +
-        '.ru-kp-badge { display: inline-flex; align-items: center; justify-content: center; padding: 0.15em 0.46em; border-radius: 0.38em; font-size: 0.84em; font-weight: 800; line-height: 1.2; letter-spacing: 0.01em; white-space: nowrap; flex-shrink: 0; }' +
-        '.ru-kp-badge--kp { background: linear-gradient(135deg, #ff6b00, #f59e0b); color: #0b0f19; cursor: pointer; }' +
-        '.ru-kp-badge--kp.focus, .ru-kp-badge--kp:hover { box-shadow: 0 0 0 2px #fff; }' +
-        '.ru-kp-badge--imdb { background: #f5c518; color: #0b0f19; }' +
-        '.ru-kp-badge--age { background: rgba(255, 255, 255, 0.12); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.25); }' +
-        '.ru-kp-badge--rev { padding: 0.16em 0.38em; background: rgba(255, 255, 255, 0.12); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.28); cursor: pointer; }' +
-        '.ru-kp-badge--rev svg { width: 1.05em; height: 1.05em; display: block; }' +
-        '.ru-kp-badge--rev.focus, .ru-kp-badge--rev:hover { background: #ff6b00; color: #0b0f19; border-color: #ff6b00; box-shadow: 0 0 0 2px #fff; }' +
+        '.ru-kp-rate { cursor: pointer; display: inline-flex; align-items: center; margin-left: 0.5em; margin-right: 0 !important; padding: 0.08em 0.32em; border-radius: 0.32em; transition: background 0.15s ease, box-shadow 0.15s ease; }' +
+        '.ru-kp-rate.focus, .ru-kp-rate:hover { background: rgba(255, 255, 255, 0.16); box-shadow: 0 0 0 2px #fff; }' +
+        '.ru-kp-rev { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; margin-left: 0.45em; margin-right: 0 !important; padding: 0.16em 0.34em; border-radius: 0.32em; border: 1px solid rgba(255, 255, 255, 0.55); transition: background 0.15s ease, box-shadow 0.15s ease; }' +
+        '.ru-kp-rev svg { width: 1em; height: 1em; display: block; color: #fff; }' +
+        '.ru-kp-rev.focus, .ru-kp-rev:hover { background: rgba(255, 255, 255, 0.2); border-color: #fff; box-shadow: 0 0 0 2px #fff; }' +
         '.ru-kprev-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99993; background: rgba(7, 10, 18, 0.94); display: flex; align-items: center; justify-content: center; padding: 1.2em; box-sizing: border-box; }' +
         '.ru-kprev-card { width: 100%; max-width: 52em; max-height: 92vh; background: #121827; border: 1px solid rgba(255, 107, 0, 0.42); border-radius: 1.1em; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65); }' +
         '.ru-kprev-head { padding: 1em 1.35em 0.75em; border-bottom: 1px solid rgba(255, 255, 255, 0.09); background: linear-gradient(135deg, rgba(255, 107, 0, 0.16), rgba(18, 24, 39, 0.45)); flex-shrink: 0; }' +
@@ -1525,7 +1520,7 @@
       val === 'kr' || val === 'kr_movies' || val === 'kr_tv' ||
       val === 'in' || val === 'in_movies' || val === 'in_regions' || val === 'in_tv' ||
       val === 'anime' || val === 'anime_tv' || val === 'anime_movies' || val === 'anime_action' ||
-      val === 'east_asia' || val === 'kp' || val === 'kids_home' ||
+      val === 'east_asia' || val === 'kids_home' ||
       val === 'shows' || val === 'shows_genres' || val === 'standard'
     ) return true;
     if (typeof val === 'string' && val.indexOf('combo_') === 0) {
@@ -3249,13 +3244,6 @@
           if (url === 'friends_recs') {
             var rList = typeof getFriendsRecsShelfCards === 'function' ? getFriendsRecsShelfCards(friendsActiveFilter) : [];
             oncomplite({ results: rList, page: 1, total_pages: 1, total_results: rList.length });
-            return;
-          }
-          if (url && url.indexOf('kp:') === 0 && typeof fetchKpShelfCards === 'function') {
-            fetchKpShelfCards(url, function (kpList) {
-              var out = Array.isArray(kpList) ? kpList : [];
-              oncomplite({ results: out, page: 1, total_pages: 1, total_results: out.length });
-            });
             return;
           }
           if (url === 'watching' || url === 'watched' || url === 'watched_movie' || url === 'watched_tv' || url === 'favorites' || url === 'favorites_movie' || url === 'favorites_tv' || url === 'hidden' || url === 'hidden_movie' || url === 'hidden_tv') {
@@ -5250,21 +5238,6 @@
         }
       }
     }
-    if (typeof getKpCatalogRows === 'function') {
-      var kpRows = getKpCatalogRows();
-      for (var ki = 0; ki < kpRows.length; ki++) {
-        var kr = kpRows[ki];
-        if (kr && kr.id && !map[kr.id]) {
-          map[kr.id] = {
-            row: kr,
-            tag: '[КП]',
-            labeledTitle: kr.title,
-            blockTitle: 'Кинопоиск (API)',
-            scope: 'kp'
-          };
-        }
-      }
-    }
     cachedRowsIndex = map;
     return map;
   }
@@ -5502,22 +5475,6 @@
     return parts;
   }
 
-
-  function buildPartsForKp(gen) {
-    var index = getAllRowsIndex();
-    var batch = createScreenBatch(gen);
-    var parts = [];
-    if (shouldShowWatchingRow()) parts.push(makeWatchingNowPart());
-    if (typeof shouldShowFriendsRecsRow === 'function' && shouldShowFriendsRecsRow()) parts.push(makeFriendsRecsPart());
-    if (shouldShowFavoritesRow()) parts.push(makeFavoritesPart());
-
-    var kpIds = ['kp_premieres', 'kp_popular_all', 'kp_popular_movies', 'kp_top250_movies', 'kp_top250_tv', 'kp_family'];
-    var rows = collectLabeledRowsByIds(kpIds, index, false);
-    for (var i = 0; i < rows.length; i++) {
-      parts.push(makeTmdbPart(rows[i], batch));
-    }
-    return parts;
-  }
 
   function buildPartsForEastAsia(gen) {
     var index = getAllRowsIndex();
@@ -6362,34 +6319,6 @@
       return;
     }
 
-    if (task.row && typeof task.row.endpoint === 'string' && task.row.endpoint.indexOf('kp:') === 0 && typeof fetchKpShelfCards === 'function') {
-      var kpDone = false;
-      var kpGuard = setTimeout(function () {
-        if (kpDone) return;
-        kpDone = true;
-        logWarn('fetchRowPages.kp_timeout', task.row.endpoint);
-        onComplete(collected, 1, false);
-      }, 14000);
-      fetchKpShelfCards(task.row.endpoint, function (kpCards) {
-        if (kpDone) return;
-        kpDone = true;
-        clearTimeout(kpGuard);
-        if (task.gen !== screenGen) { onComplete(collected, 1, true); return; }
-        var rawResolved = Array.isArray(kpCards) ? kpCards : [];
-        var outCards = rawResolved;
-        if (typeof filterCards === 'function') {
-          outCards = filterCards(rawResolved, false, false, false, '');
-          if (!outCards.length && rawResolved.length) {
-            if (typeof pushDiagEntry === 'function') pushDiagEntry('WARN', 'kp_shelf', task.row.endpoint + ': filterCards dropped all ' + rawResolved.length);
-            var isKidsNow = (typeof isActiveProfileKids === 'function') && isActiveProfileKids();
-            if (!isKidsNow) outCards = rawResolved;
-          }
-        }
-        onComplete(outCards, 1, false);
-      });
-      return;
-    }
-
     var cleanEndpoint = stripInternalEndpointParams(task.row.endpoint);
     var settled = false;
     var guardTimer = setTimeout(function () {
@@ -6771,15 +6700,12 @@
       }
       if (!cancelled) {
         var slimResults = cleaned.map(slimCacheCard).filter(Boolean);
-        var isKpEp = task.row && typeof task.row.endpoint === 'string' && task.row.endpoint.indexOf('kp:') === 0;
-        if (!isKpEp || slimResults.length > 0) {
-          setResponseCacheEntry(task.row.endpoint, {
-            ts: Date.now(),
-            ttl: slimResults.length > 0 ? CACHE_TTL_MS : EMPTY_CACHE_TTL_MS,
-            results: slimResults,
-            total_pages: totalPages || 1
-          });
-        }
+        setResponseCacheEntry(task.row.endpoint, {
+          ts: Date.now(),
+          ttl: slimResults.length > 0 ? CACHE_TTL_MS : EMPTY_CACHE_TTL_MS,
+          results: slimResults,
+          total_pages: totalPages || 1
+        });
       }
       if (!cancelled && task.gen === screenGen) {
         deliverRowPayload(task.row, cleaned, totalPages || 1, task.batch, task.slotIndex, task.call);
@@ -7138,7 +7064,6 @@
       'anime_movies': 'Японское аниме: Фильмы (жанры)',
       'anime_action': 'Японское аниме: Экшен и приключения',
       'east_asia': 'Восток и Азия',
-      'kp': 'Кинопоиск',
       'kids_home': 'Детский экран',
       'shows': 'ТВ-шоу (РФ)',
       'shows_genres': 'ТВ-шоу (РФ): По направлениям',
@@ -7172,7 +7097,6 @@
       kr: 'Дорамы',
       in: 'Индия',
       east_asia: 'Восток и Азия',
-      kp: 'Кинопоиск',
       anime: 'Аниме',
       shows: 'Шоу'
     };
@@ -7617,7 +7541,6 @@
         else if (mode === 'ru_soviet_kids') parts = buildPartsForCartoons('soviet_kids', gen);
         else if (mode === 'anime_action') parts = buildPartsForAnimeAction(gen);
         else if (mode === 'east_asia') parts = buildPartsForEastAsia(gen);
-        else if (mode === 'kp') parts = buildPartsForKp(gen);
         else if (mode === 'ru_movies') parts = buildPartsForScope('ru', 'movies', gen);
         else if (mode === 'ru_tv') parts = buildPartsForScope('ru', 'tv', gen);
         else if (mode === 'ru_cartoons') parts = buildPartsForScope('ru', 'cartoons', gen);
@@ -7649,8 +7572,7 @@
         }
 
         parts = applyCustomCategoryLayout(mode, parts, gen);
-        var initialLimit = mode === 'kp' ? Math.min(parts.length, 4) : parts.length;
-        Lampa.Api.partNext(parts, initialLimit, wrappedComplite, onerror);
+        Lampa.Api.partNext(parts, parts.length, wrappedComplite, onerror);
       };
     } catch (e) {
       logWarn('patchMainScreen', e);
@@ -9904,14 +9826,7 @@
         ico: icons.east_asia || icons.world,
         onEnter: openEastAsiaMenuSelect
       }
-      ]).concat((typeof isKpEnabled === 'function' && isKpEnabled()) ? [
-      {
-        id: PLUGIN_ID + '_menu_kp',
-        title: 'Кинопоиск',
-        ico: icons.kp || icons.world,
-        onEnter: function () { reloadMain('kp', true); }
-      }
-      ] : []).concat([
+      ]).concat([
       {
         id: PLUGIN_ID + '_menu_watching',
         title: 'Смотрю сейчас',
@@ -10405,7 +10320,6 @@
         watching_prefetch_quality: getBool('watching_prefetch_quality', true),
         kp_api_key: typeof getKpApiKey === 'function' ? getKpApiKey() : '',
         kp_show_card_badges: getBool('kp_show_card_badges', true),
-        kp_show_shelves: getBool('kp_show_shelves', true),
         combo_rows: getCustomComboRowIds(),
         order_ru: hasCustomMainOrder('ru') ? getSavedMainOrder('ru') : null,
         order_world: hasCustomMainOrder('world') ? getSavedMainOrder('world') : null,
@@ -10483,7 +10397,6 @@
       try { Lampa.Storage.set(PLUGIN_ID + '_kp_api_key', s.kp_api_key.trim()); cachedRowsIndex = null; if (typeof addLeftMenuButtons === 'function') setTimeout(addLeftMenuButtons, 180); } catch (eKpSync) {}
     }
     if (typeof s.kp_show_card_badges === 'boolean') setBool('kp_show_card_badges', s.kp_show_card_badges);
-    if (typeof s.kp_show_shelves === 'boolean') { setBool('kp_show_shelves', s.kp_show_shelves); cachedRowsIndex = null; }
     if (typeof s.friends_startup_notify === 'string' && /^(popup_badge|badge_only|off)$/.test(s.friends_startup_notify)) {
       Lampa.Storage.set(PLUGIN_ID + '_friends_startup_notify', s.friends_startup_notify);
     }
@@ -24306,7 +24219,7 @@
       id: 'settings',
       label: '⚙️ Все настройки',
       cards: [
-        { title: 'Кинопоиск API (бесплатный ключ)', text: 'Настройки → Профили и синхронизация → API-ключ Кинопоиска. Бесплатный X-API-KEY на 500 запросов/сутки берётся на kinopoiskapiunofficial.tech. Введите ключ на смартфоне — на ТВ он прилетит по синхронизации. Добавляет рейтинг КП/IMDb, возраст РФ, рецензии КП, 3 полки (Премьеры и Топ-250) и подстраховку детского фильтра.', tags: 'кинопоиск кп api ключ kinopoiskapiunofficial рецензии рейтинг топ 250 премьеры' },
+        { title: 'Кинопоиск API (бесплатный ключ)', text: 'Настройки → Профили и синхронизация → API-ключ Кинопоиска. Бесплатный X-API-KEY на 500 запросов/сутки берётся на kinopoiskapiunofficial.tech. Введите ключ на смартфоне — на ТВ он прилетит по синхронизации. Добавляет в карточку фильма рейтинг КП в стиле TMDB, компактную иконку рецензий КП и подстраховку детского фильтра.', tags: 'кинопоиск кп api ключ kinopoiskapiunofficial рецензии рейтинг топ 250 премьеры' },
         { title: 'Правое меню «Настройки» (5 разделов + Прочее)', text: '1) Главная и интерфейс (15 пунктов) · 2) Торренты и парсеры (9 пунктов + 13 параметров Play) · 3) Списки и просмотры (11 тумблеров + мастер + очистка) · 4) Профили и синхронизация (9 пунктов) · 5) Обслуживание (кэш, JSON-бэкап, диагностика, сброс).', tags: 'настройки правое меню разделы прочее обслуживание бэкап json диагностика' },
         { title: 'Синхронизируемые vs локальные настройки', text: 'Синхронизируются: списки, таймкоды, друзья/группы, озвучки, Моя комбинация.\nЛокальные: качество торрентов, чёрный список DV, скачивание, лайт-режим, заставка, клавиатура ТВ, «Своя главная», «Спрашивать профиль».', tags: 'локально синхронизация настройки устройство' }
       ]
@@ -24960,19 +24873,13 @@
   var KP_DAILY_SOFT_LIMIT = 450;
   var KP_CACHE_MAX_ITEMS = 400;
   var KP_FILM_TTL_MS = 14 * 24 * 60 * 60 * 1000;
-  var KP_SHELF_TTL_MS = 24 * 60 * 60 * 1000;
   var KP_REVIEW_TTL_MS = 24 * 60 * 60 * 1000;
   var KP_CACHE_KEY = PLUGIN_ID + '_kp_cache_v2';
   var KP_MISS_TTL_MS = 15 * 60 * 1000;
-  var KP_SHELVES_KEY = PLUGIN_ID + '_kp_shelves_v5';
   var KP_REVIEWS_KEY = PLUGIN_ID + '_kp_reviews_v1';
-  var KP_BRIDGE_KEY = PLUGIN_ID + '_kp_bridge_v4';
   var KP_USAGE_KEY = PLUGIN_ID + '_kp_usage_v1';
   var kpReviewsModalOpen = false;
   var kpInFlightMap = {};
-  var kpShelfInFlightMap = {};
-  var kpBridgeMem = null;
-  var kpBridgeFlushTimer = null;
   var kpConsecTimeouts = 0;
   var kpCooldownUntil = 0;
 
@@ -24988,8 +24895,6 @@
     var clean = String(key || '').trim();
     try {
       Lampa.Storage.set(PLUGIN_ID + '_kp_api_key', clean);
-      cachedRowsIndex = null;
-      if (typeof addLeftMenuButtons === 'function') setTimeout(addLeftMenuButtons, 120);
       if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
       if (typeof scheduleSyncPush === 'function') scheduleSyncPush('kp_api_key', 1200);
     } catch (e) {}
@@ -25059,12 +24964,8 @@
 
   function clearKpCache() {
     try {
-      kpBridgeMem = {};
-      if (kpBridgeFlushTimer) { clearTimeout(kpBridgeFlushTimer); kpBridgeFlushTimer = null; }
       writeKpJsonStorage(KP_CACHE_KEY, {});
-      writeKpJsonStorage(KP_SHELVES_KEY, {});
       writeKpJsonStorage(KP_REVIEWS_KEY, {});
-      writeKpJsonStorage(KP_BRIDGE_KEY, {});
     } catch (e) {}
   }
 
@@ -25492,31 +25393,23 @@
             return;
           }
         }
-        $render.find('.ru-kp-badges').remove();
+        $render.find('.ru-kp-rate, .ru-kp-rev, .ru-kp-badges').remove();
 
-        var existingText = $target.text() || '';
-        var existingLow = existingText.toLowerCase();
-        var hasAgeAlready = /\b\d{1,2}\+/.test(existingText);
-        var parts = [];
+        var $added = $();
         if (kpInfo.ratingKp > 0) {
-          parts.push('<span class="ru-kp-badge ru-kp-badge--kp">КП ' + kpInfo.ratingKp.toFixed(1) + '</span>');
-        }
-        if (kpInfo.ratingImdb > 0 && existingLow.indexOf('imdb') === -1) {
-          parts.push('<span class="ru-kp-badge ru-kp-badge--imdb">IMDb ' + kpInfo.ratingImdb.toFixed(1) + '</span>');
-        }
-        if (kpInfo.ageLabel && !hasAgeAlready) {
-          parts.push('<span class="ru-kp-badge ru-kp-badge--age">' + kpInfo.ageLabel + '</span>');
+          var $rate = $('<div class="full-start__rate ru-kp-rate selector" title="Открыть рецензии Кинопоиска"><div>' + kpInfo.ratingKp.toFixed(1) + '</div><div>КП</div></div>');
+          $added = $added.add($rate);
         }
         if (kpInfo.kpId) {
-          parts.push('<span class="ru-kp-badge ru-kp-badge--rev" aria-label="Отзывы Кинопоиска"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>');
+          var $rev = $('<div class="full-start__rate ru-kp-rev selector" aria-label="Отзывы Кинопоиска" title="Открыть рецензии Кинопоиска"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>');
+          $added = $added.add($rev);
         }
-        if (!parts.length) return;
-        var $badges = $('<span class="ru-kp-badges">' + parts.join('') + '</span>');
-        $badges.find('.ru-kp-badge--kp, .ru-kp-badge--rev').addClass('selector').attr('title', 'Открыть рецензии Кинопоиска').on('click hover:enter', function (ev) {
+        if (!$added.length) return;
+        $added.on('click hover:enter', function (ev) {
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
           openKpReviewsModal(card);
         });
-        $target.append($badges);
+        $target.append($added);
       } catch (eInj) {}
     });
   }
@@ -25725,394 +25618,6 @@
         bindRevController();
       });
     });
-  }
-
-  // --- 3 полки от Кинопоиска + ленивый мост КП -> TMDB ---
-  var KP_MONTH_NAMES = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
-
-  function getKpCatalogRows() {
-    if (!isKpEnabled() || !getBool('kp_show_shelves', true)) return [];
-    return [
-      { id: 'kp_premieres', title: '🔥 Премьеры месяца (КП)', endpoint: 'kp:premieres', isBest: false },
-      { id: 'kp_popular_all', title: '⭐ Популярное сейчас (КП)', endpoint: 'kp:popular_all', isBest: false },
-      { id: 'kp_popular_movies', title: '🎬 Популярные фильмы (КП)', endpoint: 'kp:popular_movies', isBest: false },
-      { id: 'kp_top250_movies', title: '🏆 Топ-250 фильмов (КП)', endpoint: 'kp:top250_movies', isBest: true },
-      { id: 'kp_top250_tv', title: '📺 Топ-250 сериалов (КП)', endpoint: 'kp:top250_tv', isBest: true },
-      { id: 'kp_family', title: '👨‍👩‍👧 Семейное кино (КП)', endpoint: 'kp:family', isBest: false }
-    ];
-  }
-
-  function isKpShelfItemFreshAndValid(it, endpoint, curYear) {
-    if (!it) return false;
-    var kpId = Number(it.kinopoiskId || it.filmId || 0);
-    if (!kpId) return false;
-    var title = String(it.nameRu || it.nameOriginal || it.nameEn || '').trim();
-    if (!title) return false;
-    var y = parseInt(String(it.year || 0), 10) || 0;
-    // Для «Премьер месяца» отсекаем повторный прокат классики (2001, 2010 и т.д.)
-    if (endpoint === 'kp:premieres') {
-      if (!y || y < (curYear - 1) || y > curYear) return false;
-    }
-    // Для «Популярного» отсекаем невышедшие будущие анонсы (например 2027) и новинки текущего года без единого рейтинга
-    if (endpoint === 'kp:popular_all' || endpoint === 'kp:popular_movies') {
-      if (y > curYear) return false;
-      var rk = parseFloat(String(it.ratingKinopoisk || it.rating || 0));
-      var ri = parseFloat(String(it.ratingImdb || 0));
-      if (y === curYear && (isNaN(rk) || rk <= 0) && (isNaN(ri) || ri <= 0)) return false;
-    }
-    return true;
-  }
-
-  function mapKpShelfItemToStub(it, forceTv) {
-    var kpId = Number(it.kinopoiskId || it.filmId || 0);
-    var isTv = forceTv || it.type === 'TV_SERIES' || it.type === 'MINI_SERIES' || it.type === 'TV_SHOW';
-    var title = String(it.nameRu || it.nameOriginal || it.nameEn || '').trim();
-    var yearStr = it.year ? String(it.year) : '';
-    return {
-      _ru_kp_id: kpId,
-      imdb_id: it.imdbId ? String(it.imdbId) : '',
-      media_type: isTv ? 'tv' : 'movie',
-      title: isTv ? undefined : title,
-      name: isTv ? title : undefined,
-      original_title: isTv ? undefined : String(it.nameOriginal || it.nameEn || title),
-      original_name: isTv ? String(it.nameOriginal || it.nameEn || title) : undefined,
-      release_date: isTv ? undefined : (yearStr ? yearStr + '-01-01' : ''),
-      first_air_date: isTv ? (yearStr ? yearStr + '-01-01' : '') : undefined
-    };
-  }
-
-  function collectResolvedKpCards(results) {
-    var out = [];
-    var seenIds = {};
-    for (var i = 0; i < results.length; i++) {
-      var c = results[i];
-      if (!c || !c.id || !c.poster_path) continue;
-      if (String(c.poster_path).indexOf('http') === 0) continue;
-      var key = (c.media_type === 'tv' ? 'tv_' : 'm_') + c.id;
-      if (seenIds[key]) continue;
-      seenIds[key] = true;
-      out.push(c);
-    }
-    return out;
-  }
-
-  function resolveKpStubsToNativeTmdbCards(stubs, onDone) {
-    if (!Array.isArray(stubs) || !stubs.length) {
-      if (onDone) onDone([]);
-      return;
-    }
-    var results = new Array(stubs.length);
-    var nextIdx = 0;
-    var active = 0;
-    var finished = false;
-    var CONCURRENCY = 6;
-    var deadlineTimer = setTimeout(function () {
-      if (finished) return;
-      finished = true;
-      if (onDone) onDone(collectResolvedKpCards(results));
-    }, 12000);
-
-    function maybeFinish() {
-      if (finished) return;
-      if (nextIdx >= stubs.length && active === 0) {
-        finished = true;
-        clearTimeout(deadlineTimer);
-        if (onDone) onDone(collectResolvedKpCards(results));
-      }
-    }
-
-    function pump() {
-      if (finished) return;
-      while (active < CONCURRENCY && nextIdx < stubs.length) {
-        (function (idx) {
-          active++;
-          var doneOne = false;
-          var itemTimer = setTimeout(function () {
-            if (doneOne) return;
-            doneOne = true;
-            results[idx] = null;
-            active--;
-            pump();
-            maybeFinish();
-          }, 3500);
-          resolveKpCardToTmdb(stubs[idx], function (tmdbCard) {
-            if (doneOne) return;
-            doneOne = true;
-            clearTimeout(itemTimer);
-            results[idx] = tmdbCard || null;
-            active--;
-            pump();
-            maybeFinish();
-          });
-        })(nextIdx++);
-      }
-      maybeFinish();
-    }
-
-    pump();
-  }
-
-  function getKpBridgeMem() {
-    if (!kpBridgeMem) {
-      kpBridgeMem = readKpJsonStorage(KP_BRIDGE_KEY, {});
-    }
-    return kpBridgeMem;
-  }
-
-  function scheduleKpBridgeFlush() {
-    if (kpBridgeFlushTimer) return;
-    kpBridgeFlushTimer = setTimeout(function () {
-      kpBridgeFlushTimer = null;
-      try {
-        var bridge = getKpBridgeMem();
-        var ks = Object.keys(bridge);
-        if (ks.length > 200) {
-          ks.sort(function (a, b) { return ((bridge[a] && bridge[a].ts) || 0) - ((bridge[b] && bridge[b].ts) || 0); });
-          for (var i = 0; i < ks.length - 200; i++) delete bridge[ks[i]];
-        }
-        writeKpJsonStorage(KP_BRIDGE_KEY, bridge);
-      } catch (eFl) {}
-    }, 400);
-  }
-
-  function slimKpTmdbCard(c, isTv) {
-    if (!c || !c.id) return null;
-    var base = (typeof slimCacheCard === 'function') ? slimCacheCard(c) : Object.assign({}, c);
-    if (!base) return null;
-    base.media_type = isTv ? 'tv' : 'movie';
-    base.source = 'tmdb';
-    base._ru_kp_resolved = true;
-    return base;
-  }
-
-  function fetchKpShelfCards(endpoint, onDone) {
-    if (!isKpEnabled()) {
-      if (onDone) onDone([]);
-      return;
-    }
-    var shelves = readKpJsonStorage(KP_SHELVES_KEY, {});
-    var todayKey = endpoint + '_' + getTodayDateStamp();
-    if (shelves[todayKey] && shelves[todayKey].ts && (Date.now() - shelves[todayKey].ts) < KP_SHELF_TTL_MS && Array.isArray(shelves[todayKey].cards) && shelves[todayKey].cards.length) {
-      if (onDone) onDone(shelves[todayKey].cards.slice());
-      return;
-    }
-    if (!canMakeKpRequest()) {
-      if (onDone) onDone([]);
-      return;
-    }
-
-    if (kpShelfInFlightMap[endpoint]) {
-      kpShelfInFlightMap[endpoint].push(onDone);
-      return;
-    }
-    kpShelfInFlightMap[endpoint] = [onDone];
-
-    function emitShelf(cards) {
-      var cbs = kpShelfInFlightMap[endpoint] || [];
-      delete kpShelfInFlightMap[endpoint];
-      var arr = Array.isArray(cards) ? cards : [];
-      for (var i = 0; i < cbs.length; i++) {
-        if (typeof cbs[i] === 'function') {
-          try { cbs[i](arr.slice()); } catch (eCb) {}
-        }
-      }
-    }
-
-    var now = new Date();
-    var curYear = now.getFullYear();
-    var apiPath = '';
-    var forceTv = false;
-    if (endpoint === 'kp:premieres') {
-      apiPath = '/api/v2.2/films/premieres?year=' + curYear + '&month=' + KP_MONTH_NAMES[now.getMonth()];
-    } else if (endpoint === 'kp:popular_all') {
-      apiPath = '/api/v2.2/films/collections?type=TOP_POPULAR_ALL&page=1';
-    } else if (endpoint === 'kp:popular_movies') {
-      apiPath = '/api/v2.2/films/collections?type=TOP_POPULAR_MOVIES&page=1';
-    } else if (endpoint === 'kp:top250_movies') {
-      apiPath = '/api/v2.2/films/collections?type=TOP_250_MOVIES&page=1';
-    } else if (endpoint === 'kp:top250_tv') {
-      apiPath = '/api/v2.2/films/collections?type=TOP_250_TV_SHOWS&page=1';
-      forceTv = true;
-    } else if (endpoint === 'kp:family') {
-      apiPath = '/api/v2.2/films/collections?type=FAMILY&page=1';
-    } else {
-      emitShelf([]);
-      return;
-    }
-
-    kpRequest(apiPath, function (data) {
-      var rawItems = (data && Array.isArray(data.items)) ? data.items : [];
-      var stubs = [];
-      for (var i = 0; i < rawItems.length && stubs.length < 15; i++) {
-        if (!isKpShelfItemFreshAndValid(rawItems[i], endpoint, curYear)) continue;
-        stubs.push(mapKpShelfItemToStub(rawItems[i], forceTv));
-      }
-      if (!stubs.length) {
-        if (typeof pushDiagEntry === 'function') pushDiagEntry('WARN', 'kp_shelf', endpoint + ': raw=' + rawItems.length + ', fresh=0');
-        emitShelf([]);
-        return;
-      }
-      resolveKpStubsToNativeTmdbCards(stubs, function (nativeCards) {
-        if (typeof pushDiagEntry === 'function') {
-          pushDiagEntry(nativeCards.length ? 'INFO' : 'WARN', 'kp_shelf', endpoint + ': raw=' + rawItems.length + ', fresh=' + stubs.length + ', tmdb=' + nativeCards.length);
-        }
-        if (nativeCards.length) {
-          var freshShelves = readKpJsonStorage(KP_SHELVES_KEY, {});
-          freshShelves[todayKey] = { ts: Date.now(), cards: nativeCards };
-          var ks = Object.keys(freshShelves);
-          if (ks.length > 12) {
-            ks.sort(function (a, b) { return ((freshShelves[a] && freshShelves[a].ts) || 0) - ((freshShelves[b] && freshShelves[b].ts) || 0); });
-            for (var j = 0; j < ks.length - 12; j++) delete freshShelves[ks[j]];
-          }
-          writeKpJsonStorage(KP_SHELVES_KEY, freshShelves);
-        }
-        emitShelf(nativeCards);
-      });
-    }, function (err) {
-      if (typeof pushDiagEntry === 'function') pushDiagEntry('WARN', 'kp_shelf', endpoint + ' KP err: ' + (err && (err.reason || err.status)));
-      // Если КП временно недоступен, отдаём вчерашний/прошлый кэш этой полки вместо пустого экрана
-      var staleCards = [];
-      try {
-        var allShelves = readKpJsonStorage(KP_SHELVES_KEY, {});
-        var bestTs = 0;
-        var prefix = endpoint + '_';
-        var skeys = Object.keys(allShelves);
-        for (var si2 = 0; si2 < skeys.length; si2++) {
-          var sk = skeys[si2];
-          if (sk.indexOf(prefix) === 0 && allShelves[sk] && Array.isArray(allShelves[sk].cards) && allShelves[sk].cards.length) {
-            if ((allShelves[sk].ts || 0) >= bestTs) {
-              bestTs = allShelves[sk].ts || 0;
-              staleCards = allShelves[sk].cards.slice();
-            }
-          }
-        }
-      } catch (eSt) {}
-      emitShelf(staleCards);
-    });
-  }
-
-  function pickBestTmdbMultiMatch(list, kpCard) {
-    if (!Array.isArray(list) || !list.length) return null;
-    var wantTv = kpCard && kpCard.media_type === 'tv';
-    var dateStr = String((kpCard && (kpCard.release_date || kpCard.first_air_date)) || '');
-    var wantYear = dateStr ? parseInt(dateStr.slice(0, 4), 10) : 0;
-    var wantRu = String((kpCard && (kpCard.title || kpCard.name)) || '').toLowerCase().replace(/ё/g, 'е').trim();
-    var wantOrig = String((kpCard && (kpCard.original_title || kpCard.original_name)) || '').toLowerCase().trim();
-
-    var best = null;
-    var bestScore = -999;
-    for (var i = 0; i < list.length; i++) {
-      var it = list[i];
-      if (!it || !it.id || it.media_type === 'person') continue;
-      if (!it.poster_path || String(it.poster_path).indexOf('http') === 0) continue;
-      var score = 0;
-      var isTv = it.media_type === 'tv' || (!it.media_type && !!it.first_air_date && !it.release_date);
-      if (isTv === wantTv) score += 4;
-      var itDate = String(it.release_date || it.first_air_date || '');
-      var itYear = itDate ? parseInt(itDate.slice(0, 4), 10) : 0;
-      if (wantYear && itYear) {
-        var diff = Math.abs(wantYear - itYear);
-        if (diff === 0) score += 6;
-        else if (diff === 1) score += 3;
-        else if (diff > 3) score -= 4;
-      }
-      var tRu = String(it.title || it.name || '').toLowerCase().replace(/ё/g, 'е').trim();
-      var tOrig = String(it.original_title || it.original_name || '').toLowerCase().trim();
-      if (wantRu && (tRu === wantRu || tOrig === wantRu)) score += 6;
-      else if (wantOrig && (tOrig === wantOrig || tRu === wantOrig)) score += 6;
-      else if (wantRu && tRu && (tRu.indexOf(wantRu) !== -1 || wantRu.indexOf(tRu) !== -1)) score += 3;
-      if ((Number(it.vote_count) || 0) > 10) score += 1;
-      if (score > bestScore) {
-        bestScore = score;
-        best = { item: it, isTv: isTv };
-      }
-    }
-    return best;
-  }
-
-  function resolveKpCardToTmdb(kpCard, onDone) {
-    if (!kpCard || !kpCard._ru_kp_id) { if (onDone) onDone(null); return; }
-    var bridge = getKpBridgeMem();
-    var bKey = String(kpCard._ru_kp_id);
-    if (bridge[bKey] && bridge[bKey].ts && (Date.now() - bridge[bKey].ts) < KP_FILM_TTL_MS && bridge[bKey].card) {
-      if (onDone) onDone(bridge[bKey].card);
-      return;
-    }
-    if (typeof fetchTmdbEndpoint !== 'function') {
-      if (onDone) onDone(null);
-      return;
-    }
-
-    function saveAndReturn(tmdbObj, isTv) {
-      var resolved = slimKpTmdbCard(tmdbObj, isTv);
-      if (!resolved) { if (onDone) onDone(null); return; }
-      var curTitle = isTv ? resolved.name : resolved.title;
-      var kpTitle = isTv ? (kpCard.name || kpCard.title) : (kpCard.title || kpCard.name);
-      if (kpTitle && (!curTitle || (typeof hasCyrillic === 'function' && !hasCyrillic(curTitle)))) {
-        if (isTv) resolved.name = kpTitle;
-        else resolved.title = kpTitle;
-      }
-      bridge[bKey] = { ts: Date.now(), card: resolved };
-      scheduleKpBridgeFlush();
-      if (onDone) onDone(resolved);
-    }
-
-    // Используем search/multi?query=... — 1 запрос вместо 3-4, работает на всех прокси Lampa и ловит фильмы/сериалы без конфликта типов
-    var qMain = String(kpCard.title || kpCard.name || '').trim();
-    var qOrig = String(kpCard.original_title || kpCard.original_name || '').trim();
-    var queries = [];
-    if (qMain) queries.push(qMain);
-    if (qOrig && qOrig.toLowerCase() !== qMain.toLowerCase()) queries.push(qOrig);
-    if (!queries.length) { if (onDone) onDone(null); return; }
-
-    function runQuery(idx) {
-      if (idx >= queries.length) { if (onDone) onDone(null); return; }
-      fetchTmdbEndpoint('search/multi?query=' + encodeURIComponent(queries[idx]), { page: 1 }, function (res) {
-        var list = (res && Array.isArray(res.results)) ? res.results : [];
-        var matched = pickBestTmdbMultiMatch(list, kpCard);
-        if (matched && matched.item) {
-          saveAndReturn(matched.item, matched.isTv);
-        } else {
-          runQuery(idx + 1);
-        }
-      }, function () {
-        runQuery(idx + 1);
-      });
-    }
-    runQuery(0);
-  }
-
-  function installKpTmdbCardBridge() {
-    try {
-      if (!window.Lampa || !Lampa.Activity || typeof Lampa.Activity.push !== 'function') return;
-      if (Lampa.Activity.push._ruKpBridgeWrapped) return;
-      var origPush = Lampa.Activity.push;
-      var wrappedPush = function (params) {
-        try {
-          if (params && params.component === 'full' && params.card && params.card._ru_kp_bridge && !params.card._ru_kp_resolved) {
-            var kpCard = params.card;
-            noty('Открываем карточку...');
-            resolveKpCardToTmdb(kpCard, function (tmdbCard) {
-              if (!tmdbCard) {
-                noty('Фильм пока не найден в TMDB');
-                return;
-              }
-              var nextParams = Object.assign({}, params, {
-                id: tmdbCard.id,
-                method: tmdbCard.media_type === 'tv' ? 'tv' : 'movie',
-                card: tmdbCard,
-                source: 'tmdb'
-              });
-              origPush.call(Lampa.Activity, nextParams);
-            });
-            return;
-          }
-        } catch (eBr) {}
-        return origPush.apply(this, arguments);
-      };
-      wrappedPush._ruKpBridgeWrapped = true;
-      Lampa.Activity.push = wrappedPush;
-    } catch (eInst) {}
   }
 
   // --- Настройки и диагностика Кинопоиска ---
@@ -27479,8 +26984,7 @@
         { id: 'kp_api_key_btn', name: '🔑 API-ключ Кинопоиска', desc: 'Бесплатный ключ с kinopoiskapiunofficial.tech (500 запросов/сутки, синхронизируется с профилем)', onChange: function () { if (typeof openKpApiKeyInput === 'function') openKpApiKeyInput(); } },
         { id: 'kp_test_key_btn', name: '🧪 Проверить ключ Кинопоиска', desc: 'Проверить работу ключа и увидеть расход суточного лимита', onChange: function () { if (typeof testKpApiKey === 'function') testKpApiKey(); } }
       ]);
-      addSettingsTrigger(COMP_SYNC, 'kp_show_card_badges', 'Рейтинг КП, IMDb и возраст РФ в карточке', 'Показывать оценки Кинопоиска, возрастной ценз и доступ к рецензиям (только при заданном ключе)', true);
-      addSettingsTrigger(COMP_SYNC, 'kp_show_shelves', 'Полки Кинопоиска в конструкторе («Моя комбинация»)', 'Добавить полки «Премьеры месяца», «Топ-250 фильмов» и «Топ-250 сериалов» (обновление раз в сутки)', true, function () { cachedRowsIndex = null; markDirty(); });
+      addSettingsTrigger(COMP_SYNC, 'kp_show_card_badges', 'Рейтинг КП и отзывы в карточке', 'Показывать оценку Кинопоиска в стиле TMDB и иконку рецензий в карточке фильма', true);
 
       // === 5. ОБСЛУЖИВАНИЕ ===
       addBackToMainParam(COMP_MAINT);
@@ -27525,7 +27029,6 @@
       getWatchedMap();
       ensureBlocksLoadedForMeta();
       registerCustomApiSource();
-      if (typeof installKpTmdbCardBridge === 'function') installKpTmdbCardBridge();
       addSettingsSection();
       patchMainScreen();
       ensureDefaultAccount();
