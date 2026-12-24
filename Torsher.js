@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.92';
-  var PLUGIN_VER_NUM = 9978;
+  var PLUGIN_VER = 'v0.99.93';
+  var PLUGIN_VER_NUM = 9979;
 
   function isAndroidTvDevice() {
     try {
@@ -10190,7 +10190,11 @@
       }
 
       var ourIdSet = {};
-      for (var d = 0; d < defs.length; d++) ourIdSet[defs[d].id] = true;
+      var ourTitleSet = {};
+      for (var d = 0; d < defs.length; d++) {
+        ourIdSet[defs[d].id] = true;
+        if (defs[d].title) ourTitleSet[String(defs[d].title).trim().toLowerCase()] = true;
+      }
 
       // Скрываем все лишние пункты Lampa в верхнем списке и помечаем их для «Прочее → Скрытые разделы»
       var ruHiddenNativeTitles = [];
@@ -10198,30 +10202,34 @@
         var el = this;
         var act = $(el).attr('data-action') || '';
         if (ourIdSet[act]) {
-          $(el).removeAttr('data-ru-hidden-menu');
+          $(el).removeAttr('data-ru-hidden-menu').removeClass('hide hidden').css('display', '');
           return;
         }
         if (allowedNodes.indexOf(el) !== -1) {
-          $(el).removeAttr('data-ru-hidden-menu').addClass('selector').removeClass('hide').css('display', '');
+          $(el).removeAttr('data-ru-hidden-menu').addClass('selector').removeClass('hide hidden').css('display', '');
           return;
         }
         $(el).attr('data-ru-hidden-menu', '1').removeClass('selector').addClass('hide').css('display', 'none');
         var hTxt = $.trim($(el).find('.menu__text').text() || '');
-        if (hTxt) ruHiddenNativeTitles.push(hTxt);
+        // Никогда не заносим в menu_hide названия, совпадающие с нашими активными пунктами (например, «Спорт»), иначе Lampa скроет наш пункт!
+        if (hTxt && !ourTitleSet[hTxt.toLowerCase()]) ruHiddenNativeTitles.push(hTxt);
       });
-      // Синхронизируем скрытые штатные пункты Lampa в menu_hide, чтобы в «Редактировать» они были без флажка
-      if (simplifyOn && ruHiddenNativeTitles.length) {
+      // Синхронизируем скрытые штатные пункты Lampa в menu_hide (и всегда убираем оттуда наши активные пункты вроде «Спорт»)
+      if (simplifyOn) {
         try {
           var curHide = Lampa.Storage.get('menu_hide', []);
           if (!Array.isArray(curHide)) curHide = [];
-          var changedHide = false;
+          var nextHide = curHide.filter(function (nm) {
+            return !ourTitleSet[String(nm || '').trim().toLowerCase()];
+          });
+          var changedHide = nextHide.length !== curHide.length;
           for (var hi = 0; hi < ruHiddenNativeTitles.length; hi++) {
-            if (curHide.indexOf(ruHiddenNativeTitles[hi]) === -1) {
-              curHide.push(ruHiddenNativeTitles[hi]);
+            if (nextHide.indexOf(ruHiddenNativeTitles[hi]) === -1) {
+              nextHide.push(ruHiddenNativeTitles[hi]);
               changedHide = true;
             }
           }
-          if (changedHide) Lampa.Storage.set('menu_hide', curHide);
+          if (changedHide) Lampa.Storage.set('menu_hide', nextHide);
         } catch (eMh) {}
       }
 
@@ -10244,7 +10252,7 @@
         var def = defs[i];
         var $existing = $menuList.children('.menu__item[data-action="' + def.id + '"]');
         if ($existing.length === 1 && $existing.attr('data-ru-ver') === PLUGIN_VER) {
-          $existing.addClass('selector').removeClass('hide').css('display', '');
+          $existing.addClass('selector').removeClass('hide hidden').css('display', '');
           var $txt = $existing.find('.menu__text');
           if ($txt.length && $txt.text().trim() !== def.title) {
             $txt.text(def.title);
