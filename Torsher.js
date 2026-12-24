@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.97';
-  var PLUGIN_VER_NUM = 9983;
+  var PLUGIN_VER = 'v0.99.99';
+  var PLUGIN_VER_NUM = 9985;
 
   function isAndroidTvDevice() {
     try {
@@ -1322,19 +1322,6 @@
         '.ru-pin-key.focus, .ru-pin-key:hover { background: #facc15; color: #0f172a; border-color: #fef08a; transform: scale(1.04); }' +
         '.ru-pin-forgot-btn { margin-top: 0.9em; padding: 0.52em 0.9em; border-radius: 0.65em; font-size: 0.88em; color: #94a3b8; background: rgba(148,163,184,0.08); border: 2px solid transparent; cursor: pointer; user-select: none; transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease; }' +
         '.ru-pin-forgot-btn.focus, .ru-pin-forgot-btn:hover { background: rgba(250,204,21,0.18); color: #fef08a; border-color: #facc15; }' +
-        '.ru-tvkb-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; z-index: 99996; background: rgba(7, 11, 20, 0.94); display: flex; align-items: center; justify-content: center; padding: 1.2em; box-sizing: border-box; }' +
-        '.ru-tvkb-box { width: 52em; max-width: 96vw; background: #111827; border: 1px solid rgba(148,163,184,0.28); border-radius: 1.1em; padding: 1.15em 1.3em; box-shadow: 0 24px 64px rgba(0,0,0,0.75); box-sizing: border-box; }' +
-        '.ru-tvkb-title { font-size: 1.12em; font-weight: 700; color: #f8fafc; margin-bottom: 0.55em; text-align: left; }' +
-        '.ru-tvkb-input { background: #0b1120; border: 2px solid rgba(250,204,21,0.55); border-radius: 0.65em; padding: 0.6em 0.85em; min-height: 2.35em; font-size: 1.18em; color: #fef9c3; word-break: break-all; margin-bottom: 0.7em; display: flex; align-items: center; box-sizing: border-box; }' +
-        '.ru-tvkb-caret { display: inline-block; width: 2px; height: 1.15em; background: #facc15; margin-left: 2px; vertical-align: middle; animation: ruTvKbBlink 1s steps(1) infinite; }' +
-        '@keyframes ruTvKbBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }' +
-        '.ru-tvkb-row { display: flex; gap: 0.35em; margin-bottom: 0.38em; justify-content: center; }' +
-        '.ru-tvkb-key { flex: 1 1 0; min-width: 2.1em; padding: 0.52em 0.35em; border-radius: 0.5em; background: #1e293b; color: #f8fafc; font-size: 1.02em; font-weight: 600; text-align: center; border: 2px solid transparent; cursor: pointer; user-select: none; box-sizing: border-box; white-space: nowrap; }' +
-        '.ru-tvkb-key--quick { background: #172554; color: #bfdbfe; font-size: 0.88em; padding: 0.42em 0.4em; }' +
-        '.ru-tvkb-key--act { background: #334155; color: #e2e8f0; font-size: 0.92em; flex: 1.35 1 0; }' +
-        '.ru-tvkb-key--ok { background: #15803d; color: #f0fdf4; font-weight: 700; flex: 1.7 1 0; }' +
-        '.ru-tvkb-key.focus, .ru-tvkb-key:hover { background: #facc15 !important; color: #0f172a !important; border-color: #fef08a !important; transform: scale(1.05); }' +
-        '.ru-tvkb-hint { font-size: 0.8em; color: #94a3b8; text-align: center; margin-top: 0.45em; }' +
         '.ru-head-help { position: relative; display: flex; align-items: center; justify-content: center; color: #e2e8f0; }' +
         '.ru-head-help svg { width: 1.42em; height: 1.42em; display: block; }' +
         '.ru-head-help.focus, .ru-head-help:hover { color: #facc15 !important; }' +
@@ -1410,7 +1397,37 @@
     return d.getFullYear() + '-' + m + '-' + day;
   }
 
+  function areAllTimersDisabled() {
+    try { return getBool('disable_all_timers', true); } catch (e) { return true; }
+  }
+
+  // Проверяет, принадлежит ли DOM-элемент текущей активной Activity (защита фокуса пульта при глубокой навигации Movie -> Актер -> Movie 2)
+  function isElementInActiveActivity(el) {
+    try {
+      if (!el) return false;
+      if (typeof document !== 'undefined' && document.body && !document.body.contains(el)) return false;
+      if (window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function') {
+        var act = Lampa.Activity.active();
+        var actEl = act && act.activity && typeof act.activity.render === 'function' ? act.activity.render() : null;
+        var actDom = actEl && (actEl[0] || actEl);
+        if (actDom && typeof actDom.contains === 'function') {
+          return actDom.contains(el);
+        }
+      }
+      if (typeof el.closest === 'function') {
+        var actWrap = el.closest('.activity');
+        if (actWrap && actWrap.classList) return actWrap.classList.contains('activity--active');
+      }
+      return true;
+    } catch (e) {
+      return true;
+    }
+  }
+
   function createCountdown(seconds, onTick, onFinish, checkAlive, onStop) {
+    if (areAllTimersDisabled()) {
+      return { stop: function () {} };
+    }
     var left = seconds;
     var stopped = false;
     var timer = setInterval(function () {
@@ -2086,7 +2103,7 @@
           }
         ];
         Lampa.Select.show({
-          title: title + ' (' + leftSec + 'с)',
+          title: (typeof areAllTimersDisabled === 'function' && areAllTimersDisabled()) ? title : (title + ' (' + leftSec + 'с)'),
           _ru_custom_select: true,
           items: items,
           onSelect: function (sel) {
@@ -2110,6 +2127,7 @@
           }
         });
 
+        if (typeof areAllTimersDisabled === 'function' && areAllTimersDisabled()) return;
         sideToastInterval = setInterval(function () {
           if (done) { stopTimers(); return; }
           leftSec--;
@@ -2134,7 +2152,7 @@
       }
 
       if (typeof noty === 'function') noty(title + (sub ? (': ' + sub) : ''));
-      if (hasTimeoutAction) {
+      if (hasTimeoutAction && !(typeof areAllTimersDisabled === 'function' && areAllTimersDisabled())) {
         sideToastTimer = setTimeout(function () {
           if (done) return;
           done = true;
@@ -3768,7 +3786,7 @@
 
       var baseTitle = getCardTitle(card);
       var autoLabel = isFavMode ? 'лучший торрент' : (hasTorrent ? 'торрент' : 'карточка');
-      var useTimer = getBool('auto_torrent_timer', true);
+      var useTimer = !(typeof areAllTimersDisabled === 'function' && areAllTimersDisabled()) && getBool('auto_torrent_timer', true);
       var countdown = null;
       var detachCancel = function () {};
 
@@ -4237,7 +4255,7 @@
               });
 
               var baseTitle = params.title || getCardTitle(card);
-              var useTimer = getBool('auto_torrent_timer', true);
+              var useTimer = !(typeof areAllTimersDisabled === 'function' && areAllTimersDisabled()) && getBool('auto_torrent_timer', true);
               var origOnSelect = params.onSelect;
               var origOnBack = params.onBack;
               var origOnCheck = params.onCheck;
@@ -7245,13 +7263,13 @@
       if (window.Lampa && Lampa.Player && typeof Lampa.Player.opened === 'function' && Lampa.Player.opened()) {
         return true;
       }
-      // v0.99.60: Всегда учитываем активные оверлеи Торшера («Кто смотрит?», PIN, ТВ-клавиатура, заставка),
+      // v0.99.60: Всегда учитываем активные оверлеи Торшера («Кто смотрит?», PIN, справка, заставка),
       // чтобы фоновые задачи и перезагрузки главной не воровали фокус контроллера на Android TV.
       if (typeof profilePickerOpen !== 'undefined' && profilePickerOpen) return true;
       if (typeof pinModalOpen !== 'undefined' && pinModalOpen) return true;
       if (typeof onboardingWizardOpen !== 'undefined' && onboardingWizardOpen) return true;
       if (typeof document !== 'undefined' && document.querySelector) {
-        if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, .ru-tvkb-overlay, #ru-torsher-splash, #ru-onboarding-overlay, .ru-onb-overlay, #ru-help-overlay')) {
+        if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, #ru-torsher-splash, #ru-onboarding-overlay, .ru-onb-overlay, #ru-help-overlay')) {
           return true;
         }
       }
@@ -7283,8 +7301,7 @@
         cname === 'ru_profile_picker' ||
         cname === 'ru_onboarding' ||
         cname === 'ru_help_overlay' ||
-        cname === 'ru_pin_pad' ||
-        cname === 'ru_tv_kb'
+        cname === 'ru_pin_pad'
       )) {
         return true;
       }
@@ -7834,7 +7851,7 @@
       var lastRenderAt = 0;
       var keyNs = '.ruStartSel' + now;
 
-      var timerSec = (function () {
+      var timerSec = (typeof areAllTimersDisabled === 'function' && areAllTimersDisabled()) ? 0 : (function () {
         try {
           var v = parseInt(Lampa.Storage.get(PLUGIN_ID + '_start_timer_sec', '5'), 10);
           return isNaN(v) ? 5 : Math.max(0, Math.min(30, v));
@@ -8471,8 +8488,21 @@
         try {
           var box = $buttons[0];
           if (!box || !box.clientWidth) return;
-          overflowOrder.forEach(function (o) { o.$el.removeClass('ru-btn-overflow-hidden'); });
-          $btnMore.addClass('ru-btn-overflow-hidden');
+          var focusedWasHidden = false;
+          function setBtnOverflowHidden($el, hide) {
+            if (!$el || !$el.length) return;
+            if (hide) {
+              if ($el.hasClass('focus')) {
+                $el.removeClass('focus');
+                focusedWasHidden = true;
+              }
+              $el.addClass('ru-btn-overflow-hidden').removeClass('selector');
+            } else {
+              $el.removeClass('ru-btn-overflow-hidden').addClass('selector');
+            }
+          }
+          overflowOrder.forEach(function (o) { setBtnOverflowHidden(o.$el, false); });
+          setBtnOverflowHidden($btnMore, true);
           $buttons.removeClass('ru-buttons-one-row-6');
           overflowHiddenIds = [];
 
@@ -8512,11 +8542,11 @@
           // 2. Не влезают в 1 ряд — включаем компактный 1 ряд из 6 кнопок:
           // [Play, Торренты, Скачать, Избранное, Рекомендовать, «⋯»], остальное (Смотрю сейчас, Просмотрено, Скрыть, Вся серия) прячется в «⋯»
           $buttons.addClass('ru-buttons-one-row-6');
-          $btnMore.removeClass('ru-btn-overflow-hidden');
+          setBtnOverflowHidden($btnMore, false);
           for (var k = 0; k < overflowOrder.length; k++) {
             var oid = overflowOrder[k].id;
             if (oid === 'collection' || oid === 'hidden' || oid === 'watched' || oid === 'watching') {
-              overflowOrder[k].$el.addClass('ru-btn-overflow-hidden');
+              setBtnOverflowHidden(overflowOrder[k].$el, true);
               overflowHiddenIds.push(oid);
             }
           }
@@ -8525,10 +8555,20 @@
             for (var k2 = 0; k2 < overflowOrder.length; k2++) {
               var oid2 = overflowOrder[k2].id;
               if (overflowHiddenIds.indexOf(oid2) !== -1) continue;
-              overflowOrder[k2].$el.addClass('ru-btn-overflow-hidden');
+              setBtnOverflowHidden(overflowOrder[k2].$el, true);
               overflowHiddenIds.push(oid2);
               if (measureVisibleLayout().count <= 6) break;
             }
+          }
+          // Если скрытая кнопка держала фокус пульта — безопасно переносим фокус на «⋯» только в активной карточке
+          if (focusedWasHidden && isElementInActiveActivity(box) && $btnMore[0] && !$btnMore.hasClass('ru-btn-overflow-hidden')) {
+            try {
+              var curCtrlBtn = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') ? Lampa.Controller.enabled() : null;
+              if (curCtrlBtn && curCtrlBtn.name === 'full_start' && typeof Lampa.Controller.collectionFocus === 'function') {
+                var $startWrap = $buttons.closest('.full-start-new, .full-start');
+                Lampa.Controller.collectionFocus($btnMore[0], ($startWrap.length ? $startWrap[0] : box));
+              }
+            } catch (eMoveF) {}
           }
           updateMoreDotIndicator();
         } catch (eLay) {}
@@ -8547,6 +8587,7 @@
             if (btnObsTimer) clearTimeout(btnObsTimer);
             btnObsTimer = setTimeout(function () {
               btnObsTimer = null;
+              if (!isElementInActiveActivity(btnBoxEl)) return;
               layoutAdaptiveCardButtons();
             }, 60);
           });
@@ -8576,7 +8617,7 @@
               globalCardResizeTimer = setTimeout(function () {
                 globalCardResizeTimer = null;
                 var cur = window.__ru_active_card_resize_ref;
-                if (cur && cur.el && document.body && document.body.contains(cur.el) && typeof cur.run === 'function') cur.run();
+                if (cur && cur.el && isElementInActiveActivity(cur.el) && typeof cur.run === 'function') cur.run();
               }, 120);
             };
             window.addEventListener('resize', onGlobalCardResize);
@@ -9103,22 +9144,18 @@
             // v0.99.60: Защита фокуса оверлеев Торшера на Android TV от перехвата фоновой загрузкой главной (content/menu/head)
             try {
               if (typeof window.$ === 'function') {
-                if (cn && cn !== 'ru_tv_kb' && $('.ru-tvkb-overlay').length > 0) {
-                  prevCtrlName = 'ru_tv_kb';
-                  return origToggle.call(this, 'ru_tv_kb');
-                }
-                if (cn && cn !== 'ru_pin_pad' && cn !== 'ru_tv_kb' && typeof pinModalOpen !== 'undefined' && pinModalOpen && $('.ru-pin-overlay').length > 0) {
+                if (cn && cn !== 'ru_pin_pad' && typeof pinModalOpen !== 'undefined' && pinModalOpen && $('.ru-pin-overlay').length > 0) {
                   prevCtrlName = 'ru_pin_pad';
                   return origToggle.call(this, 'ru_pin_pad');
                 }
-                if (cn && cn !== 'ru_profile_picker' && cn !== 'ru_pin_pad' && cn !== 'ru_tv_kb' && cn !== 'select' && cn !== 'input' && typeof profilePickerOpen !== 'undefined' && profilePickerOpen) {
+                if (cn && cn !== 'ru_profile_picker' && cn !== 'ru_pin_pad' && cn !== 'select' && cn !== 'input' && typeof profilePickerOpen !== 'undefined' && profilePickerOpen) {
                   var $pkOv = $('.ru-picker-overlay');
                   if ($pkOv.length > 0 && (!$pkOv[0] || !$pkOv[0].style || $pkOv[0].style.display !== 'none')) {
                     prevCtrlName = 'ru_profile_picker';
                     return origToggle.call(this, 'ru_profile_picker');
                   }
                 }
-                if (cn && cn !== 'ru_onboarding' && cn !== 'ru_pin_pad' && cn !== 'ru_tv_kb' && cn !== 'select' && cn !== 'input' && cn !== 'modal' && typeof onboardingWizardOpen !== 'undefined' && onboardingWizardOpen) {
+                if (cn && cn !== 'ru_onboarding' && cn !== 'ru_pin_pad' && cn !== 'select' && cn !== 'input' && cn !== 'modal' && typeof onboardingWizardOpen !== 'undefined' && onboardingWizardOpen) {
                   var $onbOv = $('#ru-onboarding-overlay');
                   if ($onbOv.length > 0 && (!$onbOv[0] || !$onbOv[0].style || $onbOv[0].style.display !== 'none')) {
                     prevCtrlName = 'ru_onboarding';
@@ -10347,6 +10384,7 @@
         auto_play_single_file: getBool('auto_play_single_file', true),
         auto_play_watching_episode: getBool('auto_play_watching_episode', true),
         watching_click_mode: String(Lampa.Storage.get(PLUGIN_ID + '_watching_click_mode', 'instant')),
+        disable_all_timers: getBool('disable_all_timers', true),
         auto_torrent_timer: getBool('auto_torrent_timer', true),
         watching_prefetch_quality: getBool('watching_prefetch_quality', true),
         combo_rows: getCustomComboRowIds(),
@@ -10448,6 +10486,7 @@
     if (typeof s.watching_click_mode === 'string' && /^(instant|menu)$/.test(s.watching_click_mode)) {
       Lampa.Storage.set(PLUGIN_ID + '_watching_click_mode', s.watching_click_mode);
     }
+    if (typeof s.disable_all_timers === 'boolean') setBool('disable_all_timers', s.disable_all_timers);
     if (typeof s.auto_torrent_timer === 'boolean') setBool('auto_torrent_timer', s.auto_torrent_timer);
     if (typeof s.watching_prefetch_quality === 'boolean') setBool('watching_prefetch_quality', s.watching_prefetch_quality);
 
@@ -11242,6 +11281,7 @@
         setBool('hide_watched', true);
         setBool('hide_duplicates', false);
         setBool('exclude_anime', true);
+        setBool('disable_all_timers', true);
         setBool('auto_torrent_timer', true);
         saveCustomComboRowIds(DEFAULT_COMBO_ROWS.slice());
         setLastModalMode('ru');
@@ -12589,29 +12629,6 @@
     return 'Готов к синхронизации';
   }
 
-  function getTvKeyboardMode() {
-    try {
-      var m = String(getStr('tv_keyboard_mode', '') || '').trim();
-      if (m === 'off' || m === 'fields' || m === 'all') return m;
-      return getBool('tv_keyboard_enabled', false) ? 'all' : 'off';
-    } catch (e) {
-      return 'off';
-    }
-  }
-
-  function isTorsherTvKeyboardForFields() {
-    var m = getTvKeyboardMode();
-    return m === 'fields' || m === 'all';
-  }
-
-  function isTorsherTvKeyboardForSearch() {
-    return getTvKeyboardMode() === 'all';
-  }
-
-  function isTorsherTvMode() {
-    return isTorsherTvKeyboardForFields();
-  }
-
   function setKeyboardOpenBodyGuard(isOpen) {
     try {
       if (document && document.body && document.body.classList) {
@@ -12619,61 +12636,6 @@
         else document.body.classList.remove('ru-kb-open');
       }
     } catch (eKbCls) {}
-  }
-
-  function installTorsherSearchKeyboardHook() {
-    try {
-      if (!window.Lampa || !Lampa.Search || typeof Lampa.Search.open !== 'function') return;
-      if (Lampa.Search.open._ruTvKbHooked) return;
-      var origSearchOpen = Lampa.Search.open;
-      var wrappedSearchOpen = function (params) {
-        try {
-          var p = (params && typeof params === 'object') ? params : {};
-          if (isTorsherTvKeyboardForSearch() && !p.input && !p._ru_from_tvkb && typeof openTorsherTvKeyboard === 'function') {
-            openTorsherTvKeyboard('Поиск фильмов, сериалов и торрентов', '', function (q) {
-              var cleanQ = String(q || '').trim();
-              if (!cleanQ) return;
-              origSearchOpen.call(Lampa.Search, Object.assign({}, p, { input: cleanQ, _ru_from_tvkb: true }));
-            });
-            return;
-          }
-        } catch (eHook) {}
-        return origSearchOpen.apply(this, arguments);
-      };
-      wrappedSearchOpen._ruTvKbHooked = true;
-      Lampa.Search.open = wrappedSearchOpen;
-    } catch (e) {
-      logWarn('installTorsherSearchKeyboardHook', e);
-    }
-    // Также перехватываем Lampa.Input.edit в режиме «Везде (включая поиск)», чтобы клавиатура Торшера реально открывалась вместо системной Android
-    try {
-      if (window.Lampa && Lampa.Input && typeof Lampa.Input.edit === 'function' && !Lampa.Input.edit._ruTvKbHooked) {
-        var origInputEdit = Lampa.Input.edit;
-        var wrappedInputEdit = function (opts, onVal) {
-          try {
-            var o = (opts && typeof opts === 'object') ? opts : {};
-            if (isTorsherTvKeyboardForSearch() && !o._ru_native_bypass && typeof openTorsherTvKeyboard === 'function') {
-              openTorsherTvKeyboard({
-                title: o.title || 'Ввод текста',
-                value: String(o.value || ''),
-                onConfirm: function (val) {
-                  if (typeof onVal === 'function') onVal(String(val == null ? '' : val));
-                },
-                onCancel: function () {
-                  if (typeof o.onBack === 'function') o.onBack();
-                }
-              });
-              return;
-            }
-          } catch (eInHook) {}
-          return origInputEdit.apply(this, arguments);
-        };
-        wrappedInputEdit._ruTvKbHooked = true;
-        Lampa.Input.edit = wrappedInputEdit;
-      }
-    } catch (eInWrap) {
-      logWarn('installTorsherInputKeyboardHook', eInWrap);
-    }
   }
 
   function openNativeLampaInput(title, currentValue, onDone) {
@@ -12707,8 +12669,7 @@
             title: title,
             value: String(currentValue || ''),
             free: true,
-            nosave: true,
-            _ru_native_bypass: true
+            nosave: true
           }, function (newVal) {
             finishGuard(false);
             if (typeof newVal === 'string') onDone(newVal.trim());
@@ -12760,285 +12721,6 @@
     }
   }
 
-  function openTorsherTvKeyboard(title, currentValue, onDone) {
-    var onCancelCb = null;
-    if (title && typeof title === 'object') {
-      var cfg = title;
-      title = cfg.title || 'Ввод текста';
-      currentValue = cfg.value != null ? cfg.value : '';
-      onDone = typeof cfg.onConfirm === 'function' ? cfg.onConfirm : (typeof cfg.onDone === 'function' ? cfg.onDone : function () {});
-      onCancelCb = typeof cfg.onCancel === 'function' ? cfg.onCancel : null;
-    }
-    if (typeof window.$ !== 'function') {
-      openNativeLampaInput(title, currentValue, onDone);
-      return;
-    }
-    $('.ru-tvkb-overlay').remove();
-    var text = String(currentValue || '');
-    var titleLow = String(title || '').toLowerCase();
-    var isUrlLike = /сервер|https|url|адрес/.test(titleLow) || /^https?:///i.test(text);
-    var isLatinLike = isUrlLike || /ключ|логин|код|key|login/.test(titleLow);
-    var lang = isLatinLike ? 'en' : 'ru';
-    var upper = /ключ|key/.test(titleLow);
-    var prevCtrl = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function' && Lampa.Controller.enabled())
-      ? Lampa.Controller.enabled().name
-      : 'content';
-    var curRow = 1;
-    var curCol = 0;
-    var closed = false;
-
-    var QUICK_URL = ['https://', 'http://', ':8090', '.ru', '.com', '.net', '/', ':', '.', '-'];
-    var QUICK_SYM = ['-', '_', '@', '.', '/', ':', '+', '(', ')', '!'];
-    var ROWS_NUM = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
-    var ROWS_EN = [
-      ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
-      ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '.'],
-      ['z', 'x', 'c', 'v', 'b', 'n', 'm', '-', '_', '@']
-    ];
-    var ROWS_RU = [
-      ['й', 'ц', 'у', 'к', 'е', 'н', 'г', 'ш', 'щ', 'з', 'х'],
-      ['ф', 'ы', 'в', 'а', 'п', 'р', 'о', 'л', 'д', 'ж', 'э'],
-      ['я', 'ч', 'с', 'м', 'и', 'т', 'ь', 'б', 'ю', 'ё', '.']
-    ];
-
-    var $ov = $(
-      '<div class="ru-tvkb-overlay">' +
-        '<div class="ru-tvkb-box">' +
-          '<div class="ru-tvkb-title"></div>' +
-          '<div class="ru-tvkb-input"><span class="ru-tvkb-val"></span><span class="ru-tvkb-caret"></span></div>' +
-          '<div class="ru-tvkb-grid"></div>' +
-          '<div class="ru-tvkb-hint">Стрелки пульта — выбор · OK — ввод · Назад — отмена</div>' +
-        '</div>' +
-      '</div>'
-    );
-    $ov.find('.ru-tvkb-title').text(title || 'Ввод текста');
-    setKeyboardOpenBodyGuard(true);
-    $('body').append($ov);
-
-    var gridModel = [];
-    var rowEls = [];
-
-    function updateInputDisplay() {
-      $ov.find('.ru-tvkb-val').text(text);
-    }
-
-    function applyFocus() {
-      $ov.find('.ru-tvkb-key.focus').removeClass('focus');
-      if (curRow < 0) curRow = 0;
-      if (curRow >= rowEls.length) curRow = rowEls.length - 1;
-      var r = rowEls[curRow] || [];
-      if (curCol < 0) curCol = 0;
-      if (curCol >= r.length) curCol = r.length - 1;
-      if (r[curCol]) $(r[curCol]).addClass('focus');
-    }
-
-    function renderGrid() {
-      var $g = $ov.find('.ru-tvkb-grid').empty();
-      var quick = isUrlLike ? QUICK_URL : QUICK_SYM;
-      var letterRows = lang === 'en' ? ROWS_EN : ROWS_RU;
-      gridModel = [
-        quick.map(function (t) { return { label: t, insert: t, cls: 'ru-tvkb-key--quick' }; }),
-        ROWS_NUM.map(function (t) { return { label: t, insert: t }; }),
-        letterRows[0].map(function (ch) { var v = upper ? ch.toUpperCase() : ch; return { label: v, insert: v }; }),
-        letterRows[1].map(function (ch) { var v = upper ? ch.toUpperCase() : ch; return { label: v, insert: v }; }),
-        letterRows[2].map(function (ch) { var v = upper ? ch.toUpperCase() : ch; return { label: v, insert: v }; }),
-        [
-          { label: lang === 'en' ? 'РУС' : 'ENG', act: 'lang', cls: 'ru-tvkb-key--act' },
-          { label: upper ? 'АА ✓' : 'Aa', act: 'shift', cls: 'ru-tvkb-key--act' },
-          { label: 'Пробел', insert: ' ', cls: 'ru-tvkb-key--act' },
-          { label: '⌫', act: 'bksp', cls: 'ru-tvkb-key--act' },
-          { label: 'Очистить', act: 'clear', cls: 'ru-tvkb-key--act' },
-          { label: '✓ Готово', act: 'done', cls: 'ru-tvkb-key--ok' },
-          { label: 'Системная', act: 'native', cls: 'ru-tvkb-key--act' },
-          { label: 'Отмена', act: 'cancel', cls: 'ru-tvkb-key--act' }
-        ]
-      ];
-      rowEls = [];
-      for (var r = 0; r < gridModel.length; r++) {
-        var $row = $('<div class="ru-tvkb-row"></div>');
-        var rArr = [];
-        for (var c = 0; c < gridModel[r].length; c++) {
-          (function (ri, ci, cell) {
-            var $k = $('<div class="ru-tvkb-key' + (cell.cls ? (' ' + cell.cls) : '') + '"></div>').text(cell.label);
-            $k.on('click', function (ev) {
-              if (ev && ev.stopPropagation) ev.stopPropagation();
-              curRow = ri;
-              curCol = ci;
-              applyFocus();
-              pressCell(cell);
-            });
-            $row.append($k);
-            rArr.push($k[0]);
-          })(r, c, gridModel[r][c]);
-        }
-        $g.append($row);
-        rowEls.push(rArr);
-      }
-      updateInputDisplay();
-      applyFocus();
-    }
-
-    function cleanup(restoreCtrl) {
-      if (closed) return;
-      closed = true;
-      try { $(document).off('keydown.ruTvKb'); } catch (eOff) {}
-      setKeyboardOpenBodyGuard(false);
-      try { $ov.remove(); } catch (eRm) {}
-      if (restoreCtrl && window.Lampa && Lampa.Controller) {
-        try { Lampa.Controller.toggle(prevCtrl || 'content'); } catch (eCt) {}
-      }
-    }
-
-    function pressCell(cell) {
-      if (!cell || closed) return;
-      if (cell.act === 'lang') {
-        lang = (lang === 'en') ? 'ru' : 'en';
-        renderGrid();
-      } else if (cell.act === 'shift') {
-        upper = !upper;
-        renderGrid();
-      } else if (cell.act === 'bksp') {
-        text = text.slice(0, -1);
-        updateInputDisplay();
-      } else if (cell.act === 'clear') {
-        text = '';
-        updateInputDisplay();
-      } else if (cell.act === 'done') {
-        var finalVal = text.trim();
-        cleanup(true);
-        setTimeout(function () {
-          if (typeof onDone === 'function') onDone(finalVal);
-        }, 40);
-      } else if (cell.act === 'native') {
-        var curSnap = text;
-        cleanup(true);
-        openNativeLampaInput(title, curSnap, onDone);
-      } else if (cell.act === 'cancel') {
-        cleanup(true);
-      } else if (typeof cell.insert === 'string') {
-        text += cell.insert;
-        updateInputDisplay();
-      }
-    }
-
-    // Поддержка физической USB/Bluetooth клавиатуры + резервный перехват D-pad/Back на Android TV
-    var lastTvKbCtrlAt = 0;
-    $(document).on('keydown.ruTvKb', function (ev) {
-      if (closed || !ev) return;
-      var kc = ev.keyCode || ev.which || 0;
-      var key = ev.key || '';
-      if (key === 'Backspace' || kc === 8) {
-        ev.preventDefault();
-        text = text.slice(0, -1);
-        updateInputDisplay();
-        return;
-      }
-      if (key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-        ev.preventDefault();
-        text += key;
-        updateInputDisplay();
-        return;
-      }
-      if (key === 'Escape' || kc === 27 || kc === 4 || kc === 461 || kc === 10009) {
-        ev.preventDefault();
-        cleanup(true);
-        return;
-      }
-      var cur = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') ? Lampa.Controller.enabled() : null;
-      var cname = cur && cur.name ? String(cur.name).toLowerCase() : '';
-      if (cname === 'ru_tv_kb' && kc !== 23) return;
-      if (Date.now() - lastTvKbCtrlAt < 120) return;
-      var handled = false;
-      if (key === 'ArrowLeft' || kc === 37) {
-        var rLenL = (rowEls[curRow] || []).length || 1;
-        curCol = (curCol - 1 + rLenL) % rLenL;
-        applyFocus();
-        handled = true;
-      } else if (key === 'ArrowRight' || kc === 39) {
-        var rLenR = (rowEls[curRow] || []).length || 1;
-        curCol = (curCol + 1) % rLenR;
-        applyFocus();
-        handled = true;
-      } else if (key === 'ArrowUp' || kc === 38) {
-        var prevLenU = (rowEls[curRow] || []).length || 1;
-        curRow = (curRow - 1 + rowEls.length) % rowEls.length;
-        var nextLenU = (rowEls[curRow] || []).length || 1;
-        curCol = Math.min(nextLenU - 1, Math.round((curCol / Math.max(1, prevLenU - 1)) * Math.max(0, nextLenU - 1)));
-        applyFocus();
-        handled = true;
-      } else if (key === 'ArrowDown' || kc === 40) {
-        var prevLenD = (rowEls[curRow] || []).length || 1;
-        curRow = (curRow + 1) % rowEls.length;
-        var nextLenD = (rowEls[curRow] || []).length || 1;
-        curCol = Math.min(nextLenD - 1, Math.round((curCol / Math.max(1, prevLenD - 1)) * Math.max(0, nextLenD - 1)));
-        applyFocus();
-        handled = true;
-      } else if (key === 'Enter' || kc === 13 || kc === 23) {
-        var cellK = gridModel[curRow] && gridModel[curRow][curCol];
-        pressCell(cellK);
-        handled = true;
-      }
-      if (handled) {
-        lastTvKbCtrlAt = Date.now();
-        try { ev.preventDefault(); ev.stopPropagation(); } catch (eEv) {}
-        if (cname !== 'ru_tv_kb') {
-          try { Lampa.Controller.toggle('ru_tv_kb'); } catch (eRe) {}
-        }
-      }
-    });
-
-    renderGrid();
-
-    if (window.Lampa && Lampa.Controller) {
-      try {
-        Lampa.Controller.add('ru_tv_kb', {
-          toggle: function () { applyFocus(); },
-          up: function () {
-            lastTvKbCtrlAt = Date.now();
-            var prevLen = (rowEls[curRow] || []).length || 1;
-            curRow = (curRow - 1 + rowEls.length) % rowEls.length;
-            var nextLen = (rowEls[curRow] || []).length || 1;
-            curCol = Math.min(nextLen - 1, Math.round((curCol / Math.max(1, prevLen - 1)) * Math.max(0, nextLen - 1)));
-            applyFocus();
-          },
-          down: function () {
-            var prevLen = (rowEls[curRow] || []).length || 1;
-            curRow = (curRow + 1) % rowEls.length;
-            var nextLen = (rowEls[curRow] || []).length || 1;
-            curCol = Math.min(nextLen - 1, Math.round((curCol / Math.max(1, prevLen - 1)) * Math.max(0, nextLen - 1)));
-            applyFocus();
-          },
-          left: function () {
-            var rLen = (rowEls[curRow] || []).length || 1;
-            curCol = (curCol - 1 + rLen) % rLen;
-            applyFocus();
-          },
-          right: function () {
-            var rLen = (rowEls[curRow] || []).length || 1;
-            curCol = (curCol + 1) % rLen;
-            applyFocus();
-          },
-          enter: function () {
-            lastTvKbCtrlAt = Date.now();
-            var cell = gridModel[curRow] && gridModel[curRow][curCol];
-            pressCell(cell);
-          },
-          back: function () {
-            lastTvKbCtrlAt = Date.now();
-            cleanup(true);
-          }
-        });
-        Lampa.Controller.toggle('ru_tv_kb');
-        setTimeout(function () {
-          try { if (!closed && $('.ru-tvkb-overlay').length) Lampa.Controller.toggle('ru_tv_kb'); } catch (eRe) {}
-        }, 120);
-        setTimeout(function () {
-          try { if (!closed && $('.ru-tvkb-overlay').length) Lampa.Controller.toggle('ru_tv_kb'); } catch (eRe2) {}
-        }, 300);
-      } catch (eKbCtrl) {}
-    }
-  }
-
   function promptTextValue(title, currentValue, onDone) {
     // Убираем любые оверлеи Торшера и закрываем Select, чтобы фокус пульта не перехватывался
     try {
@@ -13049,13 +12731,7 @@
       if (typeof profilePickerOpen !== 'undefined') profilePickerOpen = false;
       if (typeof pinModalOpen !== 'undefined') pinModalOpen = false;
     } catch (eClrOv) {}
-    // На Android TV / Smart TV открываем собственную D-pad клавиатуру Торшера (не исчезает при нажатии стрелок!)
-    if (isTorsherTvMode() && typeof window.$ === 'function') {
-      setTimeout(function () {
-        openTorsherTvKeyboard(title, currentValue, onDone);
-      }, 90);
-      return;
-    }
+    // Используем штатную экранную клавиатуру Lampa (переключается в настройках: lampa / integrate)
     openNativeLampaInput(title, currentValue, onDone);
   }
 
@@ -13974,7 +13650,7 @@
 
       Lampa.Select.show({
         _ruOwn: true,
-        title: 'Кто смотрит? (' + active.name + ' · 5с)',
+        title: (typeof areAllTimersDisabled === 'function' && areAllTimersDisabled()) ? 'Кто смотрит?' : ('Кто смотрит? (' + active.name + ' · 5с)'),
         items: items,
         onSelect: function (a) {
           if (a && a._acc) pickAccount(a._acc);
@@ -17447,7 +17123,7 @@
 
         var summaryLine = buildBestTorrentSummaryLine(best);
         Lampa.Select.show({
-          title: baseTitle + ' (' + cfg.previewSec + 'с)',
+          title: (typeof areAllTimersDisabled === 'function' && areAllTimersDisabled()) ? baseTitle : (baseTitle + ' (' + cfg.previewSec + 'с)'),
           _ru_custom_select: true,
           items: [
             {
@@ -19395,7 +19071,7 @@
           ? Lampa.Controller.enabled()
           : null;
         if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionSet === 'function') {
-          if (!ctrlNow || ctrlNow.name === 'content') {
+          if ((!ctrlNow || ctrlNow.name === 'content') && isElementInActiveActivity($wrap[0])) {
             Lampa.Controller.collectionSet($ctrlTarget);
             if ($firstQuickCard.length && isOnFirstItem && typeof Lampa.Controller.collectionFocus === 'function') {
               Lampa.Controller.collectionFocus($firstQuickCard[0], $ctrlTarget[0]);
@@ -19551,7 +19227,8 @@
               ? Lampa.Controller.enabled()
               : null;
             var $startBlock = $host.closest('.full-start-new, .full-start');
-            if ($startBlock.length && window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionSet === 'function' && ctrlM && ctrlM.name === 'full_start') {
+            // Перерегистрируем коллекцию пульта ТОЛЬКО если эта карточка фильма сейчас активна на экране (защита от зависания пульта при переходе в актёра / другой фильм)
+            if ($startBlock.length && isElementInActiveActivity($host[0]) && window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionSet === 'function' && ctrlM && ctrlM.name === 'full_start') {
               var curF = $startBlock.find('.focus')[0] || null;
               Lampa.Controller.collectionSet($startBlock);
               if (curF && typeof Lampa.Controller.collectionFocus === 'function') {
@@ -19650,15 +19327,14 @@
     var torrLabel = torrUseTwo ? 'TorrServer (доп. ссылка)' : 'TorrServer (осн. ссылка)';
     var jackUrl = String(Lampa.Storage.get('jackett_url', '') || '').replace(/\/+$/, '');
     if (jackUrl && !/^https?:\/\//i.test(jackUrl)) jackUrl = 'http://' + jackUrl;
-    var tmdbUrl = (window.Lampa && Lampa.TMDB && typeof Lampa.TMDB.api === 'function')
-      ? Lampa.TMDB.api('configuration')
-      : 'https://api.themoviedb.org/3/configuration';
+    var hasLampaTmdbSource = !!(window.Lampa && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb && typeof Lampa.Api.sources.tmdb.get === 'function');
+    var tmdbCheckLabel = hasLampaTmdbSource ? 'Lampa.Api.sources.tmdb (movie/550)' : 'https://api.themoviedb.org/3/configuration';
 
     var checks = [
       { id: 'sync', label: 'Сервер синхронизации (NAS)', url: syncUrl ? (syncUrl + '/api/health') : '' },
       { id: 'torr', label: torrLabel, url: torrUrl ? (torrUrl + '/echo') : '' },
       { id: 'parser', label: 'Парсер торрентов (Jackett / Torznab)', url: jackUrl ? (jackUrl + '/api/v2.0/indexers/all/results/torznab?t=caps') : '' },
-      { id: 'tmdb', label: 'TMDB API (прокси Lampa)', url: tmdbUrl, viaReguest: true }
+      { id: 'tmdb', label: 'TMDB API (источник Lampa)', url: tmdbCheckLabel, viaTmdbApi: hasLampaTmdbSource }
     ];
 
     var results = {};
@@ -19721,41 +19397,52 @@
     }
 
     noty('Торшер: проверяем связь со всеми узлами...');
-    function pingViaLampaReguest(url, timeoutMs, cb) {
-      if (!url || !window.Lampa || typeof Lampa.Reguest !== 'function') {
-        pingUrlLatency(url, timeoutMs, cb);
+    function pingTmdbViaLampaApi(timeoutMs, cb) {
+      if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb || typeof Lampa.Api.sources.tmdb.get !== 'function') {
+        pingUrlLatency('https://api.themoviedb.org/3/configuration', timeoutMs, cb);
         return;
       }
       var t0 = Date.now();
       var settled = false;
-      var net = null;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        cb({ ok: false, status: 0, ms: Date.now() - t0, data: null, reason: 'timeout' });
+      }, timeoutMs || 5000);
       var finish = function (res) {
         if (settled) return;
         settled = true;
-        try { if (net && typeof net.clear === 'function') net.clear(); } catch (eC) {}
+        clearTimeout(timer);
         cb(res);
       };
       try {
-        net = new Lampa.Reguest();
-        if (typeof net.timeout === 'function') net.timeout(timeoutMs || 5000);
-        net.silent(url, function (data) {
-          finish({ ok: true, status: 200, ms: Math.max(1, Date.now() - t0), data: data || null, reason: 'ok' });
+        // Используем тот же живой TMDB-источник, что и карточки/подборки Lampa (без Cube-прокси с пустым email)
+        Lampa.Api.sources.tmdb.get('movie/550', {}, function (data) {
+          var ok = !!(data && (data.id || data.title || data.original_title));
+          finish({ ok: ok, status: ok ? 200 : 0, ms: Math.max(1, Date.now() - t0), data: data || null, reason: ok ? 'ok' : 'empty' });
         }, function (a, b) {
           var st = (a && a.status) || (b && b.status) || 0;
           finish({ ok: false, status: st, ms: Math.max(1, Date.now() - t0), data: null, reason: st ? ('http_' + st) : 'network' });
         });
-      } catch (eR) {
-        pingUrlLatency(url, timeoutMs, cb);
+      } catch (eApi) {
+        finish({ ok: false, status: 0, ms: Math.max(1, Date.now() - t0), data: null, reason: 'error' });
       }
     }
     for (var i = 0; i < checks.length; i++) {
       (function (chk) {
-        var runner = chk.viaReguest ? pingViaLampaReguest : pingUrlLatency;
-        runner(chk.url, chk.viaReguest ? 5000 : 3500, function (res) {
-          results[chk.id] = res;
-          doneCount++;
-          if (doneCount === checks.length) renderModal();
-        });
+        if (chk.viaTmdbApi) {
+          pingTmdbViaLampaApi(5000, function (res) {
+            results[chk.id] = res;
+            doneCount++;
+            if (doneCount === checks.length) renderModal();
+          });
+        } else {
+          pingUrlLatency(chk.url, 3500, function (res) {
+            results[chk.id] = res;
+            doneCount++;
+            if (doneCount === checks.length) renderModal();
+          });
+        }
       })(checks[i]);
     }
   }
@@ -20733,7 +20420,7 @@
     }
 
     Lampa.Select.show({
-      title: headTitle + ' (5с)',
+      title: (typeof areAllTimersDisabled === 'function' && areAllTimersDisabled()) ? headTitle : (headTitle + ' (5с)'),
       _ru_custom_select: true,
       items: items,
       onSelect: function (it) {
@@ -22624,7 +22311,7 @@
         if (!window.Lampa || !Lampa.Controller || typeof Lampa.Controller.toggle !== 'function') return;
         var cur = typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
         var cname = cur && cur.name ? String(cur.name).toLowerCase() : '';
-        if (cname !== 'ru_profile_picker' && cname !== 'ru_pin_pad' && cname !== 'ru_tv_kb' && cname !== 'select' && cname !== 'input') {
+        if (cname !== 'ru_profile_picker' && cname !== 'ru_pin_pad' && cname !== 'select' && cname !== 'input') {
           Lampa.Controller.toggle('ru_profile_picker');
         }
       } catch (eEnf) {}
@@ -24464,7 +24151,7 @@
           tags: 'пульт ok короткий долгий тап смотрю сейчас избранное меню'
         },
         {
-          title: 'Все 6 таймеров Торшера',
+          title: 'Все таймеры Торшера (отключены по умолчанию)',
           text: '• 5 сек — автопереход в меню долгого нажатия («Смотрю сейчас» / «Избранное»), отменяется любой стрелкой пульта.\n• 5 / 8 / 12 сек — стартовое окно выбора главной (если включён режим «Спрашивать»).\n• 3 / 5 сек — опциональное превью выбранного торрента перед Play.\n• 12 сек — автоматическое предложение замены «мёртвого» торрента (0 пиров / ошибка).\n• 24 часа — автоматическое выключение режима «В дороге».\n• 5 минут — срок жизни 6-значного кода входа на ТВ.',
           tags: 'таймер таймеры 5 сек 8 сек 12 сек 24 часа 5 мин превью'
         }
@@ -24497,7 +24184,7 @@
         },
         {
           title: 'Клавиатура на Android TV (Торшер и штатная Lampa)',
-          text: 'В Настройки Торшера → Главная и интерфейс доступны две независимые настройки:\n1) «Тип штатной клавиатуры Lampa»: переключение в 1 клик между пультовой клавиатурой Lampa (lampa) и системной Android (integrate).\n2) «Клавиатура Торшера (Android TV)»: Выкл / Только поля Торшера / Везде (включая поиск и поля ввода Lampa). Обе настройки локальные для устройства.',
+          text: 'В Настройки Торшера → Главная и интерфейс доступна настройка «Тип штатной клавиатуры Lampa»: переключение в 1 клик между встроенной пультовой клавиатурой Lampa (lampa, удобна с D-pad на Android TV) и системной клавиатурой Android (integrate). Настройка локальная для каждого устройства.',
           tags: 'клавиатура android tv пульт d-pad lampa integrate поиск ввод'
         }
       ]
@@ -24529,7 +24216,7 @@
       cards: [
         {
           title: '5 разделов «Настроек Торшера» в правом меню',
-          text: '1) Главная и интерфейс — стартовый экран, тема, заставка, лаконичная карточка фильма, клавиатуры ТВ и Lampa.\n2) Торренты и парсеры — быстрый выбор, публичные парсеры, автоподбор Play, пресет «В дороге», скачивание, автозапуск серий.\n3) Списки и просмотры — полки на главной, онгоинги, скрытие просмотренного, упрощение меню, мастер настройки, очистка списков.\n4) Профили и синхронизация — адрес сервера, вход по ключу/коду, детские профили и PIN.\n5) Обслуживание — очистка кэша, JSON-бэкап, Светофор, лог ошибок, сброс.',
+          text: '1) Главная и интерфейс — стартовый экран, таймеры, тема, заставка, лаконичная карточка фильма, клавиатура Lampa.\n2) Торренты и парсеры — быстрый выбор, публичные парсеры, автоподбор Play, пресет «В дороге», скачивание, автозапуск серий.\n3) Списки и просмотры — полки на главной, онгоинги, скрытие просмотренного, упрощение меню, мастер настройки, очистка списков.\n4) Профили и синхронизация — адрес сервера, вход по ключу/коду, детские профили и PIN.\n5) Обслуживание — очистка кэша, JSON-бэкап, Светофор, лог ошибок, сброс.',
           tags: 'настройки разделы главная торренты списки профили обслуживание бэкап'
         },
         {
@@ -25121,19 +24808,11 @@
         setTimeout(function () { openTorsherHelpOverlay(activeSec, { forceTouch: true }); }, 120);
       });
       $ovTv.find('[data-act="search"]').on('hover:enter click', function () {
-        if (typeof openTorsherTvKeyboard === 'function') {
-          openTorsherTvKeyboard({
-            title: 'Поиск по справке Торшера',
-            value: searchQuery,
-            placeholder: 'Например: тормозит, озвучка, дети…',
-            onConfirm: function (val) {
-              searchQuery = String(val || '').trim();
-              if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_help_overlay');
-              renderTvContent(null);
-            },
-            onCancel: function () {
-              if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_help_overlay');
-            }
+        if (typeof openNativeLampaInput === 'function') {
+          openNativeLampaInput('Поиск по справке Торшера', searchQuery, function (val) {
+            searchQuery = String(val || '').trim();
+            if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_help_overlay');
+            renderTvContent(null);
           });
         }
       });
@@ -26116,8 +25795,6 @@
     lite_mode: true,
     local_home_per_device: true,
     splash_mode: true,
-    tv_keyboard_enabled: true,
-    tv_keyboard_mode: true,
     dl_action_mode: true,
     sync_ask_account: true,
     sync_hide_lampa_profile: true
@@ -26239,7 +25916,7 @@
 
       // === ГЛАВНОЕ КОМПАКТНОЕ МЕНЮ ТОРШЕРА (5 РАЗДЕЛОВ) ===
       addSettingsButtons(PLUGIN_ID, [
-        { id: 'grp_ui', name: '🏠 Главная и интерфейс', desc: 'Старт, «Моя комбинация», порядок рядов, золотой стиль, анимация, шапка', onChange: function () { openSettingsSubmenu(COMP_UI); } },
+        { id: 'grp_ui', name: '🏠 Главная и интерфейс', desc: 'Старт, таймеры, «Моя комбинация», порядок рядов, золотой стиль, анимация, шапка', onChange: function () { openSettingsSubmenu(COMP_UI); } },
         { id: 'grp_torrents', name: '🎬 Торренты, парсеры и скачивание', desc: 'Публичные парсеры, автоподбор качества (локально), торрент-клиент, автозапуск', onChange: function () { openSettingsSubmenu(COMP_TORRENTS); } },
         { id: 'grp_lists', name: '📺 Списки и просмотры', desc: 'Смотрю сейчас, Избранное, Просмотрено, новые серии онгоингов, детский режим', onChange: function () { openSettingsSubmenu(COMP_LISTS); } },
         { id: 'grp_sync', name: '☁ Синхронизация и профили', desc: 'Сервер синхронизации, ключ, аккаунты Торшера, ручная синхронизация', onChange: function () { openSettingsSubmenu(COMP_SYNC); } },
@@ -26423,9 +26100,9 @@
       function markDirty() { settingsDirty = true; }
       addSettingsButton(COMP_UI, 'start_mode_btn', 'Режим при запуске', 'Сейчас: ' + getStartModeDisplayLabel(getStartMode()) + ' (полная структура как в левом меню)', openStartModeHierarchyPicker);
       addSettingsTrigger(COMP_UI, 'local_home_per_device', 'Своя главная страница для этого устройства', 'По умолчанию главная страница профиля синхронизируется между устройствами. Включите, чтобы задавать свой стартовый экран отдельно', false);
-      addSettingsSelect(COMP_UI, 'start_timer_sec', 'Таймер стартового окна', 'Через сколько секунд автоматически открыть последний режим', { '0': 'Выкл (без автозапуска)', '5': '5 секунд', '8': '8 секунд', '12': '12 секунд' }, '8');
+      addSettingsTrigger(COMP_UI, 'disable_all_timers', '⏱ Выключить все таймеры', 'Отключает все таймеры обратного отсчёта и автопереходы (стартовое окно, «Кто смотрит?», меню долгого нажатия, советы друзей, Undo, превью Play). По умолчанию включено — выключите, чтобы вернуть таймеры', true);
+      addSettingsSelect(COMP_UI, 'start_timer_sec', 'Таймер стартового окна', 'Через сколько секунд автоматически открыть последний режим (работает, если выключена опция «Выключить все таймеры»)', { '0': 'Выкл (без автозапуска)', '5': '5 секунд', '8': '8 секунд', '12': '12 секунд' }, '8');
       addSettingsSelect(COMP_UI, 'splash_mode', 'Анимация Торшера при запуске', 'Золотая заставка с версией ' + PLUGIN_VER + ' (автоотключение в лайт-режиме)', { splash: 'Заставка (абажур + цепочка)', icon: 'Только свечение иконки', off: 'Выкл' }, 'splash');
-      addSettingsSelect(COMP_UI, 'tv_keyboard_mode', 'Клавиатура Торшера (Android TV)', 'Выберите, где использовать D-pad клавиатуру Торшера вместо штатной (локально для устройства)', { off: 'Выкл (штатная Lampa)', fields: 'Только поля Торшера (сервер, профиль, ключ)', all: 'Везде (включая поиск и все поля Lampa)' }, getTvKeyboardMode());
       addSettingsButton(COMP_UI, 'lampa_keyboard_type_btn', 'Тип штатной клавиатуры Lampa (пульт / Android)', 'Переключить встроенную экранную клавиатуру Lampa для пульта (lampa) или системную Android (integrate)', function () {
         var curKt = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('keyboard_type', 'lampa')) || 'lampa');
         Lampa.Select.show({
@@ -26604,7 +26281,13 @@
       patchSafeTmdbSeasons();
       patchParserFallback();
       registerTorrentSearchTab();
-      if (typeof installTorsherSearchKeyboardHook === 'function') installTorsherSearchKeyboardHook();
+      // Гарантируем, что ключ disable_all_timers явно записан как true при первом запуске, чтобы тумблер в Настройках всегда отображался включённым
+      try {
+        var rawDat = (typeof localStorage !== 'undefined' && localStorage.getItem) ? localStorage.getItem(PLUGIN_ID + '_disable_all_timers') : null;
+        if (rawDat === null || rawDat === undefined || rawDat === '') {
+          setBool('disable_all_timers', true);
+        }
+      } catch (eDat) {}
       installTorsherSettingsBackGuard();
       installRightSettingsMenuSimplifier();
       if (typeof installExitModalProfileSwitcher === 'function') installExitModalProfileSwitcher();
