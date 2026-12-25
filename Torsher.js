@@ -8,7 +8,7 @@
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ СИНХРОНИЗАЦИИ ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
   var ENCRYPTED_SERVER_VAULT = [
-    // 'v1:300000:...'
+    'v1:600000:TQiwjbLeb4LcU7Z5zcyB2g==:WlM703bkAnqdMawPqHAcdA==:XtkM1fUFC9GoJ+w3alBdg25HnH2Q1gHUeQ4bpyTbmufyKL7VflrU9a6dE2ohj+fk2IirW+LGZe6bQzYvmyyH1sEZwHR8bN/O8Cez0kBTbLvzoz/pOGx/cIuRm1uigu6pnFhN/YxYsUlFU6JUaWKn98LlYEz+28vGXWWcQjLTMPphnEAvWCvEphJHAZh0rROawXhIH212Y6fhOwdRQ2XFdw==:DqdIv5sCmEhAX9y22Gzs3JLm9Q6JgNtAzCNnK86eFyo=',
   ];
 
   function isAndroidTvDevice() {
