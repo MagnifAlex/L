@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.105';
-  var PLUGIN_VER_NUM = 9991;
+  var PLUGIN_VER = 'v0.99.106';
+  var PLUGIN_VER_NUM = 9992;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ СИНХРОНИЗАЦИИ ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -7853,7 +7853,30 @@
                 });
                 return;
               }
+              var stProgEarly = typeof resolveWatchingCardProgress === 'function' ? resolveWatchingCardProgress(params.card) : null;
+              var nextSeasonGoal = (isCardTv(params.card) && stProgEarly && stProgEarly.season > 1) ? Number(stProgEarly.season) : 0;
               var devEntry = typeof getDeviceLocalTorrentForCard === 'function' ? getDeviceLocalTorrentForCard(params.card) : null;
+              var syncedTor = params.card._ru_torrent;
+              var activeSavedTor = (devEntry && devEntry.torrent) ? devEntry.torrent : syncedTor;
+
+              // Если сериал перешёл на следующий сезон (например, 1-й досмотрен -> S02E01), а сохранённая раздача содержит только старый сезон —
+              // автоматически подбираем лучший торрент именно для нового сезона!
+              if (
+                nextSeasonGoal > 1 &&
+                activeSavedTor &&
+                typeof doesTorrentMissTargetSeason === 'function' &&
+                doesTorrentMissTargetSeason(activeSavedTor, params.card, nextSeasonGoal) &&
+                typeof runBestTorrentSearch === 'function'
+              ) {
+                noty('🆕 Сезон ' + nextSeasonGoal + ': подбираю лучший торрент...');
+                runBestTorrentSearch(params.card, nextSeasonGoal, 'play', {
+                  autoPlayEpisode: true,
+                  autoPlaySeason: nextSeasonGoal,
+                  autoPlayEpisodeNum: (stProgEarly && stProgEarly.episode) || 1
+                });
+                return;
+              }
+
               var devMatches = !!(
                 devEntry &&
                 devEntry.torrent &&
@@ -7869,7 +7892,6 @@
                   return;
                 }
               }
-              var syncedTor = params.card._ru_torrent;
               var syncedMatchesDevice = !!(
                 syncedTor &&
                 (typeof doesTorrentMatchDevicePreset !== 'function' || doesTorrentMatchDevicePreset(syncedTor, params.card))
@@ -17203,6 +17225,20 @@
     return 0;
   }
 
+  function doesTorrentMissTargetSeason(torrent, card, targetSeason) {
+    try {
+      var ts = Number(targetSeason) || 0;
+      if (!torrent || !card || !isCardTv(card) || ts < 2) return false;
+      var meta = typeof parseTorrentMeta === 'function' ? parseTorrentMeta(torrent, card, true) : null;
+      if (meta && Array.isArray(meta.seasons) && meta.seasons.length > 0) {
+        return meta.seasons.indexOf(ts) === -1;
+      }
+      var savedS = Number(torrent._season || 0) || 0;
+      if (savedS > 0 && savedS < ts) return true;
+    } catch (e) {}
+    return false;
+  }
+
   function buildBestTorrentSummaryLine(meta) {
     var parts = [];
     if (meta.res) parts.push(meta.res + 'p');
@@ -24263,7 +24299,7 @@
         ];
         for (var mi = 0; mi < startModes.length; mi++) {
           (function (m) {
-            var isCur = state.selectedStartMode === m.mode;
+            var isCur = state.selectedStartMode === m.mode || (m.mode === 'combo' && String(state.selectedStartMode || '').indexOf('combo') === 0);
             addOptionItem({
               title: m.title,
               subtitle: m.subtitle,
@@ -24275,6 +24311,64 @@
               }
             });
           })(startModes[mi]);
+        }
+
+        if (state.selectedStartMode === 'combo' || String(state.selectedStartMode || '').indexOf('combo') === 0) {
+          $body.append($('<div class="ru-onb-sep"></div>').text('Пресет для «Моей комбинации»'));
+
+          var curComboPresetId = state.selectedComboPresetId || '';
+          addOptionItem({
+            title: '✨ Своя витрина (текущие ряды)',
+            subtitle: 'Оставить ваш текущий набор рядов без изменений',
+            badge: !curComboPresetId ? '✓ Выбрано' : '',
+            selected: !curComboPresetId,
+            onSelect: function () {
+              state.selectedStartMode = 'combo';
+              state.selectedComboPresetId = '';
+              renderStep();
+            }
+          });
+
+          if (typeof COMBO_PRESETS !== 'undefined' && Array.isArray(COMBO_PRESETS)) {
+            for (var cpi = 0; cpi < COMBO_PRESETS.length; cpi++) {
+              (function (pr) {
+                var isPrSel = curComboPresetId === pr.id;
+                var prSub = typeof getPresetSubtitle === 'function' ? getPresetSubtitle(pr) : (pr.subtitlePrefix || '');
+                addOptionItem({
+                  title: '🧩 ' + pr.title,
+                  subtitle: prSub,
+                  badge: isPrSel ? '✓ Выбрано' : '',
+                  selected: isPrSel,
+                  onSelect: function () {
+                    state.selectedStartMode = 'combo';
+                    state.selectedComboPresetId = pr.id;
+                    if (Array.isArray(pr.rows) && typeof saveCustomComboRowIds === 'function') {
+                      saveCustomComboRowIds(pr.rows.slice());
+                    }
+                    noty('🧩 Пресет комбинации: ' + pr.title);
+                    renderStep();
+                  }
+                });
+              })(COMBO_PRESETS[cpi]);
+            }
+          }
+
+          if (typeof openUniversalRowEditor === 'function') {
+            addOptionItem({
+              title: '🛠️ Настроить ряды вручную',
+              subtitle: 'Выбрать и упорядочить нужные подборки для «Моей комбинации»',
+              badge: 'Редактор',
+              onSelect: function () {
+                state.selectedStartMode = 'combo';
+                pauseForSubflow(function () {
+                  openUniversalRowEditor('combo', function () {
+                    state.selectedComboPresetId = '';
+                    resumeAtStep(3);
+                  });
+                });
+              }
+            });
+          }
         }
 
         $body.append($('<div class="ru-onb-sep"></div>').text('Быстрые опции (по желанию)'));
