@@ -2,10 +2,10 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.103';
-  var PLUGIN_VER_NUM = 9989;
+  var PLUGIN_VER = 'v0.99.104';
+  var PLUGIN_VER_NUM = 9990;
 
-  // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ СИНХРОНИЗАЦИИ (код 6 символов: русские строчные + цифры) ===
+  // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ СИНХРОНИЗАЦИИ ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
   var ENCRYPTED_SERVER_VAULT = [
     // 'v1:300000:...'
@@ -13303,7 +13303,7 @@
   }
 
   function openSyncServerCodeInput(onSaved) {
-    promptTextValue('Секретный код сервера (6 символов)', '', function (val) {
+    promptTextValue('Код подключения к серверу', '', function (val) {
       var clean = String(val || '').trim();
       if (!clean) return;
       applyServerVaultCodeValue(clean, onSaved);
@@ -26556,10 +26556,10 @@
       // === 4. СИНХРОНИЗАЦИЯ И ПРОФИЛИ ===
       addBackToMainParam(COMP_SYNC);
       addSettingsButtons(COMP_SYNC, [
-        { id: 'sync_server_btn', name: 'Сервер синхронизации', desc: 'URL вашего сервера (https://...) или короткий секретный код', onChange: function () {
+        { id: 'sync_server_btn', name: 'Сервер синхронизации', desc: 'URL вашего сервера (https://...) или код подключения', onChange: function () {
           openSyncServerInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
-        { id: 'sync_server_code_btn', name: '🔑 Подключить сервер по коду', desc: 'Ввести короткий 6-символьный код (русские буквы и цифры) из зашифрованного сейфа', onChange: function () {
+        { id: 'sync_server_code_btn', name: '🔑 Подключить сервер по коду', desc: 'Ввести код подключения к серверу', onChange: function () {
           openSyncServerCodeInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
         { id: 'sync_login_btn', name: '🔑 Войти по ключу', desc: 'Авторизация по ключу доступа для синхронизации, друзей и рекомендаций', onChange: function () { if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(getActiveAccount()); } },
