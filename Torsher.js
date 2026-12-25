@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.104';
-  var PLUGIN_VER_NUM = 9990;
+  var PLUGIN_VER = 'v0.99.105';
+  var PLUGIN_VER_NUM = 9991;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ СИНХРОНИЗАЦИИ ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -2318,6 +2318,208 @@
       if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 120);
       noty('Отмечено как просмотренное: ' + getCardTitle(clean));
       return true;
+    }
+  }
+
+  // --- Автоматическая отметка «Просмотрено» (фильмы >= 90%, сериалы — финал последнего сезона >= 90%) ---
+  var activePlaybackMeta = null;
+  var tvFinaleMetaCache = {};
+  var tvFinalePendingIds = {};
+
+  function parsePlaybackSeasonEpisode(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    var sNum = Number(obj.season || (obj.episode_data && obj.episode_data.season_number) || 0) || 0;
+    var eNum = Number(obj.episode || (obj.episode_data && obj.episode_data.episode_number) || 0) || 0;
+    if (sNum > 0 && eNum > 0) return { season: sNum, episode: eNum };
+
+    var texts = [obj.title, obj.name, obj.file, obj.url];
+    for (var i = 0; i < texts.length; i++) {
+      var str = String(texts[i] || '');
+      if (!str) continue;
+      var m = str.match(/S(\d{1,2})[\s._-]*E(\d{1,3})/i);
+      if (m) return { season: parseInt(m[1], 10), episode: parseInt(m[2], 10) };
+      m = str.match(/(?:^|[^\d])(\d{1,2})x(\d{1,3})(?:[^\d]|$)/i);
+      if (m) return { season: parseInt(m[1], 10), episode: parseInt(m[2], 10) };
+      m = str.match(/(?:сезон|season)\s*(\d{1,2})[^\d]{0,16}(?:серия|эпизод|episode|ep\.?)\s*(\d{1,3})/i);
+      if (m) return { season: parseInt(m[1], 10), episode: parseInt(m[2], 10) };
+      m = str.match(/(?:серия|эпизод|episode|ep\.?)\s*(\d{1,3})[^\d]{0,16}(?:сезон|season)\s*(\d{1,2})/i);
+      if (m) return { season: parseInt(m[2], 10), episode: parseInt(m[1], 10) };
+    }
+    return null;
+  }
+
+  function extractTvFinaleFromDetails(details) {
+    if (!details || typeof details !== 'object') return null;
+    var le = details.last_episode_to_air || null;
+    var ne = details.next_episode_to_air || null;
+    var targetSeason = 0;
+    var targetEpisode = 0;
+
+    if (le && Number(le.season_number) > 0 && Number(le.episode_number) > 0) {
+      targetSeason = Number(le.season_number);
+      targetEpisode = Number(le.episode_number);
+    } else if (Array.isArray(details.seasons) && details.seasons.length) {
+      for (var i = 0; i < details.seasons.length; i++) {
+        var s = details.seasons[i];
+        var sn = Number(s && s.season_number) || 0;
+        var ec = Number(s && s.episode_count) || 0;
+        if (sn > 0 && ec > 0 && sn >= targetSeason) {
+          targetSeason = sn;
+          targetEpisode = ec;
+        }
+      }
+    }
+    if (targetSeason < 1 || targetEpisode < 1) return null;
+
+    // Если в этом же сезоне ожидается следующая серия (онгоинг не закончен) — сериал ещё не завершён
+    var seasonOngoing = !!(ne && Number(ne.season_number) === targetSeason && Number(ne.episode_number) > targetEpisode);
+    return { season: targetSeason, episode: targetEpisode, seasonOngoing: seasonOngoing };
+  }
+
+  function isTvFinaleEpisode(season, episode, finaleInfo) {
+    if (!finaleInfo || finaleInfo.season < 1 || finaleInfo.episode < 1) return false;
+    if (finaleInfo.seasonOngoing) return false;
+    var s = Number(season) || 0;
+    var e = Number(episode) || 0;
+    if (s < 1 || e < 1) return false;
+    return s >= finaleInfo.season && e >= finaleInfo.episode;
+  }
+
+  function markCardAutoWatched(card, isTvFinale) {
+    try {
+      if (!card || isCardWatched(card)) return false;
+      watchingRowDirty = true;
+      recordPendingInPlaceCard(card);
+      var clean = compactCard(card, null, true);
+      if (!clean) return false;
+      var key = getCardKey(clean);
+      if (!key || isCardWatched(clean)) return false;
+
+      removeFromWatching(clean);
+      removeFromHidden(clean);
+      clearTvUpdateFlag(key);
+      if (getBool('auto_unfav_on_watched', false)) {
+        removeFromFavorites(clean);
+      }
+      var nowTs = Date.now();
+      clean._watchedAt = nowTs;
+      clean._addedAt = nowTs;
+      clean._updatedAt = nowTs;
+      if (typeof clearCardTombstone === 'function') clearCardTombstone('watched_list', key);
+      var list = filterOutCard(getWatchedList(), clean);
+      list.unshift(clean);
+      setWatchedList(list);
+      if (clean.media_type === 'tv' && !clean.watched_seasons) {
+        hydrateWatchedTvMeta(clean.id);
+      }
+      if (typeof decorateVisibleCardBadges === 'function') setTimeout(decorateVisibleCardBadges, 120);
+      if (typeof scheduleSync === 'function') scheduleSync('auto_watched');
+      noty((isTvFinale ? '✅ Сериал отмечен как просмотренный (финал): ' : '✅ Фильм отмечен как просмотренный: ') + getCardTitle(clean));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function setActivePlaybackContext(e) {
+    try {
+      var pCard = (e && (e.card || e.movie || (e.data && e.data.card))) ||
+        (typeof activeTorrentSessionCard !== 'undefined' ? activeTorrentSessionCard : null) ||
+        (typeof lastOpenedCard !== 'undefined' ? lastOpenedCard : null);
+      if (!pCard || !pCard.id) return;
+      var isTv = isCardTv(pCard);
+      var se = isTv ? parsePlaybackSeasonEpisode(e) : null;
+      var hash = String((e && e.timeline && e.timeline.hash) || '');
+      activePlaybackMeta = {
+        card: pCard,
+        cardId: String(pCard.id),
+        isTv: isTv,
+        season: se ? se.season : 0,
+        episode: se ? se.episode : 0,
+        timelineHash: hash,
+        title: String((e && (e.title || e.name)) || getCardTitle(pCard) || ''),
+        startedAt: Date.now(),
+        autoMarked: false
+      };
+      // Если в карточке сериала уже есть полные данные о последнем эпизоде — кэшируем сразу
+      if (isTv) {
+        var directFinale = extractTvFinaleFromDetails(pCard);
+        if (directFinale) tvFinaleMetaCache[String(pCard.id)] = directFinale;
+      }
+    } catch (err) {}
+  }
+
+  function evaluateAutoMarkWatched(progressObj) {
+    try {
+      if (!getBool('auto_mark_watched', true)) return false;
+      if (!activePlaybackMeta || activePlaybackMeta.autoMarked) return false;
+      var card = activePlaybackMeta.card;
+      if (!card || !card.id || isCardWatched(card)) {
+        activePlaybackMeta.autoMarked = true;
+        return false;
+      }
+
+      var p = progressObj || {};
+      var time = Number(p.time || 0) || 0;
+      var duration = Number(p.duration || 0) || 0;
+      var pct = Number(p.percent || 0) || 0;
+      if (duration > 0 && time > 0) {
+        var calcPct = Math.round((time / duration) * 100);
+        if (calcPct > pct) pct = calcPct;
+      }
+      if (pct < 90) return false;
+
+      // Защита от коротких трейлеров и превью
+      var minDur = activePlaybackMeta.isTv ? 300 : 600;
+      if (duration > 0 && duration < minDur) return false;
+      if (duration === 0 && time > 0 && time < minDur) return false;
+
+      // 1. Фильм: >= 90% и длительность >= 10 мин -> сразу отмечаем просмотренным
+      if (!activePlaybackMeta.isTv) {
+        activePlaybackMeta.autoMarked = true;
+        return markCardAutoWatched(card, false);
+      }
+
+      // 2. Сериал: только последняя серия последнего вышедшего сезона
+      var sNum = activePlaybackMeta.season;
+      var eNum = activePlaybackMeta.episode;
+      if (sNum < 1 || eNum < 1) return false;
+
+      var cid = String(card.id);
+      var cachedFinale = tvFinaleMetaCache[cid] || extractTvFinaleFromDetails(card);
+      if (cachedFinale) {
+        tvFinaleMetaCache[cid] = cachedFinale;
+        if (isTvFinaleEpisode(sNum, eNum, cachedFinale)) {
+          activePlaybackMeta.autoMarked = true;
+          return markCardAutoWatched(card, true);
+        }
+        return false;
+      }
+
+      // Если в компактной карточке нет last_episode_to_air — один раз запрашиваем TMDB
+      if (tvFinalePendingIds[cid]) return false;
+      if (window.Lampa && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb && typeof Lampa.Api.sources.tmdb.get === 'function') {
+        tvFinalePendingIds[cid] = true;
+        var snapCard = card;
+        var snapMeta = activePlaybackMeta;
+        Lampa.Api.sources.tmdb.get('tv/' + cid, {}, function (details) {
+          delete tvFinalePendingIds[cid];
+          try {
+            var fin = extractTvFinaleFromDetails(details);
+            if (!fin) return;
+            tvFinaleMetaCache[cid] = fin;
+            if (!snapMeta.autoMarked && !isCardWatched(snapCard) && isTvFinaleEpisode(sNum, eNum, fin)) {
+              snapMeta.autoMarked = true;
+              markCardAutoWatched(snapCard, true);
+            }
+          } catch (eFin) {}
+        }, function () {
+          delete tvFinalePendingIds[cid];
+        });
+      }
+      return false;
+    } catch (err) {
+      return false;
     }
   }
 
@@ -8919,6 +9121,9 @@
             if (e && e.timeline && e.timeline.hash) {
               setLastPlayedTimelineHash(e.timeline.hash);
             }
+            if (typeof setActivePlaybackContext === 'function') {
+              setActivePlaybackContext(e);
+            }
             if (!pTor && e && typeof e.url === 'string') {
               var urlHash = extractTorrentInfoHash(e.url);
               if (urlHash) pTor = { Hash: urlHash, MagnetUri: buildPortableMagnet(urlHash, pCard ? getCardTitle(pCard) : '') };
@@ -8969,6 +9174,20 @@
                     }
                   }
                 } catch (eBridge) {}
+              }
+              if (typeof evaluateAutoMarkWatched === 'function' && window.Lampa && Lampa.Storage) {
+                try {
+                  var fvEnd = Lampa.Storage.get('file_view', {}) || {};
+                  var endRec = null;
+                  if (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.timelineHash && fvEnd[activePlaybackMeta.timelineHash]) {
+                    endRec = fvEnd[activePlaybackMeta.timelineHash];
+                  }
+                  if (!endRec) {
+                    var lastH = (typeof getLastPlayedTimelineHash === 'function') ? getLastPlayedTimelineHash() : '';
+                    if (lastH && fvEnd[lastH]) endRec = fvEnd[lastH];
+                  }
+                  if (endRec) evaluateAutoMarkWatched(endRec);
+                } catch (eAw) {}
               }
               if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop', true);
             }, 300);
@@ -10375,6 +10594,7 @@
         show_favorites_now: getBool('show_favorites_now', true),
         favorites_sort: getFavoritesSort(),
         track_ongoing_episodes: getBool('track_ongoing_episodes', true),
+        auto_mark_watched: getBool('auto_mark_watched', true),
         auto_unfav_on_watched: getBool('auto_unfav_on_watched', false),
         auto_watch_new_seasons: getBool('auto_watch_new_seasons', true),
         hide_watched: getBool('hide_watched', true),
@@ -10469,6 +10689,7 @@
     if (typeof s.show_favorites_now === 'boolean') setBool('show_favorites_now', s.show_favorites_now);
     if (typeof s.favorites_sort === 'string') setFavoritesSort(s.favorites_sort);
     if (typeof s.track_ongoing_episodes === 'boolean') setBool('track_ongoing_episodes', s.track_ongoing_episodes);
+    if (typeof s.auto_mark_watched === 'boolean') setBool('auto_mark_watched', s.auto_mark_watched);
     if (typeof s.auto_unfav_on_watched === 'boolean') setBool('auto_unfav_on_watched', s.auto_unfav_on_watched);
     if (typeof s.auto_watch_new_seasons === 'boolean') setBool('auto_watch_new_seasons', s.auto_watch_new_seasons);
     if (typeof s.hide_watched === 'boolean') setBool('hide_watched', s.hide_watched);
@@ -11279,6 +11500,7 @@
         setBool('show_watching_now', true);
         setBool('show_favorites_now', true);
         setFavoritesSort('added');
+        setBool('auto_mark_watched', true);
         setBool('auto_unfav_on_watched', false);
         setBool('auto_watch_new_seasons', true);
         setBool('hide_watched', true);
@@ -14723,6 +14945,11 @@
             if (d && d.hash && ((Number(d.time) || 0) > 0 || (Number(d.percent) || 0) > 0)) {
               setLastPlayedTimelineHash(d.hash);
               scheduleHighlightLastTorrentEpisode();
+              if (typeof evaluateAutoMarkWatched === 'function') {
+                if (!activePlaybackMeta || !activePlaybackMeta.timelineHash || activePlaybackMeta.timelineHash === d.hash) {
+                  evaluateAutoMarkWatched(d);
+                }
+              }
             }
           } catch (err) {}
         });
@@ -14735,6 +14962,11 @@
           try {
             if (data && data.hash && ((Number(data.time) || 0) > 0 || (Number(data.percent) || 0) > 0)) {
               setLastPlayedTimelineHash(data.hash);
+              if (typeof evaluateAutoMarkWatched === 'function') {
+                if (!activePlaybackMeta || !activePlaybackMeta.timelineHash || activePlaybackMeta.timelineHash === data.hash) {
+                  evaluateAutoMarkWatched(data);
+                }
+              }
             }
           } catch (eU) {}
           return origTlUpdate.apply(this, arguments);
@@ -26538,6 +26770,7 @@
       addSettingsTrigger(COMP_LISTS, 'auto_watch_new_seasons', 'Новые сезоны просмотренных → в «Смотрю сейчас»', 'Автоматически возвращать сериал на верхнюю полку при выходе нового сезона', true);
       addSettingsTrigger(COMP_LISTS, 'hide_watched', 'Скрывать просмотренное с главной', 'Убирать отмеченные как просмотренные фильмы и сериалы из подборок', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'hide_watching', 'Скрывать «Смотрю сейчас» из подборок', 'Не дублировать фильмы и сериалы из «Смотрю сейчас» в остальных рядах главной', true, markDirty);
+      addSettingsTrigger(COMP_LISTS, 'auto_mark_watched', 'Автоматически отмечать просмотренным (≥90%)', 'Переносит фильм в «Просмотрено» при досмотре ≥90%, а сериал — после последней серии последнего сезона', true);
       addSettingsTrigger(COMP_LISTS, 'auto_unfav_on_watched', 'Убирать из «Избранного» при отметке «Просмотрено»', 'Автоматически удалять фильм/сериал из избранного после просмотра', false);
       addSettingsTrigger(COMP_LISTS, 'simplify_lampa_menus', 'Упрощать меню Lampa (убирать лишнее в «Прочее»)', 'Скрывает лишние пункты левого и правого меню Lampa в компактный раздел «Прочее»', true, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); if (typeof applyRightSettingsMenuSimplifier === 'function') applyRightSettingsMenuSimplifier(); });
       addSettingsTrigger(COMP_LISTS, 'split_east_asia_menu', 'Разделять «Восток и Азия» на 4 пункта в меню', 'Вынести Турецкое, Корейское, Индийское и Аниме отдельными пунктами в левом меню', false, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
