@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.106';
-  var PLUGIN_VER_NUM = 9992;
+  var PLUGIN_VER = 'v0.99.107';
+  var PLUGIN_VER_NUM = 9993;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ СИНХРОНИЗАЦИИ ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -294,38 +294,41 @@
     {
       id: 'scifi_action',
       mode: 'combo_scifi_action',
-      title: '2. Фантастика, триллеры и приключения',
-      subtitlePrefix: 'Наше → Мир',
-      subtitlePrefixWorldFirst: 'Мир → Наше',
+      title: '2. Фантастика, боевики, триллеры и криминал',
+      subtitlePrefix: 'Новинки → Фантастика/Фэнтези → Боевики → Триллеры, криминал и детективы',
+      subtitlePrefixWorldFirst: 'Мир → Наше: Новинки, Фантастика, Боевики, Триллеры и криминал',
       rows: [
-        'ru_m_scifi',
-        'ru_m_scifi_best',
-        'ru_m_fantasy',
-        'ru_m_fantasy_best',
-        'ru_m_action',
-        'ru_m_action_best',
-        'ru_m_thriller',
-        'ru_m_thriller_best',
-        'ru_tv_scifi',
-        'ru_tv_scifi_best',
-        'ru_tv_fantasy',
-        'ru_tv_fantasy_best',
-        'ru_tv_action',
-        'ru_tv_action_best',
+        'w_new_movies',
+        'w_new_series',
+        'ru_new_movies',
+        'ru_new_series',
         'w_m_scifi',
         'w_m_scifi_best',
         'w_m_fantasy',
         'w_m_fantasy_best',
-        'w_m_action',
-        'w_m_action_best',
-        'w_m_thriller',
-        'w_m_thriller_best',
         'w_tv_scifi',
         'w_tv_scifi_best',
         'w_tv_fantasy',
         'w_tv_fantasy_best',
+        'w_m_action',
+        'w_m_action_best',
         'w_tv_action',
-        'w_tv_action_best'
+        'w_tv_action_best',
+        'w_m_thriller',
+        'w_m_thriller_best',
+        'w_m_crime',
+        'w_m_detective',
+        'w_tv_detective',
+        'w_tv_crime',
+        'ru_m_scifi',
+        'ru_m_fantasy',
+        'ru_m_action',
+        'ru_m_thriller',
+        'ru_m_detective',
+        'ru_tv_scifi',
+        'ru_tv_action',
+        'ru_tv_detective',
+        'ru_tv_crime'
       ]
     },
     {
@@ -1379,7 +1382,7 @@
         '.ru-onb-btn { padding: 0.65em 1.15em; border-radius: 0.65em; font-size: 0.95em; font-weight: 700; background: rgba(255, 255, 255, 0.09); color: #e2e8f0; border: 2px solid transparent; cursor: pointer; }' +
         '.ru-onb-btn.is-primary { background: #facc15; color: #0b0f19; }' +
         '.ru-onb-btn.focus, .ru-onb-btn:hover { border-color: #fff; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45); }' +
-        'body.ru-kids-profile .full-start__button.view--torrent, body.ru-kids-profile .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
+        'body.ru-kids-profile:not(.ru-kids-allow-torrents) .full-start__button.view--torrent, body.ru-kids-profile:not(.ru-kids-allow-torrents) .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
       applyLiteModeClass();
@@ -10420,7 +10423,7 @@
       if (menuObserver) menuObserver.disconnect();
 
       var kidsActive = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
-      $('body').toggleClass('ru-kids-profile', kidsActive);
+      $('body').toggleClass('ru-kids-profile', kidsActive).toggleClass('ru-kids-allow-torrents', getBool('kids_show_quick_torrents', false));
       var defs = buildTorsherMenuDefs();
       if (kidsActive) {
         var kidsAllowed = {};
@@ -10616,6 +10619,7 @@
         show_favorites_now: getBool('show_favorites_now', true),
         favorites_sort: getFavoritesSort(),
         track_ongoing_episodes: getBool('track_ongoing_episodes', true),
+        kids_show_quick_torrents: getBool('kids_show_quick_torrents', false),
         auto_mark_watched: getBool('auto_mark_watched', true),
         auto_unfav_on_watched: getBool('auto_unfav_on_watched', false),
         auto_watch_new_seasons: getBool('auto_watch_new_seasons', true),
@@ -10711,6 +10715,7 @@
     if (typeof s.show_favorites_now === 'boolean') setBool('show_favorites_now', s.show_favorites_now);
     if (typeof s.favorites_sort === 'string') setFavoritesSort(s.favorites_sort);
     if (typeof s.track_ongoing_episodes === 'boolean') setBool('track_ongoing_episodes', s.track_ongoing_episodes);
+    if (typeof s.kids_show_quick_torrents === 'boolean') { setBool('kids_show_quick_torrents', s.kids_show_quick_torrents); try { $('body').toggleClass('ru-kids-allow-torrents', !!s.kids_show_quick_torrents); } catch (eKt) {} }
     if (typeof s.auto_mark_watched === 'boolean') setBool('auto_mark_watched', s.auto_mark_watched);
     if (typeof s.auto_unfav_on_watched === 'boolean') setBool('auto_unfav_on_watched', s.auto_unfav_on_watched);
     if (typeof s.auto_watch_new_seasons === 'boolean') setBool('auto_watch_new_seasons', s.auto_watch_new_seasons);
@@ -11522,6 +11527,8 @@
         setBool('show_watching_now', true);
         setBool('show_favorites_now', true);
         setFavoritesSort('added');
+        setBool('kids_show_quick_torrents', false);
+        try { $('body').removeClass('ru-kids-allow-torrents'); } catch (eKtR) {}
         setBool('auto_mark_watched', true);
         setBool('auto_unfav_on_watched', false);
         setBool('auto_watch_new_seasons', true);
@@ -18871,7 +18878,7 @@
     }
   }
 
-  function openUniversalRowEditor(mode, onBack) {
+  function openUniversalRowEditor(mode, onBack, focusRowId) {
     try {
       if (!window.Lampa || !Lampa.Select) return;
       var index = getAllRowsIndex();
@@ -18894,10 +18901,11 @@
           title: (i + 1) + '. ' + rTitle,
           subtitle: 'Нажмите, чтобы подвинуть ⬆/⬇ или убрать ряд',
           rowIdx: i,
-          rowId: rid
+          rowId: rid,
+          selected: !!(focusRowId && rid === focusRowId)
         });
       }
-      function openAddAnyRowPicker(scopeFilter) {
+      function openAddAnyRowPicker(scopeFilter, focusAddId) {
         if (!scopeFilter) {
           Lampa.Select.show({
             title: '➕ Добавить ряд — выберите раздел',
@@ -18933,7 +18941,8 @@
             title: (alreadyIn ? '✓ ' : '+ ') + labelK,
             subtitle: (mK.blockTitle ? (mK.blockTitle + ' · ') : '') + (alreadyIn ? 'Уже на странице (нажмите, чтобы убрать)' : 'Нажмите, чтобы добавить на страницу'),
             addId: idK,
-            alreadyIn: alreadyIn
+            alreadyIn: alreadyIn,
+            selected: !!(focusAddId && idK === focusAddId)
           });
         }
         if (!addItems.length) {
@@ -18964,7 +18973,7 @@
                 noty('Ряд добавлен');
               }
             }
-            setTimeout(function () { openAddAnyRowPicker(scopeFilter); }, 40);
+            setTimeout(function () { openAddAnyRowPicker(scopeFilter, a && a.addId); }, 40);
           },
           onBack: function () { setTimeout(function () { openAddAnyRowPicker(null); }, 40); }
         });
@@ -18987,34 +18996,73 @@
             reloadMain(mode, false);
             return;
           }
-          if (typeof sel.rowIdx === 'number') {
-            var idx = sel.rowIdx;
-            var actItems = [];
-            if (idx > 0) actItems.push({ title: '⬆ Поднять выше', move: -1 });
-            if (idx < curIds.length - 1) actItems.push({ title: '⬇ Опустить ниже', move: 1 });
-            if (idx > 0) actItems.push({ title: '⏫ В самый верх', move: 'top' });
-            if (curIds.length > 1) actItems.push({ title: '🗑 Убрать ряд со страницы', move: 'remove' });
-            Lampa.Select.show({
-              title: sel.title,
-              _ru_custom_select: true,
-              items: actItems,
-              onSelect: function (ma) {
-                if (!ma) return;
-                if (ma.move === -1 && idx > 0) {
-                  var tmp = curIds[idx - 1]; curIds[idx - 1] = curIds[idx]; curIds[idx] = tmp;
-                } else if (ma.move === 1 && idx < curIds.length - 1) {
-                  var tmp2 = curIds[idx + 1]; curIds[idx + 1] = curIds[idx]; curIds[idx] = tmp2;
-                } else if (ma.move === 'top' && idx > 0) {
-                  var el = curIds.splice(idx, 1)[0]; curIds.unshift(el);
-                } else if (ma.move === 'remove' && curIds.length > 1) {
-                  curIds.splice(idx, 1);
-                }
-                saveIdsFn(curIds);
-                settingsDirty = true;
+          if (typeof sel.rowIdx === 'number' && sel.rowId) {
+            function openRowMoveSubmenu(targetRowId, focusMove) {
+              var idx = curIds.indexOf(targetRowId);
+              if (idx === -1) {
                 setTimeout(function () { openUniversalRowEditor(mode, onBack); }, 40);
-              },
-              onBack: function () { setTimeout(function () { openUniversalRowEditor(mode, onBack); }, 40); }
-            });
+                return;
+              }
+              var mRow = index[targetRowId];
+              var rowLabel = mRow ? (mRow.labeledTitle || (mRow.row && mRow.row.title) || targetRowId) : targetRowId;
+              var actItems = [];
+              if (idx > 0) actItems.push({ title: '⬆ Поднять выше', move: -1, selected: focusMove === -1 });
+              if (idx < curIds.length - 1) actItems.push({ title: '⬇ Опустить ниже', move: 1, selected: focusMove === 1 });
+              if (idx > 0) actItems.push({ title: '⏫ В самый верх (1-е место)', move: 'top', selected: focusMove === 'top' });
+              if (idx < curIds.length - 1) actItems.push({ title: '⏬ В самый низ', move: 'bottom', selected: focusMove === 'bottom' });
+              if (curIds.length > 1) actItems.push({ title: '🗑 Убрать ряд со страницы', move: 'remove' });
+              actItems.push({ title: '← Вернуться к списку рядов', move: 'back' });
+              Lampa.Select.show({
+                title: (idx + 1) + '/' + curIds.length + ' — ' + rowLabel,
+                _ru_custom_select: true,
+                items: actItems,
+                onSelect: function (ma) {
+                  if (!ma || ma.move === 'back') {
+                    setTimeout(function () { openUniversalRowEditor(mode, onBack, targetRowId); }, 40);
+                    return;
+                  }
+                  if (ma.move === -1 && idx > 0) {
+                    var tmp = curIds[idx - 1]; curIds[idx - 1] = curIds[idx]; curIds[idx] = tmp;
+                    saveIdsFn(curIds);
+                    settingsDirty = true;
+                    setTimeout(function () { openRowMoveSubmenu(targetRowId, -1); }, 30);
+                    return;
+                  }
+                  if (ma.move === 1 && idx < curIds.length - 1) {
+                    var tmp2 = curIds[idx + 1]; curIds[idx + 1] = curIds[idx]; curIds[idx] = tmp2;
+                    saveIdsFn(curIds);
+                    settingsDirty = true;
+                    setTimeout(function () { openRowMoveSubmenu(targetRowId, 1); }, 30);
+                    return;
+                  }
+                  if (ma.move === 'top' && idx > 0) {
+                    var el = curIds.splice(idx, 1)[0]; curIds.unshift(el);
+                    saveIdsFn(curIds);
+                    settingsDirty = true;
+                    setTimeout(function () { openUniversalRowEditor(mode, onBack, targetRowId); }, 40);
+                    return;
+                  }
+                  if (ma.move === 'bottom' && idx < curIds.length - 1) {
+                    var elB = curIds.splice(idx, 1)[0]; curIds.push(elB);
+                    saveIdsFn(curIds);
+                    settingsDirty = true;
+                    setTimeout(function () { openUniversalRowEditor(mode, onBack, targetRowId); }, 40);
+                    return;
+                  }
+                  if (ma.move === 'remove' && curIds.length > 1) {
+                    curIds.splice(idx, 1);
+                    var nextFocus = curIds[Math.min(idx, curIds.length - 1)] || '';
+                    saveIdsFn(curIds);
+                    settingsDirty = true;
+                    setTimeout(function () { openUniversalRowEditor(mode, onBack, nextFocus); }, 40);
+                    return;
+                  }
+                  setTimeout(function () { openUniversalRowEditor(mode, onBack, targetRowId); }, 40);
+                },
+                onBack: function () { setTimeout(function () { openUniversalRowEditor(mode, onBack, targetRowId); }, 40); }
+              });
+            }
+            openRowMoveSubmenu(sel.rowId, -1);
           }
         },
         onBack: function () {
@@ -26825,6 +26873,7 @@
       // === 2. ТОРРЕНТЫ, ПАРСЕРЫ И СКАЧИВАНИЕ ===
       addBackToMainParam(COMP_TORRENTS);
       addSettingsTrigger(COMP_TORRENTS, 'torrents_quick_picks', 'Быстрый выбор торрентов (постеры)', 'Показывать ряд постеров-пресетов (Лучший, 4K SDR, 4K HDR/DV, 1080p, 720p) в торрентах и поиске', true);
+      addSettingsTrigger(COMP_TORRENTS, 'kids_show_quick_torrents', 'Выбор лучших торрентов в детском профиле', 'Показывать кнопку «Торренты» и карточки быстрого выбора торрентов внутри детского профиля', false, function (on) { try { $('body').toggleClass('ru-kids-allow-torrents', !!on); } catch (e) {} });
       addSettingsButtons(COMP_TORRENTS, [
         { id: 'public_parsers_btn', name: 'Публичные парсеры', desc: 'Выбор активного парсера, проверка доступности и авто-резерв без сервера', onChange: openPublicParsersMenu },
         { id: 'best_torrent_btn', name: 'Автоподбор лучшего торрента (Play)', desc: 'Пресеты качества, битрейт, русская дорожка, DV/HDR (локально для этого устройства)', onChange: openBestTorrentSettingsMenu }
