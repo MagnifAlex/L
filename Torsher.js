@@ -2,8 +2,14 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.100';
-  var PLUGIN_VER_NUM = 9986;
+  var PLUGIN_VER = 'v0.99.103';
+  var PLUGIN_VER_NUM = 9989;
+
+  // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ СИНХРОНИЗАЦИИ (код 6 символов: русские строчные + цифры) ===
+  // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
+  var ENCRYPTED_SERVER_VAULT = [
+    // 'v1:300000:...'
+  ];
 
   function isAndroidTvDevice() {
     try {
@@ -11378,10 +11384,30 @@
     }
   }
 
-  function setSyncDefaultServer(url) {
+  function isSyncServerViaCode() {
     try {
-      Lampa.Storage.set(PLUGIN_ID + '_sync_server', normalizeServerUrl(url));
+      return !!getBool('sync_server_via_code', false) && !!getSyncDefaultServer();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getSyncServerDisplayName(acc) {
+    if (acc && acc.server) return acc.server;
+    var raw = getSyncDefaultServer();
+    if (!raw) return '';
+    if (isSyncServerViaCode()) return 'Торшер Sync';
+    return raw;
+  }
+
+  function setSyncDefaultServer(url, opts) {
+    var norm = normalizeServerUrl(url);
+    try {
+      Lampa.Storage.set(PLUGIN_ID + '_sync_server', norm);
+      var viaCode = !!(opts && opts.viaCode && norm);
+      setBool('sync_server_via_code', viaCode);
     } catch (e) {}
+    return norm;
   }
 
   function getSettingsUpdatedAt() {
@@ -12751,7 +12777,7 @@
       { title: acc.isKids ? '🎨 Цвет фона аватара' : '🎨 Цвет иконки', subtitle: acc.isKids ? 'Меняет цвет кружка за животным на всех устройствах' : 'Цвет иконки Торшера в шапке', action: 'color' },
       { title: (acc.isKids ? '🧸 Детский профиль и PIN (ВКЛ)' : '🧸 Детский профиль и PIN-код'), action: 'kids_pin' },
       { title: 'Ключ: ' + (acc.key ? ('••••' + String(acc.key).slice(-4)) : 'Не задан'), action: 'key' },
-      { title: 'Сервер: ' + (acc.server || ('По умолчанию (' + (getSyncDefaultServer() || 'не задан') + ')')), action: 'server' }
+      { title: 'Сервер: ' + (acc.server || ('По умолчанию (' + (getSyncServerDisplayName() || 'не задан') + ')')), action: 'server' }
     ];
     items = items.filter(Boolean);
     if (getAccountsList().length > 1) {
@@ -12957,9 +12983,343 @@
     }
   }
 
+  // === Зашифрованный сейф серверов (v1: PBKDF2-HMAC-SHA256 + HMAC-SHA256-CTR + Encrypt-then-MAC) ===
+  function normalizeServerVaultCode(code) {
+    return String(code || '').trim().toLowerCase().replace(/ё/g, 'е').replace(/[\s\-]+/g, '');
+  }
+
+  function looksLikeServerVaultCode(val) {
+    var s = String(val || '').trim();
+    if (!s || s.length < 4 || s.length > 40) return false;
+    if (/^https?:\/\//i.test(s)) return false;
+    if (s.indexOf('/') !== -1 || s.indexOf('.') !== -1 || s.indexOf(':') !== -1) return false;
+    return true;
+  }
+
+  function vaultUtf8ToBytes(str) {
+    var s = String(str || '');
+    if (typeof TextEncoder === 'function') {
+      return new TextEncoder().encode(s);
+    }
+    var bin = unescape(encodeURIComponent(s));
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function vaultBytesToUtf8(bytes) {
+    if (typeof TextDecoder === 'function') {
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return decodeURIComponent(escape(bin));
+  }
+
+  function vaultBase64ToBytes(b64) {
+    var clean = String(b64 || '').replace(/\s+/g, '');
+    if (typeof atob === 'function') {
+      var bin = atob(clean);
+      var out = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    if (typeof Buffer === 'function') {
+      return new Uint8Array(Buffer.from(clean, 'base64'));
+    }
+    return new Uint8Array(0);
+  }
+
+  function vaultConcatBytes(parts) {
+    var total = 0;
+    for (var i = 0; i < parts.length; i++) total += parts[i].length;
+    var out = new Uint8Array(total);
+    var off = 0;
+    for (var j = 0; j < parts.length; j++) {
+      out.set(parts[j], off);
+      off += parts[j].length;
+    }
+    return out;
+  }
+
+  function vaultConstTimeEqual(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) diff |= (a[i] ^ b[i]);
+    return diff === 0;
+  }
+
+  // Компактный стандартный SHA-256 (FIPS 180-4) для работы на HTTP и старых Android TV WebView без crypto.subtle
+  var VAULT_SHA256_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ];
+
+  function vaultSha256(msg) {
+    var len = msg.length;
+    var bitLenHi = Math.floor(len / 0x20000000);
+    var bitLenLo = (len << 3) >>> 0;
+    var padLen = ((len + 9 + 63) & ~63);
+    var buf = new Uint8Array(padLen);
+    buf.set(msg, 0);
+    buf[len] = 0x80;
+    buf[padLen - 8] = (bitLenHi >>> 24) & 0xff;
+    buf[padLen - 7] = (bitLenHi >>> 16) & 0xff;
+    buf[padLen - 6] = (bitLenHi >>> 8) & 0xff;
+    buf[padLen - 5] = bitLenHi & 0xff;
+    buf[padLen - 4] = (bitLenLo >>> 24) & 0xff;
+    buf[padLen - 3] = (bitLenLo >>> 16) & 0xff;
+    buf[padLen - 2] = (bitLenLo >>> 8) & 0xff;
+    buf[padLen - 1] = bitLenLo & 0xff;
+
+    var h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+    var h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+    var w = new Int32Array(64);
+
+    for (var off = 0; off < padLen; off += 64) {
+      for (var i = 0; i < 16; i++) {
+        var j = off + (i << 2);
+        w[i] = (buf[j] << 24) | (buf[j + 1] << 16) | (buf[j + 2] << 8) | buf[j + 3];
+      }
+      for (var i2 = 16; i2 < 64; i2++) {
+        var x0 = w[i2 - 15];
+        var s0 = ((x0 >>> 7) | (x0 << 25)) ^ ((x0 >>> 18) | (x0 << 14)) ^ (x0 >>> 3);
+        var x1 = w[i2 - 2];
+        var s1 = ((x1 >>> 17) | (x1 << 15)) ^ ((x1 >>> 19) | (x1 << 13)) ^ (x1 >>> 10);
+        w[i2] = (w[i2 - 16] + s0 + w[i2 - 7] + s1) | 0;
+      }
+      var a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (var r = 0; r < 64; r++) {
+        var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + VAULT_SHA256_K[r] + w[r]) | 0;
+        var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0;
+        d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0;
+      h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
+    }
+    var out = new Uint8Array(32);
+    var hs = [h0, h1, h2, h3, h4, h5, h6, h7];
+    for (var k = 0; k < 8; k++) {
+      out[k * 4] = (hs[k] >>> 24) & 0xff;
+      out[k * 4 + 1] = (hs[k] >>> 16) & 0xff;
+      out[k * 4 + 2] = (hs[k] >>> 8) & 0xff;
+      out[k * 4 + 3] = hs[k] & 0xff;
+    }
+    return out;
+  }
+
+  function vaultHmacSha256(keyBytes, msgBytes) {
+    var k = keyBytes.length > 64 ? vaultSha256(keyBytes) : keyBytes;
+    var ipad = new Uint8Array(64 + msgBytes.length);
+    var opad = new Uint8Array(96);
+    for (var i = 0; i < 64; i++) {
+      var kv = i < k.length ? k[i] : 0;
+      ipad[i] = kv ^ 0x36;
+      opad[i] = kv ^ 0x5c;
+    }
+    ipad.set(msgBytes, 64);
+    var inner = vaultSha256(ipad);
+    opad.set(inner, 64);
+    return vaultSha256(opad);
+  }
+
+  function vaultPbkdf2Sha256Async(passBytes, saltBytes, iterations, dkLen, cb) {
+    // 1. Быстрый нативный путь через Web Crypto API (HTTPS / современный WebView)
+    try {
+      var subtle = (typeof window !== 'undefined' && window.crypto && window.crypto.subtle)
+        ? window.crypto.subtle
+        : (typeof crypto !== 'undefined' && crypto && crypto.subtle ? crypto.subtle : null);
+      if (subtle && typeof subtle.importKey === 'function' && typeof subtle.deriveBits === 'function') {
+        subtle.importKey('raw', passBytes, { name: 'PBKDF2' }, false, ['deriveBits'])
+          .then(function (baseKey) {
+            return subtle.deriveBits(
+              { name: 'PBKDF2', salt: saltBytes, iterations: iterations, hash: 'SHA-256' },
+              baseKey,
+              dkLen * 8
+            );
+          })
+          .then(function (bits) {
+            cb(null, new Uint8Array(bits));
+          })
+          .catch(function () {
+            vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb);
+          });
+        return;
+      }
+    } catch (eSub) {}
+    // 2. Универсальный асинхронный JS-fallback (для HTTP и старых Android TV WebView)
+    vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb);
+  }
+
+  function vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb) {
+    var blocks = Math.ceil(dkLen / 32);
+    var dk = new Uint8Array(blocks * 32);
+    var curBlock = 1;
+    var CHUNK = 8000;
+
+    function runBlock() {
+      if (curBlock > blocks) {
+        cb(null, dk.subarray(0, dkLen));
+        return;
+      }
+      var blockSalt = new Uint8Array(saltBytes.length + 4);
+      blockSalt.set(saltBytes, 0);
+      blockSalt[saltBytes.length] = (curBlock >>> 24) & 0xff;
+      blockSalt[saltBytes.length + 1] = (curBlock >>> 16) & 0xff;
+      blockSalt[saltBytes.length + 2] = (curBlock >>> 8) & 0xff;
+      blockSalt[saltBytes.length + 3] = curBlock & 0xff;
+
+      var u = vaultHmacSha256(passBytes, blockSalt);
+      var t = new Uint8Array(u);
+      var iterDone = 1;
+
+      function stepChunk() {
+        var target = Math.min(iterations, iterDone + CHUNK);
+        for (; iterDone < target; iterDone++) {
+          u = vaultHmacSha256(passBytes, u);
+          for (var i = 0; i < 32; i++) t[i] ^= u[i];
+        }
+        if (iterDone < iterations) {
+          setTimeout(stepChunk, 0);
+        } else {
+          dk.set(t, (curBlock - 1) * 32);
+          curBlock += 1;
+          setTimeout(runBlock, 0);
+        }
+      }
+      stepChunk();
+    }
+    runBlock();
+  }
+
+  function vaultXorHmacCtr(encKey, iv, inputBytes) {
+    var out = new Uint8Array(inputBytes.length);
+    var ivCtr = new Uint8Array(iv.length + 4);
+    ivCtr.set(iv, 0);
+    var offset = 0;
+    var blockIndex = 0;
+    while (offset < inputBytes.length) {
+      ivCtr[iv.length] = (blockIndex >>> 24) & 0xff;
+      ivCtr[iv.length + 1] = (blockIndex >>> 16) & 0xff;
+      ivCtr[iv.length + 2] = (blockIndex >>> 8) & 0xff;
+      ivCtr[iv.length + 3] = blockIndex & 0xff;
+      var ks = vaultHmacSha256(encKey, ivCtr);
+      var chunkLen = Math.min(32, inputBytes.length - offset);
+      for (var i = 0; i < chunkLen; i++) {
+        out[offset + i] = inputBytes[offset + i] ^ ks[i];
+      }
+      offset += chunkLen;
+      blockIndex += 1;
+    }
+    return out;
+  }
+
+  function decryptServerVaultEntryAsync(entryStr, rawCode, cb) {
+    try {
+      var parts = String(entryStr || '').trim().split(':');
+      if (parts.length !== 6 || parts[0] !== 'v1') { cb(null); return; }
+      var iterations = parseInt(parts[1], 10);
+      if (isNaN(iterations) || iterations < 10000 || iterations > 1000000) { cb(null); return; }
+      var normCode = normalizeServerVaultCode(rawCode);
+      if (!normCode) { cb(null); return; }
+      var salt = vaultBase64ToBytes(parts[2]);
+      var iv = vaultBase64ToBytes(parts[3]);
+      var cipher = vaultBase64ToBytes(parts[4]);
+      var mac = vaultBase64ToBytes(parts[5]);
+      if (salt.length !== 16 || iv.length !== 16 || mac.length !== 32 || cipher.length < 4) { cb(null); return; }
+
+      var passBytes = vaultUtf8ToBytes(normCode);
+      vaultPbkdf2Sha256Async(passBytes, salt, iterations, 64, function (err, dk) {
+        try {
+          if (err || !dk || dk.length < 64) { cb(null); return; }
+          var encKey = dk.subarray(0, 32);
+          var macKey = dk.subarray(32, 64);
+          var aad = vaultUtf8ToBytes('torsher-vault-v1|' + iterations + '|');
+          var expectedMac = vaultHmacSha256(macKey, vaultConcatBytes([aad, salt, iv, cipher]));
+          if (!vaultConstTimeEqual(mac, expectedMac)) { cb(null); return; }
+
+          var plain = vaultXorHmacCtr(encKey, iv, cipher);
+          var jsonLen = ((plain[0] << 8) | plain[1]) >>> 0;
+          if (jsonLen < 2 || jsonLen + 2 > plain.length) { cb(null); return; }
+          var jsonText = vaultBytesToUtf8(plain.subarray(2, 2 + jsonLen));
+          var parsed = JSON.parse(jsonText);
+          if (!parsed || typeof parsed.u !== 'string' || !/^https?:\/\//i.test(parsed.u)) { cb(null); return; }
+          cb({ u: parsed.u, n: typeof parsed.n === 'string' ? parsed.n : '' });
+        } catch (eDec) {
+          cb(null);
+        }
+      });
+    } catch (e) {
+      cb(null);
+    }
+  }
+
+  function resolveServerVaultByCode(rawCode, cb, customVault) {
+    var list = Array.isArray(customVault)
+      ? customVault
+      : (typeof ENCRYPTED_SERVER_VAULT !== 'undefined' && Array.isArray(ENCRYPTED_SERVER_VAULT) ? ENCRYPTED_SERVER_VAULT : []);
+    if (!list.length) { cb(null); return; }
+    var idx = 0;
+    function next() {
+      if (idx >= list.length) { cb(null); return; }
+      var item = list[idx++];
+      if (!item || typeof item !== 'string') { next(); return; }
+      decryptServerVaultEntryAsync(item, rawCode, function (res) {
+        if (res && res.u) cb(res);
+        else next();
+      });
+    }
+    next();
+  }
+
+  function applyServerVaultCodeValue(val, onSaved) {
+    var vaultLen = (typeof ENCRYPTED_SERVER_VAULT !== 'undefined' && Array.isArray(ENCRYPTED_SERVER_VAULT)) ? ENCRYPTED_SERVER_VAULT.length : 0;
+    if (!vaultLen) {
+      noty('В torsher.js ещё не добавлены зашифрованные серверы (ENCRYPTED_SERVER_VAULT пуст)');
+      return;
+    }
+    noty('🔐 Проверяем код сервера...');
+    resolveServerVaultByCode(val, function (res) {
+      if (!res || !res.u) {
+        noty('❌ Код сервера не подошёл');
+        return;
+      }
+      var norm = setSyncDefaultServer(res.u, { viaCode: true });
+      updateHeaderAccountIcon();
+      noty('✅ Сервер «Торшер Sync» подключён!');
+      if (typeof onSaved === 'function') onSaved(norm);
+    });
+  }
+
+  function openSyncServerCodeInput(onSaved) {
+    promptTextValue('Секретный код сервера (6 символов)', '', function (val) {
+      var clean = String(val || '').trim();
+      if (!clean) return;
+      applyServerVaultCodeValue(clean, onSaved);
+    });
+  }
+
   function openSyncServerInput(onSaved) {
-    promptTextValue('Сервер синхронизации (https://...)', getSyncDefaultServer(), function (val) {
-      var norm = setSyncDefaultServer(val);
+    // Если сервер подключён по секретному коду — не подставляем реальный URL в поле ввода
+    var initialVal = isSyncServerViaCode() ? '' : getSyncDefaultServer();
+    promptTextValue('Сервер синхронизации (https://... или код сервера)', initialVal, function (val) {
+      var clean = String(val || '').trim();
+      if (looksLikeServerVaultCode(clean)) {
+        applyServerVaultCodeValue(clean, onSaved);
+        return;
+      }
+      var norm = setSyncDefaultServer(clean, { viaCode: false });
       updateHeaderAccountIcon();
       noty(norm ? ('Сервер сохранён: ' + norm) : 'Сервер синхронизации очищен');
       if (typeof onSaved === 'function') onSaved(norm);
@@ -13102,13 +13462,13 @@
     try {
       if (!window.Lampa || !Lampa.Select) return;
       var acc = active || getActiveAccount();
-      var srvUrl = getSyncDefaultServer();
+      var srvDisplay = getSyncServerDisplayName();
       var items = [
         { title: '📺 Войти по 6-значному коду', subtitle: 'Ввести одноразовый код с другого устройства или из админки', action: 'tv_code_login' },
         { title: '🔗 Связанные профили (подтянуть / отвязать)', subtitle: 'Добавить профили с других устройств или отвязать лишние', action: 'linked_profiles' },
         { title: '🔑 Войти по ключу (TR-XXXX-XXXX)', subtitle: acc && acc.login ? ('Подключён: @' + acc.login) : 'Полный ключ доступа для синхронизации и друзей', action: 'login_key' },
         { title: '🔄 Синхронизировать все аккаунты сейчас', subtitle: formatSyncStatusLine(acc), action: 'sync_now' },
-        { title: '🌐 Сервер синхронизации', subtitle: srvUrl || 'Не задан', action: 'default_server' }
+        { title: '🌐 Сервер синхронизации', subtitle: srvDisplay || 'Не задан', action: 'default_server' }
       ];
       Lampa.Select.show({
         title: 'Устройства, вход и сервер',
@@ -13124,10 +13484,8 @@
           } else if (a.action === 'sync_now') {
             syncAllAccounts({ reason: 'manual', manual: true });
           } else if (a.action === 'default_server') {
-            promptTextValue('Сервер синхронизации (https://...)', getSyncDefaultServer(), function (val) {
-              setSyncDefaultServer(val);
-              updateHeaderAccountIcon();
-              if (val && (getActiveAccount().token || getActiveAccount().key)) syncActiveAccount({ manual: true });
+            openSyncServerInput(function (norm) {
+              if (norm && (getActiveAccount().token || getActiveAccount().key)) syncActiveAccount({ manual: true });
             });
           }
         },
@@ -19333,13 +19691,15 @@
     var doneCount = 0;
 
     function formatRow(c, r) {
+      var maskSyncUrl = c.id === 'sync' && typeof isSyncServerViaCode === 'function' && isSyncServerViaCode();
+      var displayUrl = maskSyncUrl ? 'Торшер Sync' : c.url;
       if (!c.url) return { title: '⚪ ' + c.label + ': не настроен', subtitle: 'Адрес не указан в настройках', action: 'noop' };
-      if (!r) return { title: '⏳ ' + c.label + ': проверка...', subtitle: c.url, action: 'noop' };
+      if (!r) return { title: '⏳ ' + c.label + ': проверка...', subtitle: displayUrl, action: 'noop' };
       var icon = !r.ok ? '🔴' : (r.ms <= 800 ? '🟢' : '🟡');
       var stateTxt = !r.ok
         ? (r.reason === 'timeout' ? 'Таймаут' : ('Нет ответа (' + (r.status || r.reason) + ')'))
         : ('OK · ' + r.ms + ' мс');
-      var sub = c.url;
+      var sub = displayUrl;
       if (c.id === 'sync' && r.ok && r.data && r.data.ramCache) {
         var rc = r.data.ramCache;
         sub = 'v' + (r.data.version || '?') + ' · RAM-кеш: сброс каждые ' + (rc.flushIntervalHours || 0) + ' ч · ожидают записи: ' + (rc.dirtyUsers || 0);
@@ -20551,7 +20911,7 @@
       }
       if (!(typeof isActiveProfileKids === 'function' && isActiveProfileKids())) {
         offItems.push({ title: '🔑 Войти по ключу', subtitle: 'Подключиться к серверу для друзей и синхронизации', action: 'login' });
-        offItems.push({ title: '⚙️ Настроить сервер синхронизации', subtitle: getSyncDefaultServer() || 'Адрес не задан', action: 'server' });
+        offItems.push({ title: '⚙️ Настроить сервер синхронизации', subtitle: (typeof getSyncServerDisplayName === 'function' ? getSyncServerDisplayName() : getSyncDefaultServer()) || 'Адрес не задан', action: 'server' });
       }
       Lampa.Select.show({
         title: (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) ? 'Советы от семьи' : 'Друзья и семья Торшера',
@@ -24641,6 +25001,8 @@
         } catch (eBc) {}
       }
 
+      var hideServerUrl = typeof isSyncServerViaCode === 'function' && isSyncServerViaCode();
+
       if (!isTv) {
         var iframeUrl = fullUrl + (fullUrl.indexOf('?') === -1 ? '?' : '&') + 'embed=1';
         var $ovTouch = $(
@@ -24648,8 +25010,8 @@
             '<div class="ru-help-topbar">' +
               '<div class="ru-help-title">❓ Справка по Торшеру</div>' +
               '<div class="ru-help-actions">' +
-                '<div class="ru-help-btn selector" data-act="tv_mode">📺 Режим пульта + QR</div>' +
-                '<div class="ru-help-btn selector" data-act="ext">↗ В браузере</div>' +
+                '<div class="ru-help-btn selector" data-act="tv_mode">' + (hideServerUrl ? '📺 Встроенная справка' : '📺 Режим пульта + QR') + '</div>' +
+                (hideServerUrl ? '' : '<div class="ru-help-btn selector" data-act="ext">↗ В браузере</div>') +
                 '<div class="ru-help-btn ru-help-btn--close selector" data-act="close">✕ Закрыть</div>' +
               '</div>' +
             '</div>' +
@@ -24694,19 +25056,21 @@
             '<div class="ru-help-title">❓ Справка по Торшеру</div>' +
             '<div class="ru-help-actions">' +
               '<div class="ru-help-btn selector" data-act="search">🔍 Поиск</div>' +
-              '<div class="ru-help-btn selector" data-act="fullhtml">🌐 Полная I.html</div>' +
+              (hideServerUrl ? '' : '<div class="ru-help-btn selector" data-act="fullhtml">🌐 Полная I.html</div>') +
               '<div class="ru-help-btn ru-help-btn--close selector" data-act="close">✕ Закрыть</div>' +
             '</div>' +
           '</div>' +
           '<div class="ru-help-tabs"></div>' +
           '<div class="ru-help-tv-body">' +
             '<div class="ru-help-tv-main"></div>' +
-            '<div class="ru-help-tv-qr">' +
-              '<div class="ru-help-qr-title">📱 Удобнее читать на телефоне?</div>' +
-              '<div class="ru-help-qr-box"></div>' +
-              '<div class="ru-help-qr-hint">Наведите камеру смартфона, чтобы открыть полную инструкцию с поиском</div>' +
-              '<div class="ru-help-qr-url"></div>' +
-            '</div>' +
+            (hideServerUrl ? '' : (
+              '<div class="ru-help-tv-qr">' +
+                '<div class="ru-help-qr-title">📱 Удобнее читать на телефоне?</div>' +
+                '<div class="ru-help-qr-box"></div>' +
+                '<div class="ru-help-qr-hint">Наведите камеру смартфона, чтобы открыть полную инструкцию с поиском</div>' +
+                '<div class="ru-help-qr-url"></div>' +
+              '</div>'
+            )) +
           '</div>' +
         '</div>'
       );
@@ -24717,6 +25081,7 @@
       var $qrUrl = $ovTv.find('.ru-help-qr-url');
 
       function updateQrPanel() {
+        if (hideServerUrl || !$qrBox.length) return;
         var qrLink = getHelpGuideUrl(activeSec, 'tv');
         var svgHtml = buildLocalQrSvg(qrLink);
         if (svgHtml) {
@@ -24724,7 +25089,7 @@
         } else {
           $qrBox.text('QR недоступен');
         }
-        $qrUrl.text(baseUrl.replace(/^https?:\/\//i, ''));
+        $qrUrl.text((typeof isSyncServerViaCode === 'function' && isSyncServerViaCode()) ? 'Торшер Sync · Справка' : baseUrl.replace(/^https?:\/\//i, ''));
       }
 
       function renderTvContent(focusEl) {
@@ -26191,8 +26556,11 @@
       // === 4. СИНХРОНИЗАЦИЯ И ПРОФИЛИ ===
       addBackToMainParam(COMP_SYNC);
       addSettingsButtons(COMP_SYNC, [
-        { id: 'sync_server_btn', name: 'Сервер синхронизации', desc: 'URL вашего сервера (например, https://nas.example.ts.net:8787)', onChange: function () {
+        { id: 'sync_server_btn', name: 'Сервер синхронизации', desc: 'URL вашего сервера (https://...) или короткий секретный код', onChange: function () {
           openSyncServerInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
+        } },
+        { id: 'sync_server_code_btn', name: '🔑 Подключить сервер по коду', desc: 'Ввести короткий 6-символьный код (русские буквы и цифры) из зашифрованного сейфа', onChange: function () {
+          openSyncServerCodeInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
         { id: 'sync_login_btn', name: '🔑 Войти по ключу', desc: 'Авторизация по ключу доступа для синхронизации, друзей и рекомендаций', onChange: function () { if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(getActiveAccount()); } },
         { id: 'sync_tv_code_login_btn', name: '📺 Войти по 6-значному коду (ТВ)', desc: 'Быстрый вход на телевизоре по одноразовому коду с телефона или админки', onChange: function () { if (typeof openTvCodeLoginFlow === 'function') openTvCodeLoginFlow(getActiveAccount()); } },
