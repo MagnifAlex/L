@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.113';
-  var PLUGIN_VER_NUM = 9999;
+  var PLUGIN_VER = 'v0.99.114';
+  var PLUGIN_VER_NUM = 10000;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -600,6 +600,138 @@
     return lines.join('\n');
   }
 
+  // --- Профилировщик фризов (Long Tasks > 80 мс, v0.99.114) ---
+  var torsherPerfStats = {
+    startedAt: Date.now(),
+    longTasks: 0,
+    maxMs: 0,
+    lastAt: 0,
+    lastOwnAt: 0,
+    bySource: { renderPump: 0, badges: 0, prefetch: 0, sync: 0, other: 0 },
+    recent: []
+  };
+
+  function recordPerfTask(source, durMs) {
+    try {
+      var ms = Math.round(Number(durMs || 0));
+      var now = Date.now();
+      if (source && source !== 'other') torsherPerfStats.lastOwnAt = now;
+      if (ms < 80) return;
+      var key = Object.prototype.hasOwnProperty.call(torsherPerfStats.bySource, source) ? source : 'other';
+      torsherPerfStats.longTasks += 1;
+      torsherPerfStats.bySource[key] += 1;
+      if (ms > torsherPerfStats.maxMs) torsherPerfStats.maxMs = ms;
+      torsherPerfStats.lastAt = now;
+      torsherPerfStats.recent.push({ src: key, ms: ms, ts: formatDiagTime(now) });
+      if (torsherPerfStats.recent.length > 12) torsherPerfStats.recent.shift();
+    } catch (e) {}
+  }
+
+  function resetPerfStats() {
+    torsherPerfStats.startedAt = Date.now();
+    torsherPerfStats.longTasks = 0;
+    torsherPerfStats.maxMs = 0;
+    torsherPerfStats.lastAt = 0;
+    torsherPerfStats.bySource = { renderPump: 0, badges: 0, prefetch: 0, sync: 0, other: 0 };
+    torsherPerfStats.recent = [];
+  }
+
+  function formatPerfStatsSummary() {
+    if (!torsherPerfStats.longTasks) {
+      return 'Фризов >80 мс не зафиксировано (плавная работа)';
+    }
+    var b = torsherPerfStats.bySource;
+    return 'Всего: ' + torsherPerfStats.longTasks + ' (макс ' + torsherPerfStats.maxMs + ' мс) • ряды:' + b.renderPump + ' бейджи:' + b.badges + ' торр:' + b.prefetch + ' синк:' + b.sync + ' Lampa/др:' + b.other;
+  }
+
+  function openFreezeProfilerModal(onBack) {
+    try {
+      if (!window.Lampa || !Lampa.Select) return;
+      var b = torsherPerfStats.bySource;
+      var items = [
+        {
+          title: '📊 Сводка фризов (кадры > 80 мс)',
+          subtitle: formatPerfStatsSummary(),
+          action: 'noop'
+        },
+        {
+          title: '🎬 Рендер рядов (renderPump): ' + b.renderPump,
+          subtitle: 'Вставка и инициализация рядов карточек на главной',
+          action: 'noop'
+        },
+        {
+          title: '🏷️ Отрисовка бейджей (badges): ' + b.badges,
+          subtitle: 'Обновление меток «Смотрю», «Избранное», серий и прогресса',
+          action: 'noop'
+        },
+        {
+          title: '🧲 Предподбор торрентов (prefetch): ' + b.prefetch,
+          subtitle: 'Фоновый разбор торрентов для «Смотрю сейчас»',
+          action: 'noop'
+        },
+        {
+          title: '☁️ Синхронизация (sync): ' + b.sync,
+          subtitle: 'Слияние данных и сохранение состояния',
+          action: 'noop'
+        },
+        {
+          title: '🌐 Lampa / сторонние плагины (other): ' + b.other,
+          subtitle: 'Долгие задачи вне Торшера (по PerformanceObserver)',
+          action: 'noop'
+        },
+        {
+          title: '🧹 Сбросить счётчики профилировщика',
+          subtitle: 'Начать замер заново',
+          action: 'reset_perf'
+        }
+      ];
+      for (var i = torsherPerfStats.recent.length - 1; i >= 0; i--) {
+        var r = torsherPerfStats.recent[i];
+        items.push({
+          title: '[' + r.ts + '] ' + r.ms + ' мс — ' + r.src,
+          subtitle: 'Зафиксированная задержка главного потока',
+          action: 'noop'
+        });
+      }
+      Lampa.Select.show({
+        title: '⚡ Профилировщик фризов (>80 мс)',
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (sel) {
+          if (sel && sel.action === 'reset_perf') {
+            resetPerfStats();
+            noty('Счётчики профилировщика сброшены');
+            openFreezeProfilerModal(onBack);
+            return;
+          }
+        },
+        onBack: function () {
+          if (typeof onBack === 'function') onBack();
+          else openDiagnosticsMenu();
+        }
+      });
+    } catch (e) {}
+  }
+
+  try {
+    if (typeof window !== 'undefined' && typeof window.PerformanceObserver === 'function' && !window.__ru_perf_longtask_obs) {
+      var perfObs = new window.PerformanceObserver(function (list) {
+        try {
+          var entries = list.getEntries();
+          var now = Date.now();
+          for (var pi = 0; pi < entries.length; pi++) {
+            var dur = Number(entries[pi] && entries[pi].duration || 0);
+            if (dur >= 80 && (now - torsherPerfStats.lastOwnAt) > 140) {
+              recordPerfTask('other', dur);
+            }
+          }
+        } catch (ePo) {}
+      });
+      perfObs.observe({ entryTypes: ['longtask'] });
+      window.__ru_perf_longtask_obs = perfObs;
+    }
+  } catch (ePoInit) {}
+
   function openDiagnosticsMenu() {
     try {
       if (!window.Lampa || !Lampa.Select) return;
@@ -608,6 +740,11 @@
           title: '🚦 Статус системы (светофор)',
           subtitle: 'Проверить пинг Sync-сервера, TorrServer и парсера',
           action: 'traffic_light'
+        },
+        {
+          title: '⚡ Профилировщик фризов (>80 мс: ' + torsherPerfStats.longTasks + ')',
+          subtitle: formatPerfStatsSummary(),
+          action: 'freeze_profiler'
         },
         {
           title: '📋 Скопировать лог (' + torsherDiagLog.length + ')',
@@ -643,7 +780,10 @@
         items: items,
         onSelect: function (a) {
           if (!a) return;
-          if (a.action === 'traffic_light') {
+          if (a.action === 'freeze_profiler') {
+            openFreezeProfilerModal(openDiagnosticsMenu);
+            return;
+          } else if (a.action === 'traffic_light') {
             if (typeof openSystemTrafficLightModal === 'function') {
               openSystemTrafficLightModal(openDiagnosticsMenu);
               return;
@@ -1392,7 +1532,7 @@
         '.ru-vault-progress__bar { width: 100%; height: 0.42em; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }' +
         '.ru-vault-progress__fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #eab308, #facc15, #fde047); transition: width 0.14s linear; }' +
         'body.ru-kids-profile:not(.ru-kids-allow-torrents) .full-start__button.view--torrent, body.ru-kids-profile:not(.ru-kids-allow-torrents) .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
-      style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
+      style.textContent += '\n.items-line { contain: layout style; }\n.items-line .card { contain: layout style; }\nbody.ru-scrolling .head__action.ru-head-best12m.is-active, body.ru-scrolling .ru-head-dot--syncing { animation-play-state: paused !important; }\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
       applyLiteModeClass();
       if (typeof applyCinemaCardClass === 'function') applyCinemaCardClass();
@@ -4262,8 +4402,34 @@
           }
         };
 
+        var touchSafetyTimer = null;
+        var scrollClassTimer = null;
+        var markScrollingActivity = function () {
+          lastScrollAt = Date.now();
+          try {
+            if (document && document.body && document.body.classList && !document.body.classList.contains('ru-scrolling')) {
+              document.body.classList.add('ru-scrolling');
+            }
+            if (scrollClassTimer) clearTimeout(scrollClassTimer);
+            scrollClassTimer = setTimeout(function () {
+              scrollClassTimer = null;
+              try {
+                if (!isUserTouching && document && document.body && document.body.classList) {
+                  document.body.classList.remove('ru-scrolling');
+                }
+              } catch (eSc) {}
+            }, 950);
+          } catch (eMs) {}
+        };
+
         document.addEventListener('touchstart', function (e) {
           isUserTouching = true;
+          lastScrollAt = Date.now();
+          if (touchSafetyTimer) clearTimeout(touchSafetyTimer);
+          touchSafetyTimer = setTimeout(function () {
+            touchSafetyTimer = null;
+            isUserTouching = false;
+          }, 3500);
           recordPointerCard(e);
           var t = e && e.target;
           if (t && typeof t.closest === 'function' && !t.closest('.card')) {
@@ -4274,7 +4440,13 @@
 
         var endTouch = function () {
           isUserTouching = false;
-          if (renderQueue.length) scheduleRenderPump();
+          if (touchSafetyTimer) { clearTimeout(touchSafetyTimer); touchSafetyTimer = null; }
+          markScrollingActivity();
+          if (renderQueue.length) {
+            setTimeout(function () {
+              if (renderQueue.length) scheduleRenderPump();
+            }, 1050);
+          }
         };
         document.addEventListener('touchend', endTouch, { passive: true });
         document.addEventListener('touchcancel', endTouch, { passive: true });
@@ -4283,17 +4455,9 @@
         document.addEventListener('mousedown', recordPointerCard, { passive: true, capture: true });
         document.addEventListener('contextmenu', recordPointerCard, { passive: true, capture: true });
 
-        document.addEventListener('touchmove', function () {
-          lastScrollAt = Date.now();
-        }, { passive: true, capture: true });
-
-        document.addEventListener('wheel', function () {
-          lastScrollAt = Date.now();
-        }, { passive: true, capture: true });
-
-        document.addEventListener('scroll', function () {
-          lastScrollAt = Date.now();
-        }, { passive: true, capture: true });
+        document.addEventListener('touchmove', markScrollingActivity, { passive: true, capture: true });
+        document.addEventListener('wheel', markScrollingActivity, { passive: true, capture: true });
+        document.addEventListener('scroll', markScrollingActivity, { passive: true, capture: true });
 
       }
 
@@ -6505,6 +6669,11 @@
 
   // --- Плавная подача рядов в DOM (без микрофризов при прокрутке на планшетах) ---
 
+  function isScrollBusy(quietMs) {
+    var ms = typeof quietMs === 'number' ? quietMs : 1000;
+    return !!(isUserTouching || (lastScrollAt && (Date.now() - lastScrollAt) < ms));
+  }
+
   function scheduleRenderPump() {
     if (renderPumpScheduled || !renderQueue.length) return;
     renderPumpScheduled = true;
@@ -6513,16 +6682,18 @@
       renderPumpScheduled = false;
       if (!renderQueue.length) return;
 
-      // Если пользователь прямо сейчас крутит экран пальцем — мягко отложим вставку фонового ряда
-      if (isUserTouching || (Date.now() - lastScrollAt < 320)) {
+      // Учитываем инерцию прокрутки на планшетах (1000 мс тишины после свайпа)
+      if (isScrollBusy(1000)) {
         renderPumpScheduled = true;
-        setTimeout(tick, 160);
+        setTimeout(tick, 220);
         return;
       }
 
       var item = renderQueue.shift();
       if (item && item.gen === screenGen) {
+        var tRun0 = Date.now();
         try { item.run(); } catch (e) { logWarn('renderQueue.run', e); }
+        if (typeof recordPerfTask === 'function') recordPerfTask('renderPump', Date.now() - tRun0);
       }
 
       if (renderQueue.length) {
@@ -6772,12 +6943,12 @@
     if (badgeTimer) clearTimeout(badgeTimer);
     badgeTimer = setTimeout(function () {
       badgeTimer = null;
-      if (isUserTouching || (Date.now() - lastScrollAt < 320)) {
+      if (isScrollBusy(1000)) {
         scheduleCardBadges(onlyNew);
         return;
       }
       decorateVisibleCardBadges(onlyNew !== false);
-    }, 180);
+    }, 240);
   }
 
   function pluralRu(n, one, few, many) {
@@ -6836,7 +7007,7 @@
   function updateProfileDigestBar(force) {
     try {
       if (typeof window.$ !== 'function') return;
-      if (!force && (isUserTouching || (Date.now() - lastScrollAt < 380))) return;
+      if (!force && isScrollBusy(1000)) return;
       var nowTs = Date.now();
       if (!force && (nowTs - lastDigestBarCheckAt) < 1200) return;
       lastDigestBarCheckAt = nowTs;
@@ -6864,7 +7035,7 @@
   function decorateVisibleCardBadges(onlyNew) {
     try {
       if (typeof window.$ !== 'function') return;
-      if (isUserTouching || (Date.now() - lastScrollAt < 380)) {
+      if (isScrollBusy(1000)) {
         scheduleCardBadges(onlyNew);
         return;
       }
@@ -6885,8 +7056,8 @@
       var activeAct = getActiveAct();
       var isWatchedGrid = !!(activeAct && activeAct.source === PLUGIN_ID && typeof isWatchedListUrl === 'function' && isWatchedListUrl(activeAct.url));
       var showWatchedBadge = !isWatchedGrid && !!(activeAct && (activeAct.component === 'search' || activeAct.component === 'person' || activeAct.component === 'full' || !getBool('hide_watched', true)));
-      var isTvViewportThrottle = !!(onlyNew && typeof isAndroidTvDevice === 'function' && isAndroidTvDevice() && typeof window !== 'undefined' && window.innerHeight > 0);
-      var maxDecorateBottom = isTvViewportThrottle ? (window.innerHeight * 2.5) : 0;
+      var isTvViewportThrottle = !!(onlyNew && typeof window !== 'undefined' && window.innerHeight > 0);
+      var maxDecorateBottom = isTvViewportThrottle ? (window.innerHeight * 2.2) : 0;
 
       function syncCardEpisodePopupHighlight($view, prog) {
         if (!$view || !$view.length) return;
@@ -7023,7 +7194,7 @@
           }
           $view.append($prog);
         }
-        try { syncCardEpisodePopupHighlight($view, prog); } catch (eEpPop) {}
+        if (isWatch && data && data._ru_watching_row) { try { syncCardEpisodePopupHighlight($view, prog); } catch (eEpPop) {} }
         if (qBadge && qBadge.text) {
           var $qb = $('<div class="ru-card-q-badge' + (qBadge.cls ? (' ru-card-q-badge--' + qBadge.cls) : '') + '"></div>');
           $qb.text(qBadge.text);
@@ -7042,16 +7213,17 @@
       var cursor = 0;
       function runBadgeChunk() {
         if (myToken !== badgeChunkToken) return;
-        if (isUserTouching || (Date.now() - lastScrollAt < 380)) {
-          setTimeout(runBadgeChunk, 200);
+        if (isScrollBusy(1000)) {
+          setTimeout(runBadgeChunk, 240);
           return;
         }
         var t0 = Date.now();
         var processed = 0;
-        while (cursor < cardNodes.length && processed < 20 && (Date.now() - t0) < 8) {
+        while (cursor < cardNodes.length && processed < 16 && (Date.now() - t0) < 7) {
           processOneCard(cardNodes[cursor++]);
           processed++;
         }
+        if (typeof recordPerfTask === 'function') recordPerfTask('badges', Date.now() - t0);
         if (cursor < cardNodes.length) {
           if (typeof window.requestAnimationFrame === 'function') {
             window.requestAnimationFrame(runBadgeChunk);
@@ -7923,7 +8095,8 @@
         }
 
         parts = applyCustomCategoryLayout(mode, parts, gen);
-        Lampa.Api.partNext(parts, parts.length, wrappedComplite, onerror);
+        var initialBatchLimit = isLiteMode() ? 4 : 6;
+        Lampa.Api.partNext(parts, Math.min(parts.length, initialBatchLimit), wrappedComplite, onerror);
       };
     } catch (e) {
       logWarn('patchMainScreen', e);
@@ -19044,6 +19217,11 @@
       watchingPrefetchQueue = [];
       return;
     }
+    if (typeof isScrollBusy === 'function' && isScrollBusy(2500)) {
+      if (watchingPrefetchTimer) clearTimeout(watchingPrefetchTimer);
+      watchingPrefetchTimer = setTimeout(runNextWatchingPrefetch, 1800);
+      return;
+    }
     var card = watchingPrefetchQueue.shift();
     if (!card || getDeviceLocalTorrentForCard(card)) {
       watchingPrefetchTimer = setTimeout(runNextWatchingPrefetch, 150);
@@ -19079,16 +19257,26 @@
       safeCard,
       targetSeason,
       function (data) {
-        try {
-          var results = data && Array.isArray(data.Results) ? data.Results : [];
-          var best = pickBestTorrentFromResults(safeCard, results, targetSeason, cfg, {});
-          if (best && best.item) {
-            var winItem = Object.assign({}, best.item);
-            if (isTv && targetSeason > 0) winItem._season = targetSeason;
-            saveDeviceLocalTorrentForCard(safeCard, winItem, { manualPick: false, bestAvailable: true });
+        var applyPrefetchResult = function () {
+          if (typeof isScrollBusy === 'function' && isScrollBusy(1200)) {
+            setTimeout(applyPrefetchResult, 900);
+            return;
           }
-        } catch (eP) {}
-        doneStep();
+          var tPf0 = Date.now();
+          try {
+            var rawResults = data && Array.isArray(data.Results) ? data.Results : [];
+            var results = rawResults.length > 90 ? rawResults.slice(0, 90) : rawResults;
+            var best = pickBestTorrentFromResults(safeCard, results, targetSeason, cfg, {});
+            if (best && best.item) {
+              var winItem = Object.assign({}, best.item);
+              if (isTv && targetSeason > 0) winItem._season = targetSeason;
+              saveDeviceLocalTorrentForCard(safeCard, winItem, { manualPick: false, bestAvailable: true });
+            }
+          } catch (eP) {}
+          if (typeof recordPerfTask === 'function') recordPerfTask('prefetch', Date.now() - tPf0);
+          doneStep();
+        };
+        applyPrefetchResult();
       },
       function () { doneStep(); }
     );
