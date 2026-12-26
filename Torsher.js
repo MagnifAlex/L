@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.115';
-  var PLUGIN_VER_NUM = 10001;
+  var PLUGIN_VER = 'v0.99.118';
+  var PLUGIN_VER_NUM = 10004;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -680,6 +680,11 @@
           action: 'noop'
         },
         {
+          title: '📤 Отправить отчёт на сервер',
+          subtitle: 'Сохранить лог фризов в админке Торшера (для сетевого режима)',
+          action: 'send_perf'
+        },
+        {
           title: '🧹 Сбросить счётчики профилировщика',
           subtitle: 'Начать замер заново',
           action: 'reset_perf'
@@ -698,6 +703,17 @@
         _ru_custom_select: true,
         items: items,
         onSelect: function (sel) {
+          if (sel && sel.action === 'send_perf') {
+            if (typeof sendPerfReportToServer === 'function') {
+              sendPerfReportToServer(function (ok) {
+                noty(ok ? 'Отчёт фризов отправлен на сервер' : 'Не удалось отправить отчёт (проверьте сервер синхронизации)');
+                openFreezeProfilerModal(onBack);
+              });
+            } else {
+              noty('Сервер синхронизации не подключён');
+            }
+            return;
+          }
           if (sel && sel.action === 'reset_perf') {
             resetPerfStats();
             noty('Счётчики профилировщика сброшены');
@@ -1455,6 +1471,33 @@
         '.ru-picker-badge--kids { background: rgba(250, 204, 21, 0.2); color: #fde047; }' +
         '.ru-picker-badge--pin { background: rgba(148, 163, 184, 0.22); color: #cbd5e1; }' +
         '.ru-picker-hint { margin-top: 1.8em; font-size: 0.9em; color: #94a3b8; }' +
+        '.ru-av-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; z-index: 99994; background: rgba(9, 13, 24, 0.94); display: flex; align-items: center; justify-content: center; padding: 1.4em; }' +
+        '.ru-av-box { width: 100%; max-width: 880px; max-height: 92vh; background: #131b2c; border: 1px solid rgba(148,163,184,0.24); border-radius: 1.25em; padding: 1.2em 1.4em; display: flex; flex-direction: column; gap: 0.9em; box-shadow: 0 24px 64px rgba(0,0,0,0.72); }' +
+        '.ru-av-head { display: flex; align-items: center; justify-content: space-between; gap: 1em; flex: 0 0 auto; }' +
+        '.ru-av-head-left { display: flex; align-items: center; gap: 0.85em; min-width: 0; }' +
+        '.ru-av-preview { width: 3.3em; height: 3.3em; border-radius: 50%; background: rgba(255,255,255,0.06); border: 2px solid rgba(250,204,21,0.45); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; padding: 0.2em; }' +
+        '.ru-av-preview svg { width: 100%; height: 100%; display: block; }' +
+        '.ru-av-title { font-size: 1.25em; font-weight: 800; color: #f8fafc; }' +
+        '.ru-av-sub { font-size: 0.86em; color: #94a3b8; margin-top: 0.15em; }' +
+        '.ru-av-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55em; flex: 0 0 auto; }' +
+        '.ru-av-tab, .ru-av-glasses, .ru-av-close { padding: 0.48em 0.95em; border-radius: 999px; background: rgba(255,255,255,0.08); border: 2px solid transparent; color: #cbd5e1; font-size: 0.92em; font-weight: 700; cursor: pointer; user-select: none; transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease; }' +
+        '.ru-av-tab.is-active { background: rgba(250,204,21,0.18); border-color: rgba(250,204,21,0.7); color: #fde047; }' +
+        '.ru-av-glasses { margin-left: auto; background: rgba(56,189,248,0.14); color: #bae6fd; }' +
+        '.ru-av-glasses.is-on { background: rgba(56,189,248,0.32); border-color: #38bdf8; color: #ffffff; }' +
+        '.ru-av-close { background: rgba(239,68,68,0.18); color: #fecaca; }' +
+        '.ru-av-tab.focus, .ru-av-tab:hover, .ru-av-glasses.focus, .ru-av-glasses:hover, .ru-av-close.focus, .ru-av-close:hover { background: #facc15 !important; color: #0f172a !important; border-color: #fef08a !important; transform: scale(1.04); }' +
+        '.ru-av-grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8em; padding: 0.35em 0.2em 0.5em; }' +
+        '@media (max-width: 680px) { .ru-av-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }' +
+        '.ru-av-card { position: relative; padding: 0.85em 0.55em 0.72em; border-radius: 1em; background: rgba(30,41,59,0.78); border: 2px solid rgba(148,163,184,0.18); display: flex; flex-direction: column; align-items: center; gap: 0.5em; cursor: pointer; user-select: none; transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; }' +
+        '.ru-av-card.is-selected { border-color: rgba(56,189,248,0.85); background: rgba(30,58,138,0.34); }' +
+        '.ru-av-card.focus, .ru-av-card:hover { transform: scale(1.05); border-color: #facc15; background: rgba(51,65,85,0.92); box-shadow: 0 0 0 3px rgba(250,204,21,0.32), 0 10px 24px rgba(0,0,0,0.45); }' +
+        '.ru-av-card-ico { width: 4.4em; height: 4.4em; display: flex; align-items: center; justify-content: center; }' +
+        '.ru-av-card-ico svg { width: 100%; height: 100%; display: block; }' +
+        '.ru-av-card-name { font-size: 0.86em; font-weight: 700; color: #f1f5f9; text-align: center; line-height: 1.22; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
+        '.ru-av-card-check { position: absolute; top: 0.4em; right: 0.45em; width: 1.35em; height: 1.35em; border-radius: 50%; background: #38bdf8; color: #0f172a; font-size: 0.75em; font-weight: 900; display: flex; align-items: center; justify-content: center; }' +
+        '.ru-av-hint { flex: 0 0 auto; font-size: 0.82em; color: #94a3b8; text-align: center; }' +
+        '.ru-adult-svg { width: 100%; height: 100%; display: block; }' +
+        '.ru-adult-svg--mini { width: 1.45em; height: 1.45em; }' +
         '.ru-pin-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; z-index: 99995; background: rgba(8, 12, 22, 0.88); display: flex; align-items: center; justify-content: center; padding: 1.5em; }' +
         '.ru-pin-box { width: 22em; max-width: 94vw; background: #141a26; border: 1px solid rgba(148,163,184,0.25); border-radius: 1.2em; padding: 1.5em 1.4em; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }' +
         '.ru-pin-title { font-size: 1.25em; font-weight: 700; color: #f8fafc; margin-bottom: 0.3em; }' +
@@ -7755,7 +7798,7 @@
       if (typeof pinModalOpen !== 'undefined' && pinModalOpen) return true;
       if (typeof onboardingWizardOpen !== 'undefined' && onboardingWizardOpen) return true;
       if (typeof document !== 'undefined' && document.querySelector) {
-        if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, #ru-torsher-splash, #ru-onboarding-overlay, .ru-onb-overlay, #ru-help-overlay')) {
+        if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, .ru-av-overlay, #ru-torsher-splash, #ru-onboarding-overlay, .ru-onb-overlay, #ru-help-overlay')) {
           return true;
         }
       }
@@ -10979,6 +11022,7 @@
         favorites_sort: getFavoritesSort(),
         track_ongoing_episodes: getBool('track_ongoing_episodes', true),
         account_color: (typeof getActiveAccount === 'function' && getActiveAccount() && getActiveAccount().color) ? String(getActiveAccount().color) : '',
+        account_avatar: (typeof getActiveAccount === 'function' && getActiveAccount() && getActiveAccount().avatar) ? String(getActiveAccount().avatar) : '',
         kids_show_quick_torrents: getBool('kids_show_quick_torrents', false),
         card_buttons_scroll: getBool('card_buttons_scroll', true),
         auto_mark_watched: getBool('auto_mark_watched', true),
@@ -11080,6 +11124,13 @@
       var actForCol = getActiveAccount();
       if (actForCol && !actForCol.isKids && String(actForCol.color || '').toLowerCase() !== s.account_color.toLowerCase()) {
         updateAccountRecord(actForCol.id, { color: s.account_color });
+        if (typeof updateHeaderAccountIcon === 'function') updateHeaderAccountIcon();
+      }
+    }
+    if (typeof s.account_avatar === 'string' && /^[a-z0-9_]{2,32}(:glasses)?$/.test(s.account_avatar) && typeof getActiveAccount === 'function' && typeof updateAccountRecord === 'function') {
+      var actForAv = getActiveAccount();
+      if (actForAv && !actForAv.isKids && String(actForAv.avatar || 'torsher') !== s.account_avatar) {
+        updateAccountRecord(actForAv.id, { avatar: s.account_avatar });
         if (typeof updateHeaderAccountIcon === 'function') updateHeaderAccountIcon();
       }
     }
@@ -11991,6 +12042,442 @@
         '<path d="M5.2 20.6c0-3.4 3-5.6 6.8-5.6s6.8 2.2 6.8 5.6" fill="none" stroke="' + col + '" stroke-width="1.9" stroke-linecap="round"/>' +
       '</svg>'
     );
+  }
+
+  var ADULT_AVATAR_GROUPS = [
+    { id: 'men', title: '👨 Мужчины' },
+    { id: 'women', title: '👩 Женщины' },
+    { id: 'symbols', title: '🛋️ Символы' }
+  ];
+
+  var ADULT_AVATARS = [
+    // Мужчины (без кепок, без бород, без седины)
+    { id: 'man_young', name: 'Молодой парень', emoji: '🧑', group: 'men', supportsGlasses: true },
+    { id: 'man_classic', name: 'Мужчина (классика)', emoji: '👨', group: 'men', supportsGlasses: true },
+    { id: 'man_blond', name: 'Мужчина (светлый)', emoji: '🧑‍💼', group: 'men', supportsGlasses: true },
+    { id: 'man_mature', name: 'Зрелый мужчина', emoji: '👔', group: 'men', supportsGlasses: true },
+    { id: 'man_cool', name: 'Киноман', emoji: '😎', group: 'men', supportsGlasses: false },
+    // Женщины (современные, без седины)
+    { id: 'woman_young', name: 'Молодая девушка', emoji: '👧', group: 'women', supportsGlasses: true },
+    { id: 'woman_ponytail', name: 'Девушка (хвост)', emoji: '🏃‍♀️', group: 'women', supportsGlasses: true },
+    { id: 'woman_bob', name: 'Женщина (каре)', emoji: '👩', group: 'women', supportsGlasses: true },
+    { id: 'woman_waves', name: 'Женщина (локоны)', emoji: '💃', group: 'women', supportsGlasses: true },
+    { id: 'woman_mature_bob', name: 'Зрелая (стильный боб)', emoji: '✨', group: 'women', supportsGlasses: true },
+    { id: 'woman_mature_waves', name: 'Зрелая (укладка)', emoji: '💫', group: 'women', supportsGlasses: true },
+    { id: 'woman_cool', name: 'Киноманка', emoji: '🕶️', group: 'women', supportsGlasses: false },
+    // Символы
+    { id: 'torsher', name: 'Торшер', emoji: '🛋️', group: 'symbols', supportsGlasses: false },
+    { id: 'projector', name: 'Кинопроектор', emoji: '🎬', group: 'symbols', supportsGlasses: false },
+    { id: 'clapper', name: 'Кинохлопушка', emoji: '🎞️', group: 'symbols', supportsGlasses: false },
+    { id: 'crown', name: 'Корона', emoji: '👑', group: 'symbols', supportsGlasses: false },
+    { id: 'gamepad', name: 'Геймпад', emoji: '🎮', group: 'symbols', supportsGlasses: false },
+    { id: 'coffee', name: 'Уютный вечер', emoji: '☕', group: 'symbols', supportsGlasses: false }
+  ];
+
+  function parseAdultAvatarId(raw) {
+    var s = String(raw || 'torsher').trim();
+    var hasGlasses = false;
+    if (s.slice(-8) === ':glasses') {
+      hasGlasses = true;
+      s = s.slice(0, -8);
+    }
+    var found = null;
+    for (var i = 0; i < ADULT_AVATARS.length; i++) {
+      if (ADULT_AVATARS[i].id === s) { found = ADULT_AVATARS[i]; break; }
+    }
+    if (!found) return { baseId: 'torsher', glasses: false, item: ADULT_AVATARS[12] };
+    return { baseId: found.id, glasses: !!(hasGlasses && found.supportsGlasses), item: found };
+  }
+
+  function findAdultAvatarMeta(raw) {
+    var p = parseAdultAvatarId(raw);
+    return {
+      item: p.item,
+      baseId: p.baseId,
+      glasses: p.glasses,
+      label: p.item.emoji + ' ' + p.item.name + (p.glasses ? ' (в очках)' : '')
+    };
+  }
+
+  function getAdultAvatarSvg(avatarId, accentColor, isMini) {
+    var parsed = parseAdultAvatarId(avatarId);
+    var id = parsed.baseId;
+    var glasses = parsed.glasses;
+    var col = accentColor || '#f5c518';
+    if (id === 'torsher') {
+      return getTorsherAccountIconSvg(col);
+    }
+    var cls = isMini ? 'ru-adult-svg ru-adult-svg--mini' : 'ru-adult-svg';
+    var cachedAvMod = (typeof getCachedServerModule === 'function') ? getCachedServerModule('avatars_pack') : null;
+    var srvAdultTpl = (cachedAvMod && cachedAvMod.data && cachedAvMod.data.adultSvgBodies && cachedAvMod.data.adultSvgBodies[id]) || '';
+    if (srvAdultTpl && !glasses) {
+      return '<svg class="' + cls + '" viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' + srvAdultTpl.split('__COL__').join(col) + '</svg>';
+    }
+    var bgRing = '<circle cx="32" cy="32" r="29" fill="' + col + '" fill-opacity="0.18" stroke="' + col + '" stroke-width="2.6"/>';
+    var glassesSvg = glasses
+      ? ('<g stroke="#1e293b" stroke-width="2.1" fill="#e0f2fe" fill-opacity="0.28">' +
+          '<rect x="19" y="25.5" width="11" height="7.5" rx="3"/>' +
+          '<rect x="34" y="25.5" width="11" height="7.5" rx="3"/>' +
+          '<line x1="30" y1="29" x2="34" y2="29" stroke-width="1.9"/>' +
+         '</g>')
+      : '';
+    var body = '';
+
+    // --- МУЖЧИНЫ (без кепок, без бород, без седины) ---
+    if (id === 'man_young') {
+      body = bgRing +
+        '<path d="M14 56 C15 45 22 41 32 41 C42 41 49 45 50 56" fill="' + col + '"/>' +
+        '<path d="M26 41 L32 46 L38 41" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>' +
+        '<rect x="28" y="36" width="8" height="7" rx="3" fill="#f3c6a5"/>' +
+        '<ellipse cx="32" cy="27" rx="12.5" ry="13.5" fill="#f6cbb2"/>' +
+        '<path d="M19 25 C19 14 26 10 35 11 C42 12 45 17 45 25 C43 19 39 16 33 17 C28 17 24 15 21 21 Z" fill="#4a3123"/>' +
+        '<path d="M23 14 C27 10 34 9 39 12" fill="none" stroke="#6b4733" stroke-width="2" stroke-linecap="round"/>' +
+        '<circle cx="26.5" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<circle cx="37.5" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<path d="M28.5 34.5 Q32 37.2 35.5 34.5" fill="none" stroke="#7c4a34" stroke-width="1.7" stroke-linecap="round"/>' +
+        glassesSvg;
+    } else if (id === 'man_classic') {
+      body = bgRing +
+        '<path d="M13 56 C14 44.5 22 41 32 41 C42 41 50 44.5 51 56" fill="' + col + '"/>' +
+        '<polygon points="27,41 32,48 37,41" fill="#ffffff" opacity="0.9"/>' +
+        '<rect x="28" y="36" width="8" height="7" rx="3" fill="#efc09e"/>' +
+        '<ellipse cx="32" cy="27.5" rx="12.5" ry="13.5" fill="#f5c6a8"/>' +
+        '<path d="M19.5 25 C19 15 25 11 32.5 11 C40 11 45 15.5 44.5 25 C42.5 20 39 17.5 34 17 C29 16.5 24 18 19.5 25 Z" fill="#5b3a29"/>' +
+        '<circle cx="26.5" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<circle cx="37.5" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<path d="M28.5 34.8 Q32 36.8 35.5 34.8" fill="none" stroke="#7c4a34" stroke-width="1.7" stroke-linecap="round"/>' +
+        glassesSvg;
+    } else if (id === 'man_blond') {
+      body = bgRing +
+        '<path d="M14 56 C15 44.5 22 41 32 41 C42 41 49 44.5 50 56" fill="' + col + '"/>' +
+        '<path d="M26 42 Q32 46 38 42" fill="none" stroke="#0f172a" stroke-width="2" opacity="0.35"/>' +
+        '<rect x="28" y="36" width="8" height="7" rx="3" fill="#f3c6a5"/>' +
+        '<ellipse cx="32" cy="27.5" rx="12.5" ry="13.5" fill="#f8d2ba"/>' +
+        '<path d="M19.5 25 C19 14.5 25.5 10.5 33 11 C41 11.5 45 16 44.5 25 C42 19 37 16.5 31 17 C26 17.5 22 19.5 19.5 25 Z" fill="#d4a34a"/>' +
+        '<circle cx="26.5" cy="29" r="1.9" fill="#1e3a5f"/>' +
+        '<circle cx="37.5" cy="29" r="1.9" fill="#1e3a5f"/>' +
+        '<path d="M28.5 34.8 Q32 37.2 35.5 34.8" fill="none" stroke="#8b5a42" stroke-width="1.7" stroke-linecap="round"/>' +
+        glassesSvg;
+    } else if (id === 'man_mature') {
+      // Зрелый мужчина 50+, современный, БЕЗ седины, БЕЗ бороды, БЕЗ кепки
+      body = bgRing +
+        '<path d="M12 56 C13 44 21 40.5 32 40.5 C43 40.5 51 44 52 56" fill="#1e293b"/>' +
+        '<polygon points="26,41 32,51 38,41" fill="#f8fafc"/>' +
+        '<polygon points="30.5,43.5 33.5,43.5 32.8,52 31.2,52" fill="' + col + '"/>' +
+        '<path d="M22 42 L28 54" stroke="' + col + '" stroke-width="1.6" opacity="0.65"/>' +
+        '<path d="M42 42 L36 54" stroke="' + col + '" stroke-width="1.6" opacity="0.65"/>' +
+        '<rect x="28" y="36" width="8" height="7" rx="3" fill="#eab896"/>' +
+        '<ellipse cx="32" cy="27.5" rx="12.5" ry="13.5" fill="#f2c09e"/>' +
+        '<path d="M19.5 24 C19.5 15 25.5 11.5 32 11.5 C38.5 11.5 44.5 15 44.5 24 C42.5 18.5 38 16 32 16 C26 16 21.5 18.5 19.5 24 Z" fill="#2e221d"/>' +
+        '<path d="M23.5 25.5 Q26.5 24.3 29 25.4" fill="none" stroke="#3b2b24" stroke-width="1.5" stroke-linecap="round"/>' +
+        '<path d="M35 25.4 Q37.5 24.3 40.5 25.5" fill="none" stroke="#3b2b24" stroke-width="1.5" stroke-linecap="round"/>' +
+        '<circle cx="26.5" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<circle cx="37.5" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<path d="M28.5 35 Q32 36.8 35.5 35" fill="none" stroke="#7c4a34" stroke-width="1.7" stroke-linecap="round"/>' +
+        glassesSvg;
+    } else if (id === 'man_cool') {
+      // Киноман в тёмных очках, БЕЗ кепки, БЕЗ бороды
+      body = bgRing +
+        '<path d="M13 56 C14 44.5 22 41 32 41 C42 41 50 44.5 51 56" fill="' + col + '"/>' +
+        '<path d="M26 41 L32 47 L38 41" fill="#0f172a" opacity="0.28"/>' +
+        '<rect x="28" y="36" width="8" height="7" rx="3" fill="#efc09e"/>' +
+        '<ellipse cx="32" cy="27.5" rx="12.5" ry="13.5" fill="#f5c6a8"/>' +
+        '<path d="M19.5 24.5 C19.5 14 26 10.5 34 11 C41 11.5 44.5 16 44.5 24.5 C42 18.5 38 16.5 32 17 C27 17 22.5 19 19.5 24.5 Z" fill="#1f2937"/>' +
+        '<rect x="19.5" y="25.2" width="11.2" height="7" rx="2.4" fill="#0f172a" stroke="' + col + '" stroke-width="1.2"/>' +
+        '<rect x="33.3" y="25.2" width="11.2" height="7" rx="2.4" fill="#0f172a" stroke="' + col + '" stroke-width="1.2"/>' +
+        '<line x1="30.7" y1="28.2" x2="33.3" y2="28.2" stroke="' + col + '" stroke-width="1.5"/>' +
+        '<line x1="21.5" y1="27.2" x2="25" y2="27.2" stroke="#ffffff" stroke-width="1.1" opacity="0.5" stroke-linecap="round"/>' +
+        '<line x1="35.3" y1="27.2" x2="38.8" y2="27.2" stroke="#ffffff" stroke-width="1.1" opacity="0.5" stroke-linecap="round"/>' +
+        '<path d="M28.5 35 Q32.5 37.5 36 34.6" fill="none" stroke="#7c4a34" stroke-width="1.7" stroke-linecap="round"/>';
+    // --- ЖЕНЩИНЫ (современные, без седины) ---
+    } else if (id === 'woman_young') {
+      body = bgRing +
+        '<path d="M16 26 C16 14 23 10 32 10 C41 10 48 14 48 26 L49 46 C44 48 20 48 15 46 Z" fill="#6b3e26"/>' +
+        '<path d="M15 56 C16 45 23 41.5 32 41.5 C41 41.5 48 45 49 56" fill="' + col + '"/>' +
+        '<rect x="28.5" y="36" width="7" height="7" rx="3" fill="#f4c7ab"/>' +
+        '<ellipse cx="32" cy="27.5" rx="11.8" ry="12.8" fill="#f8d0b8"/>' +
+        '<path d="M20 24 C22 16 28 14 32 15 C36 14 42 16 44 24 C40 19 35 18 32 18.5 C28 18 24 19.5 20 24 Z" fill="#6b3e26"/>' +
+        '<circle cx="26.8" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<circle cx="37.2" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<circle cx="23" cy="32.5" r="2.2" fill="#fda4af" opacity="0.45"/>' +
+        '<circle cx="41" cy="32.5" r="2.2" fill="#fda4af" opacity="0.45"/>' +
+        '<path d="M28.5 34.5 Q32 37.5 35.5 34.5" fill="none" stroke="#be123c" stroke-width="1.6" stroke-linecap="round"/>' +
+        glassesSvg;
+    } else if (id === 'woman_ponytail') {
+      body = bgRing +
+        '<path d="M36 14 C46 11 53 19 50 32 C47 36 44 33 44 27 C44 21 41 18 36 17 Z" fill="#3b261d"/>' +
+        '<circle cx="39" cy="15.5" r="3.2" fill="' + col + '"/>' +
+        '<path d="M15 56 C16 45 23 41.5 32 41.5 C41 41.5 48 45 49 56" fill="' + col + '"/>' +
+        '<rect x="28.5" y="36" width="7" height="7" rx="3" fill="#f3c6a5"/>' +
+        '<ellipse cx="32" cy="28" rx="11.8" ry="12.8" fill="#f7cfb5"/>' +
+        '<path d="M20 25 C20 15 26 11 32.5 11.5 C39 12 44 16 44 25 C41 19 36 17 31 17.5 C26 18 22 20 20 25 Z" fill="#3b261d"/>' +
+        '<circle cx="26.8" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<circle cx="37.2" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<path d="M28.5 34.8 Q32 37.6 35.5 34.8" fill="none" stroke="#be123c" stroke-width="1.6" stroke-linecap="round"/>' +
+        glassesSvg;
+    } else if (id === 'woman_bob') {
+      body = bgRing +
+        '<path d="M16.5 27 C16.5 14 23 10.5 32 10.5 C41 10.5 47.5 14 47.5 27 C47.5 35 45.5 39 42.5 40 L21.5 40 C18.5 39 16.5 35 16.5 27 Z" fill="#2b1e1a"/>' +
+        '<path d="M15 56 C16 45 23 41.5 32 41.5 C41 41.5 48 45 49 56" fill="' + col + '"/>' +
+        '<rect x="28.5" y="36" width="7" height="7" rx="3" fill="#f2c4a6"/>' +
+        '<ellipse cx="32" cy="28" rx="11.5" ry="12.5" fill="#f7cfb5"/>' +
+        '<path d="M20.2 24 C22 17 28 15 34 15.5 C39 16 42.5 19 43.8 24 C40 19.5 35 18.5 30 19 C25.5 19.5 22 21 20.2 24 Z" fill="#2b1e1a"/>' +
+        '<circle cx="26.8" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<circle cx="37.2" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<path d="M28.8 34.8 Q32 37.2 35.2 34.8" fill="none" stroke="#be123c" stroke-width="1.6" stroke-linecap="round"/>' +
+        glassesSvg;
+    } else if (id === 'woman_waves') {
+      body = bgRing +
+        '<path d="M15 26 C15 13 22 10 32 10 C42 10 49 13 49 26 C51 34 49 43 46 47 L18 47 C15 43 13 34 15 26 Z" fill="#9a4f2b"/>' +
+        '<path d="M15 56 C16 45 23 41.5 32 41.5 C41 41.5 48 45 49 56" fill="' + col + '"/>' +
+        '<rect x="28.5" y="36" width="7" height="7" rx="3" fill="#f3c6a5"/>' +
+        '<ellipse cx="32" cy="27.8" rx="11.6" ry="12.6" fill="#f8d2ba"/>' +
+        '<path d="M20 24.5 C21.5 16 27 14 33 14.5 C39 15 42.5 18 44 24.5 C40 19 35 17.5 30 18 C25 18.5 22 21 20 24.5 Z" fill="#9a4f2b"/>' +
+        '<circle cx="19.5" cy="33" r="1.7" fill="#fde047"/>' +
+        '<circle cx="44.5" cy="33" r="1.7" fill="#fde047"/>' +
+        '<circle cx="26.8" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<circle cx="37.2" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<path d="M28.6 34.8 Q32 37.4 35.4 34.8" fill="none" stroke="#e11d48" stroke-width="1.7" stroke-linecap="round"/>' +
+        glassesSvg;
+    } else if (id === 'woman_mature_bob') {
+      // Современная зрелая женщина (стильный боб, БЕЗ седины)
+      body = bgRing +
+        '<path d="M16 26 C16 14 22.5 10.5 32 10.5 C41.5 10.5 48 14 48 26 C48 34 45 39 41.5 40.5 L22.5 40.5 C19 39 16 34 16 26 Z" fill="#5c2c24"/>' +
+        '<path d="M14 56 C15 44.5 22 41 32 41 C42 41 49 44.5 50 56" fill="' + col + '"/>' +
+        '<path d="M24 43 Q32 48 40 43" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.8"/>' +
+        '<rect x="28.5" y="36" width="7" height="7" rx="3" fill="#efc09e"/>' +
+        '<ellipse cx="32" cy="27.8" rx="11.6" ry="12.6" fill="#f5c9ae"/>' +
+        '<path d="M20.2 24 C22 16 29 14 35.5 15 C40 16 42.5 19 43.8 24 C39.5 19 34 18 28.5 18.8 C24.5 19.5 22 21 20.2 24 Z" fill="#5c2c24"/>' +
+        '<circle cx="19.6" cy="32.5" r="1.8" fill="#fef08a"/>' +
+        '<circle cx="44.4" cy="32.5" r="1.8" fill="#fef08a"/>' +
+        '<circle cx="26.8" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<circle cx="37.2" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<path d="M28.8 34.8 Q32 37.1 35.2 34.8" fill="none" stroke="#be123c" stroke-width="1.7" stroke-linecap="round"/>' +
+        glassesSvg;
+    } else if (id === 'woman_mature_waves') {
+      // Современная зрелая женщина (вечерняя укладка, БЕЗ седины)
+      body = bgRing +
+        '<path d="M15 26 C14.5 13 22 9.8 32 9.8 C42 9.8 49.5 13 49 26 C50.5 34 48 42 44.5 45 L19.5 45 C16 42 13.5 34 15 26 Z" fill="#2f1f1c"/>' +
+        '<path d="M14 56 C15 44.5 22 41 32 41 C42 41 49 44.5 50 56" fill="' + col + '"/>' +
+        '<polygon points="27,41.5 32,48 37,41.5" fill="#f5c9ae"/>' +
+        '<circle cx="32" cy="46.2" r="1.5" fill="#fde047"/>' +
+        '<rect x="28.5" y="36" width="7" height="7" rx="3" fill="#efc09e"/>' +
+        '<ellipse cx="32" cy="27.8" rx="11.6" ry="12.6" fill="#f5c9ae"/>' +
+        '<path d="M20 24.5 C22 16 28 14 34 14.8 C39.5 15.5 42.5 18.5 44 24.5 C40 18.8 35 17.5 30 18.2 C25 18.8 22 21 20 24.5 Z" fill="#2f1f1c"/>' +
+        '<ellipse cx="19.5" cy="33.5" rx="1.5" ry="2.4" fill="#fde047"/>' +
+        '<ellipse cx="44.5" cy="33.5" rx="1.5" ry="2.4" fill="#fde047"/>' +
+        '<circle cx="26.8" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<circle cx="37.2" cy="29" r="1.9" fill="#1e293b"/>' +
+        '<path d="M28.6 34.8 Q32 37.3 35.4 34.8" fill="none" stroke="#be123c" stroke-width="1.7" stroke-linecap="round"/>' +
+        glassesSvg;
+    } else if (id === 'woman_cool') {
+      // Киноманка в стильных тёмных очках
+      body = bgRing +
+        '<path d="M15.5 26 C15.5 13.5 22.5 10 32 10 C41.5 10 48.5 13.5 48.5 26 C49.5 35 47 43 44 46 L20 46 C17 43 14.5 35 15.5 26 Z" fill="#231917"/>' +
+        '<path d="M15 56 C16 45 23 41.5 32 41.5 C41 41.5 48 45 49 56" fill="' + col + '"/>' +
+        '<rect x="28.5" y="36" width="7" height="7" rx="3" fill="#f3c6a5"/>' +
+        '<ellipse cx="32" cy="27.8" rx="11.6" ry="12.6" fill="#f8d0b8"/>' +
+        '<path d="M20 24 C22 16 28 14 34 14.5 C39.5 15 42.5 18 44 24 C40 19 35 17.5 30 18 C25 18.5 22 20.5 20 24 Z" fill="#231917"/>' +
+        '<path d="M18.5 25.5 L30.8 26 L30 32.5 C26 33.2 21 32.5 19.5 29.5 Z" fill="#0f172a" stroke="' + col + '" stroke-width="1.2"/>' +
+        '<path d="M45.5 25.5 L33.2 26 L34 32.5 C38 33.2 43 32.5 44.5 29.5 Z" fill="#0f172a" stroke="' + col + '" stroke-width="1.2"/>' +
+        '<line x1="30.8" y1="28" x2="33.2" y2="28" stroke="' + col + '" stroke-width="1.5"/>' +
+        '<path d="M28.6 35 Q32 37.6 35.4 35" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-linecap="round"/>';
+    // --- СИМВОЛЫ ---
+    } else if (id === 'projector') {
+      body = bgRing +
+        '<circle cx="24" cy="22" r="7.5" fill="none" stroke="' + col + '" stroke-width="3"/>' +
+        '<circle cx="24" cy="22" r="2.2" fill="' + col + '"/>' +
+        '<circle cx="39" cy="23.5" r="6" fill="none" stroke="' + col + '" stroke-width="2.8"/>' +
+        '<circle cx="39" cy="23.5" r="1.8" fill="' + col + '"/>' +
+        '<rect x="17" y="30" width="26" height="15" rx="3.5" fill="' + col + '"/>' +
+        '<polygon points="43,33 53,28 53,47 43,42" fill="' + col + '" opacity="0.78"/>' +
+        '<circle cx="24" cy="37.5" r="2.4" fill="#0f172a"/>' +
+        '<rect x="30" y="35.5" width="9" height="4" rx="1.5" fill="#0f172a" opacity="0.55"/>';
+    } else if (id === 'clapper') {
+      body = bgRing +
+        '<path d="M16 25 L46 17 L48.5 24 L18.5 32 Z" fill="' + col + '"/>' +
+        '<line x1="24" y1="23" x2="21.5" y2="30.5" stroke="#0f172a" stroke-width="2.6"/>' +
+        '<line x1="33" y1="20.5" x2="30.5" y2="28" stroke="#0f172a" stroke-width="2.6"/>' +
+        '<line x1="42" y1="18" x2="39.5" y2="25.5" stroke="#0f172a" stroke-width="2.6"/>' +
+        '<rect x="17" y="31" width="30" height="18" rx="3" fill="' + col + '" opacity="0.92"/>' +
+        '<line x1="22" y1="38" x2="42" y2="38" stroke="#0f172a" stroke-width="2" stroke-linecap="round" opacity="0.65"/>' +
+        '<line x1="22" y1="43" x2="35" y2="43" stroke="#0f172a" stroke-width="2" stroke-linecap="round" opacity="0.65"/>';
+    } else if (id === 'crown') {
+      body = bgRing +
+        '<path d="M14 44 L17 22 L27 31 L32 18 L37 31 L47 22 L50 44 Z" fill="' + col + '" stroke="' + col + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<rect x="16" y="45" width="32" height="4.5" rx="2.2" fill="' + col + '"/>' +
+        '<circle cx="32" cy="36" r="2.4" fill="#ffffff" opacity="0.9"/>' +
+        '<circle cx="22.5" cy="37.5" r="1.8" fill="#ffffff" opacity="0.75"/>' +
+        '<circle cx="41.5" cy="37.5" r="1.8" fill="#ffffff" opacity="0.75"/>';
+    } else if (id === 'gamepad') {
+      body = bgRing +
+        '<path d="M17 27 C13 27 11 33 12 41 C13 46 17 47 20 44 L24 39 L40 39 L44 44 C47 47 51 46 52 41 C53 33 51 27 47 27 Z" fill="' + col + '"/>' +
+        '<rect x="19" y="32" width="7" height="2.4" rx="1" fill="#0f172a"/>' +
+        '<rect x="21.3" y="29.7" width="2.4" height="7" rx="1" fill="#0f172a"/>' +
+        '<circle cx="41" cy="31.5" r="1.8" fill="#0f172a"/>' +
+        '<circle cx="45" cy="34.5" r="1.8" fill="#0f172a"/>' +
+        '<circle cx="37.5" cy="34.5" r="1.6" fill="#0f172a" opacity="0.75"/>';
+    } else if (id === 'coffee') {
+      body = bgRing +
+        '<path d="M24 19 Q22 15 25 12" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<path d="M31 18 Q29 14 32 11" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<path d="M38 19 Q36 15 39 12" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<path d="M17 25 H42 V38 C42 44 37 47 29.5 47 C22 47 17 44 17 38 Z" fill="' + col + '"/>' +
+        '<path d="M42 28 H46 C49 28 50.5 30.5 50.5 33.5 C50.5 36.5 49 39 46 39 H42" fill="none" stroke="' + col + '" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<rect x="15" y="48.5" width="30" height="3" rx="1.5" fill="' + col + '" opacity="0.75"/>';
+    } else {
+      return getTorsherAccountIconSvg(col);
+    }
+
+    return '<svg class="' + cls + '" viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' + body + '</svg>';
+  }
+
+
+
+  // === МОДУЛЬНАЯ ЗАГРУЗКА С СЕРВЕРА (Вариант Б v0.99.118) + ЕДИНЫЙ /api/bootstrap + ТЕЛЕМЕТРИЯ ===
+  var serverModuleMemCache = {};
+
+  function getCachedServerModule(name) {
+    if (serverModuleMemCache[name]) return serverModuleMemCache[name];
+    try {
+      var raw = Lampa.Storage.get(PLUGIN_ID + '_srv_mod_' + name, '');
+      if (raw && typeof raw === 'string') {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.data) {
+          serverModuleMemCache[name] = parsed;
+          return parsed;
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function saveCachedServerModule(name, sha256, data) {
+    var rec = { sha256: String(sha256 || ''), data: data, cachedAt: Date.now() };
+    serverModuleMemCache[name] = rec;
+    try {
+      Lampa.Storage.set(PLUGIN_ID + '_srv_mod_' + name, JSON.stringify(rec));
+    } catch (e) {}
+    return rec;
+  }
+
+  function fetchAndCacheServerModule(name, expectedSha, cb) {
+    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    var srv = getEffectiveServerUrl(acc);
+    if (!srv) {
+      if (typeof cb === 'function') cb(false, getCachedServerModule(name));
+      return;
+    }
+    var cur = getCachedServerModule(name);
+    if (cur && expectedSha && cur.sha256 === expectedSha) {
+      if (typeof cb === 'function') cb(true, cur);
+      return;
+    }
+    var pathMap = { help_tv: '/api/help/tv', avatars_pack: '/api/avatars/catalog' };
+    var rel = pathMap[name] || ('/api/client/modules/' + encodeURIComponent(name));
+    var tok = String((acc && (acc.token || acc.key)) || '').trim();
+    httpJsonRequest('GET', srv + rel, tok, null, 7000, function (err, status, data) {
+      if (!err && status === 200 && data && data.ok) {
+        var sha = expectedSha || String(data.version || Date.now());
+        var saved = saveCachedServerModule(name, sha, data);
+        if (typeof cb === 'function') cb(true, saved);
+      } else {
+        if (typeof cb === 'function') cb(false, cur);
+      }
+    });
+  }
+
+  function runServerBootstrap(cb) {
+    try {
+      var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      var srv = getEffectiveServerUrl(acc);
+      var tok = String((acc && (acc.token || acc.key)) || '').trim();
+      if (!srv || !tok || typeof httpJsonRequest !== 'function') {
+        if (typeof cb === 'function') cb(false, null);
+        return;
+      }
+      httpJsonRequest('GET', srv + '/api/bootstrap', tok, null, 6000, function (err, status, data) {
+        if (err || status !== 200 || !data || !data.ok) {
+          if (typeof cb === 'function') cb(false, null);
+          return;
+        }
+        // 1. Мгновенно гидрируем метаданные профиля (цвет, аватар, PIN)
+        if (data.me && acc && typeof updateAccountRecord === 'function') {
+          var patch = {};
+          if (data.me.color && /^#[0-9a-fA-F]{6}$/.test(data.me.color) && !acc.isKids && acc.color !== data.me.color) patch.color = data.me.color;
+          if (data.me.avatar && /^[a-z0-9_]{2,32}(:glasses)?$/.test(data.me.avatar) && !acc.isKids && (acc.avatar || 'torsher') !== data.me.avatar) patch.avatar = data.me.avatar;
+          if (data.me.kidsAvatar && acc.isKids && acc.kidsAvatar !== data.me.kidsAvatar) patch.kidsAvatar = data.me.kidsAvatar;
+          if (data.me.kidsColor && acc.isKids && acc.kidsColor !== data.me.kidsColor) patch.kidsColor = data.me.kidsColor;
+          if (Object.keys(patch).length) {
+            updateAccountRecord(acc.id, patch);
+            if (typeof updateHeaderAccountIcon === 'function') updateHeaderAccountIcon();
+          }
+        }
+        // 2. В фоне обновляем только те серверные модули, у которых изменился SHA-256
+        if (data.modules && typeof data.modules === 'object') {
+          var modNames = ['help_tv', 'avatars_pack'];
+          for (var mi = 0; mi < modNames.length; mi++) {
+            (function (mn, idx) {
+              var info = data.modules[mn];
+              if (!info || !info.sha256) return;
+              var cached = getCachedServerModule(mn);
+              if (!cached || cached.sha256 !== info.sha256) {
+                setTimeout(function () {
+                  fetchAndCacheServerModule(mn, info.sha256);
+                }, 800 + idx * 900);
+              }
+            })(modNames[mi], mi);
+          }
+        }
+        if (typeof cb === 'function') cb(true, data);
+      });
+    } catch (e) {
+      if (typeof cb === 'function') cb(false, null);
+    }
+  }
+
+  function sendPerfReportToServer(cb) {
+    try {
+      var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      var srv = getEffectiveServerUrl(acc);
+      var tok = String((acc && (acc.token || acc.key)) || '').trim();
+      if (!srv || !tok || typeof httpJsonRequest !== 'function') {
+        if (typeof cb === 'function') cb(false);
+        return;
+      }
+      var devName = '';
+      var devType = '';
+      try {
+        if (typeof getCurrentDeviceRecord === 'function') {
+          var d = getCurrentDeviceRecord();
+          if (d) { devName = d.name || ''; devType = d.type || ''; }
+        }
+      } catch (eD) {}
+      var payload = {
+        deviceName: devName || (isAndroidTvDevice() ? 'Android TV' : 'Mobile/Tablet'),
+        deviceType: devType || (isAndroidTvDevice() ? 'tv_box' : 'tablet'),
+        pluginVersion: PLUGIN_VER,
+        longTasks: torsherPerfStats ? torsherPerfStats.longTasks : 0,
+        maxMs: torsherPerfStats ? torsherPerfStats.maxMs : 0,
+        bySource: torsherPerfStats ? torsherPerfStats.bySource : {},
+        recent: torsherPerfStats ? torsherPerfStats.recent : []
+      };
+      httpJsonRequest('POST', srv + '/api/diagnostics/perf', tok, payload, 6000, function (err, status, data) {
+        if (typeof cb === 'function') cb(!err && status === 200 && data && data.ok);
+      });
+    } catch (e) {
+      if (typeof cb === 'function') cb(false);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.__ruTorsherCore = {
+      version: PLUGIN_VER,
+      verNum: PLUGIN_VER_NUM,
+      getCachedServerModule: getCachedServerModule,
+      fetchAndCacheServerModule: fetchAndCacheServerModule,
+      runServerBootstrap: runServerBootstrap
+    };
   }
 
   function normalizeServerUrl(url) {
@@ -13417,11 +13904,14 @@
         if (KIDS_AVATARS[ka].id === (acc.kidsAvatar || 'cat')) { curKidsAv = KIDS_AVATARS[ka]; break; }
       }
     }
+    var curAdultAvMeta = !acc.isKids ? findAdultAvatarMeta(acc.avatar || 'torsher') : null;
     var items = [
       { title: 'Имя: ' + (acc.name || 'Без имени'), action: 'name' },
       ((acc.token || acc.key) ? { title: 'Логин для друзей: ' + (acc.login ? '@' + acc.login : 'не задан'), subtitle: 'Можно сменить — привязан к вашему ключу и ID', action: 'login' } : null),
-      (acc.isKids ? { title: 'Аватар (животное): ' + (curKidsAv ? (curKidsAv.emoji + ' ' + curKidsAv.name) : '🐱 Котик'), subtitle: 'Выбрать питомца для детского профиля', action: 'kids_avatar' } : null),
-      { title: acc.isKids ? '🎨 Цвет фона аватара' : '🎨 Цвет иконки', subtitle: acc.isKids ? 'Меняет цвет кружка за животным на всех устройствах' : 'Цвет иконки Торшера в шапке', action: 'color' },
+      (acc.isKids
+        ? { title: '🎭 Аватар: ' + (curKidsAv ? (curKidsAv.emoji + ' ' + curKidsAv.name) : '🐱 Котик'), subtitle: 'Витрина детских героев, фей, принцесс и зверят', action: 'avatar_showcase' }
+        : { title: '🎭 Иконка профиля: ' + (curAdultAvMeta ? curAdultAvMeta.label : '🛋️ Торшер'), subtitle: 'Портреты (с очками или без) и символы Торшера', action: 'avatar_showcase' }),
+      { title: acc.isKids ? '🎨 Цвет фона аватара' : '🎨 Цвет иконки', subtitle: acc.isKids ? 'Меняет цвет кружка за персонажем на всех устройствах' : 'Акцентный цвет иконки и ободка на всех устройствах', action: 'color' },
       { title: (acc.isKids ? '🧸 Детский профиль и PIN (ВКЛ)' : '🧸 Детский профиль и PIN-код'), action: 'kids_pin' },
       { title: 'Ключ: ' + (acc.key ? ('••••' + String(acc.key).slice(-4)) : 'Не задан'), action: 'key' },
       { title: 'Сервер: ' + (acc.server || ('По умолчанию (' + (getSyncServerDisplayName() || 'не задан') + ')')), action: 'server' }
@@ -13469,22 +13959,14 @@
         } else if (a.action === 'kids_pin' && typeof openKidsAndPinSettingsMenu === 'function') {
           openKidsAndPinSettingsMenu(acc);
           return;
-        } else if (a.action === 'kids_avatar' && typeof KIDS_AVATARS !== 'undefined' && Array.isArray(KIDS_AVATARS)) {
-          Lampa.Select.show({
-            title: 'Аватар для «' + acc.name + '»',
-            items: KIDS_AVATARS.map(function (av) {
-              return { title: av.emoji + ' ' + av.name, avId: av.id, selected: av.id === (acc.kidsAvatar || 'cat') };
-            }),
-            onSelect: function (av) {
-              if (!av || !av.avId) return;
-              updateAccountRecord(acc.id, { kidsAvatar: av.avId });
-              if (typeof pushProfileMetaToServer === 'function') pushProfileMetaToServer(getAccountById(acc.id) || acc, { kidsAvatar: av.avId });
-              updateHeaderAccountIcon();
-              if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Аватар обновлён: ' + av.title);
+        } else if (a.action === 'avatar_showcase') {
+          if (typeof openAvatarShowcaseModal === 'function') {
+            openAvatarShowcaseModal(getAccountById(acc.id) || acc, function () {
               openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true);
-            },
-            onBack: function () { openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true); }
-          });
+            });
+          } else {
+            openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true);
+          }
         } else if (a.action === 'color') {
           var isKidsAcc = !!acc.isKids;
           var palette = (isKidsAcc && typeof KIDS_COLORS !== 'undefined' && Array.isArray(KIDS_COLORS)) ? KIDS_COLORS : ACCOUNT_COLORS;
@@ -14498,6 +14980,7 @@
         color: (typeof ACCOUNT_COLORS !== 'undefined' && ACCOUNT_COLORS[0] && ACCOUNT_COLORS[0].hex) ? ACCOUNT_COLORS[0].hex : '#facc15',
         isKids: false,
         kidsAge: '',
+        avatar: '',
         kidsAvatar: '',
         kidsColor: '',
         pinHash: '',
@@ -15543,7 +16026,7 @@
       $btn.attr('title', 'Торшер: ' + (acc ? acc.name : 'Аккаунт') + ' (' + formatSyncStatusLine(acc) + ')');
       var iconHtml = (acc && acc.isKids && typeof getKidsAvatarSvg === 'function')
         ? getKidsAvatarSvg(acc.kidsAvatar || 'cat', acc.kidsColor || '#f59e0b', true)
-        : getTorsherAccountIconSvg(color);
+        : getAdultAvatarSvg(acc && acc.avatar, color, true);
       $btn.find('.ru-head-account__ico').html(iconHtml);
       var $dot = $btn.find('.ru-head-dot');
       $dot.removeClass('ru-head-dot--ok ru-head-dot--syncing ru-head-dot--offline ru-head-dot--auth_error ru-head-dot--local');
@@ -16205,6 +16688,73 @@
   }
 
   var autoPlayPollAttempts = 0;
+  var autoPlayPollStartedAt = 0;
+  var autoPlayExtendedOnce = false;
+  var deadTorrentAutoCloseTimer = null;
+
+  function queryTorrentFileRows() {
+    if (typeof window.$ !== 'function') return { length: 0 };
+    return window.$('.torrent-file:not(.hide), .torrent-serial:not(.hide), .files__item:not(.hide)');
+  }
+
+  function isTorrentWaitingOverlayOpen() {
+    try {
+      if (typeof window.$ !== 'function') return false;
+      if (window.$('.modal, .torrent-preload, .broadcast__scan, .files').length > 0) return true;
+      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') {
+        var en = Lampa.Controller.enabled();
+        var nm = String((en && en.name) || '');
+        if (nm === 'modal' || nm === 'torrent' || nm === 'files') return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function inspectTorrentPreloadStatus() {
+    try {
+      if (typeof window.$ !== 'function') return { hasProgress: false, hasError: false };
+      var txt = String(window.$('.torrent-preload, .modal .modal__body').text() || '');
+      var hasProgress = (
+        /[1-9]\d*\s*(?:пир|сид|peer|seed)/i.test(txt) ||
+        /(?:пиры|peers|сиды|seeds)\s*[:\-]?\s*[1-9]/i.test(txt) ||
+        /[1-9]\d*(?:[.,]\d+)?\s*(?:кб|мб|гб|kb|mb|gb|kib|mib)/i.test(txt) ||
+        /[1-9]\d*\s*%/.test(txt)
+      );
+      var hasError = /(?:ошибка|error|не удалось|нет ответа|timeout|таймаут|failed)/i.test(txt);
+      return { hasProgress: hasProgress, hasError: hasError };
+    } catch (e) {
+      return { hasProgress: false, hasError: false };
+    }
+  }
+
+  function armDeadTorrentAutoCloseWatcher(expectedGen) {
+    if (deadTorrentAutoCloseTimer) clearInterval(deadTorrentAutoCloseTimer);
+    var watchStart = Date.now();
+    deadTorrentAutoCloseTimer = setInterval(function () {
+      try {
+        if (Date.now() - watchStart > 18000 || singleFileAutoPlayGen !== expectedGen) {
+          clearInterval(deadTorrentAutoCloseTimer);
+          deadTorrentAutoCloseTimer = null;
+          return;
+        }
+        var playerOpen = !!(window.Lampa && Lampa.Player && typeof Lampa.Player.opened === 'function' && Lampa.Player.opened());
+        var rowsNow = queryTorrentFileRows();
+        if (playerOpen || rowsNow.length > 0) {
+          clearInterval(deadTorrentAutoCloseTimer);
+          deadTorrentAutoCloseTimer = null;
+          if (window.Lampa && Lampa.Select && typeof Lampa.Select.close === 'function') {
+            var $selTitle = (typeof window.$ === 'function') ? window.$('.selectbox__title').first() : null;
+            if (!$selTitle || !$selTitle.length || String($selTitle.text() || '').indexOf('Торрент не отвечает') !== -1) {
+              Lampa.Select.close();
+            }
+          }
+        }
+      } catch (eW) {
+        clearInterval(deadTorrentAutoCloseTimer);
+        deadTorrentAutoCloseTimer = null;
+      }
+    }, 350);
+  }
 
   function scheduleSingleFileAutoPlayCheck(isRetry) {
     var wantEp = !!(pendingAutoPlayEpisodeTarget && pendingAutoPlayEpisodeGen === singleFileAutoPlayGen && isAutoPlayWatchingEpisodeEnabled());
@@ -16213,9 +16763,15 @@
     if (!wantEp && !wantMovie && !wantSingle) return;
     if (singleFileAutoPlayGen <= 0 || singleFileAutoPlayedGen === singleFileAutoPlayGen) return;
     if (singleFileAutoPlayTimer) clearTimeout(singleFileAutoPlayTimer);
-    if (!isRetry) autoPlayPollAttempts = 0;
+    if (!isRetry) {
+      autoPlayPollAttempts = 0;
+      autoPlayPollStartedAt = Date.now();
+      autoPlayExtendedOnce = false;
+    }
     var expectedGen = singleFileAutoPlayGen;
-    var delayMs = isRetry ? 50 : 20;
+    var elapsedPre = autoPlayPollStartedAt ? (Date.now() - autoPlayPollStartedAt) : 0;
+    // Первые 2 сек опрашиваем быстро (80 мс) для мгновенного автозапуска, далее — каждые 250 мс
+    var delayMs = !isRetry ? 30 : (elapsedPre < 2000 ? 80 : 250);
     singleFileAutoPlayTimer = setTimeout(function () {
       singleFileAutoPlayTimer = null;
       try {
@@ -16226,15 +16782,44 @@
         }
         if (typeof window.$ !== 'function') return;
 
-        var $allRows = $('.torrent-file:not(.hide), .torrent-serial:not(.hide)');
+        var $allRows = queryTorrentFileRows();
         if (!$allRows.length) {
           autoPlayPollAttempts += 1;
-          // Ждём ответа TorrServer до 12 секунд (48 * 250 мс)
-          if (autoPlayPollAttempts < 48) {
-            scheduleSingleFileAutoPlayCheck(true);
-          } else if (activeTorrentSessionCard && typeof offerDeadTorrentReplacement === 'function') {
+          var elapsedMs = autoPlayPollStartedAt ? (Date.now() - autoPlayPollStartedAt) : (autoPlayPollAttempts * 250);
+          // Если пользователь уже закрыл окно торрента и ушёл назад — тихо отменяем watchdog
+          if (elapsedMs > 1800 && !isTorrentWaitingOverlayOpen()) {
             singleFileAutoPlayedGen = expectedGen;
-            offerDeadTorrentReplacement(activeTorrentSessionCard, pendingAutoPlayEpisodeTarget);
+            return;
+          }
+          var isTvSession = !!(activeTorrentSessionCard && typeof isCardTv === 'function' && isCardTv(activeTorrentSessionCard));
+          var baseTimeoutMs = isTvSession ? 20000 : 15000;
+          var maxTimeoutMs = autoPlayExtendedOnce ? (baseTimeoutMs + 12000) : baseTimeoutMs;
+          if (elapsedMs < maxTimeoutMs) {
+            scheduleSingleFileAutoPlayCheck(true);
+            return;
+          }
+          var preloadSt = inspectTorrentPreloadStatus();
+          // Если TorrServer/Lampa ещё показывает живую загрузку/пиры — даём +12 сек вместо ложной ошибки
+          if (preloadSt.hasProgress && !preloadSt.hasError && !autoPlayExtendedOnce) {
+            autoPlayExtendedOnce = true;
+            scheduleSingleFileAutoPlayCheck(true);
+            return;
+          }
+          // Повторная контрольная проверка DOM перед срабатыванием watchdog
+          if (queryTorrentFileRows().length > 0) {
+            scheduleSingleFileAutoPlayCheck(true);
+            return;
+          }
+          singleFileAutoPlayedGen = expectedGen;
+          if (!isTorrentWaitingOverlayOpen()) return;
+          if (activeTorrentSessionCard && typeof offerDeadTorrentReplacement === 'function') {
+            // При ручном открытии сериала без автозапуска и без явной ошибки — не перекрываем экран, а показываем мягкий тост
+            if (isTvSession && !wantEp && !wantMovie && !preloadSt.hasError) {
+              if (typeof noty === 'function') noty('Торшер: торрент долго отвечает — можно вернуться назад и выбрать другую раздачу');
+            } else {
+              offerDeadTorrentReplacement(activeTorrentSessionCard, pendingAutoPlayEpisodeTarget);
+              armDeadTorrentAutoCloseWatcher(expectedGen);
+            }
           }
           return;
         }
@@ -22278,6 +22863,7 @@
         if (st.me.kidsAvatar && acc.kidsAvatar !== st.me.kidsAvatar) metaPatch.kidsAvatar = st.me.kidsAvatar;
         if (st.me.kidsColor && acc.kidsColor !== st.me.kidsColor) metaPatch.kidsColor = st.me.kidsColor;
         if (st.me.color && /^#[0-9a-fA-F]{6}$/.test(st.me.color) && !acc.isKids && acc.color !== st.me.color) metaPatch.color = st.me.color;
+        if (st.me.avatar && /^[a-z0-9_]{2,32}(:glasses)?$/.test(st.me.avatar) && !acc.isKids && (acc.avatar || 'torsher') !== st.me.avatar) metaPatch.avatar = st.me.avatar;
         if (typeof st.me.pinHash === 'string' && acc.pinHash !== st.me.pinHash) metaPatch.pinHash = st.me.pinHash;
         if (Object.keys(metaPatch).length) {
           updateAccountRecord(acc.id, metaPatch);
@@ -22378,6 +22964,7 @@
         if (typeof u.isKids === 'boolean') patch.isKids = u.isKids;
         if (u.kidsAge) patch.kidsAge = u.kidsAge;
         if (u.kidsAvatar) patch.kidsAvatar = u.kidsAvatar;
+        if (u.avatar && /^[a-z0-9_]{2,32}(:glasses)?$/.test(u.avatar)) patch.avatar = u.avatar;
         if (u.kidsColor) patch.kidsColor = u.kidsColor;
         else if (patch.isKids && typeof pickDistinctProfileColor === 'function') patch.kidsColor = pickDistinctProfileColor(getAccountsList(), true);
         if (patch.isKids && patch.kidsColor) patch.color = patch.kidsColor;
@@ -22518,6 +23105,7 @@
           name: u.name || useAcc.name,
           isKids: !!u.isKids,
           kidsAge: u.kidsAge || '0_6',
+          avatar: (u.avatar && /^[a-z0-9_]{2,32}(:glasses)?$/.test(u.avatar)) ? u.avatar : '',
           kidsAvatar: u.kidsAvatar || (typeof pickDistinctKidsAvatar === 'function' ? pickDistinctKidsAvatar(list) : 'cat'),
           kidsColor: u.kidsColor || (typeof pickDistinctProfileColor === 'function' ? pickDistinctProfileColor(list, true) : '#38bdf8'),
           pinHash: typeof u.pinHash === 'string' ? u.pinHash : '',
@@ -23528,13 +24116,38 @@
   // МОДУЛЬ 06C: ДЕТСКИЕ ПРОФИЛИ (ВАРИАНТ 2), PIN-КОД, АВТОДРУЖБА И МУЛЬТИУСТРОЙСТВА
   // =========================================================================
 
+  var KIDS_AVATAR_GROUPS = [
+    { id: 'girls', title: '🧚 Девочкам' },
+    { id: 'boys', title: '🦸 Мальчикам' },
+    { id: 'pets', title: '🐾 Зверята' }
+  ];
+
   var KIDS_AVATARS = [
-    { id: 'cat', name: 'Котик', emoji: '🐱' },
-    { id: 'dog', name: 'Щенок', emoji: '🐶' },
-    { id: 'bunny', name: 'Зайчик', emoji: '🐰' },
-    { id: 'panda', name: 'Панда', emoji: '🐼' },
-    { id: 'dino', name: 'Динозаврик', emoji: '🦖' },
-    { id: 'astro', name: 'Космонавт', emoji: '🚀' }
+    // Девочкам (6)
+    { id: 'princess', name: 'Принцесса', emoji: '👸', group: 'girls' },
+    { id: 'fairy', name: 'Фея', emoji: '🧚', group: 'girls' },
+    { id: 'unicorn', name: 'Единорожка', emoji: '🦄', group: 'girls' },
+    { id: 'mermaid', name: 'Русалочка', emoji: '🧜‍♀️', group: 'girls' },
+    { id: 'butterfly', name: 'Девочка-Бабочка', emoji: '🦋', group: 'girls' },
+    { id: 'cat_princess', name: 'Кошечка с бантиком', emoji: '🎀', group: 'girls' },
+    // Мальчикам (8)
+    { id: 'hero_spidey', name: 'Человек-паук', emoji: '🕸️', group: 'boys' },
+    { id: 'hero_bat', name: 'Бэт-герой', emoji: '🦇', group: 'boys' },
+    { id: 'hero_iron', name: 'Железный герой', emoji: '🤖', group: 'boys' },
+    { id: 'hero_star', name: 'Капитан-Звезда', emoji: '🦸', group: 'boys' },
+    { id: 'hero_flash', name: 'Супер-Молния', emoji: '⚡', group: 'boys' },
+    { id: 'hero_hulk', name: 'Силач', emoji: '💪', group: 'boys' },
+    { id: 'ninja', name: 'Ниндзя', emoji: '🥷', group: 'boys' },
+    { id: 'astro', name: 'Космонавт', emoji: '🚀', group: 'boys' },
+    // Зверята (8)
+    { id: 'cat', name: 'Котик', emoji: '🐱', group: 'pets' },
+    { id: 'dog', name: 'Щенок', emoji: '🐶', group: 'pets' },
+    { id: 'bunny', name: 'Зайчик', emoji: '🐰', group: 'pets' },
+    { id: 'panda', name: 'Панда', emoji: '🐼', group: 'pets' },
+    { id: 'dino', name: 'Динозаврик', emoji: '🦖', group: 'pets' },
+    { id: 'fox', name: 'Лисёнок', emoji: '🦊', group: 'pets' },
+    { id: 'bear', name: 'Мишка', emoji: '🐻', group: 'pets' },
+    { id: 'owl', name: 'Совёнок', emoji: '🦉', group: 'pets' }
   ];
 
   var KIDS_COLORS = [
@@ -23730,6 +24343,11 @@
     var tDel = -((((hash >> 3) % 27) * 0.11) % tDur).toFixed(2);
     var eDel = -((((hash >> 5) % 33) * 0.12) % eDur).toFixed(2);
     var animStyle = '--ru-blink-dur:' + bDur + 's;--ru-blink-del:' + bDel + 's;--ru-tail-dur:' + tDur + 's;--ru-tail-del:' + tDel + 's;--ru-ears-dur:' + eDur + 's;--ru-ears-del:' + eDel + 's;';
+    var cachedAvMod = (typeof getCachedServerModule === 'function') ? getCachedServerModule('avatars_pack') : null;
+    var srvKidsTpl = (cachedAvMod && cachedAvMod.data && cachedAvMod.data.kidsSvgBodies && cachedAvMod.data.kidsSvgBodies[id]) || '';
+    if (srvKidsTpl) {
+      return '<svg class="' + cls + '" style="' + animStyle + '" viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' + srvKidsTpl.split('__COL__').join(col) + '</svg>';
+    }
     var body = '';
 
     if (id === 'dog') {
@@ -23815,6 +24433,262 @@
         '</g>' +
         '<path d="M28 37 Q32 40 36 37" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>' +
         '<rect x="24" y="51" width="16" height="5" rx="2.5" fill="' + col + '"/>';
+    } else if (id === 'princess') {
+      body =
+        '<circle cx="32" cy="34" r="26" fill="' + col + '" fill-opacity="0.2"/>' +
+        '<path d="M16 32 C16 17 23 14 32 14 C41 14 48 17 48 32 L50 52 C43 55 21 55 14 52 Z" fill="#b45309"/>' +
+        '<g class="ru-pet-ears">' +
+          '<polygon points="21,18 24,8 29,15 32,6 35,15 40,8 43,18" fill="#facc15" stroke="#eab308" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '<circle cx="32" cy="13.5" r="1.8" fill="#ec4899"/>' +
+        '</g>' +
+        '<circle cx="32" cy="35" r="14" fill="#fde2cc"/>' +
+        '<path d="M18 32 C20 21 26 19 32 20 C38 19 44 21 46 32 C42 25 36 24 32 24.5 C27 24 22 26 18 32 Z" fill="#b45309"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="26.5" cy="34.5" r="2.5" fill="#1e293b"/>' +
+          '<circle cx="37.5" cy="34.5" r="2.5" fill="#1e293b"/>' +
+          '<circle cx="27.3" cy="33.7" r="0.9" fill="#ffffff"/>' +
+          '<circle cx="38.3" cy="33.7" r="0.9" fill="#ffffff"/>' +
+        '</g>' +
+        '<circle cx="22.5" cy="38.5" r="2.3" fill="#fda4af" opacity="0.7"/>' +
+        '<circle cx="41.5" cy="38.5" r="2.3" fill="#fda4af" opacity="0.7"/>' +
+        '<path d="M28 41.5 Q32 45 36 41.5" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-linecap="round"/>';
+    } else if (id === 'fairy') {
+      body =
+        '<g class="ru-pet-ears">' +
+          '<ellipse cx="14" cy="33" rx="9" ry="12" transform="rotate(-24 14 33)" fill="#bae6fd" fill-opacity="0.75" stroke="' + col + '" stroke-width="1.5"/>' +
+          '<ellipse cx="50" cy="33" rx="9" ry="12" transform="rotate(24 50 33)" fill="#bae6fd" fill-opacity="0.75" stroke="' + col + '" stroke-width="1.5"/>' +
+          '<circle cx="10" cy="15" r="2.1" fill="#fde047"/>' +
+          '<circle cx="54" cy="14" r="1.8" fill="#fde047"/>' +
+        '</g>' +
+        '<path d="M18 30 C18 17 24 13 32 13 C40 13 46 17 46 30 L47 47 C40 49 24 49 17 47 Z" fill="#f59e0b"/>' +
+        '<circle cx="32" cy="34" r="13.5" fill="#fde2cc"/>' +
+        '<path d="M19 30 C21 20 27 18 32 19 C37 18 43 20 45 30 C41 24 36 23 32 23.5 C27 23 22 25 19 30 Z" fill="#f59e0b"/>' +
+        '<path d="M22 19 Q32 14 42 19" fill="none" stroke="' + col + '" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="16.5" r="2.2" fill="#f472b6"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="26.8" cy="34" r="2.4" fill="#1e293b"/>' +
+          '<circle cx="37.2" cy="34" r="2.4" fill="#1e293b"/>' +
+          '<circle cx="27.5" cy="33.2" r="0.9" fill="#ffffff"/>' +
+          '<circle cx="37.9" cy="33.2" r="0.9" fill="#ffffff"/>' +
+        '</g>' +
+        '<path d="M28.5 40.5 Q32 43.8 35.5 40.5" fill="none" stroke="#ec4899" stroke-width="1.8" stroke-linecap="round"/>';
+    } else if (id === 'unicorn') {
+      body =
+        '<g class="ru-pet-ears">' +
+          '<polygon points="32,4 27,20 37,20" fill="#facc15" stroke="#eab308" stroke-width="1.2"/>' +
+          '<polygon points="18,24 19,12 27,19" fill="#f8fafc" stroke="' + col + '" stroke-width="1.6"/>' +
+          '<polygon points="46,24 45,12 37,19" fill="#f8fafc" stroke="' + col + '" stroke-width="1.6"/>' +
+        '</g>' +
+        '<path d="M19 22 C13 24 11 33 14 42 C17 44 20 40 20 34 Z" fill="#f472b6"/>' +
+        '<path d="M45 22 C51 24 53 33 50 42 C47 44 44 40 44 34 Z" fill="#38bdf8"/>' +
+        '<circle cx="32" cy="36" r="16.5" fill="#f8fafc" stroke="' + col + '" stroke-width="2.2"/>' +
+        '<ellipse cx="32" cy="43" rx="10.5" ry="7" fill="#fce7f3"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25.5" cy="33.5" r="2.8" fill="#1e293b"/>' +
+          '<circle cx="38.5" cy="33.5" r="2.8" fill="#1e293b"/>' +
+          '<circle cx="26.4" cy="32.5" r="1" fill="#ffffff"/>' +
+          '<circle cx="39.4" cy="32.5" r="1" fill="#ffffff"/>' +
+        '</g>' +
+        '<circle cx="28.5" cy="42" r="1.4" fill="#f472b6"/>' +
+        '<circle cx="35.5" cy="42" r="1.4" fill="#f472b6"/>' +
+        '<path d="M28.5 46 Q32 48.5 35.5 46" fill="none" stroke="#ec4899" stroke-width="1.7" stroke-linecap="round"/>';
+    } else if (id === 'mermaid') {
+      body =
+        '<g class="ru-pet-tail"><path d="M48 48 Q58 43 56 32 Q50 38 45 43 Z" fill="#2dd4bf"/></g>' +
+        '<path d="M15 31 C15 15 22 11 32 11 C42 11 49 15 49 31 C50 41 47 49 44 53 L20 53 C17 49 14 41 15 31 Z" fill="#ec4899"/>' +
+        '<circle cx="32" cy="34" r="13.5" fill="#fde2cc"/>' +
+        '<path d="M19 30 C21 20 27 17 32 18 C38 17 43 20 45 30 C41 23 36 22 32 22.5 C27 22 22 24 19 30 Z" fill="#ec4899"/>' +
+        '<circle cx="43" cy="20" r="3.4" fill="#2dd4bf" stroke="#f8fafc" stroke-width="1"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="26.8" cy="34" r="2.5" fill="#0f766e"/>' +
+          '<circle cx="37.2" cy="34" r="2.5" fill="#0f766e"/>' +
+          '<circle cx="27.5" cy="33.2" r="0.9" fill="#ffffff"/>' +
+          '<circle cx="37.9" cy="33.2" r="0.9" fill="#ffffff"/>' +
+        '</g>' +
+        '<path d="M28.5 40.5 Q32 44 35.5 40.5" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-linecap="round"/>';
+    } else if (id === 'butterfly') {
+      body =
+        '<g class="ru-pet-ears">' +
+          '<ellipse cx="14" cy="28" rx="10" ry="13" transform="rotate(-28 14 28)" fill="' + col + '" opacity="0.9"/>' +
+          '<ellipse cx="50" cy="28" rx="10" ry="13" transform="rotate(28 50 28)" fill="' + col + '" opacity="0.9"/>' +
+          '<ellipse cx="16" cy="45" rx="7.5" ry="9" transform="rotate(22 16 45)" fill="#f472b6" opacity="0.85"/>' +
+          '<ellipse cx="48" cy="45" rx="7.5" ry="9" transform="rotate(-22 48 45)" fill="#f472b6" opacity="0.85"/>' +
+          '<circle cx="13" cy="26" r="3" fill="#fde047" opacity="0.8"/>' +
+          '<circle cx="51" cy="26" r="3" fill="#fde047" opacity="0.8"/>' +
+        '</g>' +
+        '<circle cx="32" cy="34" r="13.5" fill="#fde2cc"/>' +
+        '<path d="M19 30 C20 19 26 16 32 16 C38 16 44 19 45 30 C41 24 36 22 32 22.5 C27 22 22 24 19 30 Z" fill="#4c1d95"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="26.8" cy="34" r="2.4" fill="#1e293b"/>' +
+          '<circle cx="37.2" cy="34" r="2.4" fill="#1e293b"/>' +
+          '<circle cx="27.5" cy="33.2" r="0.9" fill="#ffffff"/>' +
+          '<circle cx="37.9" cy="33.2" r="0.9" fill="#ffffff"/>' +
+        '</g>' +
+        '<path d="M28.5 40.5 Q32 43.8 35.5 40.5" fill="none" stroke="#ec4899" stroke-width="1.8" stroke-linecap="round"/>';
+    } else if (id === 'cat_princess') {
+      body =
+        '<g class="ru-pet-ears">' +
+          '<polygon points="16,29 19,13 30,23" fill="' + col + '"/>' +
+          '<polygon points="19,26 20.5,17 27,23" fill="#fbcfe8"/>' +
+          '<polygon points="48,29 45,13 34,23" fill="' + col + '"/>' +
+          '<polygon points="45,26 43.5,17 37,23" fill="#fbcfe8"/>' +
+          '<polygon points="36,15 46,10 44,21" fill="#ec4899"/>' +
+          '<polygon points="52,19 44,21 49,11" fill="#f472b6"/>' +
+          '<circle cx="44.5" cy="17.5" r="2.5" fill="#fde047"/>' +
+        '</g>' +
+        '<circle cx="32" cy="37" r="17" fill="' + col + '"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25.5" cy="35" r="3" fill="#1e293b"/>' +
+          '<circle cx="38.5" cy="35" r="3" fill="#1e293b"/>' +
+          '<circle cx="26.4" cy="34" r="1.1" fill="#ffffff"/>' +
+          '<circle cx="39.4" cy="34" r="1.1" fill="#ffffff"/>' +
+        '</g>' +
+        '<circle cx="21" cy="39.5" r="2.4" fill="#fda4af" opacity="0.75"/>' +
+        '<circle cx="43" cy="39.5" r="2.4" fill="#fda4af" opacity="0.75"/>' +
+        '<polygon points="32,39 29.5,41.5 34.5,41.5" fill="#fb7185"/>' +
+        '<path d="M27.5 43.5 Q30 46 32 43.5 Q34 46 36.5 43.5" fill="none" stroke="#1e293b" stroke-width="1.7" stroke-linecap="round"/>';
+    } else if (id === 'hero_spidey') {
+      // Человек-паук: стилизованная маска с белыми линзами (БЕЗ пауков-насекомых!)
+      body =
+        '<ellipse cx="32" cy="33" rx="19" ry="22" fill="#dc2626" stroke="#991b1b" stroke-width="2"/>' +
+        '<line x1="32" y1="11" x2="32" y2="55" stroke="#1e293b" stroke-width="1.2" opacity="0.55"/>' +
+        '<line x1="14" y1="33" x2="50" y2="33" stroke="#1e293b" stroke-width="1.2" opacity="0.55"/>' +
+        '<line x1="18" y1="18" x2="46" y2="48" stroke="#1e293b" stroke-width="1.1" opacity="0.5"/>' +
+        '<line x1="46" y1="18" x2="18" y2="48" stroke="#1e293b" stroke-width="1.1" opacity="0.5"/>' +
+        '<ellipse cx="32" cy="33" rx="11.5" ry="13.5" fill="none" stroke="#1e293b" stroke-width="1.1" opacity="0.45"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<path d="M17 26 C21 25 27 28 29 34 C24 37 18 34 17 26 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>' +
+          '<path d="M47 26 C43 25 37 28 35 34 C40 37 46 34 47 26 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '</g>';
+    } else if (id === 'hero_bat') {
+      body =
+        '<g class="ru-pet-ears">' +
+          '<polygon points="15,28 17,9 26,21" fill="#1e293b"/>' +
+          '<polygon points="49,28 47,9 38,21" fill="#1e293b"/>' +
+        '</g>' +
+        '<circle cx="32" cy="35" r="18.5" fill="#1e293b" stroke="' + col + '" stroke-width="2.2"/>' +
+        '<path d="M21 40 C23 49 41 49 43 40 L39 39 L32 42 L25 39 Z" fill="#f5c6a8"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<polygon points="19,31 29,33 27,36 20,35" fill="#f8fafc"/>' +
+          '<polygon points="45,31 35,33 37,36 44,35" fill="#f8fafc"/>' +
+        '</g>' +
+        '<path d="M28.5 45 Q32 46.8 35.5 45" fill="none" stroke="#7c4a34" stroke-width="1.6" stroke-linecap="round"/>';
+    } else if (id === 'hero_iron') {
+      body =
+        '<rect x="14" y="12" width="36" height="42" rx="15" fill="#dc2626" stroke="#991b1b" stroke-width="2"/>' +
+        '<path d="M20 20 H44 L41 47 H23 Z" fill="#facc15"/>' +
+        '<rect x="26" y="13" width="12" height="8" rx="2" fill="#dc2626"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<rect x="21" y="29" width="8.5" height="4.2" rx="1.5" fill="#38bdf8" stroke="#0284c7" stroke-width="1"/>' +
+          '<rect x="34.5" y="29" width="8.5" height="4.2" rx="1.5" fill="#38bdf8" stroke="#0284c7" stroke-width="1"/>' +
+        '</g>' +
+        '<line x1="26" y1="42" x2="38" y2="42" stroke="#991b1b" stroke-width="2.2" stroke-linecap="round"/>';
+    } else if (id === 'hero_star') {
+      body =
+        '<circle cx="32" cy="34" r="19" fill="#2563eb" stroke="' + col + '" stroke-width="2.2"/>' +
+        '<path d="M20 39 C22 49 42 49 44 39 Z" fill="#f5c6a8"/>' +
+        '<polygon points="32,16 34.2,21.5 40,21.8 35.4,25.2 37,30.5 32,27.3 27,30.5 28.6,25.2 24,21.8 29.8,21.5" fill="#f8fafc"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25.5" cy="34.5" r="2.6" fill="#ffffff"/>' +
+          '<circle cx="38.5" cy="34.5" r="2.6" fill="#ffffff"/>' +
+          '<circle cx="25.5" cy="34.5" r="1.3" fill="#1e293b"/>' +
+          '<circle cx="38.5" cy="34.5" r="1.3" fill="#1e293b"/>' +
+        '</g>' +
+        '<path d="M28 43.5 Q32 46.5 36 43.5" fill="none" stroke="#7c4a34" stroke-width="1.7" stroke-linecap="round"/>';
+    } else if (id === 'hero_flash') {
+      body =
+        '<g class="ru-pet-ears">' +
+          '<polygon points="10,27 16,22 14,29 19,27 12,35 14,29" fill="#facc15"/>' +
+          '<polygon points="54,27 48,22 50,29 45,27 52,35 50,29" fill="#facc15"/>' +
+        '</g>' +
+        '<circle cx="32" cy="34" r="18.5" fill="#dc2626" stroke="#facc15" stroke-width="2"/>' +
+        '<path d="M20 39 C22 49 42 49 44 39 Z" fill="#f5c6a8"/>' +
+        '<polygon points="34,16 28,26 33,26 30,33 37,23 32,23" fill="#facc15"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25.5" cy="34.5" r="2.5" fill="#ffffff"/>' +
+          '<circle cx="38.5" cy="34.5" r="2.5" fill="#ffffff"/>' +
+          '<circle cx="25.5" cy="34.5" r="1.2" fill="#1e293b"/>' +
+          '<circle cx="38.5" cy="34.5" r="1.2" fill="#1e293b"/>' +
+        '</g>' +
+        '<path d="M28 43.5 Q32 46.5 36 43.5" fill="none" stroke="#7c4a34" stroke-width="1.7" stroke-linecap="round"/>';
+    } else if (id === 'hero_hulk') {
+      body =
+        '<rect x="14" y="16" width="36" height="36" rx="13" fill="#22c55e" stroke="#15803d" stroke-width="2"/>' +
+        '<path d="M14 26 C14 14 22 12 32 12 C42 12 50 14 50 26 L46 21 L41 25 L35 19 L29 25 L23 20 L18 24 Z" fill="#0f172a"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25" cy="32" r="2.8" fill="#1e293b"/>' +
+          '<circle cx="39" cy="32" r="2.8" fill="#1e293b"/>' +
+          '<circle cx="25.8" cy="31.2" r="1" fill="#ffffff"/>' +
+          '<circle cx="39.8" cy="31.2" r="1" fill="#ffffff"/>' +
+        '</g>' +
+        '<line x1="21" y1="27" x2="29" y2="29" stroke="#14532d" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<line x1="43" y1="27" x2="35" y2="29" stroke="#14532d" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<rect x="24" y="40" width="16" height="5" rx="2" fill="#ffffff" stroke="#14532d" stroke-width="1.5"/>';
+    } else if (id === 'ninja') {
+      body =
+        '<g class="ru-pet-tail"><path d="M48 25 L58 21 L55 29 Z" fill="' + col + '"/></g>' +
+        '<circle cx="32" cy="34" r="19" fill="#0f172a" stroke="' + col + '" stroke-width="2.2"/>' +
+        '<rect x="14" y="21" width="36" height="5.5" rx="2" fill="' + col + '"/>' +
+        '<rect x="18" y="27.5" width="28" height="11" rx="5.5" fill="#f5c6a8"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25.5" cy="33" r="2.5" fill="#1e293b"/>' +
+          '<circle cx="38.5" cy="33" r="2.5" fill="#1e293b"/>' +
+          '<circle cx="26.3" cy="32.2" r="0.9" fill="#ffffff"/>' +
+          '<circle cx="39.3" cy="32.2" r="0.9" fill="#ffffff"/>' +
+        '</g>';
+    } else if (id === 'fox') {
+      body =
+        '<g class="ru-pet-tail"><path d="M48 51 Q60 46 57 34" fill="none" stroke="#f97316" stroke-width="6" stroke-linecap="round"/><circle cx="57" cy="34" r="3" fill="#ffffff"/></g>' +
+        '<g class="ru-pet-ears">' +
+          '<polygon points="15,28 18,10 30,22" fill="#f97316"/>' +
+          '<polygon points="18.5,24 20,15 26,21" fill="#1e293b"/>' +
+          '<polygon points="49,28 46,10 34,22" fill="#f97316"/>' +
+          '<polygon points="45.5,24 44,15 38,21" fill="#1e293b"/>' +
+        '</g>' +
+        '<ellipse cx="32" cy="36" rx="18" ry="16" fill="#f97316"/>' +
+        '<path d="M15 37 C21 37 26 42 32 51 C38 42 43 37 49 37 C48 47 41 52 32 52 C23 52 16 47 15 37 Z" fill="#fff7ed"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25" cy="34" r="2.8" fill="#1e293b"/>' +
+          '<circle cx="39" cy="34" r="2.8" fill="#1e293b"/>' +
+          '<circle cx="26" cy="33" r="1" fill="#ffffff"/>' +
+          '<circle cx="40" cy="33" r="1" fill="#ffffff"/>' +
+        '</g>' +
+        '<circle cx="32" cy="43" r="2.7" fill="#1e293b"/>';
+    } else if (id === 'bear') {
+      body =
+        '<g class="ru-pet-ears">' +
+          '<circle cx="17" cy="20" r="7.5" fill="#92400e"/>' +
+          '<circle cx="17" cy="20" r="4" fill="#fde68a"/>' +
+          '<circle cx="47" cy="20" r="7.5" fill="#92400e"/>' +
+          '<circle cx="47" cy="20" r="4" fill="#fde68a"/>' +
+        '</g>' +
+        '<circle cx="32" cy="36" r="18" fill="#92400e" stroke="' + col + '" stroke-width="2"/>' +
+        '<ellipse cx="32" cy="42" rx="9.5" ry="7" fill="#fde68a"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="25" cy="33" r="2.9" fill="#1e293b"/>' +
+          '<circle cx="39" cy="33" r="2.9" fill="#1e293b"/>' +
+          '<circle cx="26" cy="32" r="1" fill="#ffffff"/>' +
+          '<circle cx="40" cy="32" r="1" fill="#ffffff"/>' +
+        '</g>' +
+        '<ellipse cx="32" cy="39.5" rx="3.3" ry="2.2" fill="#1e293b"/>' +
+        '<path d="M28.5 44 Q32 46.8 35.5 44" fill="none" stroke="#1e293b" stroke-width="1.7" stroke-linecap="round"/>';
+    } else if (id === 'owl') {
+      body =
+        '<g class="ru-pet-ears">' +
+          '<polygon points="17,22 19,12 27,19" fill="' + col + '"/>' +
+          '<polygon points="47,22 45,12 37,19" fill="' + col + '"/>' +
+        '</g>' +
+        '<ellipse cx="32" cy="36" rx="18" ry="18.5" fill="' + col + '"/>' +
+        '<ellipse cx="32" cy="44" rx="11" ry="9" fill="#fef3c7" opacity="0.85"/>' +
+        '<circle cx="24.5" cy="32" r="7" fill="#ffffff"/>' +
+        '<circle cx="39.5" cy="32" r="7" fill="#ffffff"/>' +
+        '<g class="ru-pet-eyes">' +
+          '<circle cx="24.5" cy="32" r="3.4" fill="#1e293b"/>' +
+          '<circle cx="39.5" cy="32" r="3.4" fill="#1e293b"/>' +
+          '<circle cx="25.5" cy="31" r="1.2" fill="#ffffff"/>' +
+          '<circle cx="40.5" cy="31" r="1.2" fill="#ffffff"/>' +
+        '</g>' +
+        '<polygon points="32,35.5 29,40.5 35,40.5" fill="#f59e0b"/>';
     } else {
       // Котик (cat) по умолчанию
       body =
@@ -23842,6 +24716,264 @@
 
     return '<svg class="' + cls + '" style="' + animStyle + '" viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' + body + '</svg>';
   }
+
+  // --- Визуальная витрина выбора иконки/аватара (взрослые + детские, вкладки, тумблер «Очки», пульт + тач) ---
+  var avatarShowcaseOpen = false;
+  function openAvatarShowcaseModal(acc, onDone) {
+    if (!acc || typeof window.$ !== 'function') {
+      if (typeof onDone === 'function') onDone(null);
+      return;
+    }
+    if (avatarShowcaseOpen && $('.ru-av-overlay').length) return;
+    avatarShowcaseOpen = true;
+
+    var isKids = !!acc.isKids;
+    var accentColor = isKids ? (acc.kidsColor || '#f59e0b') : (acc.color || '#f5c518');
+    var groups = isKids ? KIDS_AVATAR_GROUPS : (typeof ADULT_AVATAR_GROUPS !== 'undefined' ? ADULT_AVATAR_GROUPS : []);
+    var allItems = isKids ? KIDS_AVATARS : (typeof ADULT_AVATARS !== 'undefined' ? ADULT_AVATARS : []);
+
+    var curParsed = isKids
+      ? { baseId: acc.kidsAvatar || 'cat', glasses: false }
+      : (typeof parseAdultAvatarId === 'function' ? parseAdultAvatarId(acc.avatar || 'torsher') : { baseId: 'torsher', glasses: false });
+
+    var activeGroup = groups[0] ? groups[0].id : 'pets';
+    for (var gi = 0; gi < allItems.length; gi++) {
+      if (allItems[gi].id === curParsed.baseId && allItems[gi].group) {
+        activeGroup = allItems[gi].group;
+        break;
+      }
+    }
+    var glassesOn = !!curParsed.glasses;
+    var focusZone = 'grid'; // 'bar' | 'grid'
+    var barFocusIdx = 0;
+    var gridFocusIdx = 0;
+    var prevCtrl = null;
+    try {
+      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') {
+        var en = Lampa.Controller.enabled();
+        if (en && en.name && en.name !== 'ru_avatar_picker') prevCtrl = en.name;
+      }
+    } catch (eC) {}
+
+    $('.ru-av-overlay').remove();
+    var $ov = $(
+      '<div class="ru-av-overlay">' +
+        '<div class="ru-av-box">' +
+          '<div class="ru-av-head">' +
+            '<div class="ru-av-head-left">' +
+              '<div class="ru-av-preview"></div>' +
+              '<div>' +
+                '<div class="ru-av-title">' + escapeHtmlSimple((isKids ? 'Аватар для «' : 'Иконка для «') + (acc.name || 'Профиль') + '»') + '</div>' +
+                '<div class="ru-av-sub"></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ru-av-bar"></div>' +
+          '<div class="ru-av-grid"></div>' +
+          '<div class="ru-av-hint">Стрелки — выбор · ОК — применить · Назад — отмена</div>' +
+        '</div>' +
+      '</div>'
+    );
+    $('body').append($ov);
+
+    var closed = false;
+    function getGridCols() {
+      try { return (window.innerWidth && window.innerWidth <= 680) ? 3 : 4; } catch (e) { return 4; }
+    }
+    function getVisibleItems() {
+      var out = [];
+      for (var i = 0; i < allItems.length; i++) {
+        if (allItems[i].group === activeGroup) out.push(allItems[i]);
+      }
+      return out;
+    }
+    function renderItemSvg(item, isMini) {
+      if (isKids) return getKidsAvatarSvg(item.id, accentColor, !!isMini, 1);
+      var idStr = (glassesOn && item.supportsGlasses) ? (item.id + ':glasses') : item.id;
+      return (typeof getAdultAvatarSvg === 'function') ? getAdultAvatarSvg(idStr, accentColor, !!isMini) : getTorsherAccountIconSvg(accentColor);
+    }
+    function getFullValue(item) {
+      if (isKids) return item.id;
+      return (glassesOn && item.supportsGlasses) ? (item.id + ':glasses') : item.id;
+    }
+    function updatePreview(item) {
+      if (!item) return;
+      $ov.find('.ru-av-preview').html(renderItemSvg(item, false));
+      var subText = item.emoji + ' ' + item.name + (!isKids && glassesOn && item.supportsGlasses ? ' (в очках)' : '');
+      $ov.find('.ru-av-sub').text(subText);
+    }
+    function closeModal(pickedVal) {
+      if (closed) return;
+      closed = true;
+      avatarShowcaseOpen = false;
+      $ov.remove();
+      try {
+        if (window.Lampa && Lampa.Controller) {
+          Lampa.Controller.toggle(prevCtrl || 'content');
+        }
+      } catch (eR) {}
+      if (typeof onDone === 'function') onDone(pickedVal || null);
+    }
+    function pickItem(item) {
+      if (!item) return;
+      var val = getFullValue(item);
+      if (isKids) {
+        updateAccountRecord(acc.id, { kidsAvatar: val });
+        if (typeof pushProfileMetaToServer === 'function') pushProfileMetaToServer(getAccountById(acc.id) || acc, { kidsAvatar: val });
+      } else {
+        updateAccountRecord(acc.id, { avatar: val });
+        if (typeof pushProfileMetaToServer === 'function') pushProfileMetaToServer(getAccountById(acc.id) || acc, { avatar: val });
+        if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+        if (typeof scheduleSyncPush === 'function') scheduleSyncPush('account_avatar', 900);
+      }
+      if (typeof updateHeaderAccountIcon === 'function') updateHeaderAccountIcon();
+      noty('Иконка обновлена: ' + item.emoji + ' ' + item.name + (!isKids && glassesOn && item.supportsGlasses ? ' (в очках)' : ''));
+      closeModal(val);
+    }
+
+    function applyFocus() {
+      $ov.find('.focus').removeClass('focus');
+      var $barEls = $ov.find('.ru-av-bar > *');
+      var $cards = $ov.find('.ru-av-grid .ru-av-card');
+      if (focusZone === 'bar') {
+        if (barFocusIdx < 0) barFocusIdx = 0;
+        if (barFocusIdx >= $barEls.length) barFocusIdx = Math.max(0, $barEls.length - 1);
+        $barEls.eq(barFocusIdx).addClass('focus');
+      } else {
+        if (gridFocusIdx < 0) gridFocusIdx = 0;
+        if (gridFocusIdx >= $cards.length) gridFocusIdx = Math.max(0, $cards.length - 1);
+        var $c = $cards.eq(gridFocusIdx).addClass('focus');
+        var vis = getVisibleItems();
+        if (vis[gridFocusIdx]) updatePreview(vis[gridFocusIdx]);
+        try {
+          if ($c[0] && typeof $c[0].scrollIntoView === 'function') {
+            $c[0].scrollIntoView({ block: 'nearest', behavior: 'auto' });
+          }
+        } catch (eSc) {}
+      }
+    }
+
+    function renderAll(selectCurrentInGrid) {
+      var showGlassesBtn = (!isKids && (activeGroup === 'men' || activeGroup === 'women'));
+      var barHtml = '';
+      for (var i = 0; i < groups.length; i++) {
+        var g = groups[i];
+        barHtml += '<div class="ru-av-tab' + (g.id === activeGroup ? ' is-active' : '') + '" data-group="' + g.id + '">' + escapeHtmlSimple(g.title) + '</div>';
+      }
+      if (showGlassesBtn) {
+        barHtml += '<div class="ru-av-glasses' + (glassesOn ? ' is-on' : '') + '" data-act="glasses">👓 Очки: ' + (glassesOn ? 'ВКЛ' : 'ВЫКЛ') + '</div>';
+      }
+      barHtml += '<div class="ru-av-close" data-act="close">✕ Закрыть</div>';
+      $ov.find('.ru-av-bar').html(barHtml);
+
+      var vis = getVisibleItems();
+      var gridHtml = '';
+      var matchedIdx = 0;
+      for (var k = 0; k < vis.length; k++) {
+        var it = vis[k];
+        var isSel = (it.id === curParsed.baseId) && (isKids || (!it.supportsGlasses) || (glassesOn === curParsed.glasses));
+        if (it.id === curParsed.baseId) matchedIdx = k;
+        gridHtml +=
+          '<div class="ru-av-card' + (isSel ? ' is-selected' : '') + '" data-idx="' + k + '">' +
+            (isSel ? '<div class="ru-av-card-check">✓</div>' : '') +
+            '<div class="ru-av-card-ico">' + renderItemSvg(it, false) + '</div>' +
+            '<div class="ru-av-card-name">' + escapeHtmlSimple(it.name) + '</div>' +
+          '</div>';
+      }
+      $ov.find('.ru-av-grid').html(gridHtml);
+      if (selectCurrentInGrid) gridFocusIdx = matchedIdx;
+      else if (gridFocusIdx >= vis.length) gridFocusIdx = Math.max(0, vis.length - 1);
+      if (vis[gridFocusIdx]) updatePreview(vis[gridFocusIdx]);
+
+      // Bind clicks / taps
+      $ov.find('.ru-av-tab').on('click', function () {
+        var grp = $(this).attr('data-group');
+        if (grp && grp !== activeGroup) {
+          activeGroup = grp;
+          gridFocusIdx = 0;
+          renderAll(false);
+          applyFocus();
+        }
+      });
+      $ov.find('.ru-av-glasses').on('click', function () {
+        glassesOn = !glassesOn;
+        renderAll(false);
+        applyFocus();
+      });
+      $ov.find('.ru-av-close').on('click', function () { closeModal(null); });
+      $ov.find('.ru-av-card').on('click', function () {
+        var idx = parseInt($(this).attr('data-idx'), 10);
+        var listNow = getVisibleItems();
+        if (!isNaN(idx) && listNow[idx]) pickItem(listNow[idx]);
+      });
+    }
+
+    $ov.on('click', function (e) {
+      if (e && e.target === $ov[0]) closeModal(null);
+    });
+
+    renderAll(true);
+    applyFocus();
+
+    if (window.Lampa && Lampa.Controller) {
+      Lampa.Controller.add('ru_avatar_picker', {
+        toggle: function () { applyFocus(); },
+        left: function () {
+          if (focusZone === 'bar') {
+            var $b = $ov.find('.ru-av-bar > *');
+            barFocusIdx = (barFocusIdx - 1 + $b.length) % $b.length;
+          } else {
+            var $c = $ov.find('.ru-av-grid .ru-av-card');
+            if ($c.length) gridFocusIdx = (gridFocusIdx - 1 + $c.length) % $c.length;
+          }
+          applyFocus();
+        },
+        right: function () {
+          if (focusZone === 'bar') {
+            var $b = $ov.find('.ru-av-bar > *');
+            barFocusIdx = (barFocusIdx + 1) % $b.length;
+          } else {
+            var $c = $ov.find('.ru-av-grid .ru-av-card');
+            if ($c.length) gridFocusIdx = (gridFocusIdx + 1) % $c.length;
+          }
+          applyFocus();
+        },
+        up: function () {
+          if (focusZone === 'grid') {
+            var cols = getGridCols();
+            if (gridFocusIdx >= cols) {
+              gridFocusIdx -= cols;
+            } else {
+              focusZone = 'bar';
+            }
+          }
+          applyFocus();
+        },
+        down: function () {
+          if (focusZone === 'bar') {
+            focusZone = 'grid';
+          } else {
+            var cols = getGridCols();
+            var $c = $ov.find('.ru-av-grid .ru-av-card');
+            if (gridFocusIdx + cols < $c.length) gridFocusIdx += cols;
+          }
+          applyFocus();
+        },
+        enter: function () {
+          if (focusZone === 'bar') {
+            var $el = $ov.find('.ru-av-bar > *').eq(barFocusIdx);
+            if ($el.length) $el.trigger('click');
+          } else {
+            var vis = getVisibleItems();
+            if (vis[gridFocusIdx]) pickItem(vis[gridFocusIdx]);
+          }
+        },
+        back: function () { closeModal(null); }
+      });
+      Lampa.Controller.toggle('ru_avatar_picker');
+    }
+  }
+
 
   // --- Модальное окно 4-значного PIN-кода (клавиатура 3×4, пульт + тач) ---
   function openPinPadModal(opts) {
@@ -24341,6 +25473,7 @@
       name: a.name,
       isKids: !!a.isKids,
       kidsAge: a.kidsAge || '7_12',
+      avatar: a.avatar || 'torsher',
       kidsAvatar: a.kidsAvatar || 'cat',
       kidsColor: a.kidsColor || '#f59e0b',
       pinHash: a.pinHash || ''
@@ -24424,20 +25557,7 @@
             onBack: reloadSelf
           });
         } else if (a.action === 'kids_avatar') {
-          Lampa.Select.show({
-            title: 'Выберите питомца / героя',
-            items: KIDS_AVATARS.map(function (av) {
-              return { title: av.emoji + ' ' + av.name, val: av.id, selected: av.id === (acc.kidsAvatar || 'cat') };
-            }),
-            onSelect: function (c) {
-              if (!c) return;
-              updateAccountRecord(acc.id, { kidsAvatar: c.val });
-              pushProfileMetaToServer(getAccountsList().filter(function (x) { return x.id === acc.id; })[0], { kidsAvatar: c.val });
-              updateHeaderAccountIcon();
-              reloadSelf();
-            },
-            onBack: reloadSelf
-          });
+          openAvatarShowcaseModal(getAccountById(acc.id) || acc, reloadSelf);
         } else if (a.action === 'kids_color') {
           Lampa.Select.show({
             title: 'Цвет питомца',
@@ -24516,7 +25636,7 @@
       var hasPin = isAccountProtectedByPin(acc);
       var avHtml = isKids
         ? getKidsAvatarSvg(acc.kidsAvatar || 'cat', acc.kidsColor || '#f59e0b', false, j)
-        : ('<div class="ru-picker-adult-ico" style="color:' + escapeHtmlSimple(acc.color || '#f5c518') + '">' + getTorsherAccountIconSvg(acc.color || '#f5c518') + '</div>');
+        : ('<div class="ru-picker-adult-ico" style="color:' + escapeHtmlSimple(acc.color || '#f5c518') + '">' + (typeof getAdultAvatarSvg === 'function' ? getAdultAvatarSvg(acc.avatar || 'torsher', acc.color || '#f5c518', false) : getTorsherAccountIconSvg(acc.color || '#f5c518')) + '</div>');
       var badge = isKids
         ? '<div class="ru-picker-badge ru-picker-badge--kids">🧸 Детский</div>'
         : (hasPin ? '<div class="ru-picker-badge ru-picker-badge--pin">🔒 PIN</div>' : '');
@@ -24806,6 +25926,7 @@
             token: aTok,
             isKids: !!a.isKids,
             kidsAge: a.kidsAge || '0_6',
+            avatar: a.avatar || 'torsher',
             kidsAvatar: a.kidsAvatar || 'cat',
             kidsColor: a.kidsColor || ''
           });
@@ -24869,6 +25990,7 @@
           color: useCol,
           isKids: isK,
           kidsAge: c.kidsAge || '0_6',
+          avatar: (!isK && c.avatar && /^[a-z0-9_]{2,32}(:glasses)?$/.test(c.avatar)) ? c.avatar : '',
           kidsAvatar: (isK && c.kidsAvatar && c.kidsAvatar !== 'cat') ? c.kidsAvatar : distinctAv,
           kidsColor: isK ? useCol : '',
           pinHash: typeof c.pinHash === 'string' ? c.pinHash : '',
@@ -26747,33 +27869,12 @@
   // СПРАВКА ПОЛЬЗОВАТЕЛЯ (I.html) + ЛОКАЛЬНЫЙ SVG QR-КОД ДЛЯ ANDROID TV
   // =========================================================================
 
+  // Компактный локальный минимум справки (~2.5 КБ); полная база из 11 разделов и синонимов
+  // подгружается с server.js (/api/help/tv) и кэшируется в Lampa.Storage (Вариант Б v0.99.118).
   var HELP_SYNONYMS = {
-    'тормоз': ['тормозит', 'лагает', 'буферизация', 'зависает', 'сиды', 'дороге'],
-    'лаг': ['тормозит', 'лагает', 'буферизация', 'сиды'],
-    'буфер': ['тормозит', 'буферизация', 'зависает', 'сиды', 'мёртвый'],
-    'завис': ['тормозит', 'зависает', 'мёртвый', 'автозамена', 'светофор'],
-    'перевод': ['озвучка', 'перевод', 'студия', 'дубляж', 'субтитры', 'lostfilm', 'hdrezka'],
-    'озвуч': ['озвучка', 'перевод', 'студия', 'дубляж', 'lostfilm', 'hdrezka'],
-    'ребен': ['ребёнок', 'дети', 'детский', 'мультики', 'пин'],
-    'ребён': ['ребёнок', 'дети', 'детский', 'мультики', 'пин'],
-    'дет': ['дети', 'детский', 'ребёнок', 'мультики', 'пин'],
-    'дорог': ['дороге', 'самолёт', 'мобильный', 'трафик', '720p'],
-    'скач': ['скачать', 'magnet', 'магнет'],
-    'магнет': ['magnet', 'магнет', 'скачать'],
-    'пульт': ['пульт', 'долгое нажатие', 'ok', 'кнопки'],
-    'профил': ['профиль', 'семья', 'кто смотрит', 'дети', 'синхронизация'],
-    'синхрон': ['синхронизация', 'прогресс', 'продолжить'],
-    'сери': ['серия', 'сериалы', 'новая серия', 'онгоинг', 'автозапуск', 'озвучка'],
-    'светофор': ['светофор', 'статус', 'не работает'],
-    'just': ['just', 'jasp', 'плеер', 'интро', 'introdb'],
-    'jasp': ['just', 'jasp', 'плеер', 'интро', 'introdb'],
-    'интро': ['интро', 'introdb', 'just', 'jasp', 'ключ'],
-    'introdb': ['introdb', 'интро', 'ключ', 'just'],
-    'torrserv': ['torrserver', 'торрсервер', 'таймкод', '8090'],
-    'торрсерв': ['torrserver', 'торрсервер', 'таймкод', '8090'],
-    'таймкод': ['таймкод', 'таймкоды', 'позиция', 'torrserver', 'just'],
-    'flud': ['flud', 'libretorrent', 'скачать'],
-    'ошибк': ['не работает', 'светофор', 'статус']
+    'тормоз': ['тормозит', 'лагает', 'буферизация', 'сиды', 'дороге'],
+    'профил': ['профиль', 'семья', 'дети', 'синхронизация'],
+    'сери': ['серия', 'сериалы', 'автозапуск', 'озвучка']
   };
 
   var TV_HELP_SECTIONS = [
@@ -26782,19 +27883,9 @@
       label: '🚀 Старт',
       cards: [
         {
-          title: '1) Вход на Android TV по 6-значному коду (без ввода длинного ключа)',
-          text: 'На телефоне или ПК откройте: Шапка → 👤 Профиль → 📲 Код для входа на ТВ. Появится 6-значный код (действует 5 минут).\nНа телевизоре: Настройки Торшера → Профили и синхронизация → Ввести код с телефона. После входа профиль, списки, таймкоды и настройки подтянутся автоматически.\nОстальные профили семьи можно сразу добавить через «Связанные профили».',
-          tags: 'старт вход код 6-значный тв телефон синхронизация связанные профили'
-        },
-        {
-          title: '2) Мастер первоначальной настройки и локальный пресет качества',
-          text: 'При первом запуске открывается 3-шаговый мастер (выбор профиля, стартового экрана и качества торрентов). Перезапустить его в любой момент: Настройки Торшера → Списки и просмотры → 🔄 Запустить мастер.\nПресет качества (4K / 1080p / 720p / SD) хранится локально для каждого устройства — на ТВ можно поставить 4K, а на телефоне SD или 1080p Эконом.',
-          tags: 'мастер настройки старт пресет качество локально 4k 1080p sd'
-        },
-        {
-          title: '3) Рекомендуемая связка приложений на Android TV',
-          text: '• Плеер: Just Player (JASP v1.2) — стабильно воспроизводит 4K/HDR/DV и умеет пропускать заставки через introdb.app.\n• Стриминг торрентов: TorrServe MatriX (порт 8090, кэш в ОЗУ без автоочистки базы).\n• Скачивание в память (на телефон/планшет): LibreTorrent или Flud.\nСправа всегда есть QR-код для открытия этой инструкции на смартфоне, а сверху — кнопка «🌐 Полная I.html».',
-          tags: 'just player jasp torrserver libretorrent flud qr справка приложения'
+          title: 'Быстрый старт и подключение сервера Торшера',
+          text: 'В локальном режиме доступны все каталоги, списки, поиск и умный подбор торрентов.\nЧтобы открыть полную справку (11 разделов), облачную синхронизацию, друзей и расширенные аватары — подключите сервер в Настройках Торшера → Профили и синхронизация.',
+          tags: 'старт локальный сервер синхронизация'
         }
       ]
     },
@@ -26803,184 +27894,27 @@
       label: '⚡ Быстрые решения',
       cards: [
         {
-          title: '🐌 Фильм тормозит, долго буферизуется или не стартует',
-          text: '1) В списке торрентов нажмите зелёную карточку «🔥 МАКС. СИДОВ» (или 1080p / 720p / SD).\n2) В поездке или при слабом интернете нажмите кнопку 🚗 «В дороге» прямо в верхней панели Lampa — на 24 часа включится лёгкий пресет (по умолчанию SD/480p с максимумом сидов).\n3) Если раздача не начинает играть 12 секунд — Торшер сам покажет окно быстрой замены на живую раздачу с максимумом сидов.',
-          tags: 'тормозит лагает буферизация зависает сиды 12 сек в дороге sd'
-        },
-        {
-          title: '🟣 Фиолетовые или зелёные цвета экрана (Dolby Vision)',
-          text: 'Такое бывает, если ТВ не поддерживает профиль Dolby Vision в конкретной раздаче.\nБыстрое лечение: удерживайте OK на карточке в «Смотрю сейчас» → «⚠ Неверные цвета (DV) — заменить раздачу» (Торшер запомнит битый хеш и подберёт SDR/HDR).\nНавсегда для этого ТВ: Настройки Торшера → Торренты и парсеры → Автоподбор → Dolby Vision → Исключить.',
-          tags: 'фиолетовый зеленый экран dv dolby vision цвета заменить раздачу'
-        },
-        {
-          title: '↩️ Случайно скрыл фильм или отметил «Просмотрено»',
-          text: 'Сразу после действия появляется окно «Отменить» (Undo) с возвратом в 1 клик.\nЕсли уже закрыли — откройте в левом меню раздел «Скрытые» или «Просмотрено», выберите фильм и снимите отметку. Прокрутка главной страницы при этом не сбрасывается.',
-          tags: 'отменить undo скрыл случайно просмотрено вернуть'
-        },
-        {
-          title: '🔐 Забыл PIN-код взрослого профиля · 🎙 Озвучка · ⬇ Magnet',
-          text: '• PIN-код: на экране ввода PIN нажмите «Забыли PIN?» — откроется сброс через ключ сервера или подтверждение.\n• Озвучка: переключается кнопкой OK во время просмотра; для сериалов Торшер запоминает выбранную студию (LostFilm, HDRezka, Кубик и др.).\n• Скачать / Magnet: короткий OK на ⬇ — скачивание; долгий OK на ⬇ или любом торренте — копировать magnet-ссылку.',
-          tags: 'забыл pin пин сброс озвучка студия скачать magnet магнет'
-        }
-      ]
-    },
-    {
-      id: 'main',
-      label: '🧭 Шапка и меню',
-      cards: [
-        {
-          title: 'Кнопки в верхней панели Lampa (слева направо)',
-          text: '• 👍 Лучшее за 12 месяцев — быстрый вход в свежие хиты с высоким рейтингом.\n• 🚗 В дороге — 1 клик включает/выключает мобильный режим на 24 ч (по умолчанию SD/480p + макс. сидов; светится жёлтым, когда активен).\n• 👤 Профиль — цветная точка синхронизации, быстрая смена профиля, друзья/группы, 6-значный код ТВ и 🚦 Светофор.\n• ❓ Справка — эта инструкция с поиском и QR-кодом.\n• 🎚 Моя комбинация — мгновенная настройка полок на главной.',
-          tags: 'шапка верхняя панель иконки лучшее в дороге профиль справка комбинация'
-        },
-        {
-          title: 'Левое меню и раздел «Прочее»',
-          text: 'Основные пункты: Главная, Моя комбинация, Все фильмы, Все сериалы, Мультфильмы, Наше кино (и СССР), Мир (и классика), ТВ-шоу (РФ), Восток и Азия (Турция, Корея, Индия, Аниме — можно разделить на 4 отдельных пункта в настройках), 5 личных списков (Смотрю сейчас, Друзья рекомендуют, Избранное, Просмотрено, Скрытые), Настройки и «Прочее» (куда убраны редко используемые штатные пункты Lampa).',
-          tags: 'левое меню разделы восток азия прочее списки'
-        },
-        {
-          title: '6 готовых пресетов «Моей комбинации» и экран выхода',
-          text: 'В «Моей комбинации» доступны 6 пресетов (Романтика, Фантастика и приключения, Триллеры/детективы/драмы, Комедии, Семейное и детское, Золотой фонд) + точечное включение/отключение отдельных рядов. Состав синхронизируется между устройствами.\nПри нажатии «Назад» для выхода из Lampa в окне выхода добавлена кнопка быстрой смены профиля.',
-          tags: 'моя комбинация пресеты ряды выход смена профиля'
-        }
-      ]
-    },
-    {
-      id: 'gestures',
-      label: '👆 Пульт и таймеры',
-      cards: [
-        {
-          title: 'Короткое и долгое нажатие OK на карточках',
-          text: '• В «Смотрю сейчас»: короткий OK — сразу открывает сохранённый торрент / нужную серию; долгий OK — меню с таймером 5 сек (Продолжить, Список серий, Просмотрено, Убрать из «Смотрю», Заменить битый DV, Открыть карточку).\n• В «Избранном»: короткий OK — карточка фильма; долгий OK — меню 5 сек с быстрым запуском ▶ Лучшего торрента.\n• На обычных полках: долгий OK — быстрое меню списков без перезагрузки страницы и без сброса прокрутки.',
-          tags: 'пульт ok короткий долгий тап смотрю сейчас избранное меню'
-        },
-        {
-          title: 'Все таймеры Торшера (отключены по умолчанию)',
-          text: '• 5 сек — автопереход в меню долгого нажатия («Смотрю сейчас» / «Избранное»), отменяется любой стрелкой пульта.\n• 5 / 8 / 12 сек — стартовое окно выбора главной (если включён режим «Спрашивать»).\n• 3 / 5 сек — опциональное превью выбранного торрента перед Play.\n• 12 сек — автоматическое предложение замены «мёртвого» торрента (0 пиров / ошибка).\n• 24 часа — автоматическое выключение режима «В дороге».\n• 5 минут — срок жизни 6-значного кода входа на ТВ.',
-          tags: 'таймер таймеры 5 сек 8 сек 12 сек 24 часа 5 мин превью'
-        }
-      ]
-    },
-    {
-      id: 'card',
-      label: '🎬 Карточка и серии',
-      cards: [
-        {
-          title: 'Кнопки в карточке фильма и «Вся серия фильмов»',
-          text: 'В одном ряду собраны: ▶ Play (автоподбор лучшего торрента) · ☰ Торренты (все раздачи) · ⬇ Скачать / Magnet · ★ Избранное · ✈ Посоветовать другу · 👁 Смотрю · ✓ Просмотрено · 🗑 Скрыть · ••• Ещё.\nНа узких экранах часть кнопок компактно убирается в «••• Ещё», там же доступен пункт «Вся серия фильмов» (все части франшизы в хронологическом порядке).',
-          tags: 'карточка кнопки play торренты скачать избранное скрыть еще франшиза'
-        },
-        {
-          title: 'Значки на постерах и жёлтая подсветка следующей серии',
-          text: '• ★ Избранное · ● Смотрю сейчас + полоса прогресса + плашка качества (4K/DV/1080p) · ✨ Новая серия онгоинга · ✓ Просмотрено · 👤 Совет от друга.\n• Если серия сериала досмотрена (≥ 90%), внизу карточки загорается жёлтое «Далее: S01E05 · Название», а в списке серий торрента и попапе карточки жёлтым подсвечивается именно следующая серия (с пропуском Sample/трейлеров и поддержкой обратной сортировки).',
-          tags: 'значки постеры прогресс далее следующая серия желтый подсветка онгоинг'
-        }
-      ]
-    },
-    {
-      id: 'search',
-      label: '🔍 Поиск и клавиатура',
-      cards: [
-        {
-          title: 'Вкладка «Торренты» прямо внутри поиска Lampa',
-          text: 'В поиске Lampa есть вкладка «Торренты» от Торшера:\n1) Первыми идут аккуратные карточки-пресеты «Быстрого выбора» (Лучший, Макс. сидов, 4K, 1080p, 720p, SD).\n2) Карточка «🔍 Все торренты» открывает полный список с фильтрами.\n3) Карточка «⚡ Выбор парсера» позволяет переключить парсер в 1 клик, если текущий не отвечает.',
-          tags: 'поиск торренты вкладка парсер пресеты все торренты'
-        },
-        {
-          title: 'Клавиатура на Android TV (Торшер и штатная Lampa)',
-          text: 'В Настройки Торшера → Главная и интерфейс доступна настройка «Тип штатной клавиатуры Lampa»: переключение в 1 клик между встроенной пультовой клавиатурой Lampa (lampa, удобна с D-pad на Android TV) и системной клавиатурой Android (integrate). Настройка локальная для каждого устройства.',
-          tags: 'клавиатура android tv пульт d-pad lampa integrate поиск ввод'
-        }
-      ]
-    },
-    {
-      id: 'torrents',
-      label: '🧲 Торренты и «В дороге»',
-      cards: [
-        {
-          title: '7 готовых профилей устройства (хранятся локально)',
-          text: '1) Оптимальный 1080p (по умолчанию) — 1080p, макс. битрейт, рус. звук, без DV и экранок.\n2) Мобильный / Эконом — 1080p до 6 Мбит/с, без HDR/DV.\n3) Кинотеатр 4K (SDR + HDR, без DV) — 2160p, строго без Dolby Vision.\n4) Кинотеатр 4K (Dolby Vision) — 2160p с приоритетом DV + HDR.\n5) Быстрый старт 720p — до 5 Мбит/с для слабого интернета.\n6) Супер-эконом SD / 480p — до 2.5 Мбит/с (~1.4 ГБ).\n7) Максимум сидов — самая быстрая раздача с русской дорожкой.',
-          tags: 'пресет профиль качество 4к 1080p 720p sd dv hdr битрейт локально'
-        },
-        {
-          title: '🚗 Режим «В дороге» (кнопка в шапке на 24 часа)',
-          text: 'Нажмите иконку автомобиля 🚗 в верхней панели Lampa — временно включится мобильный профиль на 24 часа без сброса ваших домашних настроек.\nПо умолчанию выбран SD / 480p (минимальный размер ГБ + максимум сидов). Пресет для режима «В дороге» можно сменить в Настройки Торшера → Торренты и парсеры → Пресет режима «В дороге» (SD, 720p, 1080p Эконом или Макс. сидов).',
-          tags: 'в дороге машина шапка 24 часа sd 480p 720p мобильный трафик пресет'
-        },
-        {
-          title: 'Цвета рамок «Быстрого выбора» и умные диалоги',
-          text: '🟡 Лучший по профилю · 🟢 Макс. сидов · 🟣 4K SDR · 🔴 4K HDR/DV · 🔵 1080p · 🩵 720p · 🟠 SD · 🟩 Все сезоны.\nЕсли начали смотреть 4K на телевизоре, а продолжили на телефоне — появится диалог переподбора качества под экран. Если TorrServer недоступен — откроется окно проверки соединения.',
-          tags: 'рамки цвета быстрый выбор все сезоны несовпадение качества torrserver'
-        }
-      ]
-    },
-    {
-      id: 'settings',
-      label: '⚙️ Все настройки',
-      cards: [
-        {
-          title: '5 разделов «Настроек Торшера» в правом меню',
-          text: '1) Главная и интерфейс — стартовый экран, таймеры, тема, заставка, лаконичная карточка фильма, клавиатура Lampa.\n2) Торренты и парсеры — быстрый выбор, публичные парсеры, автоподбор Play, пресет «В дороге», скачивание, автозапуск серий.\n3) Списки и просмотры — полки на главной, онгоинги, скрытие просмотренного, упрощение меню, мастер настройки, очистка списков.\n4) Профили и синхронизация — адрес сервера, вход по ключу/коду, детские профили и PIN.\n5) Обслуживание — очистка кэша, JSON-бэкап, Светофор, лог ошибок, сброс.',
-          tags: 'настройки разделы главная торренты списки профили обслуживание бэкап'
-        },
-        {
-          title: 'Что синхронизируется с сервером, а что остаётся локально',
-          text: 'Синхронизируются между устройствами: «Смотрю сейчас», «Избранное», «Просмотрено», «Скрытые», таймкоды просмотра, друзья и группы, выбранные студии озвучки, состав «Моей комбинации».\nЛокальные (индивидуальны для каждого ТВ/телефона): пресет качества торрентов, режим «В дороге», чёрный список DV, режим скачивания, лайт-режим, заставка, клавиатуры, «Спрашивать профиль при запуске».',
-          tags: 'синхронизация локально сервер настройки устройство'
-        }
-      ]
-    },
-    {
-      id: 'profiles',
-      label: '👥 Профили и друзья',
-      cards: [
-        {
-          title: 'Семейные профили, @логин, детский режим и PIN',
-          text: 'У каждого члена семьи свои списки, таймкоды и рекомендации. Можно задать имя, цвет, аватар и самостоятельно сменить @логин.\nДетские профили (0–6 лет или 7–12 лет) строго фильтруют контент по возрастному рейтингу, скрывают взрослые разделы и торрент-настройки. Выход из детского профиля защищён PIN-кодом (с восстановлением «Забыли PIN?»).',
-          tags: 'профили семья логин детский 0-6 7-12 пин pin защита'
-        },
-        {
-          title: '✈ Друзья, семейные группы и советы фильмов',
-          text: 'Добавляйте друзей по @логину или объединяйте близких в Группы для отправки советов в 1 клик прямо из карточки фильма (кнопка ✈).\nВходящие советы появляются в полке «Друзья рекомендуют» (и опционально в окне при запуске). Совет можно открыть, перенести в «Избранное» или отклонить — удаление синхронизируется. Есть фильтр по конкретному другу и история «Отправленные советы».',
-          tags: 'друзья группы рекомендации посоветовать входящие отправленные фильтр'
-        }
-      ]
-    },
-    {
-      id: 'apps',
-      label: '📱 Just и TorrServer',
-      cards: [
-        {
-          title: '🎬 Плеер Just (JASP v1.2) и автопропуск интро (introdb.app)',
-          text: '1) Скачайте Just-Player.apk: github.com/Cxsmo-ai/Just-Another-Skip-Player/releases/tag/v1.2.\n2) В Lampa → Настройки → Плеер выберите внешний плеер Just Player и включите «Запоминать позицию».\n3) Для пропуска заставок: зарегистрируйтесь на introdb.app → Account → Generate key (idb_...) → вставьте ключ в Just Player → Settings → Intro Skip → IntroDB API Key.',
-          tags: 'just player jasp apk github интро introdb ключ api плеер'
-        },
-        {
-          title: '📥 TorrServer (основная и доп. ссылка), таймкоды и скачивание',
-          text: '• TorrServer: github.com/YouROK/TorrServer/releases (TorrServe MatriX, порт 8090). В настройках TorrServer включите кэш в ОЗУ и отключите автоочистку базы — тогда таймкоды не пропадут.\n• В Lampa можно указать основную и дополнительную ссылки TorrServer (например, локальную дома и Tailscale/внешнюю в дороге) — Светофор Торшера автоматически проверяет именно выбранную активной ссылку.\n• Для скачивания торрентов на Android рекомендуются LibreTorrent или Flud.',
-          tags: 'torrserver торрсервер основная дополнительная ссылка таймкод 8090 libretorrent flud'
-        }
-      ]
-    },
-    {
-      id: 'troubleshoot',
-      label: '🚦 Светофор и ошибки',
-      cards: [
-        {
-          title: '🚦 Светофор (проверка всех узлов за 3 секунды)',
-          text: 'Откройте: Шапка → 👤 Профиль → Устройства, вход и сервер → 🚦 Статус системы (светофор).\nПроверяются 4 узла: Сервер синхронизации (NAS), активная ссылка TorrServer (основная или дополнительная), Парсер торрентов (Jackett/Torznab) и TMDB API (через прокси Lampa).\n🟢 ≤ 800 мс (отлично) · 🟡 > 800 мс (медленно) · 🔴 нет ответа / таймаут · ⚪ не настроен.',
-          tags: 'светофор статус диагностика torrserver tmdb прокси nas парсер'
-        },
-        {
-          title: 'Пустой поиск торрентов, лог ошибок и JSON-бэкап',
-          text: '• Если торренты не ищутся — нажмите «⚡ Выбор парсера» прямо на экране поиска или в Настройках → Торренты → Публичные парсеры (доступна проверка и авто-переключение на резервный).\n• В разделе «Обслуживание» доступны просмотр лога ошибок (удобно прислать при разборе проблемы), очистка кэша и экспорт/импорт резервной копии всех списков в JSON.',
-          tags: 'пустой поиск парсер лог ошибок обслуживание бэкап json кэш'
+          title: '🐌 Фильм тормозит или долго буферизуется',
+          text: 'Выберите раздачу «🔥 МАКС. СИДОВ» или включите кнопку 🚗 «В дороге» в шапке Lampa на 24 часа.',
+          tags: 'тормозит лагает буферизация сиды в дороге'
         }
       ]
     }
   ];
 
-  // --- Локальный генератор QR-кода (ISO/IEC 18004, Byte mode, ECC L, Versions 1..6) ---
+  function hydrateTvHelpFromServerCache() {
+    try {
+      if (typeof getCachedServerModule !== 'function') return false;
+      var mod = getCachedServerModule('help_tv');
+      if (mod && mod.data && Array.isArray(mod.data.sections) && mod.data.sections.length) {
+        TV_HELP_SECTIONS = mod.data.sections;
+        if (mod.data.synonyms && typeof mod.data.synonyms === 'object') HELP_SYNONYMS = mod.data.synonyms;
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   function buildLocalQrSvg(text) {
     try {
       var str = String(text || '');
@@ -27322,7 +28256,11 @@
   function openTorsherHelpOverlay(explicitSection) {
     try {
       if (typeof window.$ !== 'function') return;
+      hydrateTvHelpFromServerCache();
       var baseUrl = getConfiguredHelpBaseUrl();
+      if (baseUrl && typeof fetchAndCacheServerModule === 'function' && (!getCachedServerModule || !getCachedServerModule('help_tv'))) {
+        fetchAndCacheServerModule('help_tv', '', function (ok) { if (ok) hydrateTvHelpFromServerCache(); });
+      }
       if (!baseUrl) {
         noty('Справка доступна при подключённом сервере синхронизации');
         return;
@@ -28982,6 +29920,7 @@
       }
       setTimeout(function () { addLeftMenuButtons(); if (typeof installLeftMenuExitInterceptor === 'function') installLeftMenuExitInterceptor(); }, 500);
       setTimeout(function () { addLeftMenuButtons(); if (typeof installLeftMenuExitInterceptor === 'function') installLeftMenuExitInterceptor(); }, 1600);
+      setTimeout(function () { if (typeof runServerBootstrap === 'function') runServerBootstrap(); }, 2600);
       setTimeout(function () { if (typeof scheduleWatchingQualityPrefetch === 'function') scheduleWatchingQualityPrefetch(); }, 3200);
       setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 600);
       setTimeout(function () { injectHeaderAccountButton(); if (typeof injectHeaderFriendsButton === 'function') injectHeaderFriendsButton(); applyTorsherVisualPrefs(); }, 1800);
