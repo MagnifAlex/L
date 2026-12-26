@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.126';
-  var PLUGIN_VER_NUM = 10012;
+  var PLUGIN_VER = 'v0.99.128';
+  var PLUGIN_VER_NUM = 10014;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -12845,7 +12845,13 @@
   }
 
   function normalizeServerUrl(url) {
-    return String(url || '').trim().replace(/\/+$/, '');
+    var s = String(url || '').trim().replace(/\/+$/, '');
+    if (!s) return '';
+    if (!/^https?:\/\//i.test(s) && (s.indexOf('.') !== -1 || s.indexOf(':') !== -1)) {
+      var isLocalOrIp = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(\/|$)/i.test(s);
+      s = (isLocalOrIp ? 'http://' : 'https://') + s;
+    }
+    return s.replace(/\/+$/, '');
   }
 
   function getSyncDefaultServer() {
@@ -14202,19 +14208,55 @@
     } catch (eKbCls) {}
   }
 
-  function openNativeLampaInput(title, currentValue, onDone) {
+  function isDesktopPcDevice() {
+    try {
+      if (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice()) return false;
+      if (window.Lampa && Lampa.Platform) {
+        if (typeof Lampa.Platform.tv === 'function' && Lampa.Platform.tv()) return false;
+        if (typeof Lampa.Platform.is === 'function') {
+          if (Lampa.Platform.is('android') || Lampa.Platform.is('apple') || Lampa.Platform.is('tizen') || Lampa.Platform.is('webos') || Lampa.Platform.is('orsay') || Lampa.Platform.is('netcast')) return false;
+          if (Lampa.Platform.is('nw') || Lampa.Platform.is('browser') || Lampa.Platform.is('desktop') || Lampa.Platform.is('electron')) return true;
+        }
+      }
+      var ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? String(navigator.userAgent) : '';
+      if (/(Android|iPhone|iPad|iPod|Mobile|TV|Tizen|Web0S|WebOS)/i.test(ua)) return false;
+      if (/(Linux|Windows|Macintosh|Win64|WOW64|X11|CrOS)/i.test(ua)) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function shouldForceOnScreenKbOnPc(title, opts) {
+    if (!isDesktopPcDevice()) return false;
+    if (opts && opts.forceOnScreenKeyboardOnPc) return true;
+    return /(код сервера|сервер синхронизации|сервер аккаунта|ключ доступа|ключ синхронизации|6-значн|4 цифры кода)/i.test(String(title || ''));
+  }
+
+  function openNativeLampaInput(title, currentValue, onDone, opts) {
     if (window.Lampa && Lampa.Input && typeof Lampa.Input.edit === 'function') {
       var prevCtrl = (Lampa.Controller && typeof Lampa.Controller.enabled === 'function' && Lampa.Controller.enabled())
         ? Lampa.Controller.enabled().name
         : 'content';
       var finished = false;
       var watchTimer = null;
+      var prevKeyboardType = null;
+      var changedKeyboardType = false;
+
+      function restoreKeyboardTypeIfChanged() {
+        if (!changedKeyboardType) return;
+        changedKeyboardType = false;
+        try {
+          if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === 'function' && prevKeyboardType !== null) {
+            Lampa.Storage.set('keyboard_type', prevKeyboardType);
+          }
+        } catch (eKbR) {}
+      }
 
       function finishGuard(restoreCtrl) {
         if (finished) return;
         finished = true;
         if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
         setKeyboardOpenBodyGuard(false);
+        restoreKeyboardTypeIfChanged();
         if (restoreCtrl && prevCtrl && prevCtrl !== 'input' && prevCtrl !== 'select') {
           try {
             if (Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
@@ -14226,6 +14268,19 @@
 
       try { if (typeof closeSelectOnly === 'function') closeSelectOnly(); } catch (eCs) {}
       setKeyboardOpenBodyGuard(true);
+
+      // На ПК (Linux/Windows/macOS) при вводе ключа или кода сервера временно включаем штатную экранную клавиатуру Lampa ('lampa'),
+      // чтобы можно было переключить раскладку RU/EN прямо на экране, а после закрытия возвращаем прежний keyboard_type.
+      try {
+        if (shouldForceOnScreenKbOnPc(title, opts) && window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function' && typeof Lampa.Storage.set === 'function') {
+          var curKb = Lampa.Storage.get('keyboard_type', 'lampa');
+          if (curKb !== 'lampa') {
+            prevKeyboardType = curKb;
+            changedKeyboardType = true;
+            Lampa.Storage.set('keyboard_type', 'lampa');
+          }
+        }
+      } catch (eKbPc) {}
 
       setTimeout(function () {
         try {
@@ -14285,7 +14340,7 @@
     }
   }
 
-  function promptTextValue(title, currentValue, onDone) {
+  function promptTextValue(title, currentValue, onDone, opts) {
     // Убираем любые оверлеи Торшера и закрываем Select, чтобы фокус пульта не перехватывался
     try {
       if (typeof closeSelectOnly === 'function') closeSelectOnly();
@@ -14296,7 +14351,7 @@
       if (typeof pinModalOpen !== 'undefined') pinModalOpen = false;
     } catch (eClrOv) {}
     // Используем штатную экранную клавиатуру Lampa (переключается в настройках: lampa / integrate)
-    openNativeLampaInput(title, currentValue, onDone);
+    openNativeLampaInput(title, currentValue, onDone, opts);
   }
 
   function openEditAccountMenu(acc, _pinVerified) {
@@ -15061,7 +15116,9 @@
         var norm = setSyncDefaultServer(res.u, { viaCode: true });
         updateHeaderAccountIcon();
         noty('✅ Сервер «Торшер Sync» подключён!');
-        if (typeof onSaved === 'function') onSaved(norm);
+        fetchAndMountTorsherNetBundle('', function () {
+          if (typeof onSaved === 'function') onSaved(norm);
+        });
       }, null, function (pct) {
         showVaultCheckProgress(pct);
       });
@@ -15152,8 +15209,39 @@
   function makeFriendsRecsPart() { var fn = _callNet('makeFriendsRecsPart', arguments, null); return (typeof fn === 'function') ? fn : function (call) { try { if (typeof call === 'function') call({ results: [] }); } catch (e) {} }; }
   function shouldShowFriendsRecsRow() { return _callNet('shouldShowFriendsRecsRow', arguments, false); }
   function openFriendsMainMenu() { return _callNet('openFriendsMainMenu', arguments, undefined, 'Друзья доступны после подключения сервера Торшера'); }
-  function openLoginByKeyFlow() { return _callNet('openLoginByKeyFlow', arguments, undefined, 'Подключите сервер синхронизации для входа по ключу'); }
-  function openTvCodeLoginFlow() { return _callNet('openTvCodeLoginFlow', arguments, undefined, 'Подключите сервер синхронизации для входа по коду'); }
+  function ensureServerAndNetBundleThen(actionName, targetAcc, onDone) {
+    if (RU_EXT && typeof RU_EXT[actionName] === 'function') {
+      return RU_EXT[actionName](targetAcc, onDone);
+    }
+    if (mountCachedTorsherNetBundleSync() && RU_EXT && typeof RU_EXT[actionName] === 'function') {
+      return RU_EXT[actionName](targetAcc, onDone);
+    }
+    var runWithServer = function (srvUrl) {
+      if (!srvUrl) {
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+      noty('⏳ Подключаемся к серверу Торшера...');
+      fetchAndMountTorsherNetBundle('', function (ok) {
+        if (ok && RU_EXT && typeof RU_EXT[actionName] === 'function') {
+          RU_EXT[actionName](targetAcc, onDone);
+        } else {
+          noty('❌ Не удалось загрузить сетевой модуль с сервера: ' + srvUrl);
+          if (typeof onDone === 'function') onDone();
+        }
+      });
+    };
+    var existingSrv = getEffectiveServerUrl(targetAcc) || getSyncDefaultServer();
+    if (!existingSrv) {
+      openSyncServerInput(function (newUrl) {
+        runWithServer(newUrl);
+      });
+      return;
+    }
+    runWithServer(existingSrv);
+  }
+  function openLoginByKeyFlow(targetAcc, onDone) { return ensureServerAndNetBundleThen('openLoginByKeyFlow', targetAcc, onDone); }
+  function openTvCodeLoginFlow(targetAcc, onDone) { return ensureServerAndNetBundleThen('openTvCodeLoginFlow', targetAcc, onDone); }
   function openIssueTvCodeModal() { return _callNet('openIssueTvCodeModal', arguments, undefined, 'Подключите сервер синхронизации для выдачи кода'); }
   function openChangeLoginFlow() { return _callNet('openChangeLoginFlow', arguments, undefined); }
   function openRecommendCardMenu() { return _callNet('openRecommendCardMenu', arguments, undefined, 'Рекомендации друзьям доступны при подключённом сервере'); }
@@ -15185,6 +15273,20 @@
     promptTextValue('Код сервера (30 симв.: A-z, А-я, 0-9, символы)', '', function (val) {
       var clean = String(val || '').trim();
       if (!clean) return;
+      // Если вместо русского кода введён прямой адрес сервера (URL / домен / IP:порт) — принимаем его сразу
+      if (!looksLikeServerVaultCode(clean)) {
+        var normUrl = setSyncDefaultServer(clean, { viaCode: false });
+        updateHeaderAccountIcon();
+        noty(normUrl ? ('✅ Сервер сохранён: ' + normUrl) : 'Сервер синхронизации очищен');
+        if (normUrl) {
+          fetchAndMountTorsherNetBundle('', function () {
+            if (typeof onSaved === 'function') onSaved(normUrl);
+          });
+        } else if (typeof onSaved === 'function') {
+          onSaved(normUrl);
+        }
+        return;
+      }
       applyServerVaultCodeValue(clean, onSaved);
     });
   }
@@ -15200,8 +15302,14 @@
       }
       var norm = setSyncDefaultServer(clean, { viaCode: false });
       updateHeaderAccountIcon();
-      noty(norm ? ('Сервер сохранён: ' + norm) : 'Сервер синхронизации очищен');
-      if (typeof onSaved === 'function') onSaved(norm);
+      noty(norm ? ('✅ Сервер сохранён: ' + norm) : 'Сервер синхронизации очищен');
+      if (norm) {
+        fetchAndMountTorsherNetBundle('', function () {
+          if (typeof onSaved === 'function') onSaved(norm);
+        });
+      } else if (typeof onSaved === 'function') {
+        onSaved(norm);
+      }
     });
   }
 
