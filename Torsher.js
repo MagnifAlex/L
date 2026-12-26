@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.120';
-  var PLUGIN_VER_NUM = 10006;
+  var PLUGIN_VER = 'v0.99.121';
+  var PLUGIN_VER_NUM = 10007;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -1980,6 +1980,11 @@
       res.title = card.title || card.name || '';
       res.original_title = card.original_title || card.original_name || '';
       res.release_date = card.release_date || card.first_air_date || '';
+      if (card._collectionId !== undefined && card._collectionId !== null) res._collectionId = Number(card._collectionId) || 0;
+      else if (card.belongs_to_collection && Number(card.belongs_to_collection.id) > 0) res._collectionId = Number(card.belongs_to_collection.id);
+      if (card._collectionName) res._collectionName = String(card._collectionName);
+      else if (card.belongs_to_collection && card.belongs_to_collection.name) res._collectionName = String(card.belongs_to_collection.name);
+      if (card._colCheckedAt) res._colCheckedAt = Number(card._colCheckedAt) || 0;
     }
     if (card._addedAt) res._addedAt = Number(card._addedAt) || 0;
     if (card._updatedAt) res._updatedAt = Number(card._updatedAt) || 0;
@@ -3281,6 +3286,295 @@
     } catch (e) {
       tvCheckRunning = false;
       logWarn('checkWatchedSeriesForUpdates', e);
+      if (typeof onDone === 'function') onDone({ error: true });
+    }
+  }
+
+
+  var movieSeqCheckRunning = false;
+
+  function getAnnouncedSequelsKey() {
+    var accObj = (typeof getActiveAccount === 'function') ? getActiveAccount() : null;
+    return PLUGIN_ID + '_announced_sequels' + ((accObj && accObj.id) ? ('_' + accObj.id) : '_default');
+  }
+
+  function getAnnouncedSequelsMap() {
+    try {
+      var raw = Lampa.Storage.get(getAnnouncedSequelsKey(), {});
+      return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    } catch (e) { return {}; }
+  }
+
+  function markSequelAnnounced(movieId) {
+    if (!movieId) return;
+    try {
+      var map = getAnnouncedSequelsMap();
+      map[String(movieId)] = Date.now();
+      var keys = Object.keys(map);
+      if (keys.length > 500) {
+        keys.sort(function (a, b) { return (Number(map[a]) || 0) - (Number(map[b]) || 0); });
+        for (var i = 0; i < keys.length - 400; i++) delete map[keys[i]];
+      }
+      Lampa.Storage.set(getAnnouncedSequelsKey(), map);
+    } catch (e) {}
+  }
+
+  function evaluateCollectionSequels(watchedMoviesInCol, collectionDetails, excludeMaps, todayStr) {
+    if (!Array.isArray(watchedMoviesInCol) || !watchedMoviesInCol.length) return [];
+    if (!collectionDetails || !Array.isArray(collectionDetails.parts) || !collectionDetails.parts.length) return [];
+    var ex = excludeMaps || {};
+    var watchedMap = ex.watched || {};
+    var watchingMap = ex.watching || {};
+    var hiddenMap = ex.hidden || {};
+    var announcedMap = ex.announced || {};
+
+    // Находим самую свежую дату релиза среди просмотренных фильмов этой серии (чтобы не предлагать старые приквелы/первые части)
+    var maxWatchedRel = '';
+    for (var i = 0; i < watchedMoviesInCol.length; i++) {
+      var wm = watchedMoviesInCol[i];
+      if (!wm) continue;
+      var rel = String(wm.release_date || '');
+      if (!rel) rel = tsToIsoDate(wm._watchedAt || wm._addedAt || wm._updatedAt);
+      if (rel && (!maxWatchedRel || rel > maxWatchedRel)) maxWatchedRel = rel;
+    }
+
+    var found = [];
+    for (var j = 0; j < collectionDetails.parts.length; j++) {
+      var part = collectionDetails.parts[j];
+      if (!part || !part.id) continue;
+      var pRel = String(part.release_date || '');
+      if (!pRel || pRel > todayStr) continue; // ещё не вышел
+      if (maxWatchedRel && pRel <= maxWatchedRel) continue; // старше или ровесник уже просмотренного фильма серии
+      var key = 'movie_' + part.id;
+      if (watchedMap[key] || watchingMap[key] || hiddenMap[key] || announcedMap[String(part.id)]) continue;
+      found.push(part);
+    }
+
+    found.sort(function (a, b) {
+      return String(a.release_date || '').localeCompare(String(b.release_date || ''));
+    });
+    return found;
+  }
+
+  function checkWatchedMovieSequelsForUpdates(force, onDone) {
+    try {
+      if (movieSeqCheckRunning) {
+        if (typeof onDone === 'function') onDone({ busy: true });
+        return;
+      }
+      if (!force && !getBool('auto_watch_new_sequels', true)) {
+        if (typeof onDone === 'function') onDone({ disabled: true });
+        return;
+      }
+      if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb || typeof Lampa.Api.sources.tmdb.get !== 'function') {
+        if (typeof onDone === 'function') onDone({ checked: 0, added: 0 });
+        return;
+      }
+      if (!force && typeof isBlockingOverlayActive === 'function' && isBlockingOverlayActive()) {
+        if (typeof onDone === 'function') onDone({ deferred: true });
+        return;
+      }
+
+      var now = Date.now();
+      var COL_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 часа для коллекций
+      var STANDALONE_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000; // 30 дней для одиночных фильмов без франшизы
+      var accObj = (typeof getActiveAccount === 'function') ? getActiveAccount() : null;
+      var accKeySuffix = (accObj && accObj.id) ? ('_' + accObj.id) : '_default';
+      var lastRunKey = PLUGIN_ID + '_movie_seq_check_last_at' + accKeySuffix;
+      var lastRun = Number(Lampa.Storage.get(lastRunKey, 0)) || 0;
+      if (!force && lastRun && (now - lastRun < COL_COOLDOWN_MS)) {
+        if (typeof onDone === 'function') onDone({ cooldown: true });
+        return;
+      }
+
+      var list = getWatchedList();
+      var needMeta = [];
+      var colGroups = {};
+      var totalMovies = 0;
+
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (!it || it.media_type !== 'movie' || !it.id) continue;
+        totalMovies++;
+        var cid = Number(it._collectionId || 0) || 0;
+        var lastChk = Number(it._colCheckedAt || 0) || 0;
+        if (cid > 0) {
+          if (!colGroups[cid]) colGroups[cid] = { id: cid, name: it._collectionName || '', items: [], oldestCheck: lastChk };
+          colGroups[cid].items.push(it);
+          if (lastChk < colGroups[cid].oldestCheck) colGroups[cid].oldestCheck = lastChk;
+        } else if (cid === 0 || (cid === -1 && (force || !lastChk || (now - lastChk >= STANDALONE_COOLDOWN_MS)))) {
+          needMeta.push(it);
+        }
+      }
+
+      needMeta.sort(function (a, b) {
+        return (Number(a._colCheckedAt || 0) || 0) - (Number(b._colCheckedAt || 0) || 0);
+      });
+      var metaLimit = force ? 35 : ((typeof isLiteMode === 'function' && isLiteMode()) ? 10 : 15);
+      var metaBatch = needMeta.slice(0, metaLimit);
+      var hasMoreMeta = needMeta.length > metaLimit;
+
+      movieSeqCheckRunning = true;
+      var todayStr = getTodayIsoDate();
+      var anyMetaChanged = false;
+      var addedTitles = [];
+      var isKids = (typeof isKidsProfileActive === 'function') ? isKidsProfileActive() : false;
+
+      function finishRun(checkedColsCount) {
+        movieSeqCheckRunning = false;
+        if (anyMetaChanged) {
+          setWatchedList(getWatchedList());
+        }
+        if (!hasMoreMeta && totalMovies > 0) {
+          try { Lampa.Storage.set(lastRunKey, Date.now()); } catch (e) {}
+        }
+        if (addedTitles.length) {
+          if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
+          if (typeof scheduleCardBadges === 'function') scheduleCardBadges(false);
+          if (typeof refreshTopPersonalRowsInPlace === 'function') refreshTopPersonalRowsInPlace();
+          noty('Новый фильм в серии → «Смотрю сейчас»: ' + addedTitles.slice(0, 3).join(', ') + (addedTitles.length > 3 ? ' (+' + (addedTitles.length - 3) + ')' : ''));
+        } else if (force && checkedColsCount >= 0) {
+          noty('Проверено киносерий: ' + checkedColsCount + ' — новых продолжений пока нет');
+        }
+        if (typeof onDone === 'function') onDone({ checkedCollections: checkedColsCount, added: addedTitles.length });
+      }
+
+      function runCollectionsPhase() {
+        var staleCols = [];
+        var colKeys = Object.keys(colGroups);
+        for (var k = 0; k < colKeys.length; k++) {
+          var g = colGroups[colKeys[k]];
+          if (!force && g.oldestCheck && (now - g.oldestCheck < COL_COOLDOWN_MS)) continue;
+          staleCols.push(g);
+        }
+        staleCols.sort(function (a, b) { return (a.oldestCheck || 0) - (b.oldestCheck || 0); });
+        var colLimit = force ? 25 : 12;
+        if (staleCols.length > colLimit) hasMoreMeta = true;
+        var colBatch = staleCols.slice(0, colLimit);
+        if (!colBatch.length) {
+          finishRun(0);
+          return;
+        }
+
+        var cIdx = 0;
+        var exMaps = {
+          watched: getWatchedMap(),
+          watching: getWatchingMap(),
+          hidden: getHiddenMap(),
+          announced: getAnnouncedSequelsMap()
+        };
+
+        function nextCol() {
+          if (cIdx >= colBatch.length) {
+            finishRun(colBatch.length);
+            return;
+          }
+          var grp = colBatch[cIdx++];
+          Lampa.Api.sources.tmdb.get('collection/' + grp.id, {}, function (colDetails) {
+            try {
+              var newParts = evaluateCollectionSequels(grp.items, colDetails, exMaps, todayStr);
+              var colName = (colDetails && colDetails.name) || grp.name || '';
+              for (var p = 0; p < newParts.length; p++) {
+                var part = newParts[p];
+                if (isKids) {
+                  var gids = Array.isArray(part.genre_ids) ? part.genre_ids : [];
+                  var hasKidGenre = gids.indexOf(16) !== -1 || gids.indexOf(10751) !== -1;
+                  var hasBadGenre = gids.indexOf(27) !== -1 || gids.indexOf(80) !== -1 || gids.indexOf(53) !== -1;
+                  if (!hasKidGenre || hasBadGenre) continue;
+                }
+                var seqCard = {
+                  id: part.id,
+                  media_type: 'movie',
+                  title: part.title || part.original_title || '',
+                  original_title: part.original_title || part.title || '',
+                  release_date: part.release_date || '',
+                  poster_path: part.poster_path || '',
+                  backdrop_path: part.backdrop_path || '',
+                  overview: part.overview || '',
+                  vote_average: part.vote_average || 0,
+                  genre_ids: Array.isArray(part.genre_ids) ? part.genre_ids : [],
+                  _collectionId: grp.id,
+                  _collectionName: colName
+                };
+                var sk = 'movie_' + part.id;
+                markSequelAnnounced(part.id);
+                exMaps.announced[String(part.id)] = Date.now();
+                exMaps.watching[sk] = true;
+                setTvUpdateFlag(sk, {
+                  type: 'sequel',
+                  label: 'НОВЫЙ В СЕРИИ',
+                  collection: colName,
+                  detectedAt: Date.now()
+                });
+                if (getBool('auto_watch_new_sequels', true)) {
+                  addToWatching(seqCard, null);
+                }
+                addedTitles.push(seqCard.title || ('#' + part.id));
+              }
+
+              // Помечаем фильмы этой коллекции как проверенные
+              var curList = getWatchedList();
+              var nowCol = Date.now();
+              for (var u = 0; u < curList.length; u++) {
+                if (curList[u] && curList[u].media_type === 'movie' && Number(curList[u]._collectionId) === grp.id) {
+                  curList[u]._colCheckedAt = nowCol;
+                  if (colName) curList[u]._collectionName = colName;
+                  anyMetaChanged = true;
+                }
+              }
+            } catch (err) {}
+            setTimeout(nextCol, force ? 220 : 450);
+          }, function () {
+            setTimeout(nextCol, force ? 220 : 450);
+          });
+        }
+
+        nextCol();
+      }
+
+      if (!metaBatch.length) {
+        runCollectionsPhase();
+        return;
+      }
+
+      var mIdx = 0;
+      function nextMeta() {
+        if (mIdx >= metaBatch.length) {
+          runCollectionsPhase();
+          return;
+        }
+        var mItem = metaBatch[mIdx++];
+        Lampa.Api.sources.tmdb.get('movie/' + mItem.id, {}, function (details) {
+          try {
+            var btc = details && details.belongs_to_collection;
+            var newCid = (btc && Number(btc.id) > 0) ? Number(btc.id) : -1;
+            var newCname = (btc && btc.name) ? String(btc.name) : '';
+            var curList = getWatchedList();
+            for (var j = 0; j < curList.length; j++) {
+              if (curList[j] && curList[j].media_type === 'movie' && String(curList[j].id) === String(mItem.id)) {
+                curList[j]._collectionId = newCid;
+                if (newCname) curList[j]._collectionName = newCname;
+                curList[j]._colCheckedAt = newCid > 0 ? 0 : Date.now();
+                anyMetaChanged = true;
+                if (newCid > 0) {
+                  if (!colGroups[newCid]) colGroups[newCid] = { id: newCid, name: newCname, items: [], oldestCheck: 0 };
+                  colGroups[newCid].items.push(curList[j]);
+                  colGroups[newCid].oldestCheck = 0;
+                }
+                break;
+              }
+            }
+          } catch (err) {}
+          setTimeout(nextMeta, force ? 180 : 380);
+        }, function () {
+          setTimeout(nextMeta, force ? 180 : 380);
+        });
+      }
+
+      nextMeta();
+    } catch (e) {
+      movieSeqCheckRunning = false;
+      logWarn('checkWatchedMovieSequelsForUpdates', e);
       if (typeof onDone === 'function') onDone({ error: true });
     }
   }
@@ -7080,6 +7374,7 @@
 
   function buildProfileDigestSummary() {
     var newEps = 0;
+    var newSequels = 0;
     var newRecs = 0;
     try {
       var watchList = typeof getWatchingList === 'function' ? getWatchingList() : [];
@@ -7089,7 +7384,8 @@
         var k = typeof getCardKey === 'function' ? getCardKey(c) : '';
         if (!k) continue;
         if (tvUpdMap[k] && tvUpdMap[k].label) {
-          newEps += 1;
+          if (tvUpdMap[k].type === 'sequel') newSequels += 1;
+          else newEps += 1;
         } else if (typeof getOngoingNewEpisodeState === 'function') {
           var ong = getOngoingNewEpisodeState(c);
           if (ong && ong.hasNew) newEps += 1;
@@ -7113,10 +7409,13 @@
     if (newEps > 0) {
       parts.push('🎬 ' + newEps + ' ' + pluralRu(newEps, 'новая серия', 'новые серии', 'новых серий') + ' в «Смотрю сейчас»');
     }
+    if (newSequels > 0) {
+      parts.push('🎞️ ' + newSequels + ' ' + pluralRu(newSequels, 'продолжение фильма', 'продолжения фильмов', 'продолжений фильмов'));
+    }
     if (newRecs > 0) {
       parts.push('💬 ' + newRecs + ' ' + pluralRu(newRecs, 'совет от друга', 'совета от друзей', 'советов от друзей'));
     }
-    return { newEps: newEps, newRecs: newRecs, text: parts.join(' · ') };
+    return { newEps: newEps, newSequels: newSequels, newRecs: newRecs, text: parts.join(' · ') };
   }
 
   var lastDigestBarCheckAt = 0;
@@ -11103,6 +11402,7 @@
         auto_mark_watched: getBool('auto_mark_watched', true),
         auto_unfav_on_watched: getBool('auto_unfav_on_watched', false),
         auto_watch_new_seasons: getBool('auto_watch_new_seasons', true),
+        auto_watch_new_sequels: getBool('auto_watch_new_sequels', true),
         hide_watched: getBool('hide_watched', true),
         hide_watching: getBool('hide_watching', true),
         simplify_lampa_menus: getBool('simplify_lampa_menus', true),
@@ -11214,6 +11514,7 @@
     if (typeof s.auto_mark_watched === 'boolean') setBool('auto_mark_watched', s.auto_mark_watched);
     if (typeof s.auto_unfav_on_watched === 'boolean') setBool('auto_unfav_on_watched', s.auto_unfav_on_watched);
     if (typeof s.auto_watch_new_seasons === 'boolean') setBool('auto_watch_new_seasons', s.auto_watch_new_seasons);
+    if (typeof s.auto_watch_new_sequels === 'boolean') setBool('auto_watch_new_sequels', s.auto_watch_new_sequels);
     if (typeof s.hide_watched === 'boolean') setBool('hide_watched', s.hide_watched);
     if (typeof s.hide_watching === 'boolean') setBool('hide_watching', s.hide_watching);
     if (typeof s.simplify_lampa_menus === 'boolean') setBool('simplify_lampa_menus', s.simplify_lampa_menus);
@@ -12028,6 +12329,7 @@
         setBool('auto_mark_watched', true);
         setBool('auto_unfav_on_watched', false);
         setBool('auto_watch_new_seasons', true);
+        setBool('auto_watch_new_sequels', true);
         setBool('hide_watched', true);
         setBool('hide_duplicates', false);
         setBool('exclude_anime', true);
@@ -26325,6 +26627,7 @@
       addSettingsTrigger(COMP_LISTS, 'show_favorites_now', 'Показывать ряд «Избранное»', 'Выводить ваш список избранного на главной странице', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'track_ongoing_episodes', 'Новые серии онгоингов в «Смотрю сейчас»', 'Золотая плашка после досмотра последней серии торрента + автоподбор нового торрента', true, function (on) { if (on) checkWatchingNextEpisodes(true); });
       addSettingsTrigger(COMP_LISTS, 'auto_watch_new_seasons', 'Новые сезоны просмотренных → в «Смотрю сейчас»', 'Автоматически возвращать сериал на верхнюю полку при выходе нового сезона', true, function (on) { if (on) checkWatchedSeriesForUpdates(true); });
+      addSettingsTrigger(COMP_LISTS, 'auto_watch_new_sequels', 'Новые фильмы в серии → в «Смотрю сейчас»', 'Автоматически добавлять вышедшие продолжения просмотренных кинофраншиз на верхнюю полку', true, function (on) { if (on) checkWatchedMovieSequelsForUpdates(true); });
       addSettingsTrigger(COMP_LISTS, 'hide_watched', 'Скрывать просмотренное с главной', 'Убирать отмеченные как просмотренные фильмы и сериалы из подборок', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'hide_watching', 'Скрывать «Смотрю сейчас» из подборок', 'Не дублировать фильмы и сериалы из «Смотрю сейчас» в остальных рядах главной', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'auto_mark_watched', 'Автоматически отмечать просмотренным (≥90%)', 'Переносит фильм в «Просмотрено» при досмотре ≥90%, а сериал — после последней серии последнего сезона', true);
@@ -26338,7 +26641,7 @@
       addSettingsButtons(COMP_LISTS, [
         { id: 'favorites_list_btn', name: 'Список избранного', desc: 'Открыть и отредактировать сохранённые фильмы и сериалы', onChange: openFavoritesMenuSelect },
         { id: 'watched_list_btn', name: 'Список просмотренного', desc: 'Посмотреть отмеченные фильмы и вернуть нужные обратно', onChange: openWatchedMenuSelect },
-        { id: 'watched_check_seasons_btn', name: '🔄 Проверить новые сезоны сериалов', desc: 'Принудительно проверить просмотренные сериалы в TMDB и вернуть вышедшие сезоны в «Смотрю сейчас»', onChange: function () { checkWatchedSeriesForUpdates(true); } },
+        { id: 'watched_check_seasons_btn', name: '🔄 Проверить новые сезоны и продолжения фильмов', desc: 'Принудительно проверить просмотренные сериалы и кинофраншизы в TMDB и добавить новинки в «Смотрю сейчас»', onChange: function () { checkWatchedSeriesForUpdates(true, function () { checkWatchedMovieSequelsForUpdates(true); }); } },
         { id: 'watching_clear_btn', name: 'Очистить список «Смотрю сейчас»', desc: 'Удалить все карточки с верхней полки', onChange: confirmClearWatching },
         { id: 'favorites_clear_btn', name: 'Очистить список избранного', desc: 'Удалить все сохранённые карточки избранного', onChange: confirmClearFavorites },
         { id: 'watched_clear_btn', name: 'Очистить список просмотренного', desc: 'Удалить все отметки о просмотре', onChange: confirmClearWatched }
@@ -26458,6 +26761,7 @@
         }, delayMs);
       }
       scheduleIdleWhenNotTouching(function () { checkWatchedSeriesForUpdates(false); }, 15000);
+      scheduleIdleWhenNotTouching(function () { checkWatchedMovieSequelsForUpdates(false); }, 38000);
       if (!isLiteMode()) {
         scheduleIdleWhenNotTouching(checkWatchingNextEpisodes, 26000);
       }
@@ -26469,6 +26773,7 @@
             if (typeof requestBackgroundPull === 'function') requestBackgroundPull('periodic_idle', 180000);
             if (typeof refreshFriendsAndRecs === 'function') refreshFriendsAndRecs({ allowPopup: true, minIntervalMs: 180000 });
             if (typeof checkWatchedSeriesForUpdates === 'function') checkWatchedSeriesForUpdates(false);
+            if (typeof checkWatchedMovieSequelsForUpdates === 'function') checkWatchedMovieSequelsForUpdates(false);
           } catch (ePer) {}
         }, 4 * 60 * 1000);
       }
