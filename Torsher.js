@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.114';
-  var PLUGIN_VER_NUM = 10000;
+  var PLUGIN_VER = 'v0.99.115';
+  var PLUGIN_VER_NUM = 10001;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -600,7 +600,7 @@
     return lines.join('\n');
   }
 
-  // --- Профилировщик фризов (Long Tasks > 80 мс, v0.99.114) ---
+  // --- Профилировщик фризов (Long Tasks > 80 мс, v0.99.115) ---
   var torsherPerfStats = {
     startedAt: Date.now(),
     longTasks: 0,
@@ -8095,8 +8095,7 @@
         }
 
         parts = applyCustomCategoryLayout(mode, parts, gen);
-        var initialBatchLimit = isLiteMode() ? 4 : 6;
-        Lampa.Api.partNext(parts, Math.min(parts.length, initialBatchLimit), wrappedComplite, onerror);
+        Lampa.Api.partNext(parts, parts.length, wrappedComplite, onerror);
       };
     } catch (e) {
       logWarn('patchMainScreen', e);
