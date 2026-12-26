@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.123';
-  var PLUGIN_VER_NUM = 10009;
+  var PLUGIN_VER = 'v0.99.124';
+  var PLUGIN_VER_NUM = 10010;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -8169,6 +8169,70 @@
     return getLastModalMode();
   }
 
+  var pendingHotInstallStartup = false;
+  var pendingHotInstallStartupFn = null;
+  var pendingHotInstallPollTimer = null;
+
+  function isLampaExtensionsOrSettingsOpen() {
+    try {
+      var ctrl = window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function'
+        ? Lampa.Controller.enabled()
+        : null;
+      var cname = ctrl && ctrl.name ? String(ctrl.name).toLowerCase() : '';
+      if (
+        cname === 'settings' ||
+        cname === 'settings_component' ||
+        cname === 'settings_main' ||
+        cname === 'extensions' ||
+        cname.indexOf('extension') === 0 ||
+        cname === 'plugins' ||
+        cname === 'settings_main' ||
+        cname === 'extensions' ||
+        cname.indexOf('extension') === 0 ||
+        cname === 'plugins' ||
+        cname === 'modal' ||
+        cname === 'input' ||
+        cname === 'select'
+      ) {
+        return true;
+      }
+      if (typeof document !== 'undefined' && document.querySelector) {
+        var extEl = document.querySelector('.extensions, .extensions__body');
+        if (extEl && (!extEl.classList || !extEl.classList.contains('hide')) && (!extEl.style || extEl.style.display !== 'none')) {
+          return true;
+        }
+        var setEl = document.querySelector('.settings');
+        if (setEl && (!setEl.classList || !setEl.classList.contains('hide')) && (!setEl.style || setEl.style.display !== 'none')) {
+          return true;
+        }
+        var modEl = document.querySelector('.modal');
+        if (modEl && (!modEl.classList || !modEl.classList.contains('hide')) && (!modEl.style || modEl.style.display !== 'none')) {
+          return true;
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function consumePendingHotInstallStartup() {
+    if (!pendingHotInstallStartup) return false;
+    if (isLampaExtensionsOrSettingsOpen()) return false;
+    pendingHotInstallStartup = false;
+    if (pendingHotInstallPollTimer) {
+      clearInterval(pendingHotInstallPollTimer);
+      pendingHotInstallPollTimer = null;
+    }
+    var fn = pendingHotInstallStartupFn;
+    pendingHotInstallStartupFn = null;
+    if (typeof fn === 'function') {
+      setTimeout(function () {
+        try { fn(); } catch (eHot) { logWarn('hotInstallStartup', eHot); }
+      }, 220);
+      return true;
+    }
+    return false;
+  }
+
   function isBlockingOverlayActive() {
     try {
       if (window.Lampa && Lampa.Player && typeof Lampa.Player.opened === 'function' && Lampa.Player.opened()) {
@@ -8181,6 +8245,10 @@
       if (typeof onboardingWizardOpen !== 'undefined' && onboardingWizardOpen) return true;
       if (typeof document !== 'undefined' && document.querySelector) {
         if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, .ru-av-overlay, #ru-torsher-splash, #ru-onboarding-overlay, .ru-onb-overlay, #ru-help-overlay')) {
+          return true;
+        }
+        var extNode = document.querySelector('.extensions:not(.hide)');
+        if (extNode && (!extNode.style || extNode.style.display !== 'none')) {
           return true;
         }
       }
@@ -10261,6 +10329,9 @@
               if (cn === 'menu' && !isModalOpen) {
                 scheduleMenuCheck();
               } else if (cn === 'content') {
+                if (typeof pendingHotInstallStartup !== 'undefined' && pendingHotInstallStartup && typeof consumePendingHotInstallStartup === 'function') {
+                  if (consumePendingHotInstallStartup()) return res;
+                }
                 var fromModal = prev === 'modal' || prev === 'player' || prev.indexOf('player') === 0;
                 var fromSelect = prev === 'select';
                 if (settingsDirty || startModeDirty || (!fromSelect && watchingRowDirty)) {
@@ -23769,6 +23840,9 @@
     var st = _onbState;
     _onbState = null;
     if (!opts.skipBackController) {
+      if (typeof isRightSettingsDomOpen === 'function' && isRightSettingsDomOpen() && typeof closeSettingsCompletely === 'function') {
+        closeSettingsCompletely();
+      }
       backToController('content');
     }
     if (opts.invokeComplete && st && typeof st.onComplete === 'function') {
@@ -25701,10 +25775,11 @@
     }
   }
 
-  function installRightSettingsMenuSimplifier() {
+  function installRightSettingsMenuSimplifier(opts) {
     try {
       if (window.__ru_right_settings_simplifier_ver && window.__ru_right_settings_simplifier_ver >= PLUGIN_VER_NUM) return;
       window.__ru_right_settings_simplifier_ver = PLUGIN_VER_NUM;
+      var skipImmediate = !!(opts && opts.skipImmediate);
 
       var scheduleApply = function ($hint) {
         var done = applyRightSettingsMenuSimplifier($hint);
@@ -25713,9 +25788,11 @@
         }
       };
 
-      // 1) При старте: сразу выставляем CSS-класс и применяем при наличии DOM
-      scheduleApply();
-      setTimeout(function () { applyRightSettingsMenuSimplifier(); }, 1000);
+      // 1) При старте: сразу выставляем CSS-класс и применяем при наличии DOM (пропускаем при горячей установке внутри Расширений)
+      if (!skipImmediate) {
+        scheduleApply();
+        setTimeout(function () { applyRightSettingsMenuSimplifier(); }, 1000);
+      }
 
       // 2) Хук Lampa.Settings.listener('open') — в т.ч. наполняем нативный экран «Прочее» (Вариант П1)
       if (window.Lampa && Lampa.Settings && Lampa.Settings.listener && typeof Lampa.Settings.listener.follow === 'function') {
@@ -25796,7 +25873,7 @@
 
   function openSettingsSubmenu(subId) {
     try {
-      installRightSettingsMenuSimplifier();
+      installRightSettingsMenuSimplifier({ skipImmediate: isHotInstall });
       torsherSettingsVisited = true;
       activeTorsherSettingsSub = '';
       if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
@@ -26296,7 +26373,12 @@
       installGlobalErrorCapture();
       injectStyles();
       applyTorsherVisualPrefs();
-      playTorsherStartupAnimation();
+      var isHotInstall = (typeof isLampaExtensionsOrSettingsOpen === 'function' && isLampaExtensionsOrSettingsOpen());
+      if (isHotInstall) {
+        if (typeof notifyTorsherSplashReady === 'function') notifyTorsherSplashReady();
+      } else {
+        playTorsherStartupAnimation();
+      }
       repairStoredCardLists();
       cleanupOrphanedTvFileViewHashes();
       if (typeof cleanupLegacyDownloadClientStorage === 'function') cleanupLegacyDownloadClientStorage();
@@ -26390,49 +26472,77 @@
         }
       }
 
-      var accs = getAccountsList();
-      var runAfterSplash = function (fn) {
-        if (typeof whenTorsherSplashReady === 'function') {
-          whenTorsherSplashReady(fn);
-        } else {
-          setTimeout(fn, 1100);
-        }
-      };
-      if (typeof shouldRunFirstOnboarding === 'function' && shouldRunFirstOnboarding()) {
-        startupSyncPending = true;
-        runAfterSplash(function () {
-          openOnboardingWizard({ mode: 'first_run' });
-        });
-      } else if (accs.length >= 2 && getBool('sync_ask_account', true)) {
-        // Не показываем главную и не перебиваем анимацию Торшера:
-        // сразу после .welcome идёт заставка Торшера, а из-под неё бесшовно открывается «Кто смотрит?»
-        startupSyncPending = true;
-        runAfterSplash(function () {
-          showAccountStartupModal(continueAfterAccountPick);
-        });
-      } else {
-        var isKidsBoot = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
-        var sm = isKidsBoot ? 'kids_home' : getStartMode();
-        if (!isKidsBoot && sm === 'ask') {
-          // Защита 1: не запускаем фоновую синхронизацию, пока открыто стартовое окно —
-          // она стартует тихо сразу ПОСЛЕ выбора режима или истечения таймера.
+      function runStartupUiFlow() {
+        var accs = getAccountsList();
+        var runAfterSplash = function (fn) {
+          if (typeof whenTorsherSplashReady === 'function') {
+            whenTorsherSplashReady(fn);
+          } else {
+            setTimeout(fn, 1100);
+          }
+        };
+        if (typeof shouldRunFirstOnboarding === 'function' && shouldRunFirstOnboarding()) {
           startupSyncPending = true;
           runAfterSplash(function () {
-            scheduleStartupModeModal(120);
+            openOnboardingWizard({ mode: 'first_run' });
+          });
+        } else if (accs.length >= 2 && getBool('sync_ask_account', true)) {
+          // Не показываем главную и не перебиваем анимацию Торшера:
+          // сразу после .welcome идёт заставка Торшера, а из-под неё бесшовно открывается «Кто смотрит?»
+          startupSyncPending = true;
+          runAfterSplash(function () {
+            showAccountStartupModal(continueAfterAccountPick);
           });
         } else {
-          if (isKidsBoot) currentMode = 'kids_home';
-          if (isKidsBoot || sm !== 'standard') {
-            // Запускаем проверку ПОСЛЕ закрытия заставки #ru-torsher-splash (иначе isBlockingOverlayActive её отменяет)
+          var isKidsBoot = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
+          var sm = isKidsBoot ? 'kids_home' : getStartMode();
+          if (!isKidsBoot && sm === 'ask') {
+            // Защита 1: не запускаем фоновую синхронизацию, пока открыто стартовое окно —
+            // она стартует тихо сразу ПОСЛЕ выбора режима или истечения таймера.
+            startupSyncPending = true;
             runAfterSplash(function () {
-              setTimeout(ensureCustomMainIfNeeded, 180);
-              setTimeout(ensureCustomMainIfNeeded, 1400);
+              scheduleStartupModeModal(120);
             });
+          } else {
+            if (isKidsBoot) currentMode = 'kids_home';
+            if (isKidsBoot || sm !== 'standard') {
+              // Запускаем проверку ПОСЛЕ закрытия заставки #ru-torsher-splash (иначе isBlockingOverlayActive её отменяет)
+              runAfterSplash(function () {
+                setTimeout(ensureCustomMainIfNeeded, 180);
+                setTimeout(ensureCustomMainIfNeeded, 1400);
+              });
+            }
+            setTimeout(function () {
+              syncAllAccounts({ reason: 'startup', manual: false });
+            }, 1500);
           }
-          setTimeout(function () {
-            syncAllAccounts({ reason: 'startup', manual: false });
-          }, 1500);
         }
+      }
+
+      if (isHotInstall) {
+        // v0.99.124: Горячая установка через Настройки -> Расширения:
+        // не перехватываем контроллер и не перекрываем экран Расширений заставкой/мастером,
+        // а плавно запускаем стартовый поток сразу после выхода пользователя на главный экран.
+        pendingHotInstallStartupFn = runStartupUiFlow;
+        pendingHotInstallStartup = true;
+        if (pendingHotInstallPollTimer) clearInterval(pendingHotInstallPollTimer);
+        var hotPollCount = 0;
+        pendingHotInstallPollTimer = setInterval(function () {
+          hotPollCount++;
+          if (!pendingHotInstallStartup || hotPollCount > 240) {
+            clearInterval(pendingHotInstallPollTimer);
+            pendingHotInstallPollTimer = null;
+            return;
+          }
+          if (typeof consumePendingHotInstallStartup === 'function') {
+            consumePendingHotInstallStartup();
+          }
+        }, 500);
+        setTimeout(function () {
+          noty('🔥 Торшер ' + PLUGIN_VER + ' установлен! Выйдите из Расширений — интерфейс включится сам');
+        }, 250);
+      } else {
+        runStartupUiFlow();
       }
     } catch (e) {
       logWarn('init', e);
@@ -26445,7 +26555,14 @@
   patchMainScreen();
 
   try {
-    if (window.appready) init();
+    if (window.appready) {
+      if (typeof isLampaExtensionsOrSettingsOpen === 'function' && isLampaExtensionsOrSettingsOpen()) {
+        // Отдаём управление UI-потоку Lampa, чтобы экран Расширений корректно закрыл ввод URL без фриза
+        setTimeout(init, 140);
+      } else {
+        init();
+      }
+    }
     else if (window.Lampa && Lampa.Listener) {
       Lampa.Listener.follow('app', function (e) {
         if (e.type === 'ready') init();
