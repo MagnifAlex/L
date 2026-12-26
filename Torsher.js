@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.132';
-  var PLUGIN_VER_NUM = 10018;
+  var PLUGIN_VER = 'v0.99.133';
+  var PLUGIN_VER_NUM = 10019;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -12759,6 +12759,11 @@
     return (mod && mod.data && typeof mod.data === 'object') ? mod.data : null;
   }
 
+  function getDynamicStopWords() {
+    var p = getDynamicServerPresets();
+    return (p && Array.isArray(p.stopWords) && p.stopWords.length) ? p.stopWords : null;
+  }
+
   function pushDeltaMergeToServer(acc, localSnap, opts, onResult) {
     try {
       var server = getEffectiveServerUrl(acc);
@@ -15159,6 +15164,34 @@
     return false;
   }
 
+  function verifyNetBundleSha256(codeStr, expectedSha, cb) {
+    var want = String(expectedSha || '').trim().toLowerCase();
+    if (!want || !/^[0-9a-f]{64}$/.test(want)) {
+      if (typeof cb === 'function') cb(true);
+      return;
+    }
+    try {
+      if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function' && typeof TextEncoder === 'function') {
+        var bytes = new TextEncoder().encode(String(codeStr || ''));
+        crypto.subtle.digest('SHA-256', bytes).then(function (buf) {
+          var arr = new Uint8Array(buf);
+          var hex = '';
+          for (var i = 0; i < arr.length; i++) hex += (arr[i] < 16 ? '0' : '') + arr[i].toString(16);
+          if (hex !== want) {
+            logWarn('net_bundle_sha_mismatch', 'expected=' + want.slice(0, 12) + ' got=' + hex.slice(0, 12));
+            if (typeof cb === 'function') cb(false);
+          } else {
+            if (typeof cb === 'function') cb(true);
+          }
+        }).catch(function () {
+          if (typeof cb === 'function') cb(true);
+        });
+        return;
+      }
+    } catch (eSub) {}
+    if (typeof cb === 'function') cb(true);
+  }
+
   function fetchAndMountTorsherNetBundle(expectedSha, cb) {
     var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
     var srv = getEffectiveServerUrl(acc);
@@ -15173,9 +15206,15 @@
     httpJsonRequest('GET', srv + '/api/client/bundle/torsher-net.json', tok, null, 9000, function (err, status, data) {
       if (!err && status === 200 && data && data.ok && typeof data.code === 'string') {
         var sha = String(data.sha256 || expectedSha || Date.now());
-        saveCachedServerModule('net_bundle', sha, { code: data.code, version: data.version || '' });
-        var ok = mountTorsherNetBundle(data.code, sha);
-        if (typeof cb === 'function') cb(ok);
+        verifyNetBundleSha256(data.code, data.sha256 || expectedSha, function (valid) {
+          if (!valid) {
+            if (typeof cb === 'function') cb(false);
+            return;
+          }
+          saveCachedServerModule('net_bundle', sha, { code: data.code, version: data.version || '' });
+          var ok = mountTorsherNetBundle(data.code, sha);
+          if (typeof cb === 'function') cb(ok);
+        });
       } else {
         if (typeof cb === 'function') cb(false);
       }
@@ -15186,7 +15225,23 @@
   function _callNet(name, args, fallbackVal, needServerMsg) {
     if (RU_EXT && typeof RU_EXT[name] === 'function') return RU_EXT[name].apply(null, args);
     if (mountCachedTorsherNetBundleSync() && typeof RU_EXT[name] === 'function') return RU_EXT[name].apply(null, args);
-    if (needServerMsg && typeof noty === 'function') noty(needServerMsg);
+    if (needServerMsg) {
+      var accNow = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      var srvNow = getEffectiveServerUrl(accNow) || getSyncDefaultServer();
+      if (srvNow) {
+        var savedArgs = Array.prototype.slice.call(args || []);
+        noty('⏳ Подключаем сетевой модуль Торшера…');
+        fetchAndMountTorsherNetBundle('', function (ok) {
+          if (ok && RU_EXT && typeof RU_EXT[name] === 'function') {
+            RU_EXT[name].apply(null, savedArgs);
+          } else {
+            noty('Не удалось загрузить сетевой модуль (проверьте связь с сервером)');
+          }
+        });
+        return fallbackVal;
+      }
+      if (typeof noty === 'function') noty(needServerMsg);
+    }
     return fallbackVal;
   }
   function getDeviceTypeMeta(type) { return _callNet('getDeviceTypeMeta', arguments, { id: type || 'custom', icon: '📱', name: 'Устройство' }); }
@@ -15378,7 +15433,59 @@
   }
   function openLoginByKeyFlow(targetAcc, onDone) { return ensureServerAndNetBundleThen('openLoginByKeyFlow', targetAcc, onDone); }
   function openTvCodeLoginFlow(targetAcc, onDone) { return ensureServerAndNetBundleThen('openTvCodeLoginFlow', targetAcc, onDone); }
-  function openIssueTvCodeModal() { return _callNet('openIssueTvCodeModal', arguments, undefined, 'Подключите сервер синхронизации для выдачи кода'); }
+  function coreIssueTvCodeModal(acc) {
+    var targetAcc = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!targetAcc) {
+      noty('Сначала войдите в сетевой аккаунт на этом устройстве');
+      return;
+    }
+    var srv = getEffectiveServerUrl(targetAcc) || getSyncDefaultServer();
+    var tok = String((targetAcc.token || targetAcc.key) || '').trim();
+    if (!srv || !tok) {
+      noty('Сначала войдите в сетевой аккаунт на этом устройстве');
+      return;
+    }
+    noty('Создаю одноразовый код для ТВ…');
+    httpJsonRequest('POST', srv + '/api/auth/tv-code', tok, {}, 10000, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok || !data.code) {
+        if (status === 401) noty('Сессия устарела — войдите в аккаунт заново');
+        else if (status === 429) noty('Слишком много запросов. Попробуйте через минуту');
+        else noty('Не удалось создать код (проверьте связь с сервером)');
+        return;
+      }
+      var codeStr = String(data.code);
+      var pretty = codeStr.slice(0, 3) + ' ' + codeStr.slice(3);
+      if (typeof copyTextToClipboardSafe === 'function') copyTextToClipboardSafe(codeStr);
+      if (window.Lampa && Lampa.Select) {
+        Lampa.Select.show({
+          title: '📺 Код для ТВ: ' + pretty,
+          _ru_custom_select: true,
+          items: [
+            { title: 'Код: ' + pretty + ' (действует 5 мин)', subtitle: 'Введите эти 6 цифр на ТВ в «Профили → Войти по коду ТВ»', act: 'copy' },
+            { title: '📋 Скопировать код', subtitle: 'Скопировать ' + codeStr + ' в буфер обмена', act: 'copy' },
+            { title: 'Готово', act: 'close' }
+          ],
+          onSelect: function (a) {
+            if (a && a.act === 'copy' && typeof copyTextToClipboardSafe === 'function') {
+              copyTextToClipboardSafe(codeStr);
+              noty('Код скопирован: ' + pretty);
+            }
+            backToController('content');
+          },
+          onBack: function () { backToController('content'); }
+        });
+      } else {
+        noty('Код для ТВ (5 мин): ' + pretty);
+      }
+    });
+  }
+
+  function openIssueTvCodeModal(acc) {
+    if (RU_EXT && typeof RU_EXT.openIssueTvCodeModal === 'function') {
+      return RU_EXT.openIssueTvCodeModal(acc);
+    }
+    return coreIssueTvCodeModal(acc);
+  }
   function openChangeLoginFlow() { return _callNet('openChangeLoginFlow', arguments, undefined); }
   function openRecommendCardMenu() { return _callNet('openRecommendCardMenu', arguments, undefined, 'Рекомендации друзьям доступны при подключённом сервере'); }
   function refreshFriendsAndRecs() { return _callNet('refreshFriendsAndRecs', arguments, undefined); }
@@ -19047,6 +19154,15 @@
 
     // Экранки
     var isCam = /\b(camrip|cam|ts|hdts|telesync|tc|telecine|screener|dvdscr|workprint|телесинк|камрип|экранка)\b/i.test(tl);
+    if (!isCam && typeof getDynamicStopWords === 'function') {
+      var dynStops = getDynamicStopWords();
+      if (dynStops && dynStops.length) {
+        for (var dsi = 0; dsi < dynStops.length; dsi++) {
+          var sw = String(dynStops[dsi] || '').trim().toLowerCase();
+          if (sw.length >= 3 && tl.indexOf(sw) !== -1) { isCam = true; break; }
+        }
+      }
+    }
 
     // Слой 1: Усиленный детектор Dolby Vision (P5/P7/P8, BL+RPU, FEL/MEL, videotype, ffprobe)
     var vtStr = String(item.videotype || item.VideoType || '').toLowerCase();
