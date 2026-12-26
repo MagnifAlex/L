@@ -2,10 +2,10 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.108';
-  var PLUGIN_VER_NUM = 9994;
+  var PLUGIN_VER = 'v0.99.110';
+  var PLUGIN_VER_NUM = 9996;
 
-  // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ СИНХРОНИЗАЦИИ ===
+  // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
   var ENCRYPTED_SERVER_VAULT = [
     'v1:600000:TQiwjbLeb4LcU7Z5zcyB2g==:WlM703bkAnqdMawPqHAcdA==:XtkM1fUFC9GoJ+w3alBdg25HnH2Q1gHUeQ4bpyTbmufyKL7VflrU9a6dE2ohj+fk2IirW+LGZe6bQzYvmyyH1sEZwHR8bN/O8Cez0kBTbLvzoz/pOGx/cIuRm1uigu6pnFhN/YxYsUlFU6JUaWKn98LlYEz+28vGXWWcQjLTMPphnEAvWCvEphJHAZh0rROawXhIH212Y6fhOwdRQ2XFdw==:DqdIv5sCmEhAX9y22Gzs3JLm9Q6JgNtAzCNnK86eFyo=',
@@ -1382,6 +1382,15 @@
         '.ru-onb-btn { padding: 0.65em 1.15em; border-radius: 0.65em; font-size: 0.95em; font-weight: 700; background: rgba(255, 255, 255, 0.09); color: #e2e8f0; border: 2px solid transparent; cursor: pointer; }' +
         '.ru-onb-btn.is-primary { background: #facc15; color: #0b0f19; }' +
         '.ru-onb-btn.focus, .ru-onb-btn:hover { border-color: #fff; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45); }' +
+        '.full-start-new__buttons.ru-buttons-scroll-row, .full-start__buttons.ru-buttons-scroll-row { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden !important; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; scrollbar-width: none; scroll-behavior: smooth; max-width: 100%; padding-right: 1.4em; }' +
+        '.full-start-new__buttons.ru-buttons-scroll-row::-webkit-scrollbar, .full-start__buttons.ru-buttons-scroll-row::-webkit-scrollbar { display: none; }' +
+        '.full-start-new__buttons.ru-buttons-scroll-row > .full-start__button, .full-start__buttons.ru-buttons-scroll-row > .full-start__button { flex: 0 0 auto !important; }' +
+        '.full-start-new__buttons.ru-buttons-scroll-row.ru-scroll-has-more, .full-start__buttons.ru-buttons-scroll-row.ru-scroll-has-more { -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%); mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%); }' +
+        '.ru-vault-progress { position: fixed; left: 50%; bottom: 2.2em; transform: translateX(-50%); z-index: 999999; min-width: 19em; max-width: 90vw; padding: 0.9em 1.25em; border-radius: 0.85em; background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(250, 204, 21, 0.45); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); color: #f8fafc; pointer-events: none; }' +
+        '.ru-vault-progress__row { display: flex; align-items: center; justify-content: space-between; gap: 1em; font-size: 0.95em; font-weight: 700; margin-bottom: 0.55em; }' +
+        '.ru-vault-progress__pct { color: #facc15; font-variant-numeric: tabular-nums; }' +
+        '.ru-vault-progress__bar { width: 100%; height: 0.42em; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }' +
+        '.ru-vault-progress__fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #eab308, #facc15, #fde047); transition: width 0.14s linear; }' +
         'body.ru-kids-profile:not(.ru-kids-allow-torrents) .full-start__button.view--torrent, body.ru-kids-profile:not(.ru-kids-allow-torrents) .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
       style.textContent += '\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
@@ -1792,6 +1801,9 @@
     if (card._addedAt) res._addedAt = Number(card._addedAt) || 0;
     if (card._updatedAt) res._updatedAt = Number(card._updatedAt) || 0;
     if (card._watchedAt) res._watchedAt = Number(card._watchedAt) || 0;
+    if (card._wasWatching === true) res._wasWatching = true;
+    var prevTor = compactTorrent(card._prevTorrent);
+    if (prevTor) res._prevTorrent = prevTor;
     var cleanTorrent = compactTorrent(torrent || card._ru_torrent);
     if (cleanTorrent) res._ru_torrent = cleanTorrent;
     if (card._ru_torrents_by_tier && typeof card._ru_torrents_by_tier === 'object') {
@@ -2288,6 +2300,14 @@
     }
   }
 
+  function findStoredListItemByKey(list, key) {
+    if (!Array.isArray(list) || !key) return null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && getCardKey(list[i]) === key) return list[i];
+    }
+    return null;
+  }
+
   function toggleWatched(card) {
     watchingRowDirty = true;
     recordPendingInPlaceCard(card);
@@ -2297,10 +2317,28 @@
     if (!key) return false;
 
     if (isCardWatched(clean)) {
+      var prevWatched = findStoredListItemByKey(getWatchedList(), key);
       removeFromWatched(clean);
-      noty('Убрано из просмотренного: ' + getCardTitle(clean));
+      if (prevWatched && prevWatched._wasWatching === true) {
+        var restoreCard = compactCard(card, prevWatched._prevTorrent || clean._ru_torrent || null, false) || clean;
+        delete restoreCard._wasWatching;
+        delete restoreCard._prevTorrent;
+        addToWatching(restoreCard, prevWatched._prevTorrent || restoreCard._ru_torrent || null);
+        noty('Возвращено в «Смотрю сейчас»: ' + getCardTitle(clean));
+      } else {
+        noty('Убрано из просмотренного: ' + getCardTitle(clean));
+      }
       return false;
     } else {
+      var prevWatching = findStoredListItemByKey(getWatchingList(), key);
+      if (prevWatching) {
+        clean._wasWatching = true;
+        var prevTor = compactTorrent(prevWatching._ru_torrent);
+        if (prevTor) clean._prevTorrent = prevTor;
+      } else {
+        delete clean._wasWatching;
+        delete clean._prevTorrent;
+      }
       removeFromWatching(clean);
       removeFromHidden(clean);
       clearTvUpdateFlag(key);
@@ -2398,6 +2436,17 @@
       var key = getCardKey(clean);
       if (!key || isCardWatched(clean)) return false;
 
+      var prevWatching = (typeof findStoredListItemByKey === 'function' && typeof getWatchingList === 'function')
+        ? findStoredListItemByKey(getWatchingList(), key)
+        : null;
+      if (prevWatching) {
+        clean._wasWatching = true;
+        var prevTor = (typeof compactTorrent === 'function') ? compactTorrent(prevWatching._ru_torrent) : prevWatching._ru_torrent;
+        if (prevTor) clean._prevTorrent = prevTor;
+      } else {
+        delete clean._wasWatching;
+        delete clean._prevTorrent;
+      }
       removeFromWatching(clean);
       removeFromHidden(clean);
       clearTvUpdateFlag(key);
@@ -3005,12 +3054,68 @@
     return isNaN(y) ? 0 : y;
   }
 
+  function getCardGenreIdsSafe(card) {
+    var out = [];
+    if (!card || typeof card !== 'object') return out;
+    if (Array.isArray(card.genre_ids)) {
+      for (var i = 0; i < card.genre_ids.length; i++) {
+        var id1 = Number(card.genre_ids[i]);
+        if (id1 > 0 && out.indexOf(id1) === -1) out.push(id1);
+      }
+    }
+    if (Array.isArray(card.genres)) {
+      for (var j = 0; j < card.genres.length; j++) {
+        var g = card.genres[j];
+        var id2 = Number(g && typeof g === 'object' ? g.id : g);
+        if (id2 > 0 && out.indexOf(id2) === -1) out.push(id2);
+      }
+    }
+    return out;
+  }
+
+  function matchesPersonalListFilter(card, filterType) {
+    if (!card || typeof card !== 'object') return false;
+    if (!filterType || filterType === 'all') return true;
+    var genres = getCardGenreIdsSafe(card);
+    var isAnim = genres.indexOf(16) !== -1;
+    var lang = String(card.original_language || '').toLowerCase();
+    var isAnime = isAnim && lang === 'ja';
+    var isDoc = genres.indexOf(99) !== -1;
+    if (filterType === 'movie') return !isCardTv(card) && !isAnim;
+    if (filterType === 'tv') return isCardTv(card) && !isAnim;
+    if (filterType === 'cartoon') return isAnim && !isAnime;
+    if (filterType === 'anime') return isAnime;
+    if (filterType === 'doc') return isDoc;
+    return true;
+  }
+
+  function isWatchedListUrl(url) {
+    return /^watched(?:_(?:movie|tv|cartoon|anime|doc))?$/.test(String(url || ''));
+  }
+
+  function isFavoritesListUrl(url) {
+    return /^favorites(?:_(?:movie|tv|cartoon|anime|doc))?$/.test(String(url || ''));
+  }
+
+  function isHiddenListUrl(url) {
+    return /^hidden(?:_(?:movie|tv|cartoon|anime|doc))?$/.test(String(url || ''));
+  }
+
+  function isPersonalListUrl(url) {
+    return url === 'watching' || isWatchedListUrl(url) || isFavoritesListUrl(url) || isHiddenListUrl(url);
+  }
+
+  function extractPersonalListFilter(url, prefix) {
+    var s = String(url || '');
+    var p = prefix + '_';
+    if (s.indexOf(p) === 0 && s.length > p.length) return s.slice(p.length);
+    return 'all';
+  }
+
   function getFilteredSortedFavorites(filterType) {
     var list = getFavoritesList().slice();
-    if (filterType === 'movie') {
-      list = list.filter(function (it) { return it && !isCardTv(it); });
-    } else if (filterType === 'tv') {
-      list = list.filter(function (it) { return it && isCardTv(it); });
+    if (filterType && filterType !== 'all') {
+      list = list.filter(function (it) { return matchesPersonalListFilter(it, filterType); });
     }
     var sort = getFavoritesSort();
     if (sort === 'rating') {
@@ -3042,10 +3147,8 @@
   function getFilteredSortedList(listName, filterType) {
     var raw = listName === 'hidden' ? getHiddenList() : getWatchedList();
     var list = raw.slice();
-    if (filterType === 'movie') {
-      list = list.filter(function (it) { return it && !isCardTv(it); });
-    } else if (filterType === 'tv') {
-      list = list.filter(function (it) { return it && isCardTv(it); });
+    if (filterType && filterType !== 'all') {
+      list = list.filter(function (it) { return matchesPersonalListFilter(it, filterType); });
     }
     var sort = getListSort(listName);
     if (sort === 'rating') {
@@ -3469,7 +3572,7 @@
             oncomplite({ results: rList, page: 1, total_pages: 1, total_results: rList.length });
             return;
           }
-          if (url === 'watching' || url === 'watched' || url === 'watched_movie' || url === 'watched_tv' || url === 'favorites' || url === 'favorites_movie' || url === 'favorites_tv' || url === 'hidden' || url === 'hidden_movie' || url === 'hidden_tv') {
+          if (isPersonalListUrl(url)) {
             repairStoredCardLists();
             var list = [];
             if (url === 'watching') {
@@ -3478,22 +3581,22 @@
                 if (copy) copy._ru_watching_row = true;
                 return copy;
               }).filter(Boolean);
-            } else if (url === 'favorites' || url === 'favorites_movie' || url === 'favorites_tv') {
-              var fType = url === 'favorites_movie' ? 'movie' : (url === 'favorites_tv' ? 'tv' : 'all');
+            } else if (isFavoritesListUrl(url)) {
+              var fType = extractPersonalListFilter(url, 'favorites');
               list = getFilteredSortedFavorites(fType).map(function (item) {
                 var copy = compactCard(item, null, false);
                 if (copy) copy._ru_favorite_row = true;
                 return copy;
               }).filter(Boolean);
-            } else if (url === 'hidden' || url === 'hidden_movie' || url === 'hidden_tv') {
-              var hType = url === 'hidden_movie' ? 'movie' : (url === 'hidden_tv' ? 'tv' : 'all');
+            } else if (isHiddenListUrl(url)) {
+              var hType = extractPersonalListFilter(url, 'hidden');
               list = getFilteredSortedList('hidden', hType).map(function (item) {
                 var copy = compactCard(item, null, true);
                 if (copy) copy._ru_hidden_row = true;
                 return copy;
               }).filter(Boolean);
             } else {
-              var wType = url === 'watched_movie' ? 'movie' : (url === 'watched_tv' ? 'tv' : 'all');
+              var wType = extractPersonalListFilter(url, 'watched');
               list = getFilteredSortedList('watched', wType).map(function (item) {
                 var copy = compactCard(item, null, true);
                 if (copy) copy._ru_watched_row = true;
@@ -3560,7 +3663,7 @@
   function refreshCurrentGrid(active) {
     try {
       if (!active || active.source !== PLUGIN_ID) return;
-      if (active.url && active.url !== 'friends_recs' && active.url !== 'watching' && active.url !== 'watched' && active.url !== 'watched_movie' && active.url !== 'watched_tv' && active.url !== 'favorites' && active.url !== 'favorites_movie' && active.url !== 'favorites_tv' && active.url !== 'hidden' && active.url !== 'hidden_movie' && active.url !== 'hidden_tv') {
+      if (active.url && active.url !== 'friends_recs' && !isPersonalListUrl(active.url)) {
         gridPageCursor[active.url] = 0;
       }
       Lampa.Activity.replace({
@@ -6780,7 +6883,7 @@
       var tvUpdMap = getTvUpdatesMap();
       var nextEpMap = getNextEpMap();
       var activeAct = getActiveAct();
-      var isWatchedGrid = !!(activeAct && activeAct.source === PLUGIN_ID && (activeAct.url === 'watched' || activeAct.url === 'watched_movie' || activeAct.url === 'watched_tv'));
+      var isWatchedGrid = !!(activeAct && activeAct.source === PLUGIN_ID && typeof isWatchedListUrl === 'function' && isWatchedListUrl(activeAct.url));
       var showWatchedBadge = !isWatchedGrid && !!(activeAct && (activeAct.component === 'search' || activeAct.component === 'person' || activeAct.component === 'full' || !getBool('hide_watched', true)));
       var isTvViewportThrottle = !!(onlyNew && typeof isAndroidTvDevice === 'function' && isAndroidTvDevice() && typeof window !== 'undefined' && window.innerHeight > 0);
       var maxDecorateBottom = isTvViewportThrottle ? (window.innerHeight * 2.5) : 0;
@@ -8739,6 +8842,41 @@
           $buttons.removeClass('ru-buttons-one-row-6');
           overflowHiddenIds = [];
 
+          if (getBool('card_buttons_scroll', true)) {
+            $buttons.addClass('ru-buttons-scroll-row');
+            var updateScrollEdgeFade = function () {
+              try {
+                var hasMoreRight = box.scrollWidth > box.clientWidth + 4 && (box.scrollLeft + box.clientWidth < box.scrollWidth - 4);
+                $buttons.toggleClass('ru-scroll-has-more', !!hasMoreRight);
+              } catch (eSc) {}
+            };
+            if (!$buttons.data('ruScrollBound')) {
+              $buttons.data('ruScrollBound', true);
+              $buttons.on('scroll.ruScroll', updateScrollEdgeFade);
+              $buttons.on('hover:focus.ruScroll focus.ruScroll', '.full-start__button', function () {
+                try {
+                  if (!getBool('card_buttons_scroll', true)) return;
+                  var el = this;
+                  if (!el || !box) return;
+                  var pad = 28;
+                  var elLeft = el.offsetLeft || 0;
+                  var elRight = elLeft + (el.offsetWidth || 0);
+                  if (elLeft - pad < box.scrollLeft) {
+                    box.scrollLeft = Math.max(0, elLeft - pad);
+                  } else if (elRight + pad > box.scrollLeft + box.clientWidth) {
+                    box.scrollLeft = Math.max(0, elRight + pad - box.clientWidth);
+                  }
+                  updateScrollEdgeFade();
+                } catch (eSf) {}
+              });
+            }
+            updateScrollEdgeFade();
+            setTimeout(updateScrollEdgeFade, 80);
+            updateMoreDotIndicator();
+            return;
+          }
+
+          $buttons.removeClass('ru-buttons-scroll-row ru-scroll-has-more');
           var maxW = box.clientWidth;
           function measureVisibleLayout() {
             var total = 0;
@@ -9858,12 +9996,11 @@
         return;
       }
 
-      var moviesCount = 0;
-      var tvCount = 0;
-      for (var i = 0; i < all.length; i++) {
-        if (isCardTv(all[i])) tvCount += 1;
-        else moviesCount += 1;
-      }
+      var moviesCount = all.filter(function (it) { return matchesPersonalListFilter(it, 'movie'); }).length;
+      var tvCount = all.filter(function (it) { return matchesPersonalListFilter(it, 'tv'); }).length;
+      var cartoonCount = all.filter(function (it) { return matchesPersonalListFilter(it, 'cartoon'); }).length;
+      var animeCount = all.filter(function (it) { return matchesPersonalListFilter(it, 'anime'); }).length;
+      var docCount = all.filter(function (it) { return matchesPersonalListFilter(it, 'doc'); }).length;
       var curSort = getFavoritesSort();
       var sortLabel = getFavoritesSortLabel(curSort);
 
@@ -9875,20 +10012,11 @@
           selected: true
         }
       ];
-      if (moviesCount > 0) {
-        items.push({
-          title: 'Только фильмы (' + moviesCount + ')',
-          subtitle: 'Отфильтровать избранные фильмы',
-          action: 'movie'
-        });
-      }
-      if (tvCount > 0) {
-        items.push({
-          title: 'Только сериалы (' + tvCount + ')',
-          subtitle: 'Отфильтровать избранные сериалы',
-          action: 'tv'
-        });
-      }
+      if (moviesCount > 0) items.push({ title: '🎬 Фильмы (' + moviesCount + ')', subtitle: 'Без мультфильмов и аниме', action: 'movie' });
+      if (tvCount > 0) items.push({ title: '📺 Сериалы (' + tvCount + ')', subtitle: 'Без мультсериалов и аниме', action: 'tv' });
+      if (cartoonCount > 0) items.push({ title: '🧸 Мультфильмы (' + cartoonCount + ')', subtitle: 'Полнометражные и мультсериалы', action: 'cartoon' });
+      if (animeCount > 0) items.push({ title: '🌸 Аниме (' + animeCount + ')', subtitle: 'Японская анимация', action: 'anime' });
+      if (docCount > 0) items.push({ title: '📽 Документальное (' + docCount + ')', subtitle: 'Документальные фильмы и сериалы', action: 'doc' });
       items.push({
         title: 'Случайный выбор («Что посмотреть?»)',
         subtitle: 'Случайный фильм или сериал из вашего избранного',
@@ -9912,6 +10040,12 @@
             openFullScreenList('favorites_movie', 'Избранное: Фильмы');
           } else if (item.action === 'tv') {
             openFullScreenList('favorites_tv', 'Избранное: Сериалы');
+          } else if (item.action === 'cartoon') {
+            openFullScreenList('favorites_cartoon', 'Избранное: Мультфильмы');
+          } else if (item.action === 'anime') {
+            openFullScreenList('favorites_anime', 'Избранное: Аниме');
+          } else if (item.action === 'doc') {
+            openFullScreenList('favorites_doc', 'Избранное: Документальное');
           } else if (item.action === 'random') {
             var pool = getFavoritesList();
             if (pool.length) {
@@ -9944,15 +10078,21 @@
         openFullScreenList('watched', 'Просмотрено');
         return;
       }
-      var movieCount = all.filter(function (it) { return it && !isCardTv(it); }).length;
-      var tvCount = all.filter(function (it) { return it && isCardTv(it); }).length;
+      var movieCount = all.filter(function (it) { return matchesPersonalListFilter(it, 'movie'); }).length;
+      var tvCount = all.filter(function (it) { return matchesPersonalListFilter(it, 'tv'); }).length;
+      var cartoonCount = all.filter(function (it) { return matchesPersonalListFilter(it, 'cartoon'); }).length;
+      var animeCount = all.filter(function (it) { return matchesPersonalListFilter(it, 'anime'); }).length;
+      var docCount = all.filter(function (it) { return matchesPersonalListFilter(it, 'doc'); }).length;
       var curSort = getListSort('watched');
       var sortLabel = getFavoritesSortLabel(curSort);
       var items = [
-        { title: 'Все просмотренные (' + all.length + ')', subtitle: 'Фильмы и сериалы', action: 'all', selected: true }
+        { title: 'Все просмотренные (' + all.length + ')', subtitle: 'Все категории', action: 'all', selected: true }
       ];
-      if (movieCount > 0) items.push({ title: 'Только фильмы (' + movieCount + ')', subtitle: 'Фильтр по фильмам', action: 'movie' });
-      if (tvCount > 0) items.push({ title: 'Только сериалы (' + tvCount + ')', subtitle: 'Фильтр по сериалам', action: 'tv' });
+      if (movieCount > 0) items.push({ title: '🎬 Фильмы (' + movieCount + ')', subtitle: 'Без мультфильмов и аниме', action: 'movie' });
+      if (tvCount > 0) items.push({ title: '📺 Сериалы (' + tvCount + ')', subtitle: 'Без мультсериалов и аниме', action: 'tv' });
+      if (cartoonCount > 0) items.push({ title: '🧸 Мультфильмы (' + cartoonCount + ')', subtitle: 'Полнометражные и мультсериалы', action: 'cartoon' });
+      if (animeCount > 0) items.push({ title: '🌸 Аниме (' + animeCount + ')', subtitle: 'Японская анимация', action: 'anime' });
+      if (docCount > 0) items.push({ title: '📽 Документальное (' + docCount + ')', subtitle: 'Документальные фильмы и сериалы', action: 'doc' });
       items.push({ title: 'Сортировка: ' + sortLabel, subtitle: 'По добавлению → По рейтингу → По году', action: 'cycle_sort' });
       Lampa.Select.show({
         title: 'Просмотрено',
@@ -9963,6 +10103,9 @@
           if (item.action === 'all') openFullScreenList('watched', 'Просмотрено');
           else if (item.action === 'movie') openFullScreenList('watched_movie', 'Просмотрено: Фильмы');
           else if (item.action === 'tv') openFullScreenList('watched_tv', 'Просмотрено: Сериалы');
+          else if (item.action === 'cartoon') openFullScreenList('watched_cartoon', 'Просмотрено: Мультфильмы');
+          else if (item.action === 'anime') openFullScreenList('watched_anime', 'Просмотрено: Аниме');
+          else if (item.action === 'doc') openFullScreenList('watched_doc', 'Просмотрено: Документальное');
           else if (item.action === 'cycle_sort') {
             var next = curSort === 'added' ? 'rating' : (curSort === 'rating' ? 'year' : 'added');
             setListSort('watched', next);
@@ -10620,6 +10763,7 @@
         favorites_sort: getFavoritesSort(),
         track_ongoing_episodes: getBool('track_ongoing_episodes', true),
         kids_show_quick_torrents: getBool('kids_show_quick_torrents', false),
+        card_buttons_scroll: getBool('card_buttons_scroll', true),
         auto_mark_watched: getBool('auto_mark_watched', true),
         auto_unfav_on_watched: getBool('auto_unfav_on_watched', false),
         auto_watch_new_seasons: getBool('auto_watch_new_seasons', true),
@@ -10716,6 +10860,7 @@
     if (typeof s.favorites_sort === 'string') setFavoritesSort(s.favorites_sort);
     if (typeof s.track_ongoing_episodes === 'boolean') setBool('track_ongoing_episodes', s.track_ongoing_episodes);
     if (typeof s.kids_show_quick_torrents === 'boolean') { setBool('kids_show_quick_torrents', s.kids_show_quick_torrents); try { $('body').toggleClass('ru-kids-allow-torrents', !!s.kids_show_quick_torrents); } catch (eKt) {} }
+    if (typeof s.card_buttons_scroll === 'boolean') setBool('card_buttons_scroll', s.card_buttons_scroll);
     if (typeof s.auto_mark_watched === 'boolean') setBool('auto_mark_watched', s.auto_mark_watched);
     if (typeof s.auto_unfav_on_watched === 'boolean') setBool('auto_unfav_on_watched', s.auto_unfav_on_watched);
     if (typeof s.auto_watch_new_seasons === 'boolean') setBool('auto_watch_new_seasons', s.auto_watch_new_seasons);
@@ -11529,6 +11674,7 @@
         setFavoritesSort('added');
         setBool('kids_show_quick_torrents', false);
         try { $('body').removeClass('ru-kids-allow-torrents'); } catch (eKtR) {}
+        setBool('card_buttons_scroll', true);
         setBool('auto_mark_watched', true);
         setBool('auto_unfav_on_watched', false);
         setBool('auto_watch_new_seasons', true);
@@ -12770,6 +12916,7 @@
   var allAccountsSyncRunning = false;
 
   function syncAllAccounts(opts) {
+    if (typeof opts === 'string') opts = { reason: opts };
     opts = opts || {};
     if (allAccountsSyncRunning) return;
     var list = getAccountsList();
@@ -13385,7 +13532,91 @@
     return vaultSha256(opad);
   }
 
-  function vaultPbkdf2Sha256Async(passBytes, saltBytes, iterations, dkLen, cb) {
+  function vaultSha256CompressBlock(st, blk, w) {
+    for (var i = 0; i < 16; i++) {
+      var j = i << 2;
+      w[i] = (blk[j] << 24) | (blk[j + 1] << 16) | (blk[j + 2] << 8) | blk[j + 3];
+    }
+    for (var i2 = 16; i2 < 64; i2++) {
+      var x0 = w[i2 - 15];
+      var s0 = ((x0 >>> 7) | (x0 << 25)) ^ ((x0 >>> 18) | (x0 << 14)) ^ (x0 >>> 3);
+      var x1 = w[i2 - 2];
+      var s1 = ((x1 >>> 17) | (x1 << 15)) ^ ((x1 >>> 19) | (x1 << 13)) ^ (x1 >>> 10);
+      w[i2] = (w[i2 - 16] + s0 + w[i2 - 7] + s1) | 0;
+    }
+    var a = st[0], b = st[1], c = st[2], d = st[3], e = st[4], f = st[5], g = st[6], h = st[7];
+    for (var r = 0; r < 64; r++) {
+      var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      var ch = (e & f) ^ (~e & g);
+      var t1 = (h + S1 + ch + VAULT_SHA256_K[r] + w[r]) | 0;
+      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      var maj = (a & b) ^ (a & c) ^ (b & c);
+      var t2 = (S0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0;
+      d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    return [
+      (st[0] + a) | 0, (st[1] + b) | 0, (st[2] + c) | 0, (st[3] + d) | 0,
+      (st[4] + e) | 0, (st[5] + f) | 0, (st[6] + g) | 0, (st[7] + h) | 0
+    ];
+  }
+
+  function vaultPbkdf2Sha256WorkerAsync(passBytes, saltBytes, iterations, dkLen, onProgress, cb) {
+    try {
+      if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+        return false;
+      }
+      var workerCode = [
+        'var K=new Int32Array([' + VAULT_SHA256_K.join(',') + ']);',
+        'function sha256(msg){var len=msg.length,hi=Math.floor(len/0x20000000),lo=(len<<3)>>>0,pl=((len+9+63)&~63),buf=new Uint8Array(pl);buf.set(msg,0);buf[len]=0x80;buf[pl-8]=(hi>>>24)&255;buf[pl-7]=(hi>>>16)&255;buf[pl-6]=(hi>>>8)&255;buf[pl-5]=hi&255;buf[pl-4]=(lo>>>24)&255;buf[pl-3]=(lo>>>16)&255;buf[pl-2]=(lo>>>8)&255;buf[pl-1]=lo&255;var h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19,w=new Int32Array(64);for(var off=0;off<pl;off+=64){for(var i=0;i<16;i++){var j=off+(i<<2);w[i]=(buf[j]<<24)|(buf[j+1]<<16)|(buf[j+2]<<8)|buf[j+3];}for(var i2=16;i2<64;i2++){var x0=w[i2-15],s0=((x0>>>7)|(x0<<25))^((x0>>>18)|(x0<<14))^(x0>>>3),x1=w[i2-2],s1=((x1>>>17)|(x1<<15))^((x1>>>19)|(x1<<13))^(x1>>>10);w[i2]=(w[i2-16]+s0+w[i2-7]+s1)|0;}var a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;for(var r=0;r<64;r++){var S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[r]+w[r])|0,S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)),maj=(a&b)^(a&c)^(b&c),t2=(S0+maj)|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;}h0=(h0+a)|0;h1=(h1+b)|0;h2=(h2+c)|0;h3=(h3+d)|0;h4=(h4+e)|0;h5=(h5+f)|0;h6=(h6+g)|0;h7=(h7+h)|0;}var out=new Uint8Array(32),hs=[h0,h1,h2,h3,h4,h5,h6,h7];for(var k=0;k<8;k++){out[k*4]=(hs[k]>>>24)&255;out[k*4+1]=(hs[k]>>>16)&255;out[k*4+2]=(hs[k]>>>8)&255;out[k*4+3]=hs[k]&255;}return out;}',
+        'function cmp(st,blk,w){for(var i=0;i<16;i++){var j=i<<2;w[i]=(blk[j]<<24)|(blk[j+1]<<16)|(blk[j+2]<<8)|blk[j+3];}for(var i2=16;i2<64;i2++){var x0=w[i2-15],s0=((x0>>>7)|(x0<<25))^((x0>>>18)|(x0<<14))^(x0>>>3),x1=w[i2-2],s1=((x1>>>17)|(x1<<15))^((x1>>>19)|(x1<<13))^(x1>>>10);w[i2]=(w[i2-16]+s0+w[i2-7]+s1)|0;}var a=st[0],b=st[1],c=st[2],d=st[3],e=st[4],f=st[5],g=st[6],h=st[7];for(var r=0;r<64;r++){var S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[r]+w[r])|0,S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)),maj=(a&b)^(a&c)^(b&c),t2=(S0+maj)|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;}return[(st[0]+a)|0,(st[1]+b)|0,(st[2]+c)|0,(st[3]+d)|0,(st[4]+e)|0,(st[5]+f)|0,(st[6]+g)|0,(st[7]+h)|0];}',
+        'function hmac(kb,mb){var k=kb.length>64?sha256(kb):kb,ip=new Uint8Array(64+mb.length),op=new Uint8Array(96);for(var i=0;i<64;i++){var kv=i<k.length?k[i]:0;ip[i]=kv^0x36;op[i]=kv^0x5c;}ip.set(mb,64);op.set(sha256(ip),64);return sha256(op);}',
+        'self.onmessage=function(ev){try{var d=ev.data,pass=new Uint8Array(d.pass),salt=new Uint8Array(d.salt),iters=d.iterations,dkLen=d.dkLen,blocks=Math.ceil(dkLen/32),dk=new Uint8Array(blocks*32),k=pass.length>64?sha256(pass):pass,ip=new Uint8Array(64),op=new Uint8Array(64);for(var i=0;i<64;i++){var kv=i<k.length?k[i]:0;ip[i]=kv^0x36;op[i]=kv^0x5c;}var W=new Int32Array(64),IV=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],inS=cmp(IV,ip,W),outS=cmp(IV,op,W);var in0=inS[0],in1=inS[1],in2=inS[2],in3=inS[3],in4=inS[4],in5=inS[5],in6=inS[6],in7=inS[7],ou0=outS[0],ou1=outS[1],ou2=outS[2],ou3=outS[3],ou4=outS[4],ou5=outS[5],ou6=outS[6],ou7=outS[7];var totalOps=blocks*iters,doneOps=0,lastPct=-1;W[8]=0x80000000|0;W[9]=0;W[10]=0;W[11]=0;W[12]=0;W[13]=0;W[14]=0;W[15]=768;for(var blk=1;blk<=blocks;blk++){var bs=new Uint8Array(salt.length+4);bs.set(salt,0);bs[salt.length]=(blk>>>24)&255;bs[salt.length+1]=(blk>>>16)&255;bs[salt.length+2]=(blk>>>8)&255;bs[salt.length+3]=blk&255;var u1=hmac(pass,bs);var u0=(u1[0]<<24)|(u1[1]<<16)|(u1[2]<<8)|u1[3],u1w=(u1[4]<<24)|(u1[5]<<16)|(u1[6]<<8)|u1[7],u2=(u1[8]<<24)|(u1[9]<<16)|(u1[10]<<8)|u1[11],u3=(u1[12]<<24)|(u1[13]<<16)|(u1[14]<<8)|u1[15],u4=(u1[16]<<24)|(u1[17]<<16)|(u1[18]<<8)|u1[19],u5=(u1[20]<<24)|(u1[21]<<16)|(u1[22]<<8)|u1[23],u6=(u1[24]<<24)|(u1[25]<<16)|(u1[26]<<8)|u1[27],u7=(u1[28]<<24)|(u1[29]<<16)|(u1[30]<<8)|u1[31];var t0=u0,t1w=u1w,t2w=u2,t3=u3,t4=u4,t5=u5,t6=u6,t7=u7;doneOps++;for(var it=1;it<iters;it++){W[0]=u0;W[1]=u1w;W[2]=u2;W[3]=u3;W[4]=u4;W[5]=u5;W[6]=u6;W[7]=u7;W[8]=0x80000000|0;W[9]=0;W[10]=0;W[11]=0;W[12]=0;W[13]=0;W[14]=0;W[15]=768;for(var i2=16;i2<64;i2++){var x0=W[i2-15],s0=((x0>>>7)|(x0<<25))^((x0>>>18)|(x0<<14))^(x0>>>3),x1=W[i2-2],s1=((x1>>>17)|(x1<<15))^((x1>>>19)|(x1<<13))^(x1>>>10);W[i2]=(W[i2-16]+s0+W[i2-7]+s1)|0;}var a=in0,b=in1,c=in2,dd=in3,e=in4,f=in5,g=in6,h=in7;for(var r=0;r<64;r++){var S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)),ch=(e&f)^(~e&g),tt1=(h+S1+ch+K[r]+W[r])|0,S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)),maj=(a&b)^(a&c)^(b&c),tt2=(S0+maj)|0;h=g;g=f;f=e;e=(dd+tt1)|0;dd=c;c=b;b=a;a=(tt1+tt2)|0;}W[0]=(in0+a)|0;W[1]=(in1+b)|0;W[2]=(in2+c)|0;W[3]=(in3+dd)|0;W[4]=(in4+e)|0;W[5]=(in5+f)|0;W[6]=(in6+g)|0;W[7]=(in7+h)|0;W[8]=0x80000000|0;W[9]=0;W[10]=0;W[11]=0;W[12]=0;W[13]=0;W[14]=0;W[15]=768;for(var i3=16;i3<64;i3++){var y0=W[i3-15],q0=((y0>>>7)|(y0<<25))^((y0>>>18)|(y0<<14))^(y0>>>3),y1=W[i3-2],q1=((y1>>>17)|(y1<<15))^((y1>>>19)|(y1<<13))^(y1>>>10);W[i3]=(W[i3-16]+q0+W[i3-7]+q1)|0;}a=ou0;b=ou1;c=ou2;dd=ou3;e=ou4;f=ou5;g=ou6;h=ou7;for(var r2=0;r2<64;r2++){var R1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)),ch2=(e&f)^(~e&g),v1=(h+R1+ch2+K[r2]+W[r2])|0,R0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)),maj2=(a&b)^(a&c)^(b&c),v2=(R0+maj2)|0;h=g;g=f;f=e;e=(dd+v1)|0;dd=c;c=b;b=a;a=(v1+v2)|0;}u0=(ou0+a)|0;u1w=(ou1+b)|0;u2=(ou2+c)|0;u3=(ou3+dd)|0;u4=(ou4+e)|0;u5=(ou5+f)|0;u6=(ou6+g)|0;u7=(ou7+h)|0;t0^=u0;t1w^=u1w;t2w^=u2;t3^=u3;t4^=u4;t5^=u5;t6^=u6;t7^=u7;doneOps++;if((it&16383)===0){var pct=Math.min(99,Math.floor(doneOps*100/totalOps));if(pct!==lastPct){lastPct=pct;self.postMessage({type:"progress",pct:pct});}}}var tw=[t0,t1w,t2w,t3,t4,t5,t6,t7],bo=(blk-1)*32;for(var k2=0;k2<8;k2++){dk[bo+k2*4]=(tw[k2]>>>24)&255;dk[bo+k2*4+1]=(tw[k2]>>>16)&255;dk[bo+k2*4+2]=(tw[k2]>>>8)&255;dk[bo+k2*4+3]=tw[k2]&255;}}var res=dk.slice(0,dkLen);self.postMessage({type:"done",dk:res.buffer},[res.buffer]);}catch(err){self.postMessage({type:"error",message:String(err&&err.message||err)});}};'
+      ].join('');
+      var blob = new Blob([workerCode], { type: 'application/javascript' });
+      var blobUrl = URL.createObjectURL(blob);
+      var worker = new Worker(blobUrl);
+      var settled = false;
+      function cleanup() {
+        try { worker.terminate(); } catch (eT) {}
+        try { URL.revokeObjectURL(blobUrl); } catch (eR) {}
+      }
+      worker.onmessage = function (ev) {
+        var msg = ev && ev.data;
+        if (!msg) return;
+        if (msg.type === 'progress') {
+          if (typeof onProgress === 'function') onProgress(Number(msg.pct) || 0);
+          return;
+        }
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (msg.type === 'done' && msg.dk) {
+          if (typeof onProgress === 'function') onProgress(100);
+          cb(null, new Uint8Array(msg.dk));
+        } else {
+          vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb, onProgress);
+        }
+      };
+      worker.onerror = function () {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb, onProgress);
+      };
+      worker.postMessage({
+        pass: Array.prototype.slice.call(passBytes),
+        salt: Array.prototype.slice.call(saltBytes),
+        iterations: iterations,
+        dkLen: dkLen
+      });
+      return true;
+    } catch (eW) {
+      return false;
+    }
+  }
+
+  function vaultPbkdf2Sha256Async(passBytes, saltBytes, iterations, dkLen, cb, onProgress) {
     // 1. Быстрый нативный путь через Web Crypto API (HTTPS / современный WebView)
     try {
       var subtle = (typeof window !== 'undefined' && window.crypto && window.crypto.subtle)
@@ -13401,26 +13632,49 @@
             );
           })
           .then(function (bits) {
+            if (typeof onProgress === 'function') onProgress(100);
             cb(null, new Uint8Array(bits));
           })
           .catch(function () {
-            vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb);
+            if (!vaultPbkdf2Sha256WorkerAsync(passBytes, saltBytes, iterations, dkLen, onProgress, cb)) {
+              vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb, onProgress);
+            }
           });
         return;
       }
     } catch (eSub) {}
-    // 2. Универсальный асинхронный JS-fallback (для HTTP и старых Android TV WebView)
-    vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb);
+    // 2. Фоновый поток Web Worker (нулевые зависания пульта и UI на Android TV)
+    if (vaultPbkdf2Sha256WorkerAsync(passBytes, saltBytes, iterations, dkLen, onProgress, cb)) return;
+    // 3. Мягкий time-sliced zero-allocation JS-fallback (<= 16 мс на кадр + пауза для пульта)
+    vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb, onProgress);
   }
 
-  function vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb) {
+  function vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb, onProgress) {
     var blocks = Math.ceil(dkLen / 32);
     var dk = new Uint8Array(blocks * 32);
+    var k = passBytes.length > 64 ? vaultSha256(passBytes) : passBytes;
+    var ipad = new Uint8Array(64);
+    var opad = new Uint8Array(64);
+    for (var ki = 0; ki < 64; ki++) {
+      var kv = ki < k.length ? k[ki] : 0;
+      ipad[ki] = kv ^ 0x36;
+      opad[ki] = kv ^ 0x5c;
+    }
+    var W = new Int32Array(64);
+    var IV = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var inS = vaultSha256CompressBlock(IV, ipad, W);
+    var outS = vaultSha256CompressBlock(IV, opad, W);
+    var in0 = inS[0], in1 = inS[1], in2 = inS[2], in3 = inS[3], in4 = inS[4], in5 = inS[5], in6 = inS[6], in7 = inS[7];
+    var ou0 = outS[0], ou1 = outS[1], ou2 = outS[2], ou3 = outS[3], ou4 = outS[4], ou5 = outS[5], ou6 = outS[6], ou7 = outS[7];
+    var K = VAULT_SHA256_K;
     var curBlock = 1;
-    var CHUNK = 8000;
+    var totalOps = blocks * iterations;
+    var doneOps = 0;
+    var lastPct = -1;
 
     function runBlock() {
       if (curBlock > blocks) {
+        if (typeof onProgress === 'function') onProgress(100);
         cb(null, dk.subarray(0, dkLen));
         return;
       }
@@ -13431,25 +13685,100 @@
       blockSalt[saltBytes.length + 2] = (curBlock >>> 8) & 0xff;
       blockSalt[saltBytes.length + 3] = curBlock & 0xff;
 
-      var u = vaultHmacSha256(passBytes, blockSalt);
-      var t = new Uint8Array(u);
+      var u1 = vaultHmacSha256(passBytes, blockSalt);
+      var u0 = (u1[0] << 24) | (u1[1] << 16) | (u1[2] << 8) | u1[3];
+      var u1w = (u1[4] << 24) | (u1[5] << 16) | (u1[6] << 8) | u1[7];
+      var u2 = (u1[8] << 24) | (u1[9] << 16) | (u1[10] << 8) | u1[11];
+      var u3 = (u1[12] << 24) | (u1[13] << 16) | (u1[14] << 8) | u1[15];
+      var u4 = (u1[16] << 24) | (u1[17] << 16) | (u1[18] << 8) | u1[19];
+      var u5 = (u1[20] << 24) | (u1[21] << 16) | (u1[22] << 8) | u1[23];
+      var u6 = (u1[24] << 24) | (u1[25] << 16) | (u1[26] << 8) | u1[27];
+      var u7 = (u1[28] << 24) | (u1[29] << 16) | (u1[30] << 8) | u1[31];
+      var t0 = u0, t1w = u1w, t2w = u2, t3 = u3, t4 = u4, t5 = u5, t6 = u6, t7 = u7;
       var iterDone = 1;
+      doneOps += 1;
 
       function stepChunk() {
-        var target = Math.min(iterations, iterDone + CHUNK);
-        for (; iterDone < target; iterDone++) {
-          u = vaultHmacSha256(passBytes, u);
-          for (var i = 0; i < 32; i++) t[i] ^= u[i];
+        var tStart = Date.now();
+        var batchEnd = 0;
+        while (iterDone < iterations) {
+          batchEnd = Math.min(iterations, iterDone + 2000);
+          for (; iterDone < batchEnd; iterDone++) {
+            W[0] = u0; W[1] = u1w; W[2] = u2; W[3] = u3;
+            W[4] = u4; W[5] = u5; W[6] = u6; W[7] = u7;
+            W[8] = 0x80000000 | 0; W[9] = 0; W[10] = 0; W[11] = 0;
+            W[12] = 0; W[13] = 0; W[14] = 0; W[15] = 768;
+            for (var i2 = 16; i2 < 64; i2++) {
+              var x0 = W[i2 - 15];
+              var s0 = ((x0 >>> 7) | (x0 << 25)) ^ ((x0 >>> 18) | (x0 << 14)) ^ (x0 >>> 3);
+              var x1 = W[i2 - 2];
+              var s1 = ((x1 >>> 17) | (x1 << 15)) ^ ((x1 >>> 19) | (x1 << 13)) ^ (x1 >>> 10);
+              W[i2] = (W[i2 - 16] + s0 + W[i2 - 7] + s1) | 0;
+            }
+            var a = in0, b = in1, c = in2, dd = in3, e = in4, f = in5, g = in6, h = in7;
+            for (var r = 0; r < 64; r++) {
+              var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+              var ch = (e & f) ^ (~e & g);
+              var tt1 = (h + S1 + ch + K[r] + W[r]) | 0;
+              var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+              var maj = (a & b) ^ (a & c) ^ (b & c);
+              var tt2 = (S0 + maj) | 0;
+              h = g; g = f; f = e; e = (dd + tt1) | 0;
+              dd = c; c = b; b = a; a = (tt1 + tt2) | 0;
+            }
+            W[0] = (in0 + a) | 0; W[1] = (in1 + b) | 0; W[2] = (in2 + c) | 0; W[3] = (in3 + dd) | 0;
+            W[4] = (in4 + e) | 0; W[5] = (in5 + f) | 0; W[6] = (in6 + g) | 0; W[7] = (in7 + h) | 0;
+            W[8] = 0x80000000 | 0; W[9] = 0; W[10] = 0; W[11] = 0;
+            W[12] = 0; W[13] = 0; W[14] = 0; W[15] = 768;
+            for (var i3 = 16; i3 < 64; i3++) {
+              var y0 = W[i3 - 15];
+              var q0 = ((y0 >>> 7) | (y0 << 25)) ^ ((y0 >>> 18) | (y0 << 14)) ^ (y0 >>> 3);
+              var y1 = W[i3 - 2];
+              var q1 = ((y1 >>> 17) | (y1 << 15)) ^ ((y1 >>> 19) | (y1 << 13)) ^ (y1 >>> 10);
+              W[i3] = (W[i3 - 16] + q0 + W[i3 - 7] + q1) | 0;
+            }
+            a = ou0; b = ou1; c = ou2; dd = ou3; e = ou4; f = ou5; g = ou6; h = ou7;
+            for (var r2 = 0; r2 < 64; r2++) {
+              var R1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+              var ch2 = (e & f) ^ (~e & g);
+              var v1 = (h + R1 + ch2 + K[r2] + W[r2]) | 0;
+              var R0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+              var maj2 = (a & b) ^ (a & c) ^ (b & c);
+              var v2 = (R0 + maj2) | 0;
+              h = g; g = f; f = e; e = (dd + v1) | 0;
+              dd = c; c = b; b = a; a = (v1 + v2) | 0;
+            }
+            u0 = (ou0 + a) | 0; u1w = (ou1 + b) | 0; u2 = (ou2 + c) | 0; u3 = (ou3 + dd) | 0;
+            u4 = (ou4 + e) | 0; u5 = (ou5 + f) | 0; u6 = (ou6 + g) | 0; u7 = (ou7 + h) | 0;
+            t0 ^= u0; t1w ^= u1w; t2w ^= u2; t3 ^= u3;
+            t4 ^= u4; t5 ^= u5; t6 ^= u6; t7 ^= u7;
+            doneOps += 1;
+          }
+          if (Date.now() - tStart >= 16) break;
+        }
+        if (typeof onProgress === 'function') {
+          var pct = Math.min(99, Math.floor((doneOps * 100) / totalOps));
+          if (pct !== lastPct) {
+            lastPct = pct;
+            onProgress(pct);
+          }
         }
         if (iterDone < iterations) {
-          setTimeout(stepChunk, 0);
+          setTimeout(stepChunk, 16);
         } else {
-          dk.set(t, (curBlock - 1) * 32);
+          var tw = [t0, t1w, t2w, t3, t4, t5, t6, t7];
+          var bo = (curBlock - 1) * 32;
+          for (var k2 = 0; k2 < 8; k2++) {
+            dk[bo + k2 * 4] = (tw[k2] >>> 24) & 0xff;
+            dk[bo + k2 * 4 + 1] = (tw[k2] >>> 16) & 0xff;
+            dk[bo + k2 * 4 + 2] = (tw[k2] >>> 8) & 0xff;
+            dk[bo + k2 * 4 + 3] = tw[k2] & 0xff;
+          }
           curBlock += 1;
-          setTimeout(runBlock, 0);
+          setTimeout(runBlock, 16);
         }
       }
-      stepChunk();
+      setTimeout(stepChunk, 0);
     }
     runBlock();
   }
@@ -13476,7 +13805,7 @@
     return out;
   }
 
-  function decryptServerVaultEntryAsync(entryStr, rawCode, cb) {
+  function decryptServerVaultEntryAsync(entryStr, rawCode, cb, onProgress) {
     try {
       var parts = String(entryStr || '').trim().split(':');
       if (parts.length !== 6 || parts[0] !== 'v1') { cb(null); return; }
@@ -13510,28 +13839,62 @@
         } catch (eDec) {
           cb(null);
         }
-      });
+      }, onProgress);
     } catch (e) {
       cb(null);
     }
   }
 
-  function resolveServerVaultByCode(rawCode, cb, customVault) {
+  function resolveServerVaultByCode(rawCode, cb, customVault, onProgress) {
     var list = Array.isArray(customVault)
       ? customVault
       : (typeof ENCRYPTED_SERVER_VAULT !== 'undefined' && Array.isArray(ENCRYPTED_SERVER_VAULT) ? ENCRYPTED_SERVER_VAULT : []);
     if (!list.length) { cb(null); return; }
+    var total = list.length;
     var idx = 0;
     function next() {
-      if (idx >= list.length) { cb(null); return; }
+      if (idx >= total) { cb(null); return; }
+      var curIdx = idx;
       var item = list[idx++];
       if (!item || typeof item !== 'string') { next(); return; }
       decryptServerVaultEntryAsync(item, rawCode, function (res) {
         if (res && res.u) cb(res);
         else next();
+      }, function (entryPct) {
+        if (typeof onProgress === 'function') {
+          var overall = Math.min(100, Math.round(((curIdx + (Number(entryPct) || 0) / 100) / total) * 100));
+          onProgress(overall);
+        }
       });
     }
     next();
+  }
+
+  var vaultCheckInProgress = false;
+
+  function showVaultCheckProgress(pct) {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      var $box = $('#ru-vault-progress');
+      if (!$box.length) {
+        $box = $(
+          '<div id="ru-vault-progress" class="ru-vault-progress">' +
+          '<div class="ru-vault-progress__row"><span>🔐 Проверка кода сервера...</span><span class="ru-vault-progress__pct">0%</span></div>' +
+          '<div class="ru-vault-progress__bar"><div class="ru-vault-progress__fill"></div></div>' +
+          '</div>'
+        );
+        $('body').append($box);
+      }
+      $box.find('.ru-vault-progress__pct').text(p + '%');
+      $box.find('.ru-vault-progress__fill').css('width', p + '%');
+    } catch (eVp) {}
+  }
+
+  function hideVaultCheckProgress() {
+    try {
+      if (typeof window.$ === 'function') $('#ru-vault-progress').remove();
+    } catch (eVpH) {}
   }
 
   function applyServerVaultCodeValue(val, onSaved) {
@@ -13540,21 +13903,33 @@
       noty('В torsher.js ещё не добавлены зашифрованные серверы (ENCRYPTED_SERVER_VAULT пуст)');
       return;
     }
-    noty('🔐 Проверяем код сервера...');
-    resolveServerVaultByCode(val, function (res) {
-      if (!res || !res.u) {
-        noty('❌ Код сервера не подошёл');
-        return;
-      }
-      var norm = setSyncDefaultServer(res.u, { viaCode: true });
-      updateHeaderAccountIcon();
-      noty('✅ Сервер «Торшер Sync» подключён!');
-      if (typeof onSaved === 'function') onSaved(norm);
-    });
+    if (vaultCheckInProgress) {
+      noty('⏳ Проверка кода сервера уже выполняется...');
+      return;
+    }
+    vaultCheckInProgress = true;
+    showVaultCheckProgress(2);
+    // Запускаем расчёт через 70 мс, чтобы экранная клавиатура Lampa успела полностью закрыться
+    setTimeout(function () {
+      resolveServerVaultByCode(val, function (res) {
+        vaultCheckInProgress = false;
+        hideVaultCheckProgress();
+        if (!res || !res.u) {
+          noty('❌ Код сервера не подошёл');
+          return;
+        }
+        var norm = setSyncDefaultServer(res.u, { viaCode: true });
+        updateHeaderAccountIcon();
+        noty('✅ Сервер «Торшер Sync» подключён!');
+        if (typeof onSaved === 'function') onSaved(norm);
+      }, null, function (pct) {
+        showVaultCheckProgress(pct);
+      });
+    }, 70);
   }
 
   function openSyncServerCodeInput(onSaved) {
-    promptTextValue('Код подключения к серверу', '', function (val) {
+    promptTextValue('Код сервера (30 симв.: A-z, А-я, 0-9, символы)', '', function (val) {
       var clean = String(val || '').trim();
       if (!clean) return;
       applyServerVaultCodeValue(clean, onSaved);
@@ -20705,6 +21080,10 @@
         if (patch.isKids && patch.kidsColor) patch.color = patch.kidsColor;
         if (typeof u.pinHash === 'string') patch.pinHash = u.pinHash;
 
+        var isFreshDeviceLogin = !Number(targetAcc.lastSyncAt || 0);
+        if (isFreshDeviceLogin) {
+          try { Lampa.Storage.set(PLUGIN_ID + '_settings_updated_at', '0'); } catch (eSt0) {}
+        }
         updateAccountRecord(targetAcc.id, patch);
         updateHeaderAccountIcon();
         if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons();
@@ -20841,6 +21220,10 @@
           dirty: true
         };
         if (patch.isKids && patch.kidsColor) patch.color = patch.kidsColor;
+        var isFreshTvLogin = !Number(useAcc.lastSyncAt || 0);
+        if (isFreshTvLogin) {
+          try { Lampa.Storage.set(PLUGIN_ID + '_settings_updated_at', '0'); } catch (eSt1) {}
+        }
         updateAccountRecord(useAcc.id, patch);
         updateHeaderAccountIcon();
         if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons();
@@ -24028,14 +24411,71 @@
         } catch (eSm) {}
       }
       markOnboarded();
+      closeOnboardingOverlay({ skipBackController: false, invokeComplete: true });
+
+      if (keepAccountHome) {
+        noty('☁️ Загружаем главную страницу аккаунта с сервера...');
+        var keepApplied = false;
+        var keepWaitTries = 0;
+        function applySyncedAccountHome() {
+          if (keepApplied) return;
+          keepApplied = true;
+          var latestAcc = typeof getActiveAccount === 'function' ? getActiveAccount() : activeNow;
+          var syncedStart = typeof getStartMode === 'function' ? getStartMode() : 'combo';
+          if (latestAcc && latestAcc.isKids) {
+            currentMode = 'kids_home';
+            if (typeof reloadMain === 'function') reloadMain('kids_home', false);
+          } else if (syncedStart === 'ask') {
+            if (typeof openModeModal === 'function') {
+              openModeModal();
+            } else {
+              var fallbackM = typeof getLastModalMode === 'function' ? getLastModalMode() : 'combo';
+              currentMode = fallbackM;
+              if (typeof reloadMain === 'function') reloadMain(fallbackM, false);
+            }
+          } else if (syncedStart === 'standard') {
+            currentMode = 'standard';
+          } else {
+            var finalMode = syncedStart || 'combo';
+            currentMode = finalMode;
+            if (typeof reloadMain === 'function') reloadMain(finalMode, false);
+          }
+          noty('✅ Вход выполнен! Открыта главная страница аккаунта');
+        }
+        var keepTimeout = setTimeout(applySyncedAccountHome, 4500);
+        function runKeepSyncAttempt() {
+          if (keepApplied) return;
+          if (typeof syncActiveAccount === 'function') {
+            syncActiveAccount({
+              reason: 'onboarding_keep_home',
+              manual: false,
+              _onDone: function (st) {
+                if (keepApplied) return;
+                if (st === 'busy' && keepWaitTries < 18) {
+                  keepWaitTries += 1;
+                  setTimeout(runKeepSyncAttempt, 220);
+                  return;
+                }
+                clearTimeout(keepTimeout);
+                applySyncedAccountHome();
+              }
+            });
+          } else {
+            clearTimeout(keepTimeout);
+            applySyncedAccountHome();
+          }
+        }
+        setTimeout(runKeepSyncAttempt, 80);
+        return;
+      }
+
       var targetMode = (activeNow && activeNow.isKids) ? 'kids_home' : (modeToSave === 'ask' ? 'ru' : (modeToSave || 'combo'));
       currentMode = targetMode;
-      closeOnboardingOverlay({ skipBackController: false, invokeComplete: true });
-      noty(keepAccountHome ? '✅ Вход выполнен! Используется главная страница аккаунта' : '✅ Торшер настроен! Приятного просмотра');
+      noty('✅ Торшер настроен! Приятного просмотра');
       setTimeout(function () {
         if (typeof reloadMain === 'function') reloadMain(targetMode, false);
         if (typeof syncAllAccounts === 'function') {
-          try { syncAllAccounts('onboarding_finish'); } catch (eSy) {}
+          try { syncAllAccounts({ reason: 'onboarding_finish', manual: false }); } catch (eSy) {}
         }
       }, 120);
     }
@@ -26922,6 +27362,7 @@
       addSettingsTrigger(COMP_UI, 'hide_duplicates', 'Скрывать дубли между рядами', 'Не повторять уже показанные выше фильмы и сериалы на одной странице', false, markDirty);
       addSettingsTrigger(COMP_UI, 'exclude_anime', 'Исключать аниме из мультфильмов «Мир»', 'Убирать японскую анимацию из общих рядов зарубежных мультфильмов', true, function () { clearCache(); settingsDirty = true; });
       addSettingsTrigger(COMP_UI, 'cinema_movie_card', 'Лаконичная карточка фильма (ТВ/широкий экран)', 'Скрывать дублирующий постер слева на широком экране, поднимать оценки, кнопки и описание фильма выше', true, function () { if (typeof applyCinemaCardClass === 'function') applyCinemaCardClass(); });
+      addSettingsTrigger(COMP_UI, 'card_buttons_scroll', 'Прокрутка кнопок в карточке фильма', 'Показывать все кнопки в 1 прокручиваемый ряд без сворачивания в «⋯ Ещё» (выключите для компактного вида)', true);
 
       // === 2. ТОРРЕНТЫ, ПАРСЕРЫ И СКАЧИВАНИЕ ===
       addBackToMainParam(COMP_TORRENTS);
@@ -26988,7 +27429,7 @@
         { id: 'sync_server_btn', name: 'Сервер синхронизации', desc: 'URL вашего сервера (https://...) или код подключения', onChange: function () {
           openSyncServerInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
-        { id: 'sync_server_code_btn', name: '🔑 Подключить сервер по коду', desc: 'Ввести код подключения к серверу', onChange: function () {
+        { id: 'sync_server_code_btn', name: '🔑 Подключить сервер по коду', desc: '30-значный код (A-z, А-я, 0-9, символы)', onChange: function () {
           openSyncServerCodeInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
         { id: 'sync_login_btn', name: '🔑 Войти по ключу', desc: 'Авторизация по ключу доступа для синхронизации, друзей и рекомендаций', onChange: function () { if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(getActiveAccount()); } },
