@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.138';
-  var PLUGIN_VER_NUM = 10024;
+  var PLUGIN_VER = 'v0.99.139';
+  var PLUGIN_VER_NUM = 10025;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -1769,7 +1769,7 @@
         '.ru-vault-progress__bar { width: 100%; height: 0.42em; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }' +
         '.ru-vault-progress__fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #eab308, #facc15, #fde047); transition: width 0.14s linear; }' +
         'body.ru-kids-profile:not(.ru-kids-allow-torrents) .full-start__button.view--torrent, body.ru-kids-profile:not(.ru-kids-allow-torrents) .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
-      style.textContent += '\n.ru-introdb-skip-btn { position: fixed; right: 3.2em; bottom: 6.2em; z-index: 2500; display: inline-flex; align-items: center; gap: 0.6em; padding: 0.78em 1.35em; border-radius: 0.75em; background: rgba(16, 20, 30, 0.92); border: 2px solid #f5c518; color: #ffffff; font-size: 1.15em; font-weight: 700; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65); cursor: pointer; transition: transform 0.16s ease, background 0.16s ease; }\n.ru-introdb-skip-btn.focus, .ru-introdb-skip-btn:hover { background: #f5c518; color: #11131a; transform: scale(1.05); }\n.ru-introdb-skip-hint { font-size: 0.76em; opacity: 0.85; padding: 0.14em 0.48em; border-radius: 0.35em; background: rgba(255, 255, 255, 0.16); }\n.ru-introdb-skip-btn.focus .ru-introdb-skip-hint { background: rgba(0, 0, 0, 0.18); }';
+      style.textContent += '\n.ru-introdb-skip-btn { position: fixed; right: 3.2em; bottom: 6.2em; z-index: 999999 !important; display: inline-flex; align-items: center; gap: 0.6em; padding: 0.78em 1.35em; border-radius: 0.75em; background: rgba(16, 20, 30, 0.92); border: 2px solid #f5c518; color: #ffffff; font-size: 1.15em; font-weight: 700; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65); cursor: pointer; transition: transform 0.16s ease, background 0.16s ease; }\n.ru-introdb-skip-btn.focus, .ru-introdb-skip-btn:hover { background: #f5c518; color: #11131a; transform: scale(1.05); }\n.ru-introdb-skip-hint { font-size: 0.76em; opacity: 0.85; padding: 0.14em 0.48em; border-radius: 0.35em; background: rgba(255, 255, 255, 0.16); }\n.ru-introdb-skip-btn.focus .ru-introdb-skip-hint { background: rgba(0, 0, 0, 0.18); }';
       style.textContent += '\n.items-line { contain: layout style; }\n.items-line .card { contain: layout style; }\nbody.ru-scrolling .head__action.ru-head-best12m.is-active, body.ru-scrolling .ru-head-dot--syncing { animation-play-state: paused !important; }\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
       applyLiteModeClass();
@@ -10329,7 +10329,7 @@
           var btn = document.createElement('div');
           btn.className = 'ru-introdb-skip-btn selector focus';
           btn.setAttribute('data-introdb-type', String(seg.type || 'intro'));
-          var isTv = (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice());
+          var isTv = (typeof isTrueTvPlatformForKeyboard === 'function' && isTrueTvPlatformForKeyboard()) || (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice());
           btn.innerHTML = '<span>⏭ ' + escapeHtmlSimple(seg.label || 'Пропустить') + '</span>' + (isTv ? '<span class="ru-introdb-skip-hint">OK</span>' : '');
           var doSkip = function () {
             introDbState.skippedTypes[seg.type] = true;
@@ -10341,7 +10341,8 @@
             if (ev && ev.stopPropagation) ev.stopPropagation();
             doSkip();
           });
-          document.body.appendChild(btn);
+          var mountHost = document.fullscreenElement || document.webkitFullscreenElement || (document.querySelector && document.querySelector('.player')) || document.body;
+          mountHost.appendChild(btn);
           introDbState.btnEl = btn;
           introDbState.keyHandler = function (ev) {
             if (!introDbState.btnEl || !introDbState.activeSeg) return;
@@ -10510,42 +10511,62 @@
         if (!tmdbId) return cb('');
         var cacheKey = (isTv ? 'tv_' : 'movie_') + tmdbId;
         if (introDbImdbCache[cacheKey] !== undefined) return cb(introDbImdbCache[cacheKey]);
-        if (window.Lampa && Lampa.TMDB && typeof Lampa.TMDB.api === 'function' && typeof Lampa.TMDB.key === 'function') {
-          var url = Lampa.TMDB.api((isTv ? 'tv/' : 'movie/') + tmdbId + '/external_ids?api_key=' + Lampa.TMDB.key());
-          var onData = function (data) {
-            var id = String((data && data.imdb_id) || '').trim().toLowerCase();
-            if (!/^tt\d{6,10}$/.test(id)) id = '';
-            introDbImdbCache[cacheKey] = id;
-            cb(id);
-          };
-          if (typeof Lampa.Reguest === 'function') {
-            try {
-              var req = new Lampa.Reguest();
-              req.timeout(7000);
-              req.silent(url, onData, function () { cb(''); });
+        var settled = false;
+        var finish = function (rawId) {
+          if (settled) return;
+          settled = true;
+          var id = String(rawId || '').trim().toLowerCase();
+          if (!/^tt\d{6,10}$/.test(id)) id = '';
+          if (id) introDbImdbCache[cacheKey] = id;
+          cb(id);
+        };
+        var epPath = (isTv ? 'tv/' : 'movie/') + tmdbId + '/external_ids';
+        var fallbackDirectTmdb = function () {
+          if (window.Lampa && Lampa.TMDB && typeof Lampa.TMDB.api === 'function' && typeof Lampa.TMDB.key === 'function') {
+            var url = Lampa.TMDB.api(epPath + '?api_key=' + Lampa.TMDB.key());
+            if (typeof Lampa.Reguest === 'function') {
+              try {
+                var req = new Lampa.Reguest();
+                req.timeout(7000);
+                req.silent(url, function (d) { finish(d && d.imdb_id); }, function () { finish(''); });
+                return;
+              } catch (eReq) {}
+            }
+            if (typeof fetch === 'function') {
+              fetch(url).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) { finish(d && d.imdb_id); }).catch(function () { finish(''); });
               return;
-            } catch (eReq) {}
+            }
           }
-          if (typeof fetch === 'function') {
-            fetch(url).then(function (r) { return r && r.ok ? r.json() : null; }).then(onData).catch(function () { cb(''); });
+          finish('');
+        };
+        if (window.Lampa && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb && typeof Lampa.Api.sources.tmdb.get === 'function') {
+          try {
+            Lampa.Api.sources.tmdb.get(epPath, {}, function (d) {
+              var found = String((d && d.imdb_id) || '').trim().toLowerCase();
+              if (/^tt\d{6,10}$/.test(found)) finish(found);
+              else fallbackDirectTmdb();
+            }, function () {
+              fallbackDirectTmdb();
+            });
             return;
-          }
+          } catch (eSrc) {}
         }
-        cb('');
+        fallbackDirectTmdb();
       }
 
       function normalizeClientIntroDbPayload(raw) {
         var out = [];
         if (!raw || typeof raw !== 'object') return out;
         if (Array.isArray(raw.segments)) return raw.segments;
-        var labels = { recap: 'Пропустить повтор', intro: 'Пропустить заставку', outro: 'Пропустить титры', post_credits: 'К сцене после титров' };
-        ['recap', 'intro', 'outro', 'post_credits'].forEach(function (k) {
+        var labels = { recap: 'Пропустить повтор', intro: 'Пропустить заставку', outro: 'Пропустить титры', post_credits: 'К сцене после титров', 'post-credits': 'К сцене после титров' };
+        ['recap', 'intro', 'outro', 'post_credits', 'post-credits'].forEach(function (k) {
           var item = raw[k];
           if (item && typeof item === 'object') {
             var st = Number(item.start_sec !== undefined ? item.start_sec : (item.start !== undefined ? item.start : (item.start_ms !== undefined ? Number(item.start_ms) / 1000 : NaN)));
             var en = Number(item.end_sec !== undefined ? item.end_sec : (item.end !== undefined ? item.end : (item.end_ms !== undefined ? Number(item.end_ms) / 1000 : NaN)));
             if (isFinite(st) && isFinite(en) && en > st + 1) {
-              out.push({ type: k, start: st, end: en, label: labels[k] || 'Пропустить' });
+              var normType = k === 'post-credits' ? 'post_credits' : k;
+              out.push({ type: normType, start: st, end: en, label: labels[normType] || labels[k] || 'Пропустить' });
             }
           }
         });
@@ -10584,12 +10605,12 @@
         };
 
         if (srvUrl && tok && typeof friendsApiRequest === 'function') {
-          friendsApiRequest('GET', '/api/introdb/segments?' + qs, null, function (err, data) {
-            if (!err && data && data.ok && Array.isArray(data.segments)) {
+          friendsApiRequest('GET', '/api/introdb/segments?' + qs, null, function (err, status, data) {
+            if (!err && status >= 200 && status < 300 && data && data.ok && Array.isArray(data.segments)) {
               introDbState.lastDebug = 'server:' + imdbId + (isTv ? (' S' + season + 'E' + episode) : ' movie') + ' segs=' + data.segments.length + ' hasKey=' + (!!data.hasKey);
               return cb(data.segments);
             }
-            introDbState.lastDebug = 'server_err:' + String(err || 'bad_resp') + ' -> fallback';
+            introDbState.lastDebug = 'server_err:http=' + String(status || 0) + ' err=' + String((data && data.error) || err || 'bad_resp') + ' -> fallback';
             fallbackPublic();
           }, acc);
           return;
