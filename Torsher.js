@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.130';
-  var PLUGIN_VER_NUM = 10016;
+  var PLUGIN_VER = 'v0.99.132';
+  var PLUGIN_VER_NUM = 10018;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -14226,9 +14226,11 @@
   }
 
   function shouldForceOnScreenKbOnPc(title, opts) {
-    if (!isDesktopPcDevice()) return false;
-    if (opts && opts.forceOnScreenKeyboardOnPc) return true;
-    return /(код сервера|сервер синхронизации|сервер аккаунта|ключ доступа|ключ синхронизации|6-значн|4 цифры кода)/i.test(String(title || ''));
+    var isTv = (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice());
+    var isPc = isDesktopPcDevice();
+    if (!isTv && !isPc) return false;
+    if (opts && (opts.forceOnScreenKeyboardOnPc || opts.forceLampaKeyboard)) return true;
+    return /(код сервера|сервер синхронизации|сервер аккаунта|ключ доступа|ключ синхронизации|6-значн|код с телефона|код для входа|4 цифры кода)/i.test(String(title || ''));
   }
 
   function openNativeLampaInput(title, currentValue, onDone, opts) {
@@ -15209,6 +15211,59 @@
   function makeFriendsRecsPart() { var fn = _callNet('makeFriendsRecsPart', arguments, null); return (typeof fn === 'function') ? fn : function (call) { try { if (typeof call === 'function') call({ results: [] }); } catch (e) {} }; }
   function shouldShowFriendsRecsRow() { return _callNet('shouldShowFriendsRecsRow', arguments, false); }
   function openFriendsMainMenu() { return _callNet('openFriendsMainMenu', arguments, undefined, 'Друзья доступны после подключения сервера Торшера'); }
+  function coreLoginByKeyFallback(targetAcc, srvUrl, onDone) {
+    var srv = normalizeServerUrl(srvUrl || getEffectiveServerUrl(targetAcc) || getSyncDefaultServer());
+    if (!srv) {
+      if (typeof onDone === 'function') onDone(null);
+      return;
+    }
+    var useAcc = targetAcc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!useAcc && typeof ensureDefaultAccount === 'function') useAcc = ensureDefaultAccount();
+    if (!useAcc) {
+      if (typeof onDone === 'function') onDone(null);
+      return;
+    }
+    promptTextValue('Ключ доступа (например: TR-7K9M-4P2X)', useAcc.key || '', function (keyVal) {
+      var cleanKey = String(keyVal || '').trim();
+      if (!cleanKey) { if (typeof onDone === 'function') onDone(null); return; }
+      noty('Выполняю вход по ключу…');
+      var devName = (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice()) ? 'Lampa Android TV' : 'Lampa';
+      httpJsonRequest('POST', srv + '/api/auth/login-key', '', { key: cleanKey, deviceName: devName }, 12000, function (err, status, data) {
+        if (err || status !== 200 || !data || !data.ok || !data.token) {
+          if (status === 429) noty('Слишком много попыток входа. Попробуйте позже');
+          else if (status === 403) noty('Аккаунт заблокирован администратором');
+          else noty('Неверный ключ доступа');
+          if (typeof onDone === 'function') onDone(null);
+          return;
+        }
+        var u = data.user || {};
+        var patch = {
+          server: srv,
+          token: data.token,
+          key: cleanKey,
+          login: u.login || useAcc.login || '',
+          userId: u.id || '',
+          name: u.name || useAcc.name || 'Профиль',
+          isKids: !!u.isKids,
+          kidsAge: u.kidsAge || '0_6',
+          avatar: (u.avatar && /^[a-z0-9_]{2,32}(:glasses)?$/.test(u.avatar)) ? u.avatar : '',
+          pinHash: typeof u.pinHash === 'string' ? u.pinHash : '',
+          dirty: true
+        };
+        if (u.color && /^#[0-9a-fA-F]{6}$/.test(u.color)) patch.color = u.color;
+        if (!Number(useAcc.lastSyncAt || 0)) {
+          try { Lampa.Storage.set(PLUGIN_ID + '_settings_updated_at', '0'); } catch (eStK) {}
+        }
+        updateAccountRecord(useAcc.id, patch);
+        updateHeaderAccountIcon();
+        if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons();
+        noty('Вход выполнен: ' + (patch.name || '@' + patch.login));
+        syncAllAccounts({ reason: 'login', manual: true });
+        if (typeof onDone === 'function') onDone(getAccountById(useAcc.id) || useAcc);
+      });
+    }, { forceLampaKeyboard: true });
+  }
+
   function coreTvCodeLoginFallback(targetAcc, srvUrl, onDone) {
     var srv = normalizeServerUrl(srvUrl || getEffectiveServerUrl(targetAcc) || getSyncDefaultServer());
     if (!srv) {
@@ -15303,6 +15358,9 @@
         } else if (actionName === 'openTvCodeLoginFlow') {
           // Фолбэк прямо в ядре: вход по 6-значному ТВ-коду работает даже без предзагрузки torsher-net.js
           coreTvCodeLoginFallback(targetAcc, srvUrl, onDone);
+        } else if (actionName === 'openLoginByKeyFlow') {
+          // Фолбэк прямо в ядре: вход по ключу работает даже без предзагрузки torsher-net.js
+          coreLoginByKeyFallback(targetAcc, srvUrl, onDone);
         } else {
           noty('❌ Не удалось загрузить сетевой модуль с сервера: ' + srvUrl);
           if (typeof onDone === 'function') onDone(null);
@@ -15372,23 +15430,56 @@
   function openSyncServerInput(onSaved) {
     // Если сервер подключён по секретному коду — не подставляем реальный URL в поле ввода
     var initialVal = isSyncServerViaCode() ? '' : getSyncDefaultServer();
-    promptTextValue('Сервер синхронизации (https://... или код сервера)', initialVal, function (val) {
-      var clean = String(val || '').trim();
-      if (looksLikeServerVaultCode(clean)) {
-        applyServerVaultCodeValue(clean, onSaved);
-        return;
-      }
-      var norm = setSyncDefaultServer(clean, { viaCode: false });
-      updateHeaderAccountIcon();
-      noty(norm ? ('✅ Сервер сохранён: ' + norm) : 'Сервер синхронизации очищен');
-      if (norm) {
-        fetchAndMountTorsherNetBundle('', function () {
-          if (typeof onSaved === 'function') onSaved(norm);
-        });
-      } else if (typeof onSaved === 'function') {
-        onSaved(norm);
-      }
-    });
+    var hadExistingServer = !!getSyncDefaultServer();
+    var runInput = function () {
+      promptTextValue('Сервер синхронизации (https://... или код сервера)', initialVal, function (val) {
+        var clean = String(val || '').trim();
+        // Защита от случайного сброса сервера при пустом вводе / отмене (особенно когда viaCode скрыл URL)
+        if (!clean && hadExistingServer) {
+          if (typeof onSaved === 'function') onSaved(getSyncDefaultServer());
+          return;
+        }
+        if (looksLikeServerVaultCode(clean)) {
+          applyServerVaultCodeValue(clean, onSaved);
+          return;
+        }
+        var norm = setSyncDefaultServer(clean, { viaCode: false });
+        updateHeaderAccountIcon();
+        noty(norm ? ('✅ Сервер сохранён: ' + norm) : 'Сервер синхронизации очищен');
+        if (norm) {
+          fetchAndMountTorsherNetBundle('', function () {
+            if (typeof onSaved === 'function') onSaved(norm);
+          });
+        } else if (typeof onSaved === 'function') {
+          onSaved(norm);
+        }
+      }, { forceLampaKeyboard: true });
+    };
+    if (hadExistingServer && isSyncServerViaCode() && window.Lampa && Lampa.Select && typeof Lampa.Select.show === 'function') {
+      Lampa.Select.show({
+        title: 'Сервер: Торшер Sync',
+        items: [
+          { title: '✏️ Ввести новый адрес или код сервера', action: 'edit' },
+          { title: '🗑 Сбросить текущий сервер', action: 'clear' }
+        ],
+        onSelect: function (a) {
+          if (!a) return;
+          if (a.action === 'clear') {
+            setSyncDefaultServer('', { viaCode: false });
+            updateHeaderAccountIcon();
+            noty('Сервер синхронизации очищен');
+            if (typeof onSaved === 'function') onSaved('');
+          } else {
+            runInput();
+          }
+        },
+        onBack: function () {
+          if (typeof onSaved === 'function') onSaved(getSyncDefaultServer());
+        }
+      });
+      return;
+    }
+    runInput();
   }
 
   function isProfileEmptyLocal(acc, activeId) {
@@ -15435,6 +15526,7 @@
       try { Lampa.Storage.set(PLUGIN_ID + '_watched_list', []); } catch (eWd) {}
       try { Lampa.Storage.set(PLUGIN_ID + '_hidden_list', []); } catch (eH) {}
       try { Lampa.Storage.set(PLUGIN_ID + '_settings_updated_at', '0'); } catch (eSu) {}
+      try { setBool('onboarded', false); } catch (eOnbR) {}
       if (typeof saveTombstones === 'function') saveTombstones({});
       try { delete syncLastEtagByAcc[cleanId]; } catch (eEt) {}
       try { watchedStore.invalidate(); watchingStore.invalidate(); favoritesStore.invalidate(); hiddenStore.invalidate(); } catch (eInv) {}
@@ -26049,6 +26141,9 @@
             populateNativeOtherSettingsScreen($(e.body));
             return;
           }
+          if (e && e.name === (PLUGIN_ID + '_sync') && e.body) {
+            updateSyncOnboardingParamVisibility($(e.body));
+          }
           scheduleApply(e && e.body ? $(e.body) : null);
         });
       }
@@ -26198,6 +26293,37 @@
         if (typeof onAfter === 'function') onAfter(String(value));
       }
     });
+  }
+
+  function hasActiveCloudAccount() {
+    try {
+      var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      return !!(acc && (acc.token || acc.key));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function updateSyncOnboardingParamVisibility($body) {
+    try {
+      if (!$body || !$body.length) return;
+      var paramName = PLUGIN_ID + '_sync_onboarding_btn';
+      var $item = $body.find('[data-name="' + paramName + '"]');
+      if (!$item.length) return;
+      if (hasActiveCloudAccount()) {
+        $item.removeClass('selector focus').addClass('hide').css('display', 'none');
+        try {
+          if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionSet === 'function') {
+            Lampa.Controller.collectionSet($body);
+            if (typeof Lampa.Controller.collectionFocus === 'function') {
+              Lampa.Controller.collectionFocus(false, $body);
+            }
+          }
+        } catch (eCtrl) {}
+      } else {
+        $item.removeClass('hide').addClass('selector').css('display', '');
+      }
+    } catch (e) {}
   }
 
   function addSettingsSection() {
@@ -26558,7 +26684,7 @@
       addSettingsTrigger(COMP_LISTS, 'split_east_asia_menu', 'Разделять «Восток и Азия» на 4 пункта в меню', 'Вынести Турецкое, Корейское, Индийское и Аниме отдельными пунктами в левом меню', false, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); });
       // Детский режим управляется на уровне профиля (acc.isKids) — старый глобальный тумблер kids_mode убран во избежание конфликтов
 
-      addSettingsButtons(COMP_LISTS, [{ name: '🔄 Запустить мастер первоначальной настройки', desc: 'Выбрать профиль, стартовую страницу и качество торрентов', onChange: function () { if (typeof closeSettingsCompletely === 'function') closeSettingsCompletely(); if (typeof openOnboardingWizard === 'function') setTimeout(function () { openOnboardingWizard({ mode: 'first_run' }); }, 220); } }]);
+      addSettingsButtons(COMP_LISTS, [{ id: 'lists_onboarding_btn', name: '🔄 Запустить мастер первоначальной настройки', desc: 'Выбрать профиль, стартовую страницу и качество торрентов', onChange: function () { if (typeof closeSettingsCompletely === 'function') closeSettingsCompletely(); if (typeof openOnboardingWizard === 'function') setTimeout(function () { openOnboardingWizard({ mode: 'first_run' }); }, 220); } }]);
       addSettingsTitle(COMP_LISTS, 'Управление списками');
       addSettingsButtons(COMP_LISTS, [
         { id: 'favorites_list_btn', name: 'Список избранного', desc: 'Открыть и отредактировать сохранённые фильмы и сериалы', onChange: openFavoritesMenuSelect },
@@ -26571,6 +26697,30 @@
 
       // === 4. СИНХРОНИЗАЦИЯ И ПРОФИЛИ ===
       addBackToMainParam(COMP_SYNC);
+      Lampa.SettingsApi.addParam({
+        component: COMP_SYNC,
+        param: { name: PLUGIN_ID + '_sync_onboarding_btn', type: 'button' },
+        field: {
+          name: '🔄 Запустить мастер первоначальной настройки',
+          description: 'Войти в сетевой аккаунт, выбрать профиль, стартовую страницу и качество торрентов'
+        },
+        onRender: function (item) {
+          try {
+            if (!item) return;
+            if (hasActiveCloudAccount()) {
+              item.removeClass('selector focus').addClass('hide').css('display', 'none');
+            } else {
+              item.removeClass('hide').addClass('selector').css('display', '');
+            }
+          } catch (e) {}
+        },
+        onChange: function () {
+          if (typeof closeSettingsCompletely === 'function') closeSettingsCompletely();
+          if (typeof openOnboardingWizard === 'function') {
+            setTimeout(function () { openOnboardingWizard({ mode: 'first_run' }); }, 220);
+          }
+        }
+      });
       addSettingsButtons(COMP_SYNC, [
         { id: 'sync_server_btn', name: 'Сервер синхронизации', desc: 'URL вашего сервера (https://...) или код подключения', onChange: function () {
           openSyncServerInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
