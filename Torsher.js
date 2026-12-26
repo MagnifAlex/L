@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.121';
-  var PLUGIN_VER_NUM = 10007;
+  var PLUGIN_VER = 'v0.99.122';
+  var PLUGIN_VER_NUM = 10008;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -7120,10 +7120,18 @@
       }
     }
 
+    // Защита от засыпания requestAnimationFrame на Android TV WebView при старте/выходе из сна
+    var tickFired = false;
+    function safeTick() {
+      if (tickFired) return;
+      tickFired = true;
+      tick();
+    }
     if (typeof window.requestAnimationFrame === 'function') {
-      window.requestAnimationFrame(tick);
+      window.requestAnimationFrame(safeTick);
+      setTimeout(safeTick, 350);
     } else {
-      setTimeout(tick, 16);
+      setTimeout(safeTick, 16);
     }
   }
 
@@ -8512,6 +8520,38 @@
         }
 
         parts = applyCustomCategoryLayout(mode, parts, gen);
+        // Защита от бесконечных часов Lampa: убираем любые null/не-функции и гарантируем вызов call() по таймауту 12 сек для каждого ряда
+        var safeParts = [];
+        if (Array.isArray(parts)) {
+          for (var pi = 0; pi < parts.length; pi++) {
+            if (typeof parts[pi] !== 'function') continue;
+            (function (origPart) {
+              safeParts.push(function (call) {
+                var settledPart = false;
+                var safeCall = function (payload) {
+                  if (settledPart) return;
+                  settledPart = true;
+                  clearTimeout(partGuard);
+                  try { if (typeof call === 'function') call(payload || { results: [] }); } catch (eCall) {}
+                };
+                var partGuard = setTimeout(function () {
+                  safeCall({ results: [] });
+                }, 12000);
+                try {
+                  origPart(safeCall);
+                } catch (ePart) {
+                  logWarn('tmdb.main.part', ePart);
+                  safeCall({ results: [] });
+                }
+              });
+            })(parts[pi]);
+          }
+        }
+        parts = safeParts;
+        if (!parts.length) {
+          wrappedComplite([]);
+          return;
+        }
         Lampa.Api.partNext(parts, parts.length, wrappedComplite, onerror);
       };
     } catch (e) {
@@ -14914,7 +14954,7 @@
   // Прокси для 06b (Друзья и рекомендации)
   function isSocialConfigured() { return _callNet('isSocialConfigured', arguments, false); }
   function getFriendsRecsShelfCards() { return _callNet('getFriendsRecsShelfCards', arguments, []); }
-  function makeFriendsRecsPart() { return _callNet('makeFriendsRecsPart', arguments, null); }
+  function makeFriendsRecsPart() { var fn = _callNet('makeFriendsRecsPart', arguments, null); return (typeof fn === 'function') ? fn : function (call) { try { if (typeof call === 'function') call({ results: [] }); } catch (e) {} }; }
   function shouldShowFriendsRecsRow() { return _callNet('shouldShowFriendsRecsRow', arguments, false); }
   function openFriendsMainMenu() { return _callNet('openFriendsMainMenu', arguments, undefined, 'Друзья доступны после подключения сервера Торшера'); }
   function openLoginByKeyFlow() { return _callNet('openLoginByKeyFlow', arguments, undefined, 'Подключите сервер синхронизации для входа по ключу'); }
@@ -26825,7 +26865,13 @@
           });
         } else {
           if (isKidsBoot) currentMode = 'kids_home';
-          if (isKidsBoot || sm !== 'standard') setTimeout(ensureCustomMainIfNeeded, 650);
+          if (isKidsBoot || sm !== 'standard') {
+            // Запускаем проверку ПОСЛЕ закрытия заставки #ru-torsher-splash (иначе isBlockingOverlayActive её отменяет)
+            runAfterSplash(function () {
+              setTimeout(ensureCustomMainIfNeeded, 180);
+              setTimeout(ensureCustomMainIfNeeded, 1400);
+            });
+          }
           setTimeout(function () {
             syncAllAccounts({ reason: 'startup', manual: false });
           }, 1500);
@@ -26836,6 +26882,7 @@
     }
   }
 
+  if (typeof mountCachedTorsherNetBundleSync === 'function') mountCachedTorsherNetBundleSync();
   applyInitialMode();
   registerCustomApiSource();
   patchMainScreen();
@@ -26846,6 +26893,25 @@
       Lampa.Listener.follow('app', function (e) {
         if (e.type === 'ready') init();
       });
+    }
+    // Страховочный watchdog запуска на Android TV: если torsher.js догрузился уже после события app:ready
+    if (!initialized) {
+      var bootPolls = 0;
+      var bootPollTimer = setInterval(function () {
+        bootPolls++;
+        if (initialized || bootPolls > 60) {
+          clearInterval(bootPollTimer);
+          return;
+        }
+        try {
+          var actReady = !!(window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function' && Lampa.Activity.active());
+          var domReady = !!(typeof document !== 'undefined' && document.querySelector && document.querySelector('.head__actions'));
+          if (window.appready || actReady || domReady) {
+            clearInterval(bootPollTimer);
+            init();
+          }
+        } catch (eBoot) {}
+      }, 350);
     }
   } catch (e) {
     logWarn('bootstrap', e);
