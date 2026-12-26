@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.119';
-  var PLUGIN_VER_NUM = 10005;
+  var PLUGIN_VER = 'v0.99.120';
+  var PLUGIN_VER_NUM = 10006;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -3045,11 +3045,34 @@
   function evaluateTvUpdate(item, details, todayStr) {
     if (!item || !details || typeof details !== 'object') return { action: 'none' };
     var lastEp = details.last_episode_to_air || null;
+    var nextEp = details.next_episode_to_air || null;
+    // Если next_episode_to_air уже вышел по локальной дате, но TMDB ещё не перенёс его в last_episode_to_air
+    if (nextEp && nextEp.air_date && String(nextEp.air_date) <= todayStr) {
+      if (!lastEp || !lastEp.air_date || String(nextEp.air_date) >= String(lastEp.air_date)) {
+        lastEp = nextEp;
+      }
+    }
     var airedSeason = (lastEp && Number(lastEp.season_number) > 0)
       ? Number(lastEp.season_number)
       : (Number(details.number_of_seasons) || 1);
     var airedEpisodes = Number(details.number_of_episodes) || 0;
     var airedDate = String((lastEp && lastEp.air_date) || details.last_air_date || '');
+
+    // Дополнительно проверяем массив seasons на случай, если last_episode_to_air отстаёт от вышедшего нового сезона
+    if (Array.isArray(details.seasons)) {
+      for (var si = 0; si < details.seasons.length; si++) {
+        var sObj = details.seasons[si];
+        if (!sObj) continue;
+        var sNum = Number(sObj.season_number || 0) || 0;
+        var sAir = String(sObj.air_date || '');
+        var sEps = Number(sObj.episode_count || 0) || 0;
+        if (sNum > 0 && sEps > 0 && sAir && sAir <= todayStr) {
+          if (sNum > airedSeason) airedSeason = sNum;
+          if (!airedDate || sAir > airedDate) airedDate = sAir;
+        }
+      }
+    }
+
     var status = String(details.status || '');
     var hasAired = !!(airedDate && airedDate <= todayStr);
 
@@ -3122,34 +3145,77 @@
     };
   }
 
-  function checkWatchedSeriesForUpdates(force) {
+  function checkWatchedSeriesForUpdates(force, onDone) {
     try {
-      if (tvCheckRunning) return;
-      if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb || typeof Lampa.Api.sources.tmdb.get !== 'function') return;
+      if (tvCheckRunning) {
+        if (force) noty('Проверка новых сезонов уже выполняется...');
+        if (typeof onDone === 'function') onDone({ busy: true });
+        return;
+      }
+      if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb || typeof Lampa.Api.sources.tmdb.get !== 'function') {
+        if (typeof onDone === 'function') onDone({ checked: 0, returned: 0 });
+        return;
+      }
+      // Не запускаем автопроверку и не ставим кулдаун, пока открыт экран выбора профиля или мастер настройки
+      if (!force && typeof isBlockingOverlayActive === 'function' && isBlockingOverlayActive()) {
+        if (typeof onDone === 'function') onDone({ deferred: true });
+        return;
+      }
 
       var now = Date.now();
-      var COOLDOWN_MS = 12 * 60 * 60 * 1000; // 12 часов
-      var lastRun = Number(Lampa.Storage.get(PLUGIN_ID + '_tv_check_last_at', 0)) || 0;
-      if (!force && lastRun && (now - lastRun < COOLDOWN_MS)) return;
+      var COOLDOWN_MS = 12 * 60 * 60 * 1000; // 12 часов для активных сериалов
+      var ENDED_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 дней для Ended/Canceled (на случай возрождения сериала)
+      var accObj = (typeof getActiveAccount === 'function') ? getActiveAccount() : null;
+      var accKeySuffix = (accObj && accObj.id) ? ('_' + accObj.id) : '_default';
+      var lastRunKey = PLUGIN_ID + '_tv_check_last_at' + accKeySuffix;
+      var lastRun = Number(Lampa.Storage.get(lastRunKey, 0)) || 0;
+      if (!force && lastRun && (now - lastRun < COOLDOWN_MS)) {
+        if (typeof onDone === 'function') onDone({ cooldown: true });
+        return;
+      }
 
       var list = getWatchedList();
-      var candidates = [];
+      var stale = [];
+      var totalTv = 0;
       for (var i = 0; i < list.length; i++) {
         var it = list[i];
         if (!it || it.media_type !== 'tv' || !it.id) continue;
-        if (it.tv_status === 'Ended' || it.tv_status === 'Canceled') continue;
-        if (!force && it._tvCheckedAt && (now - Number(it._tvCheckedAt) < COOLDOWN_MS)) continue;
-        candidates.push(it);
-        if (candidates.length >= 25) break;
+        totalTv++;
+        var isEnded = (it.tv_status === 'Ended' || it.tv_status === 'Canceled');
+        var itemCooldown = isEnded ? ENDED_COOLDOWN_MS : COOLDOWN_MS;
+        if (!force && it._tvCheckedAt && (now - Number(it._tvCheckedAt) < itemCooldown)) continue;
+        stale.push(it);
       }
 
-      try { Lampa.Storage.set(PLUGIN_ID + '_tv_check_last_at', now); } catch (e) {}
-      if (!candidates.length) return;
+      if (!stale.length) {
+        // Ставим кулдаун профиля только если в списке реально есть сериалы и все они свежо проверены
+        if (totalTv > 0) {
+          try { Lampa.Storage.set(lastRunKey, now); } catch (e) {}
+        }
+        if (force) noty(totalTv > 0 ? 'Все сериалы уже проверены — новых сезонов нет' : 'В списке «Просмотрено» нет сериалов');
+        if (typeof onDone === 'function') onDone({ checked: 0, returned: 0 });
+        return;
+      }
+
+      // Сортируем от самых давно не проверявшихся к недавним (устраняет «ловушку первых 25 сериалов»)
+      stale.sort(function (a, b) {
+        return (Number(a._tvCheckedAt || 0) || 0) - (Number(b._tvCheckedAt || 0) || 0);
+      });
+
+      var batchLimit = force ? 60 : ((typeof isLiteMode === 'function' && isLiteMode()) ? 15 : 25);
+      var hasMoreBatches = stale.length > batchLimit;
+      var candidates = stale.slice(0, batchLimit);
+
+      // Если после этой пачки больше нет непроверенных сериалов — фиксируем кулдаун профиля
+      if (!hasMoreBatches) {
+        try { Lampa.Storage.set(lastRunKey, now); } catch (e) {}
+      }
+      if (force) noty('Проверяем новые сезоны (' + candidates.length + ' из ' + totalTv + ')...');
 
       tvCheckRunning = true;
       var todayStr = getTodayIsoDate();
       var idx = 0;
-      var anyReturned = false;
+      var returnedTitles = [];
       var anyMetaChanged = false;
 
       function next() {
@@ -3158,10 +3224,15 @@
           if (anyMetaChanged) {
             setWatchedList(getWatchedList());
           }
-          if (anyReturned) {
+          if (returnedTitles.length) {
             if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
             if (typeof scheduleCardBadges === 'function') scheduleCardBadges(false);
+            if (typeof refreshTopPersonalRowsInPlace === 'function') refreshTopPersonalRowsInPlace();
+            noty('Новый сезон / серия → «Смотрю сейчас»: ' + returnedTitles.slice(0, 3).join(', ') + (returnedTitles.length > 3 ? ' (+' + (returnedTitles.length - 3) + ')' : ''));
+          } else if (force) {
+            noty('Проверено сериалов: ' + candidates.length + ' — новых сезонов пока нет');
           }
+          if (typeof onDone === 'function') onDone({ checked: candidates.length, returned: returnedTitles.length });
           return;
         }
 
@@ -3179,9 +3250,12 @@
                 if (details && details.backdrop_path) cardForWatch.backdrop_path = details.backdrop_path;
                 if (details && details.vote_average) cardForWatch.vote_average = details.vote_average;
                 if (details && details.name) cardForWatch.name = details.name;
+                if (res.info && Number(res.info.season) > 0) {
+                  cardForWatch.number_of_seasons = Math.max(Number(cardForWatch.number_of_seasons || 1), Number(res.info.season));
+                }
                 addToWatching(cardForWatch, null);
               }
-              anyReturned = true;
+              returnedTitles.push(getCardTitle(details && details.name ? details : item));
             } else if (res.action === 'baseline' && res.meta) {
               var curList = getWatchedList();
               for (var j = 0; j < curList.length; j++) {
@@ -3197,9 +3271,9 @@
               }
             }
           } catch (err) {}
-          setTimeout(next, 450);
+          setTimeout(next, force ? 220 : 450);
         }, function () {
-          setTimeout(next, 450);
+          setTimeout(next, force ? 220 : 450);
         });
       }
 
@@ -3207,6 +3281,7 @@
     } catch (e) {
       tvCheckRunning = false;
       logWarn('checkWatchedSeriesForUpdates', e);
+      if (typeof onDone === 'function') onDone({ error: true });
     }
   }
 
@@ -26249,7 +26324,7 @@
       }, 'popup_badge');
       addSettingsTrigger(COMP_LISTS, 'show_favorites_now', 'Показывать ряд «Избранное»', 'Выводить ваш список избранного на главной странице', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'track_ongoing_episodes', 'Новые серии онгоингов в «Смотрю сейчас»', 'Золотая плашка после досмотра последней серии торрента + автоподбор нового торрента', true, function (on) { if (on) checkWatchingNextEpisodes(true); });
-      addSettingsTrigger(COMP_LISTS, 'auto_watch_new_seasons', 'Новые сезоны просмотренных → в «Смотрю сейчас»', 'Автоматически возвращать сериал на верхнюю полку при выходе нового сезона', true);
+      addSettingsTrigger(COMP_LISTS, 'auto_watch_new_seasons', 'Новые сезоны просмотренных → в «Смотрю сейчас»', 'Автоматически возвращать сериал на верхнюю полку при выходе нового сезона', true, function (on) { if (on) checkWatchedSeriesForUpdates(true); });
       addSettingsTrigger(COMP_LISTS, 'hide_watched', 'Скрывать просмотренное с главной', 'Убирать отмеченные как просмотренные фильмы и сериалы из подборок', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'hide_watching', 'Скрывать «Смотрю сейчас» из подборок', 'Не дублировать фильмы и сериалы из «Смотрю сейчас» в остальных рядах главной', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'auto_mark_watched', 'Автоматически отмечать просмотренным (≥90%)', 'Переносит фильм в «Просмотрено» при досмотре ≥90%, а сериал — после последней серии последнего сезона', true);
@@ -26263,6 +26338,7 @@
       addSettingsButtons(COMP_LISTS, [
         { id: 'favorites_list_btn', name: 'Список избранного', desc: 'Открыть и отредактировать сохранённые фильмы и сериалы', onChange: openFavoritesMenuSelect },
         { id: 'watched_list_btn', name: 'Список просмотренного', desc: 'Посмотреть отмеченные фильмы и вернуть нужные обратно', onChange: openWatchedMenuSelect },
+        { id: 'watched_check_seasons_btn', name: '🔄 Проверить новые сезоны сериалов', desc: 'Принудительно проверить просмотренные сериалы в TMDB и вернуть вышедшие сезоны в «Смотрю сейчас»', onChange: function () { checkWatchedSeriesForUpdates(true); } },
         { id: 'watching_clear_btn', name: 'Очистить список «Смотрю сейчас»', desc: 'Удалить все карточки с верхней полки', onChange: confirmClearWatching },
         { id: 'favorites_clear_btn', name: 'Очистить список избранного', desc: 'Удалить все сохранённые карточки избранного', onChange: confirmClearFavorites },
         { id: 'watched_clear_btn', name: 'Очистить список просмотренного', desc: 'Удалить все отметки о просмотре', onChange: confirmClearWatched }
@@ -26381,8 +26457,8 @@
           }
         }, delayMs);
       }
+      scheduleIdleWhenNotTouching(function () { checkWatchedSeriesForUpdates(false); }, 15000);
       if (!isLiteMode()) {
-        scheduleIdleWhenNotTouching(function () { checkWatchedSeriesForUpdates(false); }, 15000);
         scheduleIdleWhenNotTouching(checkWatchingNextEpisodes, 26000);
       }
       if (!window.__ru_periodic_sync_timer) {
@@ -26392,6 +26468,7 @@
             if (isBlockingOverlayActive()) return;
             if (typeof requestBackgroundPull === 'function') requestBackgroundPull('periodic_idle', 180000);
             if (typeof refreshFriendsAndRecs === 'function') refreshFriendsAndRecs({ allowPopup: true, minIntervalMs: 180000 });
+            if (typeof checkWatchedSeriesForUpdates === 'function') checkWatchedSeriesForUpdates(false);
           } catch (ePer) {}
         }, 4 * 60 * 1000);
       }
