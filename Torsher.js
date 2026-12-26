@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.110';
-  var PLUGIN_VER_NUM = 9996;
+  var PLUGIN_VER = 'v0.99.113';
+  var PLUGIN_VER_NUM = 9999;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -8100,24 +8100,50 @@
 
       if (window.Lampa && Lampa.Select && typeof Lampa.Select.show === 'function') {
         Lampa.Select.show({
-          title: shouldRemember ? 'Другие варианты (запомнить выбор)' : 'Другие варианты главной',
+          title: 'Другие варианты главной',
+          _ru_custom_select: true,
           items: items,
           onSelect: function (a) {
             if (!a || !a.mode) return;
-            setLastModalMode(a.mode);
-            if (shouldRemember && isValidConcreteMode(a.mode)) {
-              try {
-                Lampa.Storage.set(PLUGIN_ID + '_start_mode', a.mode);
-                markSettingsUpdated();
-                scheduleSyncPush('settings');
-                noty('Запомнено: ' + getTitleForMode(a.mode));
-              } catch (e) {}
+            var pickedMode = a.mode;
+            var pickedTitle = getTitleForMode(pickedMode);
+            function commitOtherMode(saveAsDefault) {
+              setLastModalMode(pickedMode);
+              if (saveAsDefault && isValidConcreteMode(pickedMode)) {
+                try {
+                  Lampa.Storage.set(PLUGIN_ID + '_start_mode', pickedMode);
+                  markSettingsUpdated();
+                  if ((typeof isLocalHomePerDevice !== 'function' || !isLocalHomePerDevice()) && typeof scheduleSyncPush === 'function') {
+                    scheduleSyncPush('start_mode', 1200);
+                  }
+                  noty('✅ Главная сохранена: ' + pickedTitle);
+                } catch (e) {}
+              }
+              var needReload = lastRenderedMode !== pickedMode;
+              currentMode = pickedMode;
+              backToController('content');
+              if (needReload) reloadMain(pickedMode, false);
+              setTimeout(addLeftMenuButtons, 200);
             }
-            var needReload = lastRenderedMode !== a.mode;
-            currentMode = a.mode;
-            backToController('content');
-            if (needReload) reloadMain(a.mode, false);
-            setTimeout(addLeftMenuButtons, 200);
+            if (isValidConcreteMode(pickedMode)) {
+              Lampa.Select.show({
+                title: 'Открыть «' + pickedTitle + '» — сохранить и больше не спрашивать?',
+                _ru_custom_select: true,
+                items: [
+                  { title: '✅ Сохранить и больше не спрашивать', subtitle: 'Всегда открывать «' + pickedTitle + '» при запуске', save: true, selected: true },
+                  { title: '▶ Только на этот раз (спрашивать снова)', subtitle: 'При следующем запуске снова показать выбор', save: false }
+                ],
+                onSelect: function (c) {
+                  if (!c) return;
+                  commitOtherMode(!!c.save);
+                },
+                onBack: function () {
+                  openOtherStartModesPicker(false, fallbackMode);
+                }
+              });
+            } else {
+              commitOtherMode(false);
+            }
           },
           onBack: function () {
             // Выбор не сделан — start_mode остаётся прежним ('ask'), на следующем запуске окно снова появится
@@ -8219,26 +8245,27 @@
         }
       }
 
-      function applyMode(newMode) {
+      function applyMode(newMode, forceSaveFlag) {
         if (closed) return;
         closed = true;
         isModalOpen = false;
         stopAll();
 
         if (newMode === '__other__') {
-          var saveFlag = rememberChoice;
-          openOtherStartModesPicker(saveFlag, autoMode);
+          openOtherStartModesPicker(false, autoMode);
           return;
         }
 
+        var shouldSaveStart = (typeof forceSaveFlag === 'boolean') ? forceSaveFlag : rememberChoice;
         setLastModalMode(newMode);
-        if (rememberChoice && isValidConcreteMode(newMode)) {
+        if (shouldSaveStart && isValidConcreteMode(newMode)) {
           try {
             Lampa.Storage.set(PLUGIN_ID + '_start_mode', newMode);
             if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
             if ((typeof isLocalHomePerDevice !== 'function' || !isLocalHomePerDevice()) && typeof scheduleSyncPush === 'function') {
               scheduleSyncPush('start_mode', 1200);
             }
+            noty('✅ Главная сохранена: ' + getTitleForMode(newMode));
           } catch (e) {}
         }
 
@@ -8248,6 +8275,32 @@
         if (needReload) reloadMain(newMode, false);
         setTimeout(addLeftMenuButtons, 200);
         runPendingStartupSync();
+      }
+
+      function confirmSaveStartModeStep(pickedMode) {
+        if (closed) return;
+        cancelTimer();
+        var pickedTitle = getTitleForMode(pickedMode);
+        lastRenderAt = Date.now();
+        Lampa.Select.show({
+          _ruOwn: true,
+          _ru_custom_select: true,
+          title: 'Открыть «' + pickedTitle + '» — сохранить и больше не спрашивать?',
+          items: [
+            { title: '✅ Сохранить и больше не спрашивать', subtitle: 'Всегда открывать «' + pickedTitle + '» при запуске', save: true, selected: true },
+            { title: '▶ Только на этот раз (спрашивать снова)', subtitle: 'При следующем запуске снова показать выбор', save: false }
+          ],
+          onSelect: function (c) {
+            if (!c) return;
+            applyMode(pickedMode, !!c.save);
+          },
+          onBack: function () {
+            if (closed) return;
+            setTimeout(function () {
+              if (!closed) renderSelect(false);
+            }, 40);
+          }
+        });
       }
 
       function attachBackdropGuard() {
@@ -8286,12 +8339,7 @@
           { title: 'Мир', mode: 'world', selected: autoMode === 'world' },
           { title: 'Комбинация', mode: 'combo', selected: autoMode === 'combo' },
           { title: 'Стандарт', mode: 'standard', selected: autoMode === 'standard' },
-          { title: 'Другие варианты', mode: '__other__' },
-          {
-            title: (rememberChoice ? '☑ ' : '☐ ') + 'Запомнить выбор',
-            mode: '__remember__',
-            subtitle: rememberChoice ? 'Включено' : ''
-          }
+          { title: 'Другие варианты', mode: '__other__' }
         ];
 
         Lampa.Select.show({
@@ -8302,15 +8350,11 @@
           items: items,
           onSelect: function (a) {
             if (!a || !a.mode) return;
-            if (a.mode === '__remember__') {
-              cancelTimer();
-              rememberChoice = !rememberChoice;
-              setTimeout(function () {
-                if (!closed) renderSelect(false);
-              }, 40);
+            if (a.mode === '__other__') {
+              applyMode('__other__');
               return;
             }
-            applyMode(a.mode);
+            confirmSaveStartModeStep(a.mode);
           },
           onBack: function () {
             if (closed) return;
@@ -10762,6 +10806,7 @@
         show_favorites_now: getBool('show_favorites_now', true),
         favorites_sort: getFavoritesSort(),
         track_ongoing_episodes: getBool('track_ongoing_episodes', true),
+        account_color: (typeof getActiveAccount === 'function' && getActiveAccount() && getActiveAccount().color) ? String(getActiveAccount().color) : '',
         kids_show_quick_torrents: getBool('kids_show_quick_torrents', false),
         card_buttons_scroll: getBool('card_buttons_scroll', true),
         auto_mark_watched: getBool('auto_mark_watched', true),
@@ -10859,6 +10904,13 @@
     if (typeof s.show_favorites_now === 'boolean') setBool('show_favorites_now', s.show_favorites_now);
     if (typeof s.favorites_sort === 'string') setFavoritesSort(s.favorites_sort);
     if (typeof s.track_ongoing_episodes === 'boolean') setBool('track_ongoing_episodes', s.track_ongoing_episodes);
+    if (typeof s.account_color === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.account_color) && typeof getActiveAccount === 'function' && typeof updateAccountRecord === 'function') {
+      var actForCol = getActiveAccount();
+      if (actForCol && !actForCol.isKids && String(actForCol.color || '').toLowerCase() !== s.account_color.toLowerCase()) {
+        updateAccountRecord(actForCol.id, { color: s.account_color });
+        if (typeof updateHeaderAccountIcon === 'function') updateHeaderAccountIcon();
+      }
+    }
     if (typeof s.kids_show_quick_torrents === 'boolean') { setBool('kids_show_quick_torrents', s.kids_show_quick_torrents); try { $('body').toggleClass('ru-kids-allow-torrents', !!s.kids_show_quick_torrents); } catch (eKt) {} }
     if (typeof s.card_buttons_scroll === 'boolean') setBool('card_buttons_scroll', s.card_buttons_scroll);
     if (typeof s.auto_mark_watched === 'boolean') setBool('auto_mark_watched', s.auto_mark_watched);
@@ -12599,6 +12651,15 @@
       if (bodyObj !== null && bodyObj !== undefined) {
         xhr.setRequestHeader('Content-Type', 'application/json');
       }
+      try {
+        var devAcc = (typeof getActiveAccount === 'function') ? getActiveAccount() : null;
+        if (devAcc && devAcc.deviceId && (!extraHeaders || !extraHeaders['X-Torsher-Device-Id'])) {
+          xhr.setRequestHeader('X-Torsher-Device-Id', String(devAcc.deviceId));
+        }
+        if (typeof PLUGIN_VER === 'string' && PLUGIN_VER && (!extraHeaders || !extraHeaders['X-Torsher-App-Version'])) {
+          xhr.setRequestHeader('X-Torsher-App-Version', PLUGIN_VER);
+        }
+      } catch (eDevHdr) {}
       if (extraHeaders && typeof extraHeaders === 'object') {
         var hKeys = Object.keys(extraHeaders);
         for (var hi = 0; hi < hKeys.length; hi++) {
@@ -12615,6 +12676,17 @@
         try {
           if (typeof xhr.getResponseHeader === 'function') {
             respEtag = String(xhr.getResponseHeader('ETag') || '');
+            var lastDevRaw = String(xhr.getResponseHeader('X-Torsher-Last-Sync-Device') || '').trim();
+            if (lastDevRaw && typeof getActiveAccount === 'function' && typeof updateAccountRecord === 'function') {
+              var aCur = getActiveAccount();
+              if (aCur && aCur.id) {
+                var decDev = lastDevRaw;
+                try { decDev = decodeURIComponent(lastDevRaw); } catch (eDec) {}
+                if (decDev && decDev !== aCur.lastSyncDeviceName) {
+                  updateAccountRecord(aCur.id, { lastSyncDeviceName: decDev });
+                }
+              }
+            }
           }
         } catch (eEt) {}
         cb(null, xhr.status, parsed, respEtag);
@@ -12739,6 +12811,9 @@
       }
 
       lastSyncPullAt = Date.now();
+      if (typeof syncLinkedTorrServerProfileIfNeeded === 'function') {
+        try { syncLinkedTorrServerProfileIfNeeded(); } catch (eTsSync) {}
+      }
       var hasRemote = status === 200 && remoteData && typeof remoteData === 'object' && remoteData.plugin === 'torsher';
       var merged = hasRemote ? mergeProfileSnapshots(localSnap, remoteData) : localSnap;
       var mergedDig = snapshotDigest(merged);
@@ -13045,7 +13120,9 @@
     if (st === 'offline') return 'Офлайн (локальная копия)';
     if (st === 'ok' && acc && acc.lastSyncAt) {
       var mins = Math.max(0, Math.floor((Date.now() - acc.lastSyncAt) / 60000));
-      return mins < 1 ? 'Синхронизировано только что' : ('Синхронизировано ' + mins + ' мин назад');
+      var baseTxt = mins < 1 ? 'Синхронизировано только что' : ('Синхронизировано ' + mins + ' мин назад');
+      if (acc.lastSyncDeviceName) baseTxt += ' · ' + acc.lastSyncDeviceName;
+      return baseTxt;
     }
     return 'Готов к синхронизации';
   }
@@ -13249,9 +13326,11 @@
               if (!c || !c.hex) return;
               var patch = isKidsAcc ? { color: c.hex, kidsColor: c.hex } : { color: c.hex };
               updateAccountRecord(acc.id, patch);
-              if (isKidsAcc && typeof pushProfileMetaToServer === 'function') {
-                pushProfileMetaToServer(getAccountById(acc.id) || acc, { kidsColor: c.hex });
+              if (typeof pushProfileMetaToServer === 'function') {
+                pushProfileMetaToServer(getAccountById(acc.id) || acc, isKidsAcc ? { kidsColor: c.hex, color: c.hex } : { color: c.hex });
               }
+              if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+              if (typeof scheduleSyncPush === 'function') scheduleSyncPush('account_color', 900);
               updateHeaderAccountIcon();
               if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Цвет обновлён: ' + c.title);
               openEditAccountMenu(getAccountById(acc.id) || getActiveAccount(), true);
@@ -13928,6 +14007,274 @@
     }, 70);
   }
 
+  // === Облачные профили TorrServer (AES-256-GCM на сервере, локальное применение в Lampa.Storage) ===
+  function readLocalTorrServerConfig() {
+    try {
+      return {
+        url: String(Lampa.Storage.get('torrserver_url', '') || '').trim(),
+        url_two: String(Lampa.Storage.get('torrserver_url_two', '') || '').trim(),
+        use_link: (String(Lampa.Storage.get('torrserver_use_link', 'one') || 'one') === 'two') ? 'two' : 'one',
+        auth: !!Lampa.Storage.get('torrserver_auth', false),
+        login: String(Lampa.Storage.get('torrserver_login', '') || '').trim(),
+        password: String(Lampa.Storage.get('torrserver_password', '') || '')
+      };
+    } catch (e) {
+      return { url: '', url_two: '', use_link: 'one', auth: false, login: '', password: '' };
+    }
+  }
+
+  function applyLocalTorrServerConfig(cfg) {
+    if (!cfg || typeof cfg !== 'object') return false;
+    try {
+      Lampa.Storage.set('torrserver_url', String(cfg.url || '').trim());
+      Lampa.Storage.set('torrserver_url_two', String(cfg.url_two || '').trim());
+      Lampa.Storage.set('torrserver_use_link', (String(cfg.use_link || 'one') === 'two') ? 'two' : 'one');
+      Lampa.Storage.set('torrserver_auth', !!cfg.auth);
+      Lampa.Storage.set('torrserver_login', String(cfg.login || '').trim());
+      Lampa.Storage.set('torrserver_password', String(cfg.password || ''));
+      return true;
+    } catch (e) {
+      logWarn('applyLocalTorrServerConfig', e);
+      return false;
+    }
+  }
+
+  function getLinkedTorrServerProfileId() {
+    try { return String(Lampa.Storage.get(PLUGIN_ID + '_ts_linked_profile_id', '') || '').trim(); } catch (e) { return ''; }
+  }
+
+  function setLinkedTorrServerProfileId(id, updatedAt, skipDeviceSync) {
+    var cleanId = String(id || '').trim();
+    try {
+      Lampa.Storage.set(PLUGIN_ID + '_ts_linked_profile_id', cleanId);
+      Lampa.Storage.set(PLUGIN_ID + '_ts_linked_updated_at', String(Number(updatedAt || 0) || 0));
+    } catch (e) {}
+    if (!skipDeviceSync && typeof syncCurrentDeviceConfigToServer === 'function') {
+      try { syncCurrentDeviceConfigToServer(null, { linkedTsProfileId: cleanId }); } catch (eDs) {}
+    }
+  }
+
+  function formatTorrServerProfileSubtitle(p, linkedId) {
+    var cfg = (p && p.config) || {};
+    var parts = [];
+    if (linkedId && p && p.id === linkedId) parts.push('🔗 Привязан к этому устройству');
+    parts.push(cfg.use_link === 'two' ? 'Активен: Доп.' : 'Активен: Основной');
+    if (cfg.url && cfg.url_two) parts.push('2 адреса');
+    else if (cfg.url || cfg.url_two) parts.push('1 адрес');
+    if (cfg.auth) parts.push('🔒 Авторизация');
+    if (p && Array.isArray(p.linkedDevices) && p.linkedDevices.length) {
+      var dNames = p.linkedDevices.slice(0, 3).map(function (d) { return (d.icon ? d.icon + ' ' : '') + (d.name || ''); });
+      if (p.linkedDevices.length > 3) dNames.push('+' + (p.linkedDevices.length - 3));
+      parts.push('Устр.: ' + dNames.join(', '));
+    }
+    return parts.join(' • ');
+  }
+
+  function fetchCloudTorrServerProfiles(cb) {
+    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    if (!acc || !getEffectiveServerUrl(acc) || !String(acc.token || acc.key || '').trim()) {
+      if (typeof cb === 'function') cb('not_connected', []);
+      return;
+    }
+    if (typeof friendsApiRequest !== 'function') {
+      if (typeof cb === 'function') cb('unavailable', []);
+      return;
+    }
+    friendsApiRequest('GET', '/api/torrserver/profiles', null, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok) {
+        if (typeof cb === 'function') cb(status === 404 ? 'upgrade_server' : 'error', []);
+        return;
+      }
+      if (typeof cb === 'function') cb(null, Array.isArray(data.profiles) ? data.profiles : []);
+    }, acc);
+  }
+
+  function saveCloudTorrServerProfile(payload, cb) {
+    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    if (!acc || !getEffectiveServerUrl(acc) || !String(acc.token || acc.key || '').trim() || typeof friendsApiRequest !== 'function') {
+      if (typeof cb === 'function') cb('not_connected', null);
+      return;
+    }
+    friendsApiRequest('POST', '/api/torrserver/profiles', payload, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok) {
+        if (typeof cb === 'function') cb((data && data.error) || 'error', null);
+        return;
+      }
+      if (typeof cb === 'function') cb(null, data);
+    }, acc);
+  }
+
+  function deleteCloudTorrServerProfile(id, cb) {
+    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    if (!acc || !getEffectiveServerUrl(acc) || !String(acc.token || acc.key || '').trim() || typeof friendsApiRequest !== 'function') {
+      if (typeof cb === 'function') cb('not_connected', null);
+      return;
+    }
+    friendsApiRequest('POST', '/api/torrserver/profiles/delete', { id: id }, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok) {
+        if (typeof cb === 'function') cb('error', null);
+        return;
+      }
+      if (typeof cb === 'function') cb(null, data);
+    }, acc);
+  }
+
+  var lastLinkedTsSyncAt = 0;
+  function syncLinkedTorrServerProfileIfNeeded() {
+    var linkedId = getLinkedTorrServerProfileId();
+    if (!linkedId) return;
+    if (Date.now() - lastLinkedTsSyncAt < 30000) return;
+    lastLinkedTsSyncAt = Date.now();
+    var localUpdatedAt = 0;
+    try { localUpdatedAt = Number(Lampa.Storage.get(PLUGIN_ID + '_ts_linked_updated_at', '0')) || 0; } catch (e) {}
+    fetchCloudTorrServerProfiles(function (err, list) {
+      if (err || !Array.isArray(list) || !list.length) return;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].id === linkedId) {
+          var remTs = Number(list[i].updatedAt || 0) || 0;
+          if (remTs > localUpdatedAt && list[i].config) {
+            applyLocalTorrServerConfig(list[i].config);
+            setLinkedTorrServerProfileId(linkedId, remTs);
+          }
+          break;
+        }
+      }
+    });
+  }
+
+  function openCloudTorrServerMenu(onBackCb) {
+    if (!window.Lampa || !Lampa.Select) return;
+    var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    var goBack = function () {
+      if (typeof onBackCb === 'function') onBackCb();
+      else backToController('settings_component');
+    };
+    if (!acc || !getEffectiveServerUrl(acc) || !String(acc.token || acc.key || '').trim()) {
+      noty('Сначала войдите в сетевой аккаунт Торшера в разделе «Синхронизация»');
+      return;
+    }
+    noty('☁️ Загружаем профили TorrServer с сервера...');
+    fetchCloudTorrServerProfiles(function (err, profiles) {
+      if (err === 'upgrade_server') {
+        noty('Обновите server.js на сервере до v8.15 для облачных профилей TorrServer');
+        return;
+      }
+      if (err) {
+        noty('Не удалось загрузить профили TorrServer с сервера');
+        return;
+      }
+      var linkedId = getLinkedTorrServerProfileId();
+      var localCfg = readLocalTorrServerConfig();
+      var hasLocalUrl = !!(localCfg.url || localCfg.url_two);
+      var items = [
+        {
+          title: '💾 Сохранить текущие настройки TorrServer на сервер',
+          subtitle: hasLocalUrl
+            ? ('Зашифрует и сохранит настройки из меню TorrServer Lampa (' + (localCfg.use_link === 'two' ? 'Доп.' : 'Основной') + ')')
+            : 'Сначала укажите адрес в стандартных настройках TorrServer Lampa',
+          action: 'save_new'
+        }
+      ];
+      for (var i = 0; i < profiles.length; i++) {
+        var p = profiles[i];
+        items.push({
+          title: (p.id === linkedId ? '🔗 ' : '☁️ ') + (p.name || 'TorrServer'),
+          subtitle: formatTorrServerProfileSubtitle(p, linkedId),
+          action: 'pick_profile',
+          profile: p
+        });
+      }
+      if (linkedId) {
+        items.push({
+          title: '🔓 Отвязать это устройство от автообновления TorrServer',
+          subtitle: 'Локальные настройки TorrServer останутся, но не будут обновляться с сервера',
+          action: 'unlink'
+        });
+      }
+
+      Lampa.Select.show({
+        title: '☁️ Профили TorrServer (' + profiles.length + ')',
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (sel) {
+          if (!sel) return;
+          if (sel.action === 'save_new') {
+            var cur = readLocalTorrServerConfig();
+            if (!cur.url && !cur.url_two) {
+              noty('В стандартных настройках TorrServer Lampa не указан адрес');
+              return;
+            }
+            promptTextValue('Название профиля TorrServer (например: Дом LAN, Дача)', '', function (nameVal) {
+              var cleanName = String(nameVal || '').trim();
+              if (!cleanName) { openCloudTorrServerMenu(onBackCb); return; }
+              saveCloudTorrServerProfile({ name: cleanName, config: cur }, function (sErr, sData) {
+                if (sErr) {
+                  noty('Ошибка сохранения профиля TorrServer');
+                } else {
+                  if (sData && sData.id) setLinkedTorrServerProfileId(sData.id, Date.now());
+                  noty('✅ Профиль TorrServer «' + cleanName + '» сохранён в зашифрованном виде');
+                }
+                setTimeout(function () { openCloudTorrServerMenu(onBackCb); }, 120);
+              });
+            });
+          } else if (sel.action === 'unlink') {
+            setLinkedTorrServerProfileId('', 0);
+            noty('Устройство отвязано от облачного профиля TorrServer');
+            setTimeout(function () { openCloudTorrServerMenu(onBackCb); }, 80);
+          } else if (sel.action === 'pick_profile' && sel.profile) {
+            var prof = sel.profile;
+            var pCfg = prof.config || {};
+            var isLinked = prof.id === linkedId;
+            Lampa.Select.show({
+              title: '☁️ ' + (prof.name || 'TorrServer'),
+              _ru_custom_select: true,
+              items: [
+                { title: '✅ Применить и привязать к этому устройству', subtitle: 'Запишет в стандартный TorrServer Lampa и будет подтягивать обновления', act: 'apply_link', selected: true },
+                { title: '📥 Применить разово (без привязки)', subtitle: 'Запишет адреса, рабочий сервер и авторизацию в TorrServer Lampa', act: 'apply_once' },
+                { title: '🔄 Обновить этот профиль с текущего устройства', subtitle: 'Перезапишет профиль на сервере текущими настройками TorrServer Lampa', act: 'overwrite' },
+                { title: '🗑 Удалить профиль с сервера', subtitle: 'Удалит только этот профиль из облака', act: 'delete' }
+              ],
+              onSelect: function (act) {
+                if (!act) return;
+                if (act.act === 'apply_link' || act.act === 'apply_once') {
+                  applyLocalTorrServerConfig(pCfg);
+                  if (act.act === 'apply_link') setLinkedTorrServerProfileId(prof.id, prof.updatedAt || Date.now());
+                  noty('✅ Настройки TorrServer «' + prof.name + '» применены в Lampa!');
+                  setTimeout(function () { openCloudTorrServerMenu(onBackCb); }, 100);
+                } else if (act.act === 'overwrite') {
+                  var freshCfg = readLocalTorrServerConfig();
+                  if (!freshCfg.url && !freshCfg.url_two) {
+                    noty('В стандартных настройках TorrServer Lampa нет адреса');
+                    return;
+                  }
+                  saveCloudTorrServerProfile({ id: prof.id, name: prof.name, config: freshCfg }, function (oErr) {
+                    if (oErr) noty('Не удалось обновить профиль TorrServer');
+                    else {
+                      if (isLinked) setLinkedTorrServerProfileId(prof.id, Date.now());
+                      noty('✅ Профиль «' + prof.name + '» обновлён на сервере');
+                    }
+                    setTimeout(function () { openCloudTorrServerMenu(onBackCb); }, 100);
+                  });
+                } else if (act.act === 'delete') {
+                  deleteCloudTorrServerProfile(prof.id, function (dErr) {
+                    if (dErr) noty('Не удалось удалить профиль TorrServer');
+                    else {
+                      if (isLinked) setLinkedTorrServerProfileId('', 0);
+                      noty('🗑 Профиль «' + prof.name + '» удалён с сервера');
+                    }
+                    setTimeout(function () { openCloudTorrServerMenu(onBackCb); }, 100);
+                  });
+                }
+              },
+              onBack: function () { openCloudTorrServerMenu(onBackCb); }
+            });
+          }
+        },
+        onBack: goBack
+      });
+    });
+  }
+
   function openSyncServerCodeInput(onSaved) {
     promptTextValue('Код сервера (30 симв.: A-z, А-я, 0-9, символы)', '', function (val) {
       var clean = String(val || '').trim();
@@ -13962,6 +14309,153 @@
     var f = Array.isArray(snap.favorites) ? snap.favorites.length : 0;
     var d = Array.isArray(snap.watched) ? snap.watched.length : 0;
     return (w + f + d) === 0;
+  }
+
+  function resetSoleProfileToCleanLocal(target) {
+    suppressSyncHooks = true;
+    try {
+      var cleanId = (target && target.id) ? target.id : ('acc_' + Date.now());
+      var cleanAcc = {
+        id: cleanId,
+        name: 'Основной',
+        server: '',
+        key: '',
+        token: '',
+        login: '',
+        userId: '',
+        color: (typeof ACCOUNT_COLORS !== 'undefined' && ACCOUNT_COLORS[0] && ACCOUNT_COLORS[0].hex) ? ACCOUNT_COLORS[0].hex : '#facc15',
+        isKids: false,
+        kidsAge: '',
+        kidsAvatar: '',
+        kidsColor: '',
+        pinHash: '',
+        lastSyncAt: 0,
+        lastSyncStatus: 'local',
+        dirty: false
+      };
+      saveAccountsList([cleanAcc]);
+      try { Lampa.Storage.set(PLUGIN_ID + '_active_account_id', cleanId); } catch (eId) {}
+      try { Lampa.Storage.set(PLUGIN_ID + '_profile_data_' + cleanId, ''); } catch (ePd) {}
+      try { Lampa.Storage.set(PLUGIN_ID + '_snap_' + cleanId, ''); } catch (eSn) {}
+      try { Lampa.Storage.set(PLUGIN_ID + '_watching_list', []); } catch (eW) {}
+      try { Lampa.Storage.set(PLUGIN_ID + '_favorites_list', []); } catch (eF) {}
+      try { Lampa.Storage.set(PLUGIN_ID + '_watched_list', []); } catch (eWd) {}
+      try { Lampa.Storage.set(PLUGIN_ID + '_hidden_list', []); } catch (eH) {}
+      try { Lampa.Storage.set(PLUGIN_ID + '_settings_updated_at', '0'); } catch (eSu) {}
+      if (typeof saveTombstones === 'function') saveTombstones({});
+      try { delete syncLastEtagByAcc[cleanId]; } catch (eEt) {}
+      try { watchedStore.invalidate(); watchingStore.invalidate(); favoritesStore.invalidate(); hiddenStore.invalidate(); } catch (eInv) {}
+      try { $('body').removeClass('ru-kids-profile'); } catch (eKb) {}
+      updateHeaderAccountIcon();
+      if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons();
+      if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
+      if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Профиль очищен. Данные на сервере не затронуты');
+    } catch (eRst) {
+      logWarn('resetSoleProfileToCleanLocal', eRst);
+    } finally {
+      suppressSyncHooks = false;
+    }
+  }
+
+  function showPostProfileRemovalNextStep(removedName, hadOtherProfiles, removedWasActive) {
+    try {
+      var rest = getAccountsList();
+      if (!window.Lampa || !Lampa.Select) {
+        if (typeof reloadMain === 'function') reloadMain(currentMode || 'combo', false);
+        return;
+      }
+
+      if (!hadOtherProfiles || rest.length <= 1 && !hadOtherProfiles) {
+        Lampa.Select.show({
+          title: 'Профиль «' + removedName + '» очищен',
+          _ru_custom_select: true,
+          items: [
+            {
+              title: '🛠️ Запустить Мастер настройки',
+              subtitle: 'Войти в другой аккаунт по ключу / 6-значному ТВ-коду или настроить заново',
+              action: 'wizard',
+              selected: true
+            },
+            {
+              title: '👤 Продолжить с локальным профилем',
+              subtitle: 'Остаться в чистом локальном профиле «Основной» без мастера',
+              action: 'local'
+            }
+          ],
+          onSelect: function (sel) {
+            if (sel && sel.action === 'wizard' && typeof openOnboardingWizard === 'function') {
+              setTimeout(function () { openOnboardingWizard({ mode: 'first_run' }); }, 80);
+              return;
+            }
+            if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Используется чистый локальный профиль «Основной»');
+            if (typeof reloadMain === 'function') reloadMain(currentMode || 'combo', false);
+          },
+          onBack: function () {
+            if (typeof reloadMain === 'function') reloadMain(currentMode || 'combo', false);
+          }
+        });
+        return;
+      }
+
+      function openChooseRemainingProfile() {
+        var rem = getAccountsList();
+        if (rem.length >= 2 && typeof openProfilePickerOverlay === 'function') {
+          setTimeout(function () { openProfilePickerOverlay(null, { force: true }); }, 80);
+          return;
+        }
+        if (rem.length === 1) {
+          switchAccount(rem[0].id, { force: true });
+          return;
+        }
+        if (typeof reloadMain === 'function') reloadMain(currentMode || 'combo', false);
+      }
+
+      var nextItems = [
+        {
+          title: '🛠️ Запустить Мастер настройки',
+          subtitle: 'Добавить новый аккаунт (войти по ключу, ТВ-коду или создать локальный)',
+          action: 'wizard',
+          selected: true
+        },
+        {
+          title: '👥 Выбрать профиль (' + rest.length + ')',
+          subtitle: rest.length === 1
+            ? ('Перейти в оставшийся профиль «' + (rest[0].name || 'Профиль') + '»')
+            : 'Открыть выбор из оставшихся профилей на устройстве',
+          action: 'pick'
+        }
+      ];
+      if (!removedWasActive) {
+        var curNow = getActiveAccount();
+        nextItems.push({
+          title: '↩️ Остаться в текущем профиле' + (curNow && curNow.name ? (' «' + curNow.name + '»') : ''),
+          subtitle: 'Вернуться в управление профилями',
+          action: 'stay'
+        });
+      }
+
+      Lampa.Select.show({
+        title: 'Профиль «' + removedName + '» удалён',
+        _ru_custom_select: true,
+        items: nextItems,
+        onSelect: function (sel) {
+          if (!sel) return;
+          if (sel.action === 'wizard' && typeof openOnboardingWizard === 'function') {
+            setTimeout(function () { openOnboardingWizard({ mode: 'add_user' }); }, 80);
+          } else if (sel.action === 'pick') {
+            openChooseRemainingProfile();
+          } else {
+            openManageProfilesMenu(true);
+          }
+        },
+        onBack: function () {
+          if (removedWasActive) openChooseRemainingProfile();
+          else openManageProfilesMenu(true);
+        }
+      });
+    } catch (ePost) {
+      logWarn('showPostProfileRemovalNextStep', ePost);
+    }
   }
 
   function openManageProfilesMenu(_pinVerified) {
@@ -14037,7 +14531,18 @@
               subItems.push({ title: '▶ Переключиться на этот профиль', action: 'switch' });
             }
             subItems.push({ title: '✏ Настроить профиль', subtitle: 'Имя, аватар, цвет, детский режим и PIN', action: 'edit' });
-            if (getAccountsList().length > 1) {
+            var curAccountsAll = getAccountsList();
+            var isSoleProfile = curAccountsAll.length <= 1;
+            var isCloudTarget = !!(target.token || target.key);
+            if (isSoleProfile) {
+              subItems.push({
+                title: isCloudTarget ? '🚪 Выйти из аккаунта и очистить устройство' : '🗑 Очистить профиль и сбросить данные',
+                subtitle: isCloudTarget
+                  ? 'Отвяжет аккаунт на этом устройстве (данные на сервере и адрес сервера сохранятся)'
+                  : 'Очистит локальные списки и сбросит профиль до чистого',
+                action: 'delete'
+              });
+            } else {
               subItems.push({ title: '🗑 Удалить профиль с этого устройства', subtitle: 'Данные на сервере не удаляются', action: 'delete' });
             }
             Lampa.Select.show({
@@ -14050,23 +14555,38 @@
                 } else if (act.action === 'edit') {
                   openEditAccountMenu(target, true);
                 } else if (act.action === 'delete') {
+                  var confirmTitle = isSoleProfile
+                    ? (isCloudTarget ? ('Выйти из «' + target.name + '» и очистить устройство?') : ('Очистить профиль «' + target.name + '»?'))
+                    : ('Удалить профиль «' + target.name + '» с устройства?');
+                  var confirmYes = isSoleProfile
+                    ? (isCloudTarget ? 'Да, выйти и очистить' : 'Да, очистить профиль')
+                    : 'Да, удалить локально';
                   Lampa.Select.show({
-                    title: 'Удалить профиль «' + target.name + '» с устройства?',
+                    title: confirmTitle,
+                    _ru_custom_select: true,
                     items: [
-                      { title: 'Да, удалить локально', confirm: true },
+                      { title: confirmYes, confirm: true },
                       { title: 'Отмена', confirm: false }
                     ],
                     onSelect: function (c) {
                       if (!c || !c.confirm) { openManageProfilesMenu(true); return; }
-                      var rest = getAccountsList().filter(function (x) { return x.id !== target.id; });
-                      if (!rest.length) return;
-                      saveAccountsList(rest);
-                      try { Lampa.Storage.set(PLUGIN_ID + '_profile_data_' + target.id, ''); } catch (eDel) {}
-                      if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Профиль «' + target.name + '» удалён');
-                      if (isAct2 && rest.length) {
-                        switchAccount(rest[0].id, { force: true, skipPinCheck: true });
+                      var beforeList = getAccountsList();
+                      if (beforeList.length <= 1) {
+                        resetSoleProfileToCleanLocal(target);
+                        showPostProfileRemovalNextStep(target.name || 'Профиль', false, true);
                       } else {
-                        openManageProfilesMenu(true);
+                        var rest = beforeList.filter(function (x) { return x.id !== target.id; });
+                        saveAccountsList(rest);
+                        try { Lampa.Storage.set(PLUGIN_ID + '_profile_data_' + target.id, ''); } catch (eDel) {}
+                        try { Lampa.Storage.set(PLUGIN_ID + '_snap_' + target.id, ''); } catch (eDel2) {}
+                        try { delete syncLastEtagByAcc[target.id]; } catch (eDel3) {}
+                        if (isAct2 && rest.length) {
+                          switchAccount(rest[0].id, { force: true, skipPinCheck: true, skipReload: true });
+                        }
+                        updateHeaderAccountIcon();
+                        if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons();
+                        if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Профиль «' + target.name + '» удалён с устройства');
+                        showPostProfileRemovalNextStep(target.name || 'Профиль', true, isAct2);
                       }
                     },
                     onBack: function () { openManageProfilesMenu(true); }
@@ -14084,12 +14604,605 @@
     }
   }
 
+  // --- Персональный реестр устройств (v0.99.113 / server.js v8.16) ---
+  var DEVICE_TYPE_LIST = [
+    { id: 'tv_box', icon: '📺', label: 'ТВ-бокс', desc: 'Android TV / Apple TV / медиаприставка' },
+    { id: 'tv', icon: '🖥️', label: 'Телевизор', desc: 'Smart TV (WebOS, Tizen, Android TV)' },
+    { id: 'smartphone', icon: '📱', label: 'Смартфон', desc: 'Телефон (Android / iOS)' },
+    { id: 'tablet', icon: '📲', label: 'Планшет', desc: 'Планшет (Android / iPad)' },
+    { id: 'switch', icon: '🎮', label: 'Nintendo Switch', desc: 'Консоль Nintendo Switch (рекомендуется Lite)' },
+    { id: 'pc', icon: '💻', label: 'ПК / Ноутбук', desc: 'Компьютер или браузерная Lampa' },
+    { id: 'custom', icon: '⚙️', label: 'Свой вариант', desc: 'Ввести произвольное название устройства' }
+  ];
+
+  function getDeviceTypeMeta(type) {
+    var k = String(type || '').trim().toLowerCase();
+    for (var i = 0; i < DEVICE_TYPE_LIST.length; i++) {
+      if (DEVICE_TYPE_LIST[i].id === k) return DEVICE_TYPE_LIST[i];
+    }
+    return { id: 'custom', icon: '⚙️', label: 'Устройство', desc: '' };
+  }
+
+  function computeLocalAutoDeviceNamePreview(existingDevices, type) {
+    var meta = getDeviceTypeMeta(type);
+    var baseLabel = meta.id === 'custom' ? 'Устройство' : meta.label;
+    var list = Array.isArray(existingDevices) ? existingDevices : [];
+    var same = list.filter(function (d) { return d && String(d.type || '').toLowerCase() === meta.id; });
+    if (same.length === 0) return baseLabel;
+    var maxIdx = 0;
+    for (var i = 0; i < same.length; i++) {
+      var idx = Number(same[i].autoIndex || 0);
+      if (!idx) {
+        var nm = String(same[i].name || '').trim();
+        var m = nm.match(/\s+(\d+)$/);
+        if (m) idx = parseInt(m[1], 10) || 0;
+      }
+      if (idx > maxIdx) maxIdx = idx;
+    }
+    if (maxIdx < same.length) maxIdx = same.length;
+    return baseLabel + ' ' + (maxIdx + 1);
+  }
+
+  function getRecommendedPresetForDeviceType(type) {
+    var k = String(type || '').trim().toLowerCase();
+    if (k === 'switch') {
+      return {
+        label: 'Lite-режим + 1080p без Dolby Vision (оптимально для Nintendo Switch)',
+        liteMode: true,
+        qualityRes: '1080',
+        qualityDv: 'exclude'
+      };
+    }
+    if (k === 'smartphone' || k === 'tablet') {
+      return {
+        label: 'Качество 1080p без тяжёлых 4K Remux (экономия памяти и трафика)',
+        liteMode: null,
+        qualityRes: '1080',
+        qualityDv: 'exclude'
+      };
+    }
+    return null;
+  }
+
+  function formatRelativeDeviceTime(ts) {
+    var t = Number(ts || 0);
+    if (!t) return 'недавно';
+    var diffMin = Math.max(0, Math.floor((Date.now() - t) / 60000));
+    if (diffMin < 1) return 'только что';
+    if (diffMin < 60) return diffMin + ' мин назад';
+    var diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return diffHr + ' ч назад';
+    var diffDays = Math.floor(diffHr / 24);
+    return diffDays + ' дн назад';
+  }
+
+  function collectCurrentDeviceConfig(acc) {
+    var cfg = {
+      linkedTsProfileId: typeof getLinkedTorrServerProfileId === 'function' ? getLinkedTorrServerProfileId() : '',
+      liteMode: typeof getBool === 'function' ? getBool('lite_mode', false) : false,
+      localHomePerDevice: typeof getBool === 'function' ? getBool('local_home_per_device', false) : false,
+      localStartMode: typeof getStartMode === 'function' ? getStartMode() : '',
+      qualityRes: '',
+      qualityDv: '',
+      keyboardType: '',
+      updatedAt: Date.now()
+    };
+    try {
+      if (typeof getBestTorrentConfig === 'function') {
+        var bt = getBestTorrentConfig();
+        if (bt) {
+          if (bt.resolution) cfg.qualityRes = String(bt.resolution);
+          if (bt.dvMode) cfg.qualityDv = String(bt.dvMode);
+        }
+      }
+      if (window.Lampa && Lampa.Storage) {
+        var kb = String(Lampa.Storage.get('keyboard_type', '') || '').trim();
+        if (kb === 'lampa' || kb === 'integrate') cfg.keyboardType = kb;
+      }
+    } catch (e) {}
+    return cfg;
+  }
+
+  function applyDeviceConfigFromCloud(acc, deviceConfig, tsProfilesList, skipTsFetch) {
+    if (!deviceConfig || typeof deviceConfig !== 'object') return false;
+    var appliedCount = 0;
+    try {
+      if (typeof deviceConfig.liteMode === 'boolean' && typeof setBool === 'function') {
+        setBool('lite_mode', deviceConfig.liteMode);
+        if (typeof applyLiteModeClass === 'function') applyLiteModeClass();
+        appliedCount++;
+      }
+      if (typeof deviceConfig.localHomePerDevice === 'boolean' && typeof setBool === 'function') {
+        setBool('local_home_per_device', deviceConfig.localHomePerDevice);
+        appliedCount++;
+      }
+      if (deviceConfig.localHomePerDevice && deviceConfig.localStartMode && typeof setStartMode === 'function') {
+        setStartMode(deviceConfig.localStartMode);
+        appliedCount++;
+      }
+      if (deviceConfig.qualityRes && window.Lampa && Lampa.Storage) {
+        Lampa.Storage.set(PLUGIN_ID + '_bt_res', String(deviceConfig.qualityRes));
+        appliedCount++;
+      }
+      if (deviceConfig.qualityDv && window.Lampa && Lampa.Storage) {
+        Lampa.Storage.set(PLUGIN_ID + '_bt_dv', String(deviceConfig.qualityDv));
+        appliedCount++;
+      }
+      if ((deviceConfig.keyboardType === 'lampa' || deviceConfig.keyboardType === 'integrate') && window.Lampa && Lampa.Storage) {
+        Lampa.Storage.set('keyboard_type', deviceConfig.keyboardType);
+        appliedCount++;
+      }
+      var tsId = String(deviceConfig.linkedTsProfileId || '').trim();
+      if (tsId) {
+        var applyTsObj = function (profiles) {
+          if (!Array.isArray(profiles)) return;
+          var found = profiles.find(function (p) { return p && p.id === tsId; });
+          if (found && found.config && typeof applyLocalTorrServerConfig === 'function') {
+            applyLocalTorrServerConfig(found.config);
+            if (typeof setLinkedTorrServerProfileId === 'function') {
+              setLinkedTorrServerProfileId(found.id, found.updatedAt || Date.now(), true);
+            }
+          }
+        };
+        if (Array.isArray(tsProfilesList) && tsProfilesList.length) {
+          applyTsObj(tsProfilesList);
+          appliedCount++;
+        } else if (!skipTsFetch && typeof fetchCloudTorrServerProfiles === 'function') {
+          fetchCloudTorrServerProfiles(function (err, list) {
+            if (!err && Array.isArray(list)) applyTsObj(list);
+          });
+          appliedCount++;
+        }
+      }
+    } catch (e) {
+      logWarn('applyDeviceConfigFromCloud', e);
+    }
+    return appliedCount > 0;
+  }
+
+  function applyLocalAccountDeviceBinding(acc, dev) {
+    if (!acc || !dev || !dev.id) return;
+    if (typeof updateAccountRecord === 'function') {
+      updateAccountRecord(acc.id, {
+        deviceId: dev.id,
+        deviceName: dev.name || '',
+        deviceType: dev.type || 'custom'
+      });
+    }
+    try {
+      if (window.Lampa && Lampa.Storage && dev.type) {
+        Lampa.Storage.set(PLUGIN_ID + '_last_hw_type', String(dev.type));
+      }
+    } catch (e) {}
+  }
+
+  function fetchUserDevices(acc, cb) {
+    var target = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!target || !getEffectiveServerUrl(target) || !String(target.token || target.key || '').trim()) {
+      if (typeof cb === 'function') cb('not_connected', [], null);
+      return;
+    }
+    if (typeof friendsApiRequest !== 'function') {
+      if (typeof cb === 'function') cb('unavailable', [], null);
+      return;
+    }
+    friendsApiRequest('GET', '/api/devices', null, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok) {
+        if (typeof cb === 'function') cb(status === 404 ? 'upgrade_server' : 'error', [], null);
+        return;
+      }
+      var list = Array.isArray(data.devices) ? data.devices : [];
+      if (target.deviceId) {
+        var mine = list.find(function (d) { return d && d.id === target.deviceId; });
+        if (mine && (mine.name !== target.deviceName || mine.type !== target.deviceType)) {
+          applyLocalAccountDeviceBinding(target, mine);
+        }
+      }
+      if (typeof cb === 'function') cb(null, list, data);
+    }, target);
+  }
+
+  function registerUserDevice(acc, payload, cb) {
+    var target = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!target || typeof friendsApiRequest !== 'function') {
+      if (typeof cb === 'function') cb('unavailable', null);
+      return;
+    }
+    var body = Object.assign({
+      appVersion: typeof PLUGIN_VER === 'string' ? PLUGIN_VER : '',
+      deviceConfig: collectCurrentDeviceConfig(target)
+    }, payload || {});
+    friendsApiRequest('POST', '/api/devices/register', body, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok || !data.device) {
+        if (typeof cb === 'function') cb(status === 404 ? 'upgrade_server' : 'error', data);
+        return;
+      }
+      applyLocalAccountDeviceBinding(target, data.device);
+      if (typeof cb === 'function') cb(null, data.device, data.devices || []);
+    }, target);
+  }
+
+  function selectUserDevice(acc, deviceId, cb) {
+    var target = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!target || !deviceId || typeof friendsApiRequest !== 'function') {
+      if (typeof cb === 'function') cb('unavailable', null);
+      return;
+    }
+    friendsApiRequest('POST', '/api/devices/select', {
+      deviceId: deviceId,
+      appVersion: typeof PLUGIN_VER === 'string' ? PLUGIN_VER : ''
+    }, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok || !data.device) {
+        if (typeof cb === 'function') cb('error', data);
+        return;
+      }
+      applyLocalAccountDeviceBinding(target, data.device);
+      if (typeof cb === 'function') cb(null, data.device, data.devices || []);
+    }, target);
+  }
+
+  function updateUserDevice(acc, payload, cb) {
+    var target = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!target || typeof friendsApiRequest !== 'function') {
+      if (typeof cb === 'function') cb('unavailable', null);
+      return;
+    }
+    friendsApiRequest('POST', '/api/devices/update', payload || {}, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok) {
+        if (typeof cb === 'function') cb('error', data);
+        return;
+      }
+      if (data.device && target.deviceId && data.device.id === target.deviceId) {
+        applyLocalAccountDeviceBinding(target, data.device);
+      }
+      if (typeof cb === 'function') cb(null, data.device, data.devices || []);
+    }, target);
+  }
+
+  function deleteUserDevice(acc, deviceId, cb) {
+    var target = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!target || !deviceId || typeof friendsApiRequest !== 'function') {
+      if (typeof cb === 'function') cb('unavailable', null);
+      return;
+    }
+    friendsApiRequest('POST', '/api/devices/delete', { deviceId: deviceId }, function (err, status, data) {
+      if (err || status !== 200 || !data || !data.ok) {
+        if (typeof cb === 'function') cb('error', data);
+        return;
+      }
+      if (target.deviceId === deviceId && typeof updateAccountRecord === 'function') {
+        updateAccountRecord(target.id, { deviceId: '', deviceName: '', deviceType: '' });
+      }
+      if (typeof cb === 'function') cb(null, data);
+    }, target);
+  }
+
+  function syncCurrentDeviceConfigToServer(acc, extraPatch, cb) {
+    var target = acc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+    if (!target || !target.deviceId) {
+      if (typeof cb === 'function') cb('no_device');
+      return;
+    }
+    var cfg = Object.assign(collectCurrentDeviceConfig(target), extraPatch || {});
+    updateUserDevice(target, {
+      deviceId: target.deviceId,
+      linkedTsProfileId: cfg.linkedTsProfileId || '',
+      deviceConfig: cfg,
+      appVersion: typeof PLUGIN_VER === 'string' ? PLUGIN_VER : ''
+    }, cb);
+  }
+
+  function openAddNewDeviceFlow(acc, existingDevices, onDone) {
+    if (!window.Lampa || !Lampa.Select) {
+      if (typeof onDone === 'function') onDone(null);
+      return;
+    }
+    var target = acc || getActiveAccount();
+    var lastHwType = '';
+    try { lastHwType = String(Lampa.Storage.get(PLUGIN_ID + '_last_hw_type', '') || ''); } catch (e) {}
+    var typeItems = DEVICE_TYPE_LIST.slice().sort(function (a, b) {
+      if (a.id === lastHwType && b.id !== lastHwType) return -1;
+      if (b.id === lastHwType && a.id !== lastHwType) return 1;
+      return 0;
+    }).map(function (t) {
+      var prev = t.id === 'custom' ? 'Ввести своё название' : ('Автоимя: ' + computeLocalAutoDeviceNamePreview(existingDevices, t.id));
+      return {
+        title: t.icon + ' ' + t.label,
+        subtitle: prev + (t.desc ? (' • ' + t.desc) : ''),
+        devType: t.id
+      };
+    });
+
+    function finishRegister(chosenType, customName) {
+      var preset = getRecommendedPresetForDeviceType(chosenType);
+      var doReg = function (applyPreset) {
+        if (applyPreset && preset) {
+          if (typeof preset.liteMode === 'boolean' && typeof setBool === 'function') {
+            setBool('lite_mode', preset.liteMode);
+            if (typeof applyLiteModeClass === 'function') applyLiteModeClass();
+          }
+          if (preset.qualityRes && window.Lampa && Lampa.Storage) Lampa.Storage.set(PLUGIN_ID + '_bt_res', preset.qualityRes);
+          if (preset.qualityDv && window.Lampa && Lampa.Storage) Lampa.Storage.set(PLUGIN_ID + '_bt_dv', preset.qualityDv);
+        }
+        registerUserDevice(target, { type: chosenType, name: customName || '' }, function (err, dev) {
+          if (err === 'upgrade_server') {
+            noty('Обновите server.js до v8.16 для списка устройств');
+            if (typeof onDone === 'function') onDone(null);
+            return;
+          }
+          if (err || !dev) {
+            noty('Не удалось сохранить устройство на сервере');
+            if (typeof onDone === 'function') onDone(null);
+            return;
+          }
+          noty('✅ Устройство сохранено: ' + (dev.icon || '📱') + ' ' + dev.name);
+          if (typeof onDone === 'function') onDone(dev);
+        });
+      };
+
+      if (preset) {
+        Lampa.Select.show({
+          title: 'Рекомендуемый пресет для ' + getDeviceTypeMeta(chosenType).label,
+          _ru_custom_select: true,
+          items: [
+            { title: '✅ Применить пресет', subtitle: preset.label, selected: true, yes: true },
+            { title: 'Пропустить', subtitle: 'Оставить текущие локальные настройки качества и интерфейса', yes: false }
+          ],
+          onSelect: function (ps) { doReg(!!(ps && ps.yes)); },
+          onBack: function () { doReg(false); }
+        });
+      } else {
+        doReg(false);
+      }
+    }
+
+    Lampa.Select.show({
+      title: 'Выберите тип этого устройства',
+      _ru_custom_select: true,
+      items: typeItems,
+      onSelect: function (sel) {
+        if (!sel) return;
+        if (sel.devType === 'custom') {
+          promptTextValue('Название устройства (например: Гостиная, Проектор)', '', function (val) {
+            var nm = String(val || '').trim();
+            if (!nm) { openAddNewDeviceFlow(target, existingDevices, onDone); return; }
+            finishRegister('custom', nm);
+          });
+          return;
+        }
+        var autoPreview = computeLocalAutoDeviceNamePreview(existingDevices, sel.devType);
+        Lampa.Select.show({
+          title: getDeviceTypeMeta(sel.devType).icon + ' Название устройства',
+          _ru_custom_select: true,
+          items: [
+            { title: '✅ Оставить «' + autoPreview + '»', subtitle: 'Быстрое подтверждение без ввода с клавиатуры', selected: true, act: 'auto' },
+            { title: '✏️ Задать своё название', subtitle: 'Например: Гостиная, Спальня, Дача', act: 'custom' }
+          ],
+          onSelect: function (nmSel) {
+            if (!nmSel) return;
+            if (nmSel.act === 'custom') {
+              promptTextValue('Своё название устройства', autoPreview, function (val) {
+                var clean = String(val || '').trim();
+                finishRegister(sel.devType, clean || '');
+              });
+            } else {
+              finishRegister(sel.devType, '');
+            }
+          },
+          onBack: function () { openAddNewDeviceFlow(target, existingDevices, onDone); }
+        });
+      },
+      onBack: function () {
+        if (typeof onDone === 'function') onDone(null);
+      }
+    });
+  }
+
+  function openDeviceActionsMenu(acc, dev, allDevices, onBack) {
+    if (!window.Lampa || !Lampa.Select || !dev) return;
+    var target = acc || getActiveAccount();
+    var isCurrent = !!(target && target.deviceId === dev.id);
+    var otherWithCfg = (allDevices || []).filter(function (d) { return d && d.id !== dev.id && d.deviceConfig; });
+    var items = [];
+    if (!isCurrent) {
+      items.push({
+        title: '✅ Выбрать как это устройство',
+        subtitle: dev.deviceConfig ? 'Привяжет эту Lampa к записи и восстановит её локальные настройки' : 'Привяжет текущую сессию к этому устройству',
+        act: 'select_current',
+        selected: true
+      });
+      if (dev.deviceConfig) {
+        items.push({
+          title: '📋 Скопировать настройки с этого устройства сюда',
+          subtitle: 'Перенесёт TorrServer, Lite-режим и качество торрентов на текущее устройство',
+          act: 'clone_from_this'
+        });
+      }
+    } else {
+      items.push({
+        title: '☁️ Сохранить настройки этого устройства в облако',
+        subtitle: 'Сохранит TorrServer, Lite-режим, качество торрентов и локальную главную',
+        act: 'push_cfg',
+        selected: true
+      });
+      if (otherWithCfg.length) {
+        items.push({
+          title: '📋 Скопировать настройки с другого устройства',
+          subtitle: 'Выбрать устройство-донор (' + otherWithCfg.length + ') и перенести его конфиг сюда',
+          act: 'clone_pick'
+        });
+      }
+    }
+    items.push({ title: '✏️ Переименовать устройство', subtitle: 'Текущее имя: ' + dev.name, act: 'rename' });
+    items.push({ title: '🔄 Сменить тип устройства', subtitle: 'Текущий тип: ' + (dev.icon || '') + ' ' + (dev.typeLabel || ''), act: 'change_type' });
+    items.push({
+      title: '🗑️ Отключить и удалить устройство',
+      subtitle: isCurrent ? 'Удалит запись устройства с сервера' : 'Завершит сессию только на этом устройстве',
+      act: 'delete'
+    });
+
+    Lampa.Select.show({
+      title: (dev.icon || '📱') + ' ' + dev.name,
+      _ru_custom_select: true,
+      items: items,
+      onSelect: function (sel) {
+        if (!sel) return;
+        if (sel.act === 'select_current') {
+          selectUserDevice(target, dev.id, function (err, updatedDev) {
+            if (err) { noty('Ошибка выбора устройства'); openMyDevicesMenu(target, onBack); return; }
+            if (updatedDev && updatedDev.deviceConfig) {
+              applyDeviceConfigFromCloud(target, updatedDev.deviceConfig, null, false);
+              noty('♻️ Выбрано «' + updatedDev.name + '», локальные настройки восстановлены');
+            } else {
+              noty('✅ Текущее устройство: ' + dev.name);
+            }
+            setTimeout(function () { openMyDevicesMenu(target, onBack); }, 100);
+          });
+        } else if (sel.act === 'clone_from_this') {
+          applyDeviceConfigFromCloud(target, dev.deviceConfig, null, false);
+          if (target.deviceId) syncCurrentDeviceConfigToServer(target);
+          noty('📋 Настройки скопированы с «' + dev.name + '»');
+          setTimeout(function () { openMyDevicesMenu(target, onBack); }, 100);
+        } else if (sel.act === 'clone_pick') {
+          Lampa.Select.show({
+            title: 'Скопировать настройки с устройства',
+            _ru_custom_select: true,
+            items: otherWithCfg.map(function (d) {
+              return { title: (d.icon || '📱') + ' ' + d.name, subtitle: 'Обновлено: ' + formatRelativeDeviceTime(d.lastSyncAt || d.createdAt), donor: d };
+            }),
+            onSelect: function (ds) {
+              if (!ds || !ds.donor) return;
+              applyDeviceConfigFromCloud(target, ds.donor.deviceConfig, null, false);
+              if (target.deviceId) syncCurrentDeviceConfigToServer(target);
+              noty('📋 Настройки скопированы с «' + ds.donor.name + '»');
+              setTimeout(function () { openMyDevicesMenu(target, onBack); }, 100);
+            },
+            onBack: function () { openDeviceActionsMenu(target, dev, allDevices, onBack); }
+          });
+        } else if (sel.act === 'push_cfg') {
+          syncCurrentDeviceConfigToServer(target, null, function (err) {
+            noty(err ? 'Ошибка сохранения настроек устройства' : '☁️ Настройки устройства сохранены на сервере');
+            setTimeout(function () { openMyDevicesMenu(target, onBack); }, 100);
+          });
+        } else if (sel.act === 'rename') {
+          promptTextValue('Новое название устройства', dev.name || '', function (val) {
+            var clean = String(val || '').trim();
+            if (!clean) { openDeviceActionsMenu(target, dev, allDevices, onBack); return; }
+            updateUserDevice(target, { deviceId: dev.id, name: clean }, function (err) {
+              noty(err ? 'Ошибка переименования' : ('✅ Переименовано в «' + clean + '»'));
+              setTimeout(function () { openMyDevicesMenu(target, onBack); }, 100);
+            });
+          });
+        } else if (sel.act === 'change_type') {
+          Lampa.Select.show({
+            title: 'Новый тип устройства',
+            _ru_custom_select: true,
+            items: DEVICE_TYPE_LIST.map(function (t) {
+              return { title: t.icon + ' ' + t.label, subtitle: t.desc, devType: t.id, selected: t.id === dev.type };
+            }),
+            onSelect: function (ts) {
+              if (!ts) return;
+              updateUserDevice(target, { deviceId: dev.id, type: ts.devType, resetAutoName: !!dev.isAutoName }, function (err, upDev) {
+                noty(err ? 'Ошибка смены типа' : ('✅ Тип обновлён: ' + (upDev ? (upDev.icon + ' ' + upDev.name) : ts.devType)));
+                setTimeout(function () { openMyDevicesMenu(target, onBack); }, 100);
+              });
+            },
+            onBack: function () { openDeviceActionsMenu(target, dev, allDevices, onBack); }
+          });
+        } else if (sel.act === 'delete') {
+          Lampa.Select.show({
+            title: 'Отключить и удалить «' + dev.name + '»?',
+            _ru_custom_select: true,
+            items: [
+              { title: '🗑️ Да, отключить и удалить', subtitle: 'Сессия этого устройства на сервере будет завершена', confirm: true },
+              { title: 'Отмена', confirm: false, selected: true }
+            ],
+            onSelect: function (cf) {
+              if (!cf || !cf.confirm) { openDeviceActionsMenu(target, dev, allDevices, onBack); return; }
+              deleteUserDevice(target, dev.id, function (err) {
+                noty(err ? 'Ошибка удаления устройства' : ('🗑️ Устройство «' + dev.name + '» отключено'));
+                setTimeout(function () { openMyDevicesMenu(target, onBack); }, 100);
+              });
+            },
+            onBack: function () { openDeviceActionsMenu(target, dev, allDevices, onBack); }
+          });
+        }
+      },
+      onBack: function () { openMyDevicesMenu(target, onBack); }
+    });
+  }
+
+  function openMyDevicesMenu(acc, onBack) {
+    if (!window.Lampa || !Lampa.Select) return;
+    var target = acc || getActiveAccount();
+    var goBack = function () {
+      if (typeof onBack === 'function') onBack();
+      else openDevicesAndServerSubmenu(getActiveAccount());
+    };
+    if (!target || !getEffectiveServerUrl(target) || !String(target.token || target.key || '').trim()) {
+      noty('Сначала войдите в сетевой аккаунт Торшера');
+      return;
+    }
+    noty('📱 Загружаем список ваших устройств...');
+    fetchUserDevices(target, function (err, devices, meta) {
+      if (err === 'upgrade_server') {
+        noty('Обновите server.js до v8.16 для управления устройствами');
+        return;
+      }
+      if (err) {
+        noty('Не удалось загрузить список устройств с сервера');
+        return;
+      }
+      var items = [
+        {
+          title: '➕ Добавить / зарегистрировать это устройство',
+          subtitle: target.deviceName ? ('Сейчас привязано: ' + target.deviceName + ' — можно создать новую запись') : 'Выбрать тип (ТВ-бокс, смартфон, Switch…) и название',
+          action: 'add_new'
+        }
+      ];
+      for (var i = 0; i < devices.length; i++) {
+        var d = devices[i];
+        var isCur = !!(target.deviceId && d.id === target.deviceId);
+        var subParts = [];
+        if (isCur) subParts.push('★ Это устройство');
+        subParts.push('Активность: ' + formatRelativeDeviceTime(d.lastSyncAt || d.createdAt));
+        if (d.appVersion) subParts.push(d.appVersion);
+        if (d.deviceConfig && d.deviceConfig.linkedTsProfileId) subParts.push('☁️ TorrServer');
+        items.push({
+          title: (d.icon || '📱') + ' ' + d.name + (isCur ? ' (текущее)' : ''),
+          subtitle: subParts.join(' • '),
+          action: 'device',
+          device: d
+        });
+      }
+      var lastSyncTitle = (meta && meta.lastSyncDevice && meta.lastSyncDevice.name) ? (' · Последняя синк: ' + meta.lastSyncDevice.name) : '';
+      Lampa.Select.show({
+        title: '📱 Мои устройства (' + devices.length + ')' + lastSyncTitle,
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (sel) {
+          if (!sel) return;
+          if (sel.action === 'add_new') {
+            openAddNewDeviceFlow(target, devices, function () {
+              setTimeout(function () { openMyDevicesMenu(getActiveAccount(), onBack); }, 100);
+            });
+          } else if (sel.action === 'device' && sel.device) {
+            openDeviceActionsMenu(target, sel.device, devices, onBack);
+          }
+        },
+        onBack: goBack
+      });
+    });
+  }
+
   function openDevicesAndServerSubmenu(active) {
     try {
       if (!window.Lampa || !Lampa.Select) return;
       var acc = active || getActiveAccount();
       var srvDisplay = getSyncServerDisplayName();
+      var devBadge = (acc && acc.deviceName) ? ((getDeviceTypeMeta(acc.deviceType).icon || '📱') + ' Это: ' + acc.deviceName) : 'Не задано — выбрать тип и название';
       var items = [
+        { title: '📱 Мои устройства', subtitle: (acc && (acc.token || acc.key)) ? devBadge : 'Доступно после входа в сетевой аккаунт', action: 'my_devices' },
         { title: '📺 Войти по 6-значному коду', subtitle: 'Ввести одноразовый код с другого устройства или из админки', action: 'tv_code_login' },
         { title: '🔗 Связанные профили (подтянуть / отвязать)', subtitle: 'Добавить профили с других устройств или отвязать лишние', action: 'linked_profiles' },
         { title: '🔑 Войти по ключу (TR-XXXX-XXXX)', subtitle: acc && acc.login ? ('Подключён: @' + acc.login) : 'Полный ключ доступа для синхронизации и друзей', action: 'login_key' },
@@ -14101,7 +15214,9 @@
         items: items,
         onSelect: function (a) {
           if (!a) return;
-          if (a.action === 'tv_code_login' && typeof openTvCodeLoginFlow === 'function') {
+          if (a.action === 'my_devices') {
+            openMyDevicesMenu(getActiveAccount(), function () { openDevicesAndServerSubmenu(getActiveAccount()); });
+          } else if (a.action === 'tv_code_login' && typeof openTvCodeLoginFlow === 'function') {
             openTvCodeLoginFlow(getActiveAccount());
           } else if (a.action === 'linked_profiles' && typeof openLinkedProfilesSettingsMenu === 'function') {
             openLinkedProfilesSettingsMenu(getActiveAccount());
@@ -20975,6 +22090,7 @@
         if (st.me.kidsAge && acc.kidsAge !== st.me.kidsAge) metaPatch.kidsAge = st.me.kidsAge;
         if (st.me.kidsAvatar && acc.kidsAvatar !== st.me.kidsAvatar) metaPatch.kidsAvatar = st.me.kidsAvatar;
         if (st.me.kidsColor && acc.kidsColor !== st.me.kidsColor) metaPatch.kidsColor = st.me.kidsColor;
+        if (st.me.color && /^#[0-9a-fA-F]{6}$/.test(st.me.color) && !acc.isKids && acc.color !== st.me.color) metaPatch.color = st.me.color;
         if (typeof st.me.pinHash === 'string' && acc.pinHash !== st.me.pinHash) metaPatch.pinHash = st.me.pinHash;
         if (Object.keys(metaPatch).length) {
           updateAccountRecord(acc.id, metaPatch);
@@ -21078,6 +22194,7 @@
         if (u.kidsColor) patch.kidsColor = u.kidsColor;
         else if (patch.isKids && typeof pickDistinctProfileColor === 'function') patch.kidsColor = pickDistinctProfileColor(getAccountsList(), true);
         if (patch.isKids && patch.kidsColor) patch.color = patch.kidsColor;
+        else if (u.color && /^#[0-9a-fA-F]{6}$/.test(u.color)) patch.color = u.color;
         if (typeof u.pinHash === 'string') patch.pinHash = u.pinHash;
 
         var isFreshDeviceLogin = !Number(targetAcc.lastSyncAt || 0);
@@ -21220,6 +22337,7 @@
           dirty: true
         };
         if (patch.isKids && patch.kidsColor) patch.color = patch.kidsColor;
+        else if (u.color && /^#[0-9a-fA-F]{6}$/.test(u.color)) patch.color = u.color;
         var isFreshTvLogin = !Number(useAcc.lastSyncAt || 0);
         if (isFreshTvLogin) {
           try { Lampa.Storage.set(PLUGIN_ID + '_settings_updated_at', '0'); } catch (eSt1) {}
@@ -24306,10 +25424,108 @@
       selectedStartMode: curStartMode,
       loggedInExistingAccount: initHasCloud,
       homeSetupChoice: initHasCloud ? 'keep_account' : 'reconfigure',
+      cloudTsProfiles: [],
+      selectedTsProfileId: '',
+      cloudDevices: [],
+      devicesLoaded: false,
       focusIdx: 0,
       items: [],
       paused: false
     };
+    function loadOnboardingDevices() {
+      if (typeof fetchUserDevices !== 'function') return;
+      fetchUserDevices(null, function (err, list) {
+        state.devicesLoaded = true;
+        if (err || !Array.isArray(list)) return;
+        state.cloudDevices = list;
+        if (onboardingWizardOpen && !state.paused && state.step === 2) {
+          renderStep();
+        }
+      });
+    }
+    function loadOnboardingTsProfiles() {
+      loadOnboardingDevices();
+      if (typeof fetchCloudTorrServerProfiles !== 'function') return;
+      fetchCloudTorrServerProfiles(function (err, list) {
+        if (err || !Array.isArray(list)) return;
+        state.cloudTsProfiles = list;
+        if (list.length && !state.selectedTsProfileId) {
+          var curLinked = typeof getLinkedTorrServerProfileId === 'function' ? getLinkedTorrServerProfileId() : '';
+          var hasLinked = curLinked && list.some(function (x) { return x && x.id === curLinked; });
+          state.selectedTsProfileId = hasLinked ? curLinked : (list.length === 1 ? list[0].id : '');
+        }
+        if (onboardingWizardOpen && !state.paused && state.step === 2) {
+          renderStep();
+        }
+      });
+    }
+    function openOnboardingDevicePicker(onDone) {
+      var curAcc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      if (!curAcc || !window.Lampa || !Lampa.Select) {
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+      var list = Array.isArray(state.cloudDevices) ? state.cloudDevices : [];
+      var items = [
+        {
+          title: '➕ Добавить новое устройство',
+          subtitle: 'Выбрать тип (ТВ-бокс, телевизор, смартфон, Switch…) и название',
+          action: 'add_new',
+          selected: !curAcc.deviceId
+        }
+      ];
+      for (var di = 0; di < list.length; di++) {
+        var dv = list[di];
+        var isCurDv = !!(curAcc.deviceId && dv.id === curAcc.deviceId);
+        var dvSub = 'Повторный вход • Активность: ' + (typeof formatRelativeDeviceTime === 'function' ? formatRelativeDeviceTime(dv.lastSyncAt || dv.createdAt) : '');
+        if (dv.deviceConfig) dvSub += ' • ♻️ Восстановит настройки';
+        items.push({
+          title: (dv.icon || '📱') + ' ' + dv.name + (isCurDv ? ' (выбрано)' : ''),
+          subtitle: dvSub,
+          action: 'pick_existing',
+          device: dv,
+          selected: isCurDv
+        });
+      }
+      Lampa.Select.show({
+        title: '📱 Выберите или добавьте устройство',
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (sel) {
+          if (!sel) { if (typeof onDone === 'function') onDone(); return; }
+          if (sel.action === 'add_new' && typeof openAddNewDeviceFlow === 'function') {
+            openAddNewDeviceFlow(curAcc, list, function (createdDev) {
+              if (createdDev) loadOnboardingDevices();
+              if (typeof onDone === 'function') onDone();
+            });
+          } else if (sel.action === 'pick_existing' && sel.device && typeof selectUserDevice === 'function') {
+            selectUserDevice(curAcc, sel.device.id, function (err, selectedDev, updatedList) {
+              if (!err && Array.isArray(updatedList)) state.cloudDevices = updatedList;
+              if (!err && selectedDev) {
+                if (selectedDev.deviceConfig && typeof applyDeviceConfigFromCloud === 'function') {
+                  applyDeviceConfigFromCloud(curAcc, selectedDev.deviceConfig, state.cloudTsProfiles, false);
+                  if (selectedDev.deviceConfig.linkedTsProfileId) {
+                    state.selectedTsProfileId = selectedDev.deviceConfig.linkedTsProfileId;
+                  }
+                  noty('♻️ Устройство «' + selectedDev.name + '» выбрано, настройки восстановлены');
+                } else {
+                  noty('✅ Выбрано устройство: ' + selectedDev.name);
+                }
+              } else {
+                noty('Не удалось выбрать устройство на сервере');
+              }
+              if (typeof onDone === 'function') onDone();
+            });
+          } else {
+            if (typeof onDone === 'function') onDone();
+          }
+        },
+        onBack: function () {
+          if (typeof onDone === 'function') onDone();
+        }
+      });
+    }
+    if (initHasCloud) loadOnboardingTsProfiles();
     _onbState = state;
     onboardingWizardOpen = true;
 
@@ -24409,6 +25625,19 @@
             scheduleSyncPush('start_mode', 1200);
           }
         } catch (eSm) {}
+      }
+      if (state.selectedTsProfileId && Array.isArray(state.cloudTsProfiles)) {
+        for (var tsi = 0; tsi < state.cloudTsProfiles.length; tsi++) {
+          var chosenTs = state.cloudTsProfiles[tsi];
+          if (chosenTs && chosenTs.id === state.selectedTsProfileId && chosenTs.config) {
+            if (typeof applyLocalTorrServerConfig === 'function') applyLocalTorrServerConfig(chosenTs.config);
+            if (typeof setLinkedTorrServerProfileId === 'function') setLinkedTorrServerProfileId(chosenTs.id, chosenTs.updatedAt || Date.now(), true);
+            break;
+          }
+        }
+      }
+      if (hasCloudAcc && activeNow && activeNow.deviceId && typeof syncCurrentDeviceConfigToServer === 'function') {
+        try { syncCurrentDeviceConfigToServer(activeNow); } catch (eDevCfg) {}
       }
       markOnboarded();
       closeOnboardingOverlay({ skipBackController: false, invokeComplete: true });
@@ -24624,6 +25853,7 @@
             state.homeSetupChoice = 'keep_account';
             var latestStart = typeof getStartMode === 'function' ? getStartMode() : state.selectedStartMode;
             if (latestStart) state.selectedStartMode = latestStart;
+            loadOnboardingTsProfiles();
           }
           resumeAtStep(2);
         }
@@ -24756,11 +25986,77 @@
           ? BEST_TORRENT_PRESETS
           : [curPresetObj];
 
+        var step2Acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+        var isCloudStep2 = !!(step2Acc && (step2Acc.token || step2Acc.key) && !step2Acc.isKids);
+        if (isCloudStep2) {
+          var curDevLabel = step2Acc.deviceName
+            ? (((typeof getDeviceTypeMeta === 'function' ? getDeviceTypeMeta(step2Acc.deviceType).icon : '📱') || '📱') + ' ' + step2Acc.deviceName)
+            : 'Выбрать существующее или добавить новое';
+          var curDevSub = step2Acc.deviceName
+            ? 'Устройство привязано к аккаунту — нажмите, чтобы сменить или выбрать другое'
+            : (state.cloudDevices.length
+              ? ('На сервере найдено устройств: ' + state.cloudDevices.length + ' — можно выбрать своё или создать новое')
+              : 'Укажите тип (ТВ-бокс, телевизор, смартфон, Switch…) для синхронизации и бэкапа настроек');
+          $body.append($('<div class="ru-onb-sep"></div>').text('📱 Это устройство (персонально для вашего аккаунта)'));
+          addOptionItem({
+            title: '📱 Это устройство: ' + curDevLabel,
+            subtitle: curDevSub,
+            badge: step2Acc.deviceName ? '✓ Задано' : 'Настроить',
+            selected: !!step2Acc.deviceName,
+            onSelect: function () {
+              pauseForSubflow(function () {
+                openOnboardingDevicePicker(function () {
+                  resumeAtStep(2);
+                });
+              });
+            }
+          });
+        }
+
+        var hasCloudTsStep2 = Array.isArray(state.cloudTsProfiles) && state.cloudTsProfiles.length > 0;
+        var hasExtraStep2Sections = isCloudStep2 || hasCloudTsStep2;
+        if (hasCloudTsStep2) {
+          $body.append($('<div class="ru-onb-sep"></div>').text('☁️ Профиль TorrServer с сервера (для этого устройства)'));
+          for (var ti = 0; ti < state.cloudTsProfiles.length; ti++) {
+            (function (tp) {
+              var isTsSel = state.selectedTsProfileId === tp.id;
+              addOptionItem({
+                title: '☁️ ' + (tp.name || 'TorrServer'),
+                subtitle: typeof formatTorrServerProfileSubtitle === 'function' ? formatTorrServerProfileSubtitle(tp, '') : 'Применить настройки TorrServer с сервера',
+                badge: isTsSel ? '✓ Выбран' : '',
+                selected: isTsSel,
+                onSelect: function () {
+                  state.selectedTsProfileId = tp.id;
+                  if (typeof applyLocalTorrServerConfig === 'function' && tp.config) {
+                    applyLocalTorrServerConfig(tp.config);
+                  }
+                  if (typeof setLinkedTorrServerProfileId === 'function') {
+                    setLinkedTorrServerProfileId(tp.id, tp.updatedAt || Date.now());
+                  }
+                  noty('☁️ TorrServer: ' + (tp.name || 'выбран'));
+                  renderStep();
+                }
+              });
+            })(state.cloudTsProfiles[ti]);
+          }
+          addOptionItem({
+            title: 'Не менять настройки TorrServer',
+            subtitle: 'Оставить текущие локальные настройки TorrServer на этом устройстве',
+            badge: !state.selectedTsProfileId ? '✓ Выбрано' : '',
+            selected: !state.selectedTsProfileId,
+            onSelect: function () {
+              state.selectedTsProfileId = '';
+              renderStep();
+            }
+          });
+          $body.append($('<div class="ru-onb-sep"></div>').text('🎯 Качество торрентов'));
+        }
+
         var selectedIdx = 0;
         for (var pi = 0; pi < presetsList.length; pi++) {
           (function (p, idx) {
             var isSel = p.id === curPresetObj.id;
-            if (isSel) selectedIdx = idx;
+            if (isSel && !hasExtraStep2Sections) selectedIdx = idx;
             addOptionItem({
               title: p.name,
               subtitle: p.desc || '',
@@ -24771,14 +26067,16 @@
                   applyBestTorrentPreset(p.id);
                 }
                 noty('🎯 Пресет: ' + p.name);
-                state.step = 3;
-                state.focusIdx = 0;
+                if (!hasExtraStep2Sections) {
+                  state.step = 3;
+                  state.focusIdx = 0;
+                }
                 renderStep();
               }
             });
           })(presetsList[pi], pi);
         }
-        state.focusIdx = selectedIdx;
+        if (!hasExtraStep2Sections) state.focusIdx = selectedIdx;
 
         addFooterBtn('← Назад', false, function () {
           state.step = 1;
@@ -27369,6 +28667,7 @@
       addSettingsTrigger(COMP_TORRENTS, 'torrents_quick_picks', 'Быстрый выбор торрентов (постеры)', 'Показывать ряд постеров-пресетов (Лучший, 4K SDR, 4K HDR/DV, 1080p, 720p) в торрентах и поиске', true);
       addSettingsTrigger(COMP_TORRENTS, 'kids_show_quick_torrents', 'Выбор лучших торрентов в детском профиле', 'Показывать кнопку «Торренты» и карточки быстрого выбора торрентов внутри детского профиля', false, function (on) { try { $('body').toggleClass('ru-kids-allow-torrents', !!on); } catch (e) {} });
       addSettingsButtons(COMP_TORRENTS, [
+        { id: 'cloud_torrserver_btn', name: '☁️ Профили TorrServer (на сервере)', desc: 'Сохранить или применить в 1 клик зашифрованные настройки TorrServer (основной/доп. URL, авторизация)', onChange: function () { if (typeof openCloudTorrServerMenu === 'function') openCloudTorrServerMenu(); } },
         { id: 'public_parsers_btn', name: 'Публичные парсеры', desc: 'Выбор активного парсера, проверка доступности и авто-резерв без сервера', onChange: openPublicParsersMenu },
         { id: 'best_torrent_btn', name: 'Автоподбор лучшего торрента (Play)', desc: 'Пресеты качества, битрейт, русская дорожка, DV/HDR (локально для этого устройства)', onChange: openBestTorrentSettingsMenu }
       ]);
