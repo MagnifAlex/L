@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.129';
-  var PLUGIN_VER_NUM = 10015;
+  var PLUGIN_VER = 'v0.99.130';
+  var PLUGIN_VER_NUM = 10016;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -15209,6 +15209,81 @@
   function makeFriendsRecsPart() { var fn = _callNet('makeFriendsRecsPart', arguments, null); return (typeof fn === 'function') ? fn : function (call) { try { if (typeof call === 'function') call({ results: [] }); } catch (e) {} }; }
   function shouldShowFriendsRecsRow() { return _callNet('shouldShowFriendsRecsRow', arguments, false); }
   function openFriendsMainMenu() { return _callNet('openFriendsMainMenu', arguments, undefined, 'Друзья доступны после подключения сервера Торшера'); }
+  function coreTvCodeLoginFallback(targetAcc, srvUrl, onDone) {
+    var srv = normalizeServerUrl(srvUrl || getEffectiveServerUrl(targetAcc) || getSyncDefaultServer());
+    if (!srv) {
+      if (typeof onDone === 'function') onDone(null);
+      return;
+    }
+    function submitCode(rawCode) {
+      var code = String(rawCode || '').replace(/\D/g, '');
+      if (code.length !== 6) {
+        noty('Код должен состоять из 6 цифр');
+        if (typeof onDone === 'function') onDone(null);
+        return;
+      }
+      var devName = 'Lampa Android TV';
+      try {
+        if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function') {
+          if (Lampa.Platform.is('android')) devName = 'Lampa Android TV';
+          else if (Lampa.Platform.is('tizen')) devName = 'Lampa Samsung TV';
+          else if (Lampa.Platform.is('webos')) devName = 'Lampa LG TV';
+          else devName = 'Lampa Browser';
+        }
+      } catch (eDev) {}
+      httpJsonRequest('POST', srv + '/api/auth/tv-code-login', '', { code: code, deviceName: devName }, 12000, function (err, status, data) {
+        if (err || status !== 200 || !data || !data.ok || !data.token) {
+          if (status === 429) noty('Слишком много попыток. Попробуйте позже');
+          else noty('Неверный или истёкший код (действует 5 минут)');
+          if (typeof onDone === 'function') onDone(null);
+          return;
+        }
+        var u = data.user || {};
+        var useAcc = targetAcc || (typeof getActiveAccount === 'function' ? getActiveAccount() : null);
+        if (!useAcc) {
+          if (typeof ensureDefaultAccount === 'function') useAcc = ensureDefaultAccount();
+        }
+        if (!useAcc) {
+          if (typeof onDone === 'function') onDone(null);
+          return;
+        }
+        var patch = {
+          server: srv,
+          token: data.token,
+          login: u.login || '',
+          userId: u.id || '',
+          name: u.name || useAcc.name || 'Профиль',
+          isKids: !!u.isKids,
+          kidsAge: u.kidsAge || '0_6',
+          avatar: (u.avatar && /^[a-z0-9_]{2,32}(:glasses)?$/.test(u.avatar)) ? u.avatar : '',
+          pinHash: typeof u.pinHash === 'string' ? u.pinHash : '',
+          dirty: true
+        };
+        if (u.color && /^#[0-9a-fA-F]{6}$/.test(u.color)) patch.color = u.color;
+        if (!Number(useAcc.lastSyncAt || 0)) {
+          try { Lampa.Storage.set(PLUGIN_ID + '_settings_updated_at', '0'); } catch (eSt) {}
+        }
+        updateAccountRecord(useAcc.id, patch);
+        updateHeaderAccountIcon();
+        if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons();
+        noty('📺 Вход по коду выполнен: ' + patch.name);
+        syncAllAccounts({ reason: 'tv_code_login', manual: true });
+        if (typeof onDone === 'function') onDone(getAccountById(useAcc.id) || useAcc);
+      });
+    }
+    if (typeof openPinPadModal === 'function') {
+      openPinPadModal({
+        mode: 'code6',
+        title: 'Введите 6-значный код с телефона',
+        subtitle: 'Код действует 5 минут · Назад — отмена',
+        onSuccess: submitCode,
+        onCancel: function () { if (typeof onDone === 'function') onDone(null); }
+      });
+    } else {
+      promptTextValue('Введите 6-значный код с телефона или админки', '', submitCode);
+    }
+  }
+
   function ensureServerAndNetBundleThen(actionName, targetAcc, onDone) {
     if (RU_EXT && typeof RU_EXT[actionName] === 'function') {
       return RU_EXT[actionName](targetAcc, onDone);
@@ -15218,16 +15293,19 @@
     }
     var runWithServer = function (srvUrl) {
       if (!srvUrl) {
-        if (typeof onDone === 'function') onDone();
+        if (typeof onDone === 'function') onDone(null);
         return;
       }
       noty('⏳ Подключаемся к серверу Торшера...');
       fetchAndMountTorsherNetBundle('', function (ok) {
         if (ok && RU_EXT && typeof RU_EXT[actionName] === 'function') {
           RU_EXT[actionName](targetAcc, onDone);
+        } else if (actionName === 'openTvCodeLoginFlow') {
+          // Фолбэк прямо в ядре: вход по 6-значному ТВ-коду работает даже без предзагрузки torsher-net.js
+          coreTvCodeLoginFallback(targetAcc, srvUrl, onDone);
         } else {
           noty('❌ Не удалось загрузить сетевой модуль с сервера: ' + srvUrl);
-          if (typeof onDone === 'function') onDone();
+          if (typeof onDone === 'function') onDone(null);
         }
       });
     };
@@ -24475,8 +24553,11 @@
             var latestStart = typeof getStartMode === 'function' ? getStartMode() : state.selectedStartMode;
             if (latestStart) state.selectedStartMode = latestStart;
             loadOnboardingTsProfiles();
+            resumeAtStep(2);
+          } else {
+            // Не перескакиваем на выбор качества торрентов, если вход не завершился успешно
+            resumeAtStep(1);
           }
-          resumeAtStep(2);
         }
 
         addOptionItem({
