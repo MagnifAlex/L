@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.128';
-  var PLUGIN_VER_NUM = 10014;
+  var PLUGIN_VER = 'v0.99.129';
+  var PLUGIN_VER_NUM = 10015;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -18199,6 +18199,18 @@
       if (typeof injectQuickPickRowIntoTorrentsScreen === 'function') {
         injectQuickPickRowIntoTorrentsScreen();
       }
+      // Обновляем коллекцию пульта на всём экране $render (фильтры + быстрый выбор + список торрентов)
+      try {
+        var ctrlBar = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') ? Lampa.Controller.enabled() : null;
+        if ((!ctrlBar || ctrlBar.name === 'content') && window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionSet === 'function' && isElementInActiveActivity($bar[0])) {
+          var $torRoot = $render;
+          var curBarFoc = $torRoot.find('.focus')[0] || null;
+          Lampa.Controller.collectionSet($torRoot);
+          if (curBarFoc && $torRoot[0] && $torRoot[0].contains(curBarFoc) && typeof Lampa.Controller.collectionFocus === 'function') {
+            Lampa.Controller.collectionFocus(curBarFoc, $torRoot[0]);
+          }
+        }
+      } catch (eBarNav) {}
     } catch (e) {
       logWarn('injectParserPickerButtonIntoTorrentsBar', e);
     }
@@ -20835,7 +20847,14 @@
           txt.indexOf('ассистент') !== -1 ||
           txt.indexOf('assistant') !== -1
         ) {
-          $el.addClass('ru-hide-ai-tab').removeClass('selector').hide();
+          var hadFocus = $el.hasClass('focus');
+          $el.addClass('ru-hide-ai-tab').removeClass('selector focus').hide();
+          if (hadFocus) {
+            var $sib = $el.parent().find('.selector:not(.ru-hide-ai-tab)').first();
+            if ($sib.length && window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionFocus === 'function') {
+              Lampa.Controller.collectionFocus($sib[0], $el.parent()[0]);
+            }
+          }
         }
       });
     } catch (e) {}
@@ -21757,11 +21776,12 @@
         if ($body.length) $body.prepend($wrap);
       }
 
-      // v0.99.69: Перерегистрируем коллекцию пульта (Android TV D-pad), чтобы .ru-tor-quick-card
-      // была полноценным рядом между панелью фильтров и списком торрентов, и не обрезалась скроллом.
+      // v0.99.129: Регистрируем коллекцию пульта строго на всём $render (а не только на .scroll),
+      // чтобы верхняя панель .torrent-filter, ряд .ru-tor-quick-card и список .torrent-item
+      // находились в одной коллекции и стрелки пульта свободно ходили вниз к торрентам.
       try {
         var $scrollHost = $wrap.closest('.scroll');
-        var $ctrlTarget = $scrollHost.length ? $scrollHost : $render;
+        var $ctrlTarget = $render;
         var $scrollBody = $wrap.closest('.scroll__body');
         var $firstQuickCard = $wrap.find('.ru-tor-quick-card').first();
         var curFocused = $render.find('.focus')[0] || null;
@@ -21776,8 +21796,10 @@
               Lampa.Controller.collectionFocus($firstQuickCard[0], $ctrlTarget[0]);
               if ($scrollBody.length) $scrollBody.css('transform', 'translate3d(0, 0, 0)');
               if ($scrollHost.length && $scrollHost[0]) $scrollHost[0].scrollTop = 0;
-            } else if (curFocused && typeof Lampa.Controller.collectionFocus === 'function') {
+            } else if (curFocused && $ctrlTarget[0] && $ctrlTarget[0].contains(curFocused) && typeof Lampa.Controller.collectionFocus === 'function') {
               Lampa.Controller.collectionFocus(curFocused, $ctrlTarget[0]);
+            } else if ($firstQuickCard.length && typeof Lampa.Controller.collectionFocus === 'function') {
+              Lampa.Controller.collectionFocus($firstQuickCard[0], $ctrlTarget[0]);
             }
           }
         }
