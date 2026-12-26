@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.125';
-  var PLUGIN_VER_NUM = 10011;
+  var PLUGIN_VER = 'v0.99.126';
+  var PLUGIN_VER_NUM = 10012;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -9038,6 +9038,17 @@
           { title: 'Стандарт', mode: 'standard', selected: autoMode === 'standard' },
           { title: 'Другие варианты', mode: '__other__' }
         ];
+        try {
+          var _curAccModal = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+          var _hasCloudModal = !!(_curAccModal && (_curAccModal.token || _curAccModal.key));
+          if (!_hasCloudModal && typeof openOnboardingWizard === 'function') {
+            items.push({
+              title: '☁️ Подключить сервер синхронизации',
+              subtitle: 'Войти в аккаунт и загрузить профили/списки с сервера',
+              mode: '__connect_server__'
+            });
+          }
+        } catch (eSrvItem) {}
 
         Lampa.Select.show({
           _ruOwn: true,
@@ -9049,6 +9060,16 @@
             if (!a || !a.mode) return;
             if (a.mode === '__other__') {
               applyMode('__other__');
+              return;
+            }
+            if (a.mode === '__connect_server__') {
+              closed = true;
+              isModalOpen = false;
+              stopAll();
+              closeSelectOnly();
+              setTimeout(function () {
+                if (typeof openOnboardingWizard === 'function') openOnboardingWizard({ mode: 'first_run' });
+              }, 120);
               return;
             }
             confirmSaveStartModeStep(a.mode);
@@ -9153,6 +9174,15 @@
       }
       if (active && active.component !== 'main') return;
       if (isBlockingOverlayActive()) return;
+      if (typeof pendingHotInstallStartup !== 'undefined' && pendingHotInstallStartup && typeof consumePendingHotInstallStartup === 'function') {
+        if (consumePendingHotInstallStartup()) return;
+      }
+      if (typeof shouldRunFirstOnboarding === 'function' && shouldRunFirstOnboarding() && typeof openOnboardingWizard === 'function') {
+        setTimeout(function () {
+          if (!isBlockingOverlayActive()) openOnboardingWizard({ mode: 'first_run' });
+        }, 250);
+        return;
+      }
       if (sm === 'ask') {
         var awayLongEnough = lastHiddenAt > 0 && (Date.now() - lastHiddenAt >= MODAL_RESUME_COOLDOWN_MS);
         if (!sessionModalShown || awayLongEnough) {
@@ -23803,7 +23833,14 @@
       var accs = typeof getAccountsList === 'function' ? getAccountsList() : [];
       if (accs.length > 1) return false;
       if (accs.length === 1 && (accs[0].key || accs[0].token || accs[0].isKids)) return false;
-      if (getWatchingList().length || getFavoritesList().length || getWatchedList().length) return false;
+      // На существующей Lampa локальные списки могут быть непустыми ещё до установки Торшера —
+      // пропускаем мастер только если в Торшере уже явно выбран конкретный стартовый режим (не 'ask')
+      var hasExplicitStartMode = false;
+      try {
+        var rawSm = (typeof localStorage !== 'undefined' && localStorage.getItem) ? localStorage.getItem(PLUGIN_ID + '_start_mode') : null;
+        hasExplicitStartMode = !!(rawSm && rawSm !== 'ask');
+      } catch (eSm) {}
+      if (hasExplicitStartMode && (getWatchingList().length || getFavoritesList().length || getWatchedList().length)) return false;
       return true;
     } catch (e) {
       return false;
