@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.124';
-  var PLUGIN_VER_NUM = 10010;
+  var PLUGIN_VER = 'v0.99.125';
+  var PLUGIN_VER_NUM = 10011;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -8186,28 +8186,23 @@
         cname === 'extensions' ||
         cname.indexOf('extension') === 0 ||
         cname === 'plugins' ||
-        cname === 'settings_main' ||
-        cname === 'extensions' ||
-        cname.indexOf('extension') === 0 ||
-        cname === 'plugins' ||
         cname === 'modal' ||
         cname === 'input' ||
         cname === 'select'
       ) {
         return true;
       }
-      if (typeof document !== 'undefined' && document.querySelector) {
-        var extEl = document.querySelector('.extensions, .extensions__body');
-        if (extEl && (!extEl.classList || !extEl.classList.contains('hide')) && (!extEl.style || extEl.style.display !== 'none')) {
-          return true;
-        }
-        var setEl = document.querySelector('.settings');
-        if (setEl && (!setEl.classList || !setEl.classList.contains('hide')) && (!setEl.style || setEl.style.display !== 'none')) {
-          return true;
-        }
-        var modEl = document.querySelector('.modal');
-        if (modEl && (!modEl.classList || !modEl.classList.contains('hide')) && (!modEl.style || modEl.style.display !== 'none')) {
-          return true;
+      if (cname === 'content' || cname === 'menu' || cname === 'head') {
+        return false;
+      }
+      if (typeof document !== 'undefined' && document.body && document.body.classList && document.body.classList.contains('settings--open')) {
+        return true;
+      }
+      if (typeof document !== 'undefined' && document.querySelector && typeof window.getComputedStyle === 'function') {
+        var extEl = document.querySelector('.extensions');
+        if (extEl) {
+          var cs = window.getComputedStyle(extEl);
+          if (cs && cs.display !== 'none' && cs.visibility !== 'hidden') return true;
         }
       }
     } catch (e) {}
@@ -8248,8 +8243,9 @@
           return true;
         }
         var extNode = document.querySelector('.extensions:not(.hide)');
-        if (extNode && (!extNode.style || extNode.style.display !== 'none')) {
-          return true;
+        if (extNode && typeof window.getComputedStyle === 'function') {
+          var extCs = window.getComputedStyle(extNode);
+          if (extCs && extCs.display !== 'none' && extCs.visibility !== 'hidden') return true;
         }
       }
       var ctrl = window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function'
@@ -8274,6 +8270,10 @@
         cname === 'loading' ||
         cname === 'settings' ||
         cname === 'settings_component' ||
+        cname === 'settings_main' ||
+        cname === 'extensions' ||
+        cname.indexOf('extension') === 0 ||
+        cname === 'plugins' ||
         cname === 'input' ||
         cname === 'search' ||
         cname === 'console' ||
@@ -26538,9 +26538,6 @@
             consumePendingHotInstallStartup();
           }
         }, 500);
-        setTimeout(function () {
-          noty('🔥 Торшер ' + PLUGIN_VER + ' установлен! Выйдите из Расширений — интерфейс включится сам');
-        }, 250);
       } else {
         runStartupUiFlow();
       }
