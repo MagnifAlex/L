@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.107';
-  var PLUGIN_VER_NUM = 9993;
+  var PLUGIN_VER = 'v0.99.108';
+  var PLUGIN_VER_NUM = 9994;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ СИНХРОНИЗАЦИИ ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -23914,11 +23914,15 @@
       curStartMode = 'combo';
     }
 
+    var initAcc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+    var initHasCloud = !isAddUser && !!(initAcc && (initAcc.token || initAcc.key));
     var state = {
       step: startStep,
       isAddUser: isAddUser,
       onComplete: typeof opts.onComplete === 'function' ? opts.onComplete : null,
       selectedStartMode: curStartMode,
+      loggedInExistingAccount: initHasCloud,
+      homeSetupChoice: initHasCloud ? 'keep_account' : 'reconfigure',
       focusIdx: 0,
       items: [],
       paused: false
@@ -24007,19 +24011,27 @@
     }
 
     function finishAndApply() {
-      var modeToSave = state.selectedStartMode || 'combo';
-      try {
-        Lampa.Storage.set(PLUGIN_ID + '_start_mode', modeToSave);
-        if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
-        if ((typeof isLocalHomePerDevice !== 'function' || !isLocalHomePerDevice()) && typeof scheduleSyncPush === 'function') {
-          scheduleSyncPush('start_mode', 1200);
-        }
-      } catch (eSm) {}
+      var activeNow = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      var hasCloudAcc = !!(state.loggedInExistingAccount || (activeNow && (activeNow.token || activeNow.key)));
+      var keepAccountHome = hasCloudAcc && state.homeSetupChoice === 'keep_account';
+      var modeToSave = keepAccountHome
+        ? (typeof getStartMode === 'function' ? getStartMode() : 'combo')
+        : (state.selectedStartMode || 'combo');
+
+      if (!keepAccountHome) {
+        try {
+          Lampa.Storage.set(PLUGIN_ID + '_start_mode', modeToSave);
+          if (typeof markSettingsUpdated === 'function') markSettingsUpdated();
+          if ((typeof isLocalHomePerDevice !== 'function' || !isLocalHomePerDevice()) && typeof scheduleSyncPush === 'function') {
+            scheduleSyncPush('start_mode', 1200);
+          }
+        } catch (eSm) {}
+      }
       markOnboarded();
-      var targetMode = modeToSave === 'ask' ? 'ru' : modeToSave;
+      var targetMode = (activeNow && activeNow.isKids) ? 'kids_home' : (modeToSave === 'ask' ? 'ru' : (modeToSave || 'combo'));
       currentMode = targetMode;
       closeOnboardingOverlay({ skipBackController: false, invokeComplete: true });
-      noty('✅ Торшер настроен! Приятного просмотра');
+      noty(keepAccountHome ? '✅ Вход выполнен! Используется главная страница аккаунта' : '✅ Торшер настроен! Приятного просмотра');
       setTimeout(function () {
         if (typeof reloadMain === 'function') reloadMain(targetMode, false);
         if (typeof syncAllAccounts === 'function') {
@@ -24165,6 +24177,17 @@
           }
         });
 
+        function onExistingAccountSignedIn() {
+          var nowAcc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+          if (nowAcc && (nowAcc.token || nowAcc.key)) {
+            state.loggedInExistingAccount = true;
+            state.homeSetupChoice = 'keep_account';
+            var latestStart = typeof getStartMode === 'function' ? getStartMode() : state.selectedStartMode;
+            if (latestStart) state.selectedStartMode = latestStart;
+          }
+          resumeAtStep(2);
+        }
+
         addOptionItem({
           title: '📺 Войти по 6-значному ТВ-коду',
           subtitle: 'Быстрый вход на телевизоре по коду с телефона или админки',
@@ -24174,15 +24197,15 @@
               if (isAddUser) {
                 createLocalAdultAndContinue('Сетевой профиль', function (acc) {
                   if (typeof openTvCodeLoginFlow === 'function') {
-                    openTvCodeLoginFlow(acc, function () { resumeAtStep(2); });
+                    openTvCodeLoginFlow(acc, onExistingAccountSignedIn);
                   } else {
-                    resumeAtStep(2);
+                    onExistingAccountSignedIn();
                   }
                 });
               } else if (typeof openTvCodeLoginFlow === 'function') {
-                openTvCodeLoginFlow(getActiveAccount(), function () { resumeAtStep(2); });
+                openTvCodeLoginFlow(getActiveAccount(), onExistingAccountSignedIn);
               } else {
-                resumeAtStep(2);
+                onExistingAccountSignedIn();
               }
             });
           }
@@ -24197,15 +24220,15 @@
               if (isAddUser) {
                 createLocalAdultAndContinue('Сетевой профиль', function (acc) {
                   if (typeof openLoginByKeyFlow === 'function') {
-                    openLoginByKeyFlow(acc, function () { resumeAtStep(2); });
+                    openLoginByKeyFlow(acc, onExistingAccountSignedIn);
                   } else {
-                    resumeAtStep(2);
+                    onExistingAccountSignedIn();
                   }
                 });
               } else if (typeof openLoginByKeyFlow === 'function') {
-                openLoginByKeyFlow(getActiveAccount(), function () { resumeAtStep(2); });
+                openLoginByKeyFlow(getActiveAccount(), onExistingAccountSignedIn);
               } else {
-                resumeAtStep(2);
+                onExistingAccountSignedIn();
               }
             });
           }
@@ -24337,6 +24360,34 @@
         $head.append($('<div class="ru-onb-title"></div>').text('Стартовый экран и финальные опции'));
         $head.append($('<div class="ru-onb-sub"></div>').text('Профиль: ' + ((acc && acc.name) || 'Основной') + ' • Качество: ' + presetLabel));
 
+        var hasCloudAccStep3 = !!(state.loggedInExistingAccount || (acc && (acc.token || acc.key)));
+        if (hasCloudAccStep3) {
+          $body.append($('<div class="ru-onb-sep"></div>').text('Главная страница аккаунта'));
+          var isKeep = state.homeSetupChoice === 'keep_account';
+          addOptionItem({
+            title: '☁️ Использовать главную страницу аккаунта',
+            subtitle: 'Сохранить уже настроенный стартовый экран, пресет и ряды этого аккаунта (не перезаписывать)',
+            badge: isKeep ? '✓ Выбрано' : '',
+            selected: isKeep,
+            onSelect: function () {
+              state.homeSetupChoice = 'keep_account';
+              renderStep();
+            }
+          });
+          addOptionItem({
+            title: '🛠️ Заново настроить главную страницу через мастер',
+            subtitle: 'Выбрать новый стартовый экран, пресет «Моей комбинации» и состав рядов',
+            badge: !isKeep ? '✓ Выбрано' : '',
+            selected: !isKeep,
+            onSelect: function () {
+              state.homeSetupChoice = 'reconfigure';
+              renderStep();
+            }
+          });
+        }
+
+        var showHomePicker = !hasCloudAccStep3 || state.homeSetupChoice === 'reconfigure';
+        if (showHomePicker) {
         $body.append($('<div class="ru-onb-sep"></div>').text('Что открывать при запуске Лампы'));
 
         var startModes = [
@@ -24417,6 +24468,8 @@
               }
             });
           }
+        }
+
         }
 
         $body.append($('<div class="ru-onb-sep"></div>').text('Быстрые опции (по желанию)'));
