@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.139';
-  var PLUGIN_VER_NUM = 10025;
+  var PLUGIN_VER = 'v0.99.141';
+  var PLUGIN_VER_NUM = 10027;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -4562,18 +4562,22 @@
         }
       });
 
-      // Добавляем новые карточки в начало ряда в актуальном порядке (с конца к началу через prepend)
-      var addedAny = false;
+      // Перестраиваем порядок ВСЕХ карточек в ряду (и новых, и уже существующих) строго по свежему списку freshKeys,
+      // чтобы последний просмотренный фильм всегда перемещался на 1-е место в «Смотрю сейчас».
+      var mutatedAny = false;
       for (var j = freshKeys.length - 1; j >= 0; j--) {
         var key = freshKeys[j];
-        if (!existingByKey[key]) {
+        if (existingByKey[key]) {
+          $body.prepend(existingByKey[key]);
+          mutatedAny = true;
+        } else {
           var copy = compactCard(freshByKey[key], freshByKey[key]._ru_torrent || null, false);
           if (copy) {
             if (rowFlagProp) copy[rowFlagProp] = true;
             var $newCard = buildLiveRowCardElement(copy);
             if ($newCard && $newCard.length) {
               $body.prepend($newCard);
-              addedAny = true;
+              mutatedAny = true;
             }
           }
         }
@@ -4581,31 +4585,36 @@
       if (typeof $line.toggle === 'function') {
         $line.toggle(freshKeys.length > 0);
       }
-      if (addedAny && window.Lampa && Lampa.Layer && typeof Lampa.Layer.update === 'function') {
+      if (mutatedAny && window.Lampa && Lampa.Layer && typeof Lampa.Layer.update === 'function') {
         try { Lampa.Layer.update(); } catch (eLy) {}
       }
     } catch (eSyncRow) {}
   }
 
   function refreshTopPersonalRowsInPlace() {
+    var result = { foundWatching: false, foundFavorites: false, foundFriends: false };
     try {
-      if (typeof window.$ !== 'function') return;
+      if (typeof window.$ !== 'function') return result;
       var $scope = $('.activity--active');
-      if (!$scope.length) return;
+      if (!$scope.length) return result;
       $scope.find('.items-line').each(function () {
         var $line = $(this);
         var title = String($line.find('.items-line__title').first().text() || '').trim().toLowerCase();
         if (title === 'смотрю сейчас') {
+          result.foundWatching = true;
           syncPersonalRowDom($line, getWatchingList(), '_ru_watching_row');
         } else if (title === 'избранное') {
+          result.foundFavorites = true;
           syncPersonalRowDom($line, getFilteredSortedFavorites('all'), '_ru_favorite_row');
         } else if ((title === 'советуют друзья' || title === 'друзья рекомендуют') && typeof getFriendsRecsShelfCards === 'function') {
+          result.foundFriends = true;
           syncPersonalRowDom($line, getFriendsRecsShelfCards(), '_ru_friend_rec_row');
         }
       });
     } catch (eTop) {
       logWarn('refreshTopPersonalRowsInPlace', eTop);
     }
+    return result;
   }
 
   function updateAllPendingCardsInPlace() {
@@ -10240,6 +10249,8 @@
         activeSeg: null,
         btnEl: null,
         keyHandler: null,
+        keyUpHandler: null,
+        swallowKeyUpUntil: 0,
         pollTimer: null,
         videoEl: null,
         videoHandler: null,
@@ -10249,7 +10260,7 @@
 
       function getIntroDbSkipMode() {
         try {
-          var v = String(getStr('introdb_skip_mode', 'button') || 'button');
+          var v = String(getStr('introdb_skip_mode', 'button') || 'button').trim().toLowerCase();
           if (v === 'auto' || v === 'off' || v === 'button') return v;
         } catch (e) {}
         return 'button';
@@ -10275,8 +10286,14 @@
         } catch (eRm) {}
         introDbState.btnEl = null;
         introDbState.activeSeg = null;
-        if (introDbState.keyHandler && typeof window !== 'undefined' && window.removeEventListener) {
-          try { window.removeEventListener('keydown', introDbState.keyHandler, true); } catch (eKr) {}
+        if (introDbState.keyHandler) {
+          try { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('keydown', introDbState.keyHandler, true); } catch (eKr) {}
+          try { if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('keydown', introDbState.keyHandler, true); } catch (eKr2) {}
+        }
+        if (introDbState.keyUpHandler && Date.now() >= introDbState.swallowKeyUpUntil) {
+          try { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('keyup', introDbState.keyUpHandler, true); } catch (eKu) {}
+          try { if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('keyup', introDbState.keyUpHandler, true); } catch (eKu2) {}
+          introDbState.keyUpHandler = null;
         }
         introDbState.keyHandler = null;
         if (resetSession) {
@@ -10301,23 +10318,50 @@
         return null;
       }
 
-      function seekBuiltinPlayerTo(targetSec) {
+      function resumeBuiltinPlayerIfPaused(wasPlaying) {
+        if (!wasPlaying) return;
+        setTimeout(function () {
+          try {
+            var vObj = getCurrentBuiltinVideoElement();
+            if (vObj && vObj.paused && typeof vObj.play === 'function') {
+              var p = vObj.play();
+              if (p && typeof p.catch === 'function') p.catch(function () {});
+            } else if (window.Lampa && Lampa.PlayerVideo && typeof Lampa.PlayerVideo.play === 'function') {
+              Lampa.PlayerVideo.play();
+            }
+          } catch (eRes) {}
+        }, 80);
+      }
+
+      function seekBuiltinPlayerTo(targetSec, curSecOpt) {
         var sec = Number(targetSec);
         if (!isFinite(sec) || sec < 0) return false;
         try {
-          if (window.Lampa && Lampa.PlayerVideo && typeof Lampa.PlayerVideo.to === 'function') {
-            Lampa.PlayerVideo.to(sec);
-            return true;
-          }
           var vObj = getCurrentBuiltinVideoElement();
           if (vObj && typeof vObj.currentTime === 'number') {
+            if (typeof vObj.readyState === 'number' && vObj.readyState === 0) return false;
+            var wasPlaying = !vObj.paused;
             vObj.currentTime = sec;
+            resumeBuiltinPlayerIfPaused(wasPlaying);
+            return true;
+          }
+          if (window.Lampa && Lampa.PlayerVideo && typeof Lampa.PlayerVideo.to === 'function') {
+            // В Lampa PlayerVideo.to(delta) принимает ОТНОСИТЕЛЬНОЕ смещение в секундах (напр. -10), а не абсолютный таймкод
+            var delta = (typeof curSecOpt === 'number' && isFinite(curSecOpt)) ? (sec - curSecOpt) : sec;
+            Lampa.PlayerVideo.to(delta);
             return true;
           }
         } catch (eSeek) {
           logSilentError('introdb:seek', eSeek);
         }
         return false;
+      }
+
+      function isOkConfirmKeyEvent(ev) {
+        if (!ev) return false;
+        var code = ev.keyCode || ev.which || 0;
+        var k = String(ev.key || '');
+        return code === 13 || code === 23 || k === 'Enter' || k === 'DPadCenter' || k === 'Accept';
       }
 
       function showIntroDbSkipButton(seg) {
@@ -10332,9 +10376,14 @@
           var isTv = (typeof isTrueTvPlatformForKeyboard === 'function' && isTrueTvPlatformForKeyboard()) || (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice());
           btn.innerHTML = '<span>⏭ ' + escapeHtmlSimple(seg.label || 'Пропустить') + '</span>' + (isTv ? '<span class="ru-introdb-skip-hint">OK</span>' : '');
           var doSkip = function () {
+            var vBefore = getCurrentBuiltinVideoElement();
+            var wasPlaying = !!(vBefore && !vBefore.paused);
+            var curBefore = (vBefore && typeof vBefore.currentTime === 'number') ? vBefore.currentTime : seg.start;
             introDbState.skippedTypes[seg.type] = true;
-            seekBuiltinPlayerTo(seg.end);
+            introDbState.swallowKeyUpUntil = Date.now() + 900;
+            seekBuiltinPlayerTo(seg.end, curBefore);
             cleanupIntroDbOverlay(false);
+            resumeBuiltinPlayerIfPaused(wasPlaying);
             try { noty('⏭ ' + (seg.label || 'Пропущено')); } catch (eN) {}
           };
           btn.addEventListener('click', function (ev) {
@@ -10344,20 +10393,45 @@
           var mountHost = document.fullscreenElement || document.webkitFullscreenElement || (document.querySelector && document.querySelector('.player')) || document.body;
           mountHost.appendChild(btn);
           introDbState.btnEl = btn;
-          introDbState.keyHandler = function (ev) {
+
+          var onSkipKeyDown = function (ev) {
             if (!introDbState.btnEl || !introDbState.activeSeg) return;
-            var code = ev && (ev.keyCode || ev.which);
-            if (code !== 13 && code !== 23) return;
+            if (!isOkConfirmKeyEvent(ev)) return;
             try {
               var panelOpen = !!(document.querySelector && document.querySelector('.player-panel.panel--visible, .selectbox, .modal'));
               if (panelOpen) return;
             } catch (eP) {}
             if (ev.preventDefault) ev.preventDefault();
+            if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
             if (ev.stopPropagation) ev.stopPropagation();
             doSkip();
           };
+          var onSkipKeyUp = function (ev) {
+            if (!isOkConfirmKeyEvent(ev)) return;
+            if (introDbState.btnEl || Date.now() < introDbState.swallowKeyUpUntil) {
+              if (ev.preventDefault) ev.preventDefault();
+              if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+              if (ev.stopPropagation) ev.stopPropagation();
+              if (!introDbState.btnEl && Date.now() >= introDbState.swallowKeyUpUntil) {
+                try { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('keyup', onSkipKeyUp, true); } catch (eK1) {}
+                try { if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('keyup', onSkipKeyUp, true); } catch (eK2) {}
+                if (introDbState.keyUpHandler === onSkipKeyUp) introDbState.keyUpHandler = null;
+              }
+            }
+          };
+          introDbState.keyHandler = onSkipKeyDown;
+          if (introDbState.keyUpHandler) {
+            try { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('keyup', introDbState.keyUpHandler, true); } catch (eKo1) {}
+            try { if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('keyup', introDbState.keyUpHandler, true); } catch (eKo2) {}
+          }
+          introDbState.keyUpHandler = onSkipKeyUp;
           if (typeof window !== 'undefined' && window.addEventListener) {
-            window.addEventListener('keydown', introDbState.keyHandler, true);
+            window.addEventListener('keydown', onSkipKeyDown, true);
+            window.addEventListener('keyup', onSkipKeyUp, true);
+          }
+          if (typeof document !== 'undefined' && document.addEventListener) {
+            document.addEventListener('keydown', onSkipKeyDown, true);
+            document.addEventListener('keyup', onSkipKeyUp, true);
           }
         } catch (eBtn) {
           logSilentError('introdb:button', eBtn);
@@ -10394,10 +10468,13 @@
             return;
           }
           if (mode === 'auto') {
+            if (introDbState.btnEl) cleanupIntroDbOverlay(false);
             if (!introDbState.skippedTypes[matched.type]) {
-              introDbState.skippedTypes[matched.type] = true;
-              seekBuiltinPlayerTo(matched.end);
-              try { noty('⏭ ' + (matched.label || 'Пропущено')); } catch (eNa) {}
+              var okSeek = seekBuiltinPlayerTo(matched.end, curSec);
+              if (okSeek) {
+                introDbState.skippedTypes[matched.type] = true;
+                try { noty('⏭ ' + (matched.label || 'Пропущено')); } catch (eNa) {}
+              }
             }
             return;
           }
@@ -12158,6 +12235,7 @@
         start_mode: getStartMode(),
         start_timer_sec: String(Lampa.Storage.get(PLUGIN_ID + '_start_timer_sec', '8')),
         best_position: getBestPosition(),
+        introdb_skip_mode: String(getStr('introdb_skip_mode', 'button') || 'button'),
         best_12m_mode: isBest12mEnabled(),
         world_first: getBool('world_first', false),
         series_first: getBool('series_first', false),
@@ -14445,7 +14523,14 @@
             applySnapshotToLive(mergedSrv);
             saveActiveProfileLocalSnapshot();
             if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
-            if (typeof refreshTopPersonalRowsInPlace === 'function') refreshTopPersonalRowsInPlace();
+            var dTopRes = (typeof refreshTopPersonalRowsInPlace === 'function') ? refreshTopPersonalRowsInPlace() : null;
+            if (typeof patchVisibleTimelineBadges === 'function') setTimeout(patchVisibleTimelineBadges, 100);
+            if (dTopRes && !dTopRes.foundWatching && getWatchingList().length > 0 && (opts.reason === 'startup' || opts.reason === 'resume') && !isBlockingOverlayActive()) {
+              var dAct = getActiveAct();
+              if ((!dAct || dAct.component === 'main') && typeof reloadMain === 'function') {
+                reloadMain((dAct && dAct.ru_mode) || currentMode, false);
+              }
+            }
           }
           updateAccountRecord(acc.id, { dirty: false, lastSyncAt: Date.now(), lastSyncStatus: 'ok' });
           syncInProgress = false;
@@ -14563,7 +14648,10 @@
                       setTimeout(deferTopRefresh, 260);
                       return;
                     }
-                    refreshTopPersonalRowsInPlace();
+                    var topRes = refreshTopPersonalRowsInPlace();
+                    if (topRes && !topRes.foundWatching && !userHasScrolledMain && getWatchingList().length > 0 && (opts.reason === 'startup' || opts.reason === 'resume') && typeof reloadMain === 'function') {
+                      reloadMain((activeAct && activeAct.ru_mode) || currentMode, false);
+                    }
                   };
                   setTimeout(deferTopRefresh, 80);
                 }
@@ -14585,12 +14673,36 @@
               watchingRowDirty = true;
               if (settingsChangedRemotely) settingsDirty = true;
               if (typeof ensureDirtyHomeWatcher === 'function') ensureDirtyHomeWatcher();
+              // Если синхронизация завершилась во время заставки/выбора профиля при старте, обновляем ряды сразу после закрытия оверлея
+              if (opts.reason === 'startup' || opts.reason === 'resume') {
+                var waitAttempts = 0;
+                var waitAfterOverlay = function () {
+                  waitAttempts += 1;
+                  if (isBlockingOverlayActive()) {
+                    if (waitAttempts < 15) setTimeout(waitAfterOverlay, 400);
+                    return;
+                  }
+                  var actNow = getActiveAct();
+                  if (!actNow || actNow.component === 'main') {
+                    var resTop = typeof refreshTopPersonalRowsInPlace === 'function' ? refreshTopPersonalRowsInPlace() : null;
+                    if (typeof patchVisibleTimelineBadges === 'function') patchVisibleTimelineBadges();
+                    if (resTop && !resTop.foundWatching && getWatchingList().length > 0 && typeof reloadMain === 'function') {
+                      reloadMain((actNow && actNow.ru_mode) || currentMode, false);
+                    }
+                    watchingRowDirty = false;
+                  }
+                };
+                setTimeout(waitAfterOverlay, 450);
+              }
             }
           } catch (re) {}
         } else if (timelineChangedRemotely) {
           timelineDataRev += 1;
+          if (typeof refreshTopPersonalRowsInPlace === 'function') {
+            setTimeout(refreshTopPersonalRowsInPlace, 60);
+          }
           if (typeof patchVisibleTimelineBadges === 'function') {
-            setTimeout(patchVisibleTimelineBadges, 80);
+            setTimeout(patchVisibleTimelineBadges, 100);
           } else if (typeof decorateVisibleCardBadges === 'function') {
             setTimeout(function () { decorateVisibleCardBadges(false); }, 80);
           }
@@ -18014,8 +18126,9 @@
       if (tcKey !== 'torrserver_tracktimecode') {
         Lampa.Storage.set('torrserver_tracktimecode', true);
       }
-      var isAndroid = !!(window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android'));
-      if (isAndroid) {
+      var isAndroid = !!((window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android')) || (typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent || '')));
+      if (isAndroid && !getBool('force_builtin_player', false)) {
+        Lampa.Storage.set('player', 'android');
         Lampa.Storage.set('player_torrent', 'android');
       }
     } catch (e) {
@@ -30859,12 +30972,21 @@
 
       // === 2. ТОРРЕНТЫ, ПАРСЕРЫ И СКАЧИВАНИЕ ===
       addBackToMainParam(COMP_TORRENTS);
-      addSettingsTrigger(COMP_TORRENTS, 'force_builtin_player', 'Встроенный плеер Lampa по умолчанию (для IntroDB)', 'Автоматически использовать встроенный плеер Lampa (inner) для работы пропуска заставок и титров IntroDB. Выключите, чтобы выбрать внешний плеер', true, function (on) {
-        if (on && window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === 'function') {
+      addSettingsTrigger(COMP_TORRENTS, 'force_builtin_player', 'Встроенный плеер Lampa (для IntroDB)', 'Принудительно использовать встроенный плеер Lampa (inner). По умолчанию выключено: на Android используется внешний плеер (android) для видео и торрентов', false, function (on) {
+        if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === 'function') {
           try {
-            Lampa.Storage.set('player', 'inner');
-            Lampa.Storage.set('player_torrent', 'inner');
-            noty('Включён встроенный плеер Lampa (inner)');
+            if (on) {
+              Lampa.Storage.set('player', 'inner');
+              Lampa.Storage.set('player_torrent', 'inner');
+              noty('Включён встроенный плеер Lampa (inner)');
+            } else {
+              var isAndroidDev = !!((Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android')) || (typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent || '')));
+              if (isAndroidDev) {
+                Lampa.Storage.set('player', 'android');
+                Lampa.Storage.set('player_torrent', 'android');
+                noty('Включён внешний плеер Android (для видео и торрентов)');
+              }
+            }
           } catch (ePl) {}
         }
       });
@@ -31060,9 +31182,17 @@
       } catch (eDat) {}
       if (typeof installGlobalTvLampaKeyboardEnforcer === 'function') installGlobalTvLampaKeyboardEnforcer();
       try {
-        if (getBool('force_builtin_player', true) && window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === 'function') {
-          if (Lampa.Storage.get('player', 'inner') !== 'inner') Lampa.Storage.set('player', 'inner');
-          if (Lampa.Storage.get('player_torrent', 'inner') !== 'inner') Lampa.Storage.set('player_torrent', 'inner');
+        if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === 'function') {
+          var forceInner = getBool('force_builtin_player', false);
+          var isAndroidDevBoot = !!((Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android')) || (typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent || '')));
+          if (forceInner) {
+            if (Lampa.Storage.get('player', 'inner') !== 'inner') Lampa.Storage.set('player', 'inner');
+            if (Lampa.Storage.get('player_torrent', 'inner') !== 'inner') Lampa.Storage.set('player_torrent', 'inner');
+          } else if (isAndroidDevBoot) {
+            // По умолчанию на Android (ТВ, телефон, планшет) всегда внешний плеер Android — и для видео, и для торрентов
+            if (Lampa.Storage.get('player', '') !== 'android') Lampa.Storage.set('player', 'android');
+            if (Lampa.Storage.get('player_torrent', '') !== 'android') Lampa.Storage.set('player_torrent', 'android');
+          }
         }
       } catch (ePlBoot) {}
       installTorsherSettingsBackGuard();
@@ -31103,14 +31233,22 @@
         if (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) {
           currentMode = 'kids_home';
           setTimeout(ensureCustomMainIfNeeded, 300);
+          if (startupSyncPending) {
+            startupSyncPending = false;
+            setTimeout(function () { syncAllAccounts({ reason: 'startup', manual: false }); }, 450);
+          }
           return;
         }
         var sm = getStartMode();
         if (sm === 'ask') {
           startupSyncPending = true;
           scheduleStartupModeModal(550);
-        } else if (sm !== 'standard') {
-          setTimeout(ensureCustomMainIfNeeded, 350);
+        } else {
+          if (sm !== 'standard') setTimeout(ensureCustomMainIfNeeded, 350);
+          if (startupSyncPending) {
+            startupSyncPending = false;
+            setTimeout(function () { syncAllAccounts({ reason: 'startup', manual: false }); }, 450);
+          }
         }
       }
 
@@ -31154,9 +31292,11 @@
                 setTimeout(ensureCustomMainIfNeeded, 1400);
               });
             }
-            setTimeout(function () {
-              syncAllAccounts({ reason: 'startup', manual: false });
-            }, 1500);
+            runAfterSplash(function () {
+              setTimeout(function () {
+                syncAllAccounts({ reason: 'startup', manual: false });
+              }, 500);
+            });
           }
         }
       }
