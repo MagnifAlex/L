@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.150';
-  var PLUGIN_VER_NUM = 10036;
+  var PLUGIN_VER = 'v0.99.151';
+  var PLUGIN_VER_NUM = 10037;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -20698,6 +20698,136 @@
     return '';
   }
 
+  function parseTorrentEpisodeInfo(rawTitle) {
+    var tl = String(rawTitle || '').toLowerCase();
+    var epFrom = 0;
+    var epTo = 0;
+    var epCount = 0;
+    var epTotal = 0;
+    var isComplete = false;
+    var isPartialTail = false;
+    var isSingleEp = false;
+    var singleEpNum = 0;
+    var hasEpInfo = false;
+
+    // 1. Диапазон серий с общим числом: "1-8 из 8", "1-8 серии из 8", "1–8 сер. из 8", "01-08 of 08", "1-8 / 8"
+    var mEpOf = tl.match(/(?:сери[ияй]\s*[:№#]?\s*)?0*(\d{1,3})\s*[-–—]\s*e?0*(\d{1,3})\s*(?:сери[ияй]|сер\.?|ep\.?|eps\.?)?\s*(?:из|of|\/)\s*0*(\d{1,3})/i);
+    if (mEpOf) {
+      epFrom = Number(mEpOf[1]) || 0;
+      epTo = Number(mEpOf[2]) || 0;
+      epTotal = Number(mEpOf[3]) || 0;
+      if (epFrom > 0 && epTo >= epFrom) {
+        hasEpInfo = true;
+        epCount = epTo - epFrom + 1;
+        isPartialTail = epFrom > 1;
+        isSingleEp = epCount === 1 && epTotal > 1;
+        if (isSingleEp) singleEpNum = epFrom;
+        if (epFrom <= 1 && epTotal > 0 && epTo >= epTotal) isComplete = true;
+      }
+    }
+
+    // 2. Диапазон серий без "из": "E01-E08", "серии 1-8", "1-8 серии"
+    if (!hasEpInfo) {
+      var mEpRange = tl.match(/(?:e0*(\d{1,3})\s*[-–—]\s*e?0*(\d{1,3})|сери[ияй]\s*[:№#]?\s*0*(\d{1,3})\s*[-–—]\s*0*(\d{1,3})|\b0*(\d{1,3})\s*[-–—]\s*0*(\d{1,3})\s*(?:сери[ияй]|сер\.?))/i);
+      if (mEpRange) {
+        epFrom = Number(mEpRange[1] || mEpRange[3] || mEpRange[5]) || 0;
+        epTo = Number(mEpRange[2] || mEpRange[4] || mEpRange[6]) || 0;
+        if (epFrom > 0 && epTo >= epFrom) {
+          hasEpInfo = true;
+          epCount = epTo - epFrom + 1;
+          isPartialTail = epFrom > 1;
+          isSingleEp = epCount === 1;
+          if (isSingleEp) singleEpNum = epFrom;
+        }
+      }
+    }
+
+    // 3. Множественное число "8 серий из 8" без дефиса перед числом -> полный сезон 1..8
+    if (!hasEpInfo) {
+      var mPluralOf = tl.match(/(?:^|[^\d\-–—])0*(\d{1,3})\s*серий\s*(?:из|of|\/)\s*0*(\d{1,3})/i);
+      if (mPluralOf) {
+        var pCnt = Number(mPluralOf[1]) || 0;
+        var pTot = Number(mPluralOf[2]) || 0;
+        if (pCnt > 0 && pTot > 0) {
+          hasEpInfo = true;
+          epFrom = 1;
+          epTo = pCnt;
+          epTotal = pTot;
+          epCount = pCnt;
+          if (pCnt >= pTot) isComplete = true;
+        }
+      }
+    }
+
+    // 4. Одиночная русская серия "8 серия из 8" (строго без дефиса перед числом, чтобы не ломать "1-8 серии из 8")
+    if (!hasEpInfo) {
+      var mSingleRu = tl.match(/(?:^|[^\d\-–—])0*(\d{1,3})\s*сери[яи]\s*(?:из|of|\/)\s*0*(\d{1,3})/i);
+      if (mSingleRu) {
+        var sNum = Number(mSingleRu[1]) || 0;
+        var sTot = Number(mSingleRu[2]) || 0;
+        if (sNum > 0) {
+          hasEpInfo = true;
+          epFrom = sNum;
+          epTo = sNum;
+          epTotal = sTot;
+          epCount = 1;
+          isSingleEp = true;
+          singleEpNum = sNum;
+          isPartialTail = sNum > 1;
+        }
+      }
+    }
+
+    // 5. Одиночная серия вида S01E08 (без диапазона после неё)
+    if (!hasEpInfo) {
+      var mSingleCode = tl.match(/\bs\d{1,2}e0*(\d{1,3})\b(?![\-–—]\s*e?\d)/i);
+      if (mSingleCode) {
+        var cNum = Number(mSingleCode[1]) || 0;
+        if (cNum > 0) {
+          hasEpInfo = true;
+          epFrom = cNum;
+          epTo = cNum;
+          epCount = 1;
+          isSingleEp = true;
+          singleEpNum = cNum;
+          isPartialTail = cNum > 1;
+        }
+      }
+    }
+
+    // Текстовые маркеры полного сезона работают только если это не обрезанный хвост и не одиночная серия
+    if (!isPartialTail && !isSingleEp && /(полный\s*сезон|complete|все\s*серии)/i.test(tl)) {
+      isComplete = true;
+    }
+
+    return {
+      epFrom: epFrom,
+      epTo: epTo,
+      epCount: epCount,
+      epTotal: epTotal,
+      isComplete: isComplete,
+      isPartialTail: isPartialTail,
+      isSingleEp: isSingleEp,
+      singleEpNum: singleEpNum,
+      hasEpInfo: hasEpInfo
+    };
+  }
+
+  function detectTvFromTorrentResults(card, results) {
+    if (isCardTv(card)) return true;
+    if (card && Number(card.id) > 0 && Number(card.id) < 900000000) return false;
+    if (!Array.isArray(results) || !results.length) return false;
+    var tvHits = 0;
+    var sample = Math.min(results.length, 25);
+    for (var i = 0; i < sample; i++) {
+      var t = String((results[i] && (results[i].Title || results[i].title)) || '');
+      if (/(?:сезон|\bs0*\d{1,2}(?:e\d|\b)|сери[ияй]|\d{1,3}\s*[-–—]\s*\d{1,3}\s*(?:сери[ияй]|сер\.?)?\s*(?:из|of|\/)\s*\d{1,3})/i.test(t)) {
+        tvHits++;
+      }
+    }
+    return tvHits >= Math.max(1, Math.ceil(sample * 0.3));
+  }
+
   function parseTorrentMeta(item, card, isTv) {
     var title = String((item && (item.Title || item.title || item.Name)) || '');
     var tl = title.toLowerCase();
@@ -20784,23 +20914,15 @@
       }
     }
 
-    var epGot = 0;
-    var epTotal = 0;
-    var isComplete = /(полный\s*сезон|complete|все\s*серии)/i.test(tl);
-    var mEpOf = tl.match(/(\d{1,3})\s*[-–]\s*(\d{1,3})\s*(?:из|of|\/)\s*(\d{1,3})/i);
-    if (mEpOf) {
-      epGot = Number(mEpOf[2]) || 0;
-      epTotal = Number(mEpOf[3]) || 0;
-      if (epTotal > 0 && epGot >= epTotal) isComplete = true;
-    } else {
-      var mEpRange = tl.match(/(?:e0*(\d{1,3})\s*[-–]\s*e?0*(\d{1,3})|сери[ияй]\s*0*(\d{1,3})\s*[-–]\s*0*(\d{1,3}))/i);
-      if (mEpRange) {
-        epGot = Number(mEpRange[2] || mEpRange[4]) || 0;
-      } else {
-        var mSingleEp = tl.match(/\bs\d{1,2}e0*(\d{1,3})\b/i);
-        if (mSingleEp) epGot = 1;
-      }
-    }
+    var epInfo = (typeof parseTorrentEpisodeInfo === 'function') ? parseTorrentEpisodeInfo(title) : { epFrom: 0, epTo: 0, epCount: 0, epTotal: 0, isComplete: false, isPartialTail: false, isSingleEp: false, singleEpNum: 0, hasEpInfo: false };
+    var epFrom = epInfo.epFrom;
+    var epTo = epInfo.epTo;
+    var epCount = epInfo.epCount;
+    var epGot = epInfo.epTo;
+    var epTotal = epInfo.epTotal;
+    var isComplete = epInfo.isComplete;
+    var isPartialTail = epInfo.isPartialTail;
+    var isSingleEp = epInfo.isSingleEp;
 
     var seeders = Math.max(0, Number(item && (item.Seeders || item.seeders)) || 0);
     var sizeBytes = Math.max(0, Number(item && (item.Size || item.size)) || 0);
@@ -20814,8 +20936,8 @@
         if (card && Array.isArray(card.episode_run_time) && card.episode_run_time[0] > 5) {
           epRunMin = Number(card.episode_run_time[0]) || 45;
         }
-        var estEps = epGot > 0 ? epGot : (epTotal > 0 ? epTotal : 8);
-        if (seasons.length > 1 && epGot <= 0) estEps = seasons.length * 8;
+        var estEps = epCount > 0 ? epCount : (epTotal > 0 ? epTotal : 8);
+        if (seasons.length > 1 && epCount <= 0) estEps = seasons.length * 8;
         durSec = Math.max(1, estEps) * epRunMin * 60;
       } else {
         var runMin = (card && Number(card.runtime) > 20) ? Number(card.runtime) : 105;
@@ -20839,9 +20961,14 @@
       voiceStudio: (typeof extractTorrentVoiceStudio === 'function' ? extractTorrentVoiceStudio(item) : ''),
       releaseScore: releaseScore,
       seasons: seasons,
+      epFrom: epFrom,
+      epTo: epTo,
+      epCount: epCount,
       epGot: epGot,
       epTotal: epTotal,
       isComplete: isComplete,
+      isPartialTail: isPartialTail,
+      isSingleEp: isSingleEp,
       seeders: seeders,
       sizeBytes: sizeBytes,
       estMbps: estMbps
@@ -20861,8 +20988,11 @@
       if (meta.seasons.indexOf(targetSeason) === -1) return -Infinity;
     }
     if (isTv && minEpisode > 0) {
-      var hasEnoughEps = (meta.epGot >= minEpisode) || (meta.isComplete && (meta.epTotal === 0 || meta.epTotal >= minEpisode));
+      var hasEnoughEps = ((meta.epTo || meta.epGot) >= minEpisode) || (meta.isComplete && (meta.epTotal === 0 || meta.epTotal >= minEpisode));
       if (!hasEnoughEps) return -Infinity;
+    }
+    if (strict && isTv && cfg && cfg._hasCompleteOrStartPack && minEpisode <= 1) {
+      if (meta.isPartialTail || (meta.isSingleEp && meta.epTotal > 1)) return -Infinity;
     }
 
     // 3. Строгие фильтры (в первом проходе)
@@ -20887,6 +21017,7 @@
     // Режим «Максимум раздающих (сидов)»: приоритет строго по числу сидов (+ мягкий бонус любимой студии при >= 10 сидах)
     if (cfg.sortBy === 'seeders' || cfg.preset === 'max_seeders') {
       var seedScore = (meta.seeders * 1000) + (meta.hasRusAudio ? 200 : 0) + (meta.isComplete ? 100 : 0) + (meta.res >= 1080 ? 20 : 0);
+      if (isTv && (meta.isPartialTail || (meta.isSingleEp && meta.epTotal > 1))) seedScore -= 500000;
       if (isTv && targetSeason > 0 && meta.seasons.length === 1 && meta.seasons[0] === targetSeason) seedScore += 50;
       if (preferredVoice && meta.seeders >= 10 && meta.voiceStudio && meta.voiceStudio.toLowerCase() === String(preferredVoice).toLowerCase()) {
         seedScore += 2500;
@@ -20976,9 +21107,13 @@
       } else if (targetSeason > 0 && meta.seasons.indexOf(targetSeason) !== -1) {
         score += 18;
       }
-      if (meta.isComplete) score += 35;
-      if (meta.epGot > 1) score += Math.min(35, meta.epGot * 2.5);
-      else if (meta.epGot === 1) score -= 45; // одиночная серия хуже пака
+      if (meta.isComplete) score += 60;
+      if (meta.isPartialTail) score -= 110; // обрезанное начало сезона (напр. 7-8 из 8) резко хуже полного сезона
+      else if (meta.isSingleEp && (meta.epTotal > 1 || meta.epCount === 1)) score -= 120; // одиночная серия хуже пака
+      else if (meta.epCount > 1) {
+        if (meta.epTotal > 0) score += Math.min(30, Math.round((meta.epCount / meta.epTotal) * 30));
+        else score += Math.min(30, meta.epCount * 2.5);
+      }
     }
 
     return score;
@@ -20986,18 +21121,23 @@
 
   function pickBestTorrentFromResults(card, results, targetSeason, cfg, opts) {
     if (!Array.isArray(results) || !results.length) return null;
-    var isTv = isCardTv(card);
+    var isTv = (typeof detectTvFromTorrentResults === 'function') ? detectTvFromTorrentResults(card, results) : isCardTv(card);
     var minEpisode = Number(opts && opts.minEpisode) || 0;
     var isDownload = !!(opts && opts.isDownload);
     var effectivePriority = isDownload ? 'quality' : ((cfg && cfg.priorityMode === 'quality') ? 'quality' : 'seeders');
     var preferredVoice = (opts && opts.preferredVoice) ? String(opts.preferredVoice) : (typeof getPreferredVoiceForCard === 'function' ? getPreferredVoiceForCard(card) : '');
     var metas = [];
+    var hasCompleteOrStartPack = false;
     for (var i = 0; i < results.length; i++) {
-      metas.push(parseTorrentMeta(results[i], card, isTv));
+      var pm = parseTorrentMeta(results[i], card, isTv);
+      metas.push(pm);
+      if (isTv && pm.seeders > 0 && !pm.isCam && !pm.isPartialTail && !pm.isSingleEp && (pm.isComplete || pm.epFrom <= 1)) {
+        hasCompleteOrStartPack = true;
+      }
     }
 
     function runPass(strict, cfgOverride) {
-      var activeCfg = Object.assign({}, cfgOverride || cfg, { _effectivePriority: effectivePriority, _isDownload: isDownload });
+      var activeCfg = Object.assign({}, cfgOverride || cfg, { _effectivePriority: effectivePriority, _isDownload: isDownload, _hasCompleteOrStartPack: hasCompleteOrStartPack });
       var best = null;
       var bestScore = -Infinity;
       for (var j = 0; j < metas.length; j++) {
@@ -23321,17 +23461,16 @@
     var seedColor = seeders >= 10 ? '#4ade80' : (seeders > 0 ? '#facc15' : '#f87171');
     var seedStr = '▲ ' + seeders + ' сид.';
 
-    // Дизайн 1: Крупный блок сезона и полоса полноты (для сериалов)
-    var mEpOf = rawTitle.match(/(\d{1,3})\s*[-–]\s*(\d{1,3})\s*(?:из|of|\/)\s*(\d{1,3})/i);
-    var mSingleEpRu = rawTitle.match(/\b(\d{1,3})\s*сери[яи]\s*(?:из|of|\/)\s*(\d{1,3})/i);
-    var mSingleEpCode = rawTitle.match(/\bs\d{1,2}e0*(\d{1,3})\b/i);
+    // Дизайн 1: Крупный блок сезона и полоса полноты (единый парсер parseTorrentEpisodeInfo)
+    var epInfoSvg = parseTorrentEpisodeInfo(rawTitle);
     var seasonsArr = (meta && Array.isArray(meta.seasons)) ? meta.seasons : [];
     var isMultiSeason = seasonsArr.length > 1 || /(все\s*сезоны|complete\s*series)/i.test(tl);
-    var isSeriesTor = isMultiSeason || seasonsArr.length > 0 || !!mEpOf || !!mSingleEpRu || !!mSingleEpCode || !!(meta && meta.isComplete);
+    var isSeriesTor = isMultiSeason || seasonsArr.length > 0 || epInfoSvg.hasEpInfo || epInfoSvg.isComplete;
 
     var seasonBlockSvg = '';
     if (isSeriesTor) {
-      var barTitle = 'СЕЗОН 1';
+      var sDisp = seasonsArr.length ? seasonsArr[0] : 1;
+      var barTitle = 'СЕЗОН ' + sDisp;
       var barSub = '✓ ПОЛНЫЙ';
       var barColor = '#4ade80';
       var barPct = 100;
@@ -23343,40 +23482,25 @@
         barSub = '★ ВСЕ СЕЗОНЫ';
         barColor = '#60a5fa';
         barPct = 100;
-      } else if (mSingleEpRu) {
-        var sOne = seasonsArr.length ? seasonsArr[0] : 1;
-        barTitle = 'СЕЗОН ' + sOne;
-        barSub = 'Только ' + mSingleEpRu[1] + ' из ' + mSingleEpRu[2];
+      } else if (epInfoSvg.isSingleEp) {
+        barSub = epInfoSvg.epTotal > 0
+          ? ('Только ' + epInfoSvg.singleEpNum + ' из ' + epInfoSvg.epTotal)
+          : ('Только ' + epInfoSvg.singleEpNum + ' сер.');
         barColor = '#fb923c';
         barPct = 18;
-      } else if (mEpOf) {
-        var sNum = seasonsArr.length ? seasonsArr[0] : 1;
-        var eFrom = Number(mEpOf[1]) || 1;
-        var eTo = Number(mEpOf[2]) || 1;
-        var eTot = Number(mEpOf[3]) || eTo;
-        barTitle = 'СЕЗОН ' + sNum;
-        if (eFrom <= 1 && eTo >= eTot) {
-          barSub = '✓ ПОЛНЫЙ · ' + eTot + ' сер.';
-          barColor = '#4ade80';
-          barPct = 100;
-        } else {
-          var gotCnt = Math.max(1, eTo - eFrom + 1);
-          barPct = Math.max(14, Math.min(94, Math.round((gotCnt / Math.max(1, eTot)) * 100)));
-          barSub = '◷ ' + eFrom + '–' + eTo + ' из ' + eTot + ' сер.';
-          barColor = '#facc15';
-        }
-      } else if (mSingleEpCode && !(meta && meta.isComplete)) {
-        var sNum2 = seasonsArr.length ? seasonsArr[0] : 1;
-        barTitle = 'СЕЗОН ' + sNum2;
-        barSub = 'Только ' + Number(mSingleEpCode[1]) + ' сер.';
-        barColor = '#fb923c';
-        barPct = 18;
-      } else {
-        var sNum3 = seasonsArr.length ? seasonsArr[0] : 1;
-        barTitle = 'СЕЗОН ' + sNum3;
-        barSub = '✓ ПОЛНЫЙ';
+      } else if (epInfoSvg.isComplete) {
+        barSub = epInfoSvg.epTotal > 0 ? ('✓ ПОЛНЫЙ · ' + epInfoSvg.epTotal + ' сер.') : '✓ ПОЛНЫЙ';
         barColor = '#4ade80';
         barPct = 100;
+      } else if (epInfoSvg.hasEpInfo && epInfoSvg.epFrom > 0 && epInfoSvg.epTo >= epInfoSvg.epFrom) {
+        if (epInfoSvg.epTotal > 0) {
+          barPct = Math.max(14, Math.min(94, Math.round((epInfoSvg.epCount / Math.max(1, epInfoSvg.epTotal)) * 100)));
+          barSub = '◷ ' + epInfoSvg.epFrom + '–' + epInfoSvg.epTo + ' из ' + epInfoSvg.epTotal + ' сер.';
+        } else {
+          barPct = epInfoSvg.isPartialTail ? 35 : 85;
+          barSub = '◷ ' + epInfoSvg.epFrom + '–' + epInfoSvg.epTo + ' сер.';
+        }
+        barColor = '#facc15';
       }
       var fillW = Math.max(12, Math.round((148 * barPct) / 100));
       seasonBlockSvg =
@@ -23467,7 +23591,7 @@
     try {
       if (!Array.isArray(results) || !results.length) return [];
       var safeCard = card || { id: 0 };
-      var isTv = isCardTv(safeCard);
+      var isTv = (typeof detectTvFromTorrentResults === 'function') ? detectTvFromTorrentResults(safeCard, results) : isCardTv(safeCard);
       var targetSeason = resolveTargetSeasonForQuickPicks(safeCard, explicitSeason);
       var cfg = (typeof getBestTorrentConfig === 'function') ? getBestTorrentConfig() : { quality: '1080', hdr: 'any' };
 
@@ -23497,9 +23621,10 @@
         if (isTv && mode !== 'all_seasons') {
           if (m.seasons && m.seasons.length === 1 && m.seasons[0] === targetSeason) sc += 28;
           else if (m.seasons && m.seasons.indexOf(targetSeason) !== -1) sc += 16;
-          if (m.isComplete) sc += 24;
-          else if (m.epTotal > 0 && m.epGot >= m.epTotal) sc += 22;
-          else if (m.epGot === 1 && m.epTotal > 2) sc -= 35;
+          if (m.isComplete) sc += 48;
+          else if (m.isPartialTail) sc -= 110;
+          else if (m.isSingleEp && m.epTotal > 1) sc -= 120;
+          else if (m.epCount > 1 && m.epTotal > 0) sc += Math.min(24, Math.round((m.epCount / m.epTotal) * 24));
         }
         if (mode === '4k_sdr') {
           if (/\bsdr\b/i.test(String((m.item && m.item.Title) || ''))) sc += 10;
@@ -23519,6 +23644,7 @@
           }
         } else if (mode === 'max_seeders') {
           var sSc = (m.seeders * 1000) + (m.hasRusAudio ? 200 : 0) + (m.isComplete ? 100 : 0) + (m.res >= 1080 ? 20 : 0);
+          if (isTv && (m.isPartialTail || (m.isSingleEp && m.epTotal > 1))) sSc -= 500000;
           if (isTv && targetSeason > 0 && m.seasons && m.seasons.length === 1 && m.seasons[0] === targetSeason) sSc += 50;
           return sSc;
         } else if (mode === 'all_seasons') {
