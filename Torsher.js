@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.151';
-  var PLUGIN_VER_NUM = 10037;
+  var PLUGIN_VER = 'v0.99.153';
+  var PLUGIN_VER_NUM = 10039;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -11321,9 +11321,416 @@
         });
       }
 
+      if (typeof installGamepadBridge === 'function') installGamepadBridge();
     } catch (e) {
       logWarn('hookAppEvents', e);
     }
+  }
+
+  // Надёжный выход из приложения Lampa (Android APK top.rootu.lampa, Android TV, Tizen, браузер)
+  function exitLampaAppSafe() {
+    try {
+      if (window.Lampa && Lampa.Android && typeof Lampa.Android.exit === 'function') {
+        Lampa.Android.exit();
+        return true;
+      }
+    } catch (e1) {}
+    try {
+      if (window.AndroidJS && typeof window.AndroidJS.exit === 'function') {
+        window.AndroidJS.exit();
+        return true;
+      }
+    } catch (e2) {}
+    try {
+      if (window.Android && typeof window.Android.exit === 'function') {
+        window.Android.exit();
+        return true;
+      }
+    } catch (e3) {}
+    try {
+      if (window.tizen && window.tizen.application && typeof window.tizen.application.getCurrentApplication === 'function') {
+        var tApp = window.tizen.application.getCurrentApplication();
+        if (tApp && typeof tApp.exit === 'function') {
+          tApp.exit();
+          return true;
+        }
+      }
+    } catch (e4) {}
+    try {
+      if (window.Lampa && Lampa.Activity && typeof Lampa.Activity.out === 'function') {
+        Lampa.Activity.out();
+      }
+    } catch (e5) {}
+    try {
+      if (typeof window.close === 'function') window.close();
+    } catch (e6) {}
+    return false;
+  }
+
+  // Универсальное окно выхода / смены профиля (в т.ч. при нажатии B на геймпаде с главного экрана)
+  function openTorsherExitModal(returnCtrl) {
+    try {
+      if (!window.Lampa || !Lampa.Select || typeof Lampa.Select.show !== 'function') {
+        exitLampaAppSafe();
+        return;
+      }
+      var accs = typeof getAccountsList === 'function' ? getAccountsList() : [];
+      var items = [];
+      if (accs.length >= 2) {
+        items.push({ title: '👥 Сменить пользователя', subtitle: 'Открыть экран выбора профиля «Кто смотрит?»', act: 'switch' });
+      }
+      items.push({ title: '🚪 Выйти из Lampa', subtitle: 'Закрыть приложение', act: 'exit' });
+      items.push({ title: 'Отмена', act: 'cancel' });
+      var prevCtrl = returnCtrl || 'content';
+      Lampa.Select.show({
+        title: 'Выход из Lampa',
+        _ru_custom_select: true,
+        items: items,
+        onSelect: function (sel) {
+          if (!sel || sel.act === 'cancel') {
+            backToController(prevCtrl);
+            return;
+          }
+          if (sel.act === 'switch') {
+            if (typeof closeSelectOnly === 'function') closeSelectOnly();
+            setTimeout(function () {
+              if (typeof openProfilePickerOverlay === 'function') openProfilePickerOverlay(null, { force: true });
+            }, 180);
+            return;
+          }
+          if (sel.act === 'exit') {
+            exitLampaAppSafe();
+          }
+        },
+        onBack: function () { backToController(prevCtrl); }
+      });
+    } catch (eEx) {
+      logSilentError('openTorsherExitModal', eEx);
+    }
+  }
+
+  // Стандартная раскладка геймпада Xbox (W3C Standard Gamepad / Android TV):
+  // A (buttons[0] / 96) = OK / Enter (удержание >= 600 мс = контекстное меню),
+  // B (buttons[1] / 97) и View/Back (buttons[8] / 109) = Назад / Выход,
+  // X (buttons[2] / 99) = Контекстное меню карточки (долгий тап),
+  // Menu/Start (buttons[9] / 108) = Левое меню,
+  // D-pad (buttons[12..15]) и левый стик (axes[0..1]) = Навигация.
+  var _ruGamepadBridgeInstalled = false;
+  var _ruLastGamepadBackAt = 0;
+  var _ruLastGamepadEnterAt = 0;
+  var _ruLastGamepadLongAt = 0;
+  var _ruLastGamepadMenuAt = 0;
+
+  function triggerGamepadMove(dir) {
+    try {
+      if (!dir || !window.Lampa || !Lampa.Controller || typeof Lampa.Controller.move !== 'function') return false;
+      Lampa.Controller.move(dir);
+      return true;
+    } catch (eGm) {
+      return false;
+    }
+  }
+
+  function triggerGamepadEnter() {
+    try {
+      var now = Date.now();
+      if (now - _ruLastGamepadEnterAt < 180) return false;
+      _ruLastGamepadEnterAt = now;
+      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enter === 'function') {
+        Lampa.Controller.enter();
+        return true;
+      }
+      return false;
+    } catch (eGe) {
+      return false;
+    }
+  }
+
+  function triggerGamepadLong() {
+    try {
+      var now = Date.now();
+      if (now - _ruLastGamepadLongAt < 280) return false;
+      _ruLastGamepadLongAt = now;
+      if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.long === 'function') {
+        Lampa.Controller.long();
+        return true;
+      }
+      if (typeof window.$ === 'function') {
+        var $f = $('.focus').last();
+        if ($f && $f.length) {
+          $f.trigger('hover:long');
+          return true;
+        }
+      }
+      return false;
+    } catch (eGl) {
+      return false;
+    }
+  }
+
+  function triggerGamepadMenu() {
+    try {
+      var now = Date.now();
+      if (now - _ruLastGamepadMenuAt < 240) return false;
+      _ruLastGamepadMenuAt = now;
+      if (!window.Lampa || !Lampa.Controller) return false;
+      var en = typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
+      var cname = en && en.name ? String(en.name).toLowerCase() : '';
+      if (cname === 'menu' && typeof Lampa.Controller.back === 'function') {
+        Lampa.Controller.back();
+        return true;
+      }
+      if (cname === 'content' && typeof Lampa.Controller.toggle === 'function') {
+        Lampa.Controller.toggle('menu');
+        return true;
+      }
+      return false;
+    } catch (eGmenu) {
+      return false;
+    }
+  }
+
+  function triggerGamepadBack() {
+    try {
+      var now = Date.now();
+      if (now - _ruLastGamepadBackAt < 200) return false;
+      _ruLastGamepadBackAt = now;
+
+      if (!window.Lampa || !Lampa.Controller || typeof Lampa.Controller.back !== 'function') return false;
+
+      var beforeCtrl = '';
+      var beforeStackLen = 0;
+      try {
+        var en0 = typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
+        beforeCtrl = en0 && en0.name ? String(en0.name).toLowerCase() : '';
+        if (Lampa.Activity && typeof Lampa.Activity.all === 'function') {
+          var arr0 = Lampa.Activity.all();
+          beforeStackLen = Array.isArray(arr0) ? arr0.length : 0;
+        }
+      } catch (eB0) {}
+
+      Lampa.Controller.back();
+
+      var afterCtrl = '';
+      var afterStackLen = beforeStackLen;
+      try {
+        var en1 = typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
+        afterCtrl = en1 && en1.name ? String(en1.name).toLowerCase() : '';
+        if (Lampa.Activity && typeof Lampa.Activity.all === 'function') {
+          var arr1 = Lampa.Activity.all();
+          afterStackLen = Array.isArray(arr1) ? arr1.length : beforeStackLen;
+        }
+      } catch (eB1) {}
+
+      // Если мы уже на корневом экране (main/menu) и Lampa.Controller.back() ничего не закрыл — открываем окно выхода
+      if (beforeStackLen <= 1 && afterStackLen <= 1 && beforeCtrl === afterCtrl && (beforeCtrl === 'content' || beforeCtrl === 'menu')) {
+        openTorsherExitModal(beforeCtrl);
+      }
+      return true;
+    } catch (eGb) {
+      logSilentError('triggerGamepadBack', eGb);
+      return false;
+    }
+  }
+
+  function installGamepadBridge() {
+    if (_ruGamepadBridgeInstalled || typeof window === 'undefined') return;
+    _ruGamepadBridgeInstalled = true;
+
+    var lastKeydownBackAt = 0;
+    var lastKeydownEnterAt = 0;
+    var lastKeydownNavAt = 0;
+    var lastKeydownLongAt = 0;
+    var lastKeydownMenuAt = 0;
+
+    // 1) Перехват Android-кодов стандартного геймпада Xbox (A=96, B=97, X=99, Start=108, Select=109, Esc=111)
+    try {
+      window.addEventListener('keydown', function (ev) {
+        if (!ev) return;
+        var kc = ev.keyCode || ev.which || 0;
+        var k = String(ev.key || '');
+        var code = String(ev.code || '');
+
+        if (kc === 37 || kc === 38 || kc === 39 || kc === 40 || kc === 19 || kc === 20 || kc === 21 || kc === 22 ||
+            k === 'ArrowLeft' || k === 'ArrowUp' || k === 'ArrowRight' || k === 'ArrowDown') {
+          lastKeydownNavAt = Date.now();
+          return;
+        }
+        if (kc === 13 || kc === 23 || k === 'Enter') {
+          lastKeydownEnterAt = Date.now();
+          return;
+        }
+        if (kc === 27 || kc === 4 || kc === 461 || kc === 10009 || k === 'Escape') {
+          lastKeydownBackAt = Date.now();
+          return;
+        }
+        if (kc === 96 || k === 'GamepadA' || code === 'ButtonA') {
+          lastKeydownEnterAt = Date.now();
+          try { ev.preventDefault(); ev.stopPropagation(); } catch (eEvA) {}
+          triggerGamepadEnter();
+          return;
+        }
+        if (kc === 97 || kc === 109 || kc === 111 || k === 'GoBack' || k === 'BrowserBack' || k === 'GamepadB' || code === 'ButtonB') {
+          lastKeydownBackAt = Date.now();
+          try { ev.preventDefault(); ev.stopPropagation(); } catch (eEvB) {}
+          triggerGamepadBack();
+          return;
+        }
+        if (kc === 99 || k === 'GamepadX' || code === 'ButtonX') {
+          lastKeydownLongAt = Date.now();
+          try { ev.preventDefault(); ev.stopPropagation(); } catch (eEvX) {}
+          triggerGamepadLong();
+          return;
+        }
+        if (kc === 108 || k === 'GamepadStart' || code === 'ButtonStart') {
+          lastKeydownMenuAt = Date.now();
+          try { ev.preventDefault(); ev.stopPropagation(); } catch (eEvM) {}
+          triggerGamepadMenu();
+        }
+      }, true);
+    } catch (eKd) {}
+
+    // 2) HTML5 Gamepad API (стандартная Xbox-раскладка: A=0, B=1, X=2, View=8, Menu=9, D-pad=12..15, левый стик)
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+
+    var rafId = 0;
+    var padStates = {};
+    var STICK_DEADZONE = 0.55;
+    var NAV_INITIAL_DELAY = 360;
+    var NAV_REPEAT_MS = 130;
+    var LONG_PRESS_MS = 600;
+
+    function isBtnPressed(pad, idx) {
+      return !!(pad && pad.buttons && pad.buttons[idx] && pad.buttons[idx].pressed);
+    }
+
+    function hasConnectedGamepad() {
+      try {
+        var pads = navigator.getGamepads();
+        if (!pads) return false;
+        for (var i = 0; i < pads.length; i++) {
+          if (pads[i] && pads[i].connected) return true;
+        }
+      } catch (eGp) {}
+      return false;
+    }
+
+    function getNavDir(pad) {
+      if (isBtnPressed(pad, 12)) return 'up';
+      if (isBtnPressed(pad, 13)) return 'down';
+      if (isBtnPressed(pad, 14)) return 'left';
+      if (isBtnPressed(pad, 15)) return 'right';
+      if (pad.axes && pad.axes.length >= 2) {
+        var ax = Number(pad.axes[0]) || 0;
+        var ay = Number(pad.axes[1]) || 0;
+        if (Math.abs(ax) > STICK_DEADZONE || Math.abs(ay) > STICK_DEADZONE) {
+          if (Math.abs(ax) >= Math.abs(ay)) return ax < 0 ? 'left' : 'right';
+          return ay < 0 ? 'up' : 'down';
+        }
+      }
+      return '';
+    }
+
+    function pollGamepads() {
+      rafId = 0;
+      if (typeof document !== 'undefined' && document.hidden) {
+        if (hasConnectedGamepad()) rafId = requestAnimationFrame(pollGamepads);
+        return;
+      }
+      var anyConnected = false;
+      try {
+        var pads = navigator.getGamepads();
+        if (pads) {
+          var now = Date.now();
+          for (var i = 0; i < pads.length; i++) {
+            var pad = pads[i];
+            if (!pad || !pad.connected || !pad.buttons) continue;
+            anyConnected = true;
+            var pid = String(pad.index != null ? pad.index : i);
+            var st = padStates[pid];
+            if (!st) {
+              st = { b0: false, b0DownAt: 0, b0LongFired: false, b1: false, b2: false, b8: false, b9: false, navDir: '', navNextAt: 0 };
+              padStates[pid] = st;
+            }
+
+            // A (buttons[0]): короткое нажатие = OK, удержание >= 600 мс = контекстное меню (долгий тап)
+            var curB0 = isBtnPressed(pad, 0);
+            if (curB0 && !st.b0) {
+              st.b0DownAt = now;
+              st.b0LongFired = false;
+            } else if (curB0 && st.b0 && !st.b0LongFired && (now - st.b0DownAt) >= LONG_PRESS_MS) {
+              st.b0LongFired = true;
+              if ((now - lastKeydownLongAt) > 200) triggerGamepadLong();
+            } else if (!curB0 && st.b0 && !st.b0LongFired) {
+              if ((now - lastKeydownEnterAt) > 180) triggerGamepadEnter();
+            }
+            st.b0 = curB0;
+
+            // B (buttons[1]) и View/Back (buttons[8]): Назад / Выход
+            var curB1 = isBtnPressed(pad, 1);
+            var curB8 = isBtnPressed(pad, 8);
+            if ((curB1 && !st.b1) || (curB8 && !st.b8)) {
+              if ((now - lastKeydownBackAt) > 180) triggerGamepadBack();
+            }
+            st.b1 = curB1;
+            st.b8 = curB8;
+
+            // X (buttons[2]): контекстное меню карточки (долгий тап)
+            var curB2 = isBtnPressed(pad, 2);
+            if (curB2 && !st.b2) {
+              if ((now - lastKeydownLongAt) > 200) triggerGamepadLong();
+            }
+            st.b2 = curB2;
+
+            // Menu / Start (buttons[9]): левое боковое меню
+            var curB9 = isBtnPressed(pad, 9);
+            if (curB9 && !st.b9) {
+              if ((now - lastKeydownMenuAt) > 200) triggerGamepadMenu();
+            }
+            st.b9 = curB9;
+
+            // D-pad (buttons[12..15]) + левый стик: навигация с автоповтором (только если система не шлёт Arrow/DPAD)
+            var dir = getNavDir(pad);
+            if (dir) {
+              if (dir !== st.navDir) {
+                st.navDir = dir;
+                st.navNextAt = now + NAV_INITIAL_DELAY;
+                if ((now - lastKeydownNavAt) > 160) triggerGamepadMove(dir);
+              } else if (now >= st.navNextAt) {
+                st.navNextAt = now + NAV_REPEAT_MS;
+                if ((now - lastKeydownNavAt) > 160) triggerGamepadMove(dir);
+              }
+            } else {
+              st.navDir = '';
+              st.navNextAt = 0;
+            }
+          }
+        }
+      } catch (ePoll) {}
+      if (anyConnected && typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(pollGamepads);
+      }
+    }
+
+    function startPollingIfNeeded() {
+      if (!rafId && typeof requestAnimationFrame === 'function' && hasConnectedGamepad()) {
+        rafId = requestAnimationFrame(pollGamepads);
+      }
+    }
+
+    try {
+      window.addEventListener('gamepadconnected', function () { startPollingIfNeeded(); });
+      window.addEventListener('gamepaddisconnected', function (e) {
+        try {
+          if (e && e.gamepad && e.gamepad.index != null) delete padStates[String(e.gamepad.index)];
+        } catch (eDel) {}
+        if (!hasConnectedGamepad() && rafId && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      });
+      startPollingIfNeeded();
+    } catch (eEvG) {}
   }
 
   // --- Боковое меню «Торшер» (сразу под «Главной» в фиксированном порядке) ---
@@ -22740,7 +23147,7 @@
         $(document).off('keydown.ruSplash').on('keydown.ruSplash', function (ev) {
           if (dismissed || !ev) return;
           var kc = ev.keyCode || ev.which || 0;
-          if (kc === 13 || kc === 23 || kc === 27 || kc === 4 || kc === 461 || kc === 10009) {
+          if (kc === 13 || kc === 23 || kc === 96 || kc === 27 || kc === 4 || kc === 97 || kc === 111 || kc === 461 || kc === 10009) {
             try { ev.preventDefault(); ev.stopPropagation(); } catch (eEv) {}
             dismiss();
           }
@@ -26790,7 +27197,7 @@
         pressKey('⌫');
         return;
       }
-      if (k === 'Escape' || kc === 27 || kc === 4 || kc === 461 || kc === 10009) {
+      if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack' || kc === 27 || kc === 4 || kc === 97 || kc === 111 || kc === 461 || kc === 10009) {
         ev.preventDefault();
         closePin(true);
         return;
@@ -27412,13 +27819,13 @@
       var cname = cur && cur.name ? String(cur.name).toLowerCase() : '';
       var ctrlActive = cname === 'ru_profile_picker';
       // Если контроллер Lampa уже активен — доверяем ему, кроме Android TV DPAD_CENTER (23) и BACK (4)
-      if (ctrlActive && kc !== 23 && kc !== 4) return;
+      if (ctrlActive && kc !== 23 && kc !== 4 && kc !== 97 && kc !== 111) return;
 
       var actName = '';
       if (k === 'ArrowLeft' || kc === 37 || k === 'ArrowUp' || kc === 38) actName = 'prev';
       else if (k === 'ArrowRight' || kc === 39 || k === 'ArrowDown' || kc === 40) actName = 'next';
       else if (k === 'Enter' || kc === 13 || kc === 23) actName = 'enter';
-      else if (k === 'Escape' || kc === 27 || k === 'Backspace' || kc === 8 || kc === 4 || kc === 461 || kc === 10009) actName = 'back';
+      else if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack' || kc === 27 || k === 'Backspace' || kc === 8 || kc === 4 || kc === 97 || kc === 111 || kc === 461 || kc === 10009) actName = 'back';
       if (!actName) return;
       if (lastPickerCtrlAct === actName && (Date.now() - lastPickerCtrlAt) < 120) return;
 
@@ -29013,7 +29420,7 @@
       } else if (code === 13 || code === 23 || key === 'Enter') {
         if (e.preventDefault) e.preventDefault();
         triggerFocused();
-      } else if (code === 27 || code === 8 || code === 4 || code === 10009 || key === 'Escape' || key === 'Backspace') {
+      } else if (code === 27 || code === 8 || code === 4 || code === 97 || code === 111 || code === 10009 || key === 'Escape' || key === 'Backspace' || key === 'GoBack' || key === 'BrowserBack') {
         if (e.preventDefault) e.preventDefault();
         handleStepBack();
       }
@@ -29220,16 +29627,7 @@
                     return;
                   }
                   if (sel.act === 'exit') {
-                    try {
-                      if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android') && window.Android && typeof window.Android.exit === 'function') {
-                        window.Android.exit();
-                        return;
-                      }
-                      if (window.Lampa && Lampa.Activity && typeof Lampa.Activity.out === 'function') {
-                        Lampa.Activity.out();
-                      }
-                      window.close();
-                    } catch (eOut) {}
+                    if (typeof exitLampaAppSafe === 'function') exitLampaAppSafe();
                   }
                 },
                 onBack: function () { backToController('content'); }
