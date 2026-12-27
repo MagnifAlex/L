@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.143';
-  var PLUGIN_VER_NUM = 10029;
+  var PLUGIN_VER = 'v0.99.144';
+  var PLUGIN_VER_NUM = 10030;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -1737,6 +1737,17 @@
         '.ru-help-qr-box svg { width: 100%; height: 100%; display: block; }' +
         '.ru-help-qr-hint { font-size: 0.82em; color: #cbd5e1; line-height: 1.35; }' +
         '.ru-help-qr-url { font-size: 0.76em; color: #94a3b8; word-break: break-all; background: rgba(255,255,255,0.06); padding: 0.3em 0.55em; border-radius: 0.45em; }' +
+        '@media (max-width: 820px), (orientation: portrait) {' +
+          '.ru-help-topbar { flex-wrap: wrap; gap: 0.45em; padding: 0.55em 0.75em; }' +
+          '.ru-help-title { font-size: 1em; flex: 1 1 auto; }' +
+          '.ru-help-actions { flex-wrap: wrap; gap: 0.4em; }' +
+          '.ru-help-btn { padding: 0.38em 0.7em; font-size: 0.84em; }' +
+          '.ru-help-tabs { padding: 0.45em 0.75em; gap: 0.35em; }' +
+          '.ru-help-tab { padding: 0.38em 0.75em; font-size: 0.84em; }' +
+          '.ru-help-tv-body { padding: 0.65em 0.75em; gap: 0; }' +
+          '.ru-help-tv-main { padding-right: 0; }' +
+          '.ru-help-tv-qr { display: none !important; }' +
+        '}' +
         '.ru-onb-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99992; background: rgba(7, 10, 18, 0.94); display: flex; align-items: center; justify-content: center; padding: 1.2em; box-sizing: border-box; }' +
         '.ru-onb-card { width: 100%; max-width: 46em; max-height: 92vh; background: #121827; border: 1px solid rgba(250, 204, 21, 0.32); border-radius: 1.1em; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65); }' +
         '.ru-onb-head { padding: 1.1em 1.4em 0.85em; border-bottom: 1px solid rgba(255, 255, 255, 0.09); background: linear-gradient(135deg, rgba(250, 204, 21, 0.12), rgba(18, 24, 39, 0.4)); flex-shrink: 0; }' +
@@ -28944,14 +28955,12 @@
     return false;
   }
 
-  function openTorsherHelpOverlay(explicitSection) {
+  function openTorsherHelpOverlay(explicitSection, opts) {
     try {
       if (typeof window.$ !== 'function') return;
+      opts = (opts && typeof opts === 'object') ? opts : {};
       hydrateTvHelpFromServerCache();
       var baseUrl = getConfiguredHelpBaseUrl();
-      if (baseUrl && typeof fetchAndCacheServerModule === 'function' && (!getCachedServerModule || !getCachedServerModule('help_tv'))) {
-        fetchAndCacheServerModule('help_tv', '', function (ok) { if (ok) hydrateTvHelpFromServerCache(); });
-      }
       if (!baseUrl) {
         noty('Справка доступна при подключённом сервере синхронизации');
         return;
@@ -28964,9 +28973,15 @@
         if (cur && cur.name && cur.name !== 'ru_help_overlay') prevCtrl = cur.name;
       } catch (eC) {}
 
+      var isNarrowOrPortrait = (typeof window !== 'undefined' && ((window.innerWidth && window.innerWidth < 820) || (window.innerHeight && window.innerWidth && window.innerHeight > window.innerWidth)));
       var activeSec = explicitSection || resolveHelpContextSection();
-      var isTv = explicitSection === '__force_tv__' ? true : (explicitSection === '__force_touch__' ? false : (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice()));
+      var isTv = (explicitSection === '__force_tv__' || opts.forceTv)
+        ? true
+        : ((explicitSection === '__force_touch__' || opts.forceTouch)
+          ? false
+          : (!isNarrowOrPortrait && typeof isAndroidTvDevice === 'function' && isAndroidTvDevice()));
       if (activeSec === '__force_tv__' || activeSec === '__force_touch__') activeSec = resolveHelpContextSection();
+      var desiredContextSec = activeSec;
       var fullUrl = getHelpGuideUrl(activeSec, isTv ? 'tv' : 'touch');
 
       var onHelpMessage = null;
@@ -29101,12 +29116,19 @@
           }
           $main.append($('<div class="ru-help-search-banner"></div>').text('Поиск: «' + searchQuery + '» · найдено: ' + cardsToShow.length));
         } else {
+          var matchedSec = null;
           for (var s2 = 0; s2 < TV_HELP_SECTIONS.length; s2++) {
             if (TV_HELP_SECTIONS[s2].id === activeSec) {
-              cardsToShow = TV_HELP_SECTIONS[s2].cards;
+              matchedSec = TV_HELP_SECTIONS[s2];
               break;
             }
           }
+          if (!matchedSec && TV_HELP_SECTIONS.length) {
+            matchedSec = TV_HELP_SECTIONS[0];
+            activeSec = matchedSec.id;
+            $tabs.find('.ru-help-tab').removeClass('ru-help-tab--active').first().addClass('ru-help-tab--active');
+          }
+          cardsToShow = (matchedSec && Array.isArray(matchedSec.cards)) ? matchedSec.cards : [];
         }
 
         if (!cardsToShow.length) {
@@ -29154,6 +29176,17 @@
           });
         }
       });
+
+      if (baseUrl && typeof fetchAndCacheServerModule === 'function' && (!getCachedServerModule || !getCachedServerModule('help_tv') || TV_HELP_SECTIONS.length <= 2)) {
+        fetchAndCacheServerModule('help_tv', '', function (ok) {
+          if (!ok) return;
+          hydrateTvHelpFromServerCache();
+          if ($('#ru-help-overlay').length) {
+            if (desiredContextSec) activeSec = desiredContextSec;
+            renderTvContent(null);
+          }
+        });
+      }
 
       $('body').append($ovTv);
       if (window.Lampa && Lampa.Controller) {
