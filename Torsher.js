@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.146';
-  var PLUGIN_VER_NUM = 10032;
+  var PLUGIN_VER = 'v0.99.147';
+  var PLUGIN_VER_NUM = 10033;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -20829,6 +20829,14 @@
     // Тип релиза
     score += Math.round(meta.releaseScore * qMult);
 
+    // При скачивании в торрент-клиент отдаём приоритет раздачам с прямой magnet-ссылкой или hash
+    if (cfg && cfg._isDownload && meta.item) {
+      var dlM = String(meta.item.MagnetUri || meta.item.magnet || '').trim();
+      var dlH = meta.infoHash || extractTorrentInfoHash(meta.item.Hash || meta.item.hash || dlM || meta.item.Link || '');
+      if (dlM.indexOf('magnet:') === 0 || dlH) score += 120;
+      else score -= 40;
+    }
+
     // Для сериалов: полнота серий и точное совпадение одного сезона
     if (isTv) {
       if (targetSeason > 0 && meta.seasons.length === 1 && meta.seasons[0] === targetSeason) {
@@ -20857,7 +20865,7 @@
     }
 
     function runPass(strict, cfgOverride) {
-      var activeCfg = Object.assign({}, cfgOverride || cfg, { _effectivePriority: effectivePriority });
+      var activeCfg = Object.assign({}, cfgOverride || cfg, { _effectivePriority: effectivePriority, _isDownload: isDownload });
       var best = null;
       var bestScore = -Infinity;
       for (var j = 0; j < metas.length; j++) {
@@ -21438,6 +21446,25 @@
         var results = data && Array.isArray(data.Results) ? data.Results : [];
         var effRunCfg = (searchOpts && searchOpts.forceMaxSeeders) ? Object.assign({}, cfg, { sortBy: 'seeders' }) : cfg;
         var best = pickBestTorrentFromResults(safeCard, results, targetSeason, effRunCfg, { minEpisode: minEpReq, isDownload: isDownload });
+        if (!best && isDownload && results.length) {
+          var fallbackPick = null;
+          var fallbackScore = -Infinity;
+          for (var fi = 0; fi < results.length; fi++) {
+            var cand = results[fi];
+            var candInfo = resolveTorrentMagnetAndFile(cand, safeCard);
+            if (!candInfo || !candInfo.uri) continue;
+            var candMeta = parseTorrentMeta(cand, safeCard, isCardTv(safeCard));
+            var fSc = (candInfo.magnet ? 10000 : 0) + (candMeta.hasRusAudio ? 500 : 0) + Math.min(2000, candMeta.seeders * 10) + (candMeta.res || 0);
+            if (fSc > fallbackScore) {
+              fallbackScore = fSc;
+              fallbackPick = candMeta;
+            }
+          }
+          if (fallbackPick) {
+            fallbackPick._softFallback = true;
+            best = fallbackPick;
+          }
+        }
         if (!best) {
           if (Lampa.Noty) {
             if (minEpReq > 0) {
@@ -22009,7 +22036,7 @@
       return;
     }
     try {
-      var isAndroid = !!(window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android'));
+      var isAndroid = !!((window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function' && Lampa.Platform.is('android')) || (typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent || '')));
       if (isAndroid) {
         // 1. Нативный мост AndroidJS.openTorrentLink — открывает системный Intent.ACTION_VIEW (выбор между всеми торрент-клиентами без WebView ERR_UNKNOWN_URL_SCHEME)
         if (window.AndroidJS && typeof window.AndroidJS.openTorrentLink === 'function') {
@@ -22065,6 +22092,48 @@
     }
   }
 
+  function resolveMagnetFromHttpUrl(fileUrl, title, cb) {
+    if (!fileUrl || !/^https?:\/\//i.test(fileUrl)) { cb(''); return; }
+    var settled = false;
+    function done(m) {
+      if (settled) return;
+      settled = true;
+      cb(m || '');
+    }
+    var tmr = setTimeout(function () { done(''); }, 3500);
+    function inspectText(txt) {
+      clearTimeout(tmr);
+      try {
+        var str = String(txt || '');
+        var mm = str.match(/magnet:\?xt=urn:btih:[a-zA-Z0-9]{32,40}[^"'\s<>]*/i);
+        if (mm && mm[0]) { done(mm[0].replace(/&amp;/g, '&')); return; }
+        var h = extractTorrentInfoHash(str);
+        if (h) { done(buildPortableMagnet(h, title || 'torrent')); return; }
+      } catch (eM) {}
+      done('');
+    }
+    try {
+      if (window.Lampa && typeof Lampa.Reguest === 'function') {
+        var req = new Lampa.Reguest();
+        req.silent(fileUrl, inspectText, function () { clearTimeout(tmr); done(''); }, false, { dataType: 'text' });
+        return;
+      }
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', fileUrl, true);
+      xhr.timeout = 3500;
+      xhr.onload = function () {
+        if (xhr.responseURL && xhr.responseURL.indexOf('magnet:') === 0) { clearTimeout(tmr); done(xhr.responseURL); return; }
+        inspectText(xhr.responseText || '');
+      };
+      xhr.onerror = function () { clearTimeout(tmr); done(''); };
+      xhr.ontimeout = function () { clearTimeout(tmr); done(''); };
+      xhr.send();
+    } catch (eR) {
+      clearTimeout(tmr);
+      done('');
+    }
+  }
+
   function downloadTorrentItem(torrentItem, card, forcedMode) {
     try {
       var info = resolveTorrentMagnetAndFile(torrentItem, card);
@@ -22072,17 +22141,29 @@
         noty('У этой раздачи нет magnet-ссылки');
         return;
       }
-      var mode = forcedMode || getDownloadActionMode();
-      if (mode === 'copy') {
-        var uri = info.magnet || info.fileUrl || '';
-        if (uri && copyTextToClipboardSafe(uri)) {
-          noty('📋 Magnet-ссылка скопирована в буфер');
-        } else {
-          noty('Не удалось скопировать magnet-ссылку');
+      function finishDownload(finalInfo) {
+        var mode = forcedMode || getDownloadActionMode();
+        if (mode === 'copy') {
+          var uri = finalInfo.magnet || finalInfo.fileUrl || '';
+          if (uri && copyTextToClipboardSafe(uri)) {
+            noty('📋 Magnet-ссылка скопирована в буфер');
+          } else {
+            noty('Не удалось скопировать magnet-ссылку');
+          }
+          return;
         }
+        sendToLocalTorrentClient(finalInfo, card);
+      }
+      if (!info.magnet && info.fileUrl) {
+        resolveMagnetFromHttpUrl(info.fileUrl, info.title, function (resolvedMagnet) {
+          if (resolvedMagnet) {
+            info = Object.assign({}, info, { magnet: resolvedMagnet, uri: resolvedMagnet });
+          }
+          finishDownload(info);
+        });
         return;
       }
-      sendToLocalTorrentClient(info, card);
+      finishDownload(info);
     } catch (e) {
       logWarn('downloadTorrentItem', e);
     }
