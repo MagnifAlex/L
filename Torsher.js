@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.153';
-  var PLUGIN_VER_NUM = 10039;
+  var PLUGIN_VER = 'v0.99.154';
+  var PLUGIN_VER_NUM = 10040;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -1441,24 +1441,24 @@
         '.menu__item .ru-cat-svg { width: 1.55em !important; height: 1.55em !important; min-width: 1.55em; display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35)); transition: transform 0.14s ease; }' +
         '.menu__item.focus .ru-cat-svg, .menu__item.hover .ru-cat-svg { transform: scale(1.1); }' +
         '.ru-head-account { position: relative; }' +
-        '.ru-head-account svg { width: 1.45em; height: 1.45em; display: block; }' +
+        '.ru-head-account__ico { display: flex; align-items: center; justify-content: center; transform: translateX(-0.14em); transition: transform 0.16s ease; }' +
+        '.ru-head-account.ru-head-account--kids .ru-head-account__ico { transform: none; }' +
+        '.ru-head-account svg { width: 1.42em; height: 1.42em; display: block; }' +
         '.ru-head-dot { display: none !important; }' +
-        '.head__action.ru-head-traffic {' +
-          'width: auto !important; min-width: 0; padding: 0.28em 0.5em !important; border-radius: 999px !important;' +
-          'display: inline-flex; align-items: center; justify-content: center; gap: 0.3em;' +
-          'background: rgba(15, 20, 32, 0.72); border: 1px solid rgba(255, 255, 255, 0.16);' +
-          'transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, transform 0.14s ease;' +
-        '}' +
-        '.head__action.ru-head-traffic.focus, .head__action.ru-head-traffic:hover {' +
-          'background: rgba(30, 38, 58, 0.92); border-color: rgba(255, 255, 255, 0.55);' +
+        '.ru-head-account .ru-head-traffic {' +
+          'position: absolute; right: 0.12em; top: 50%; transform: translateY(-50%); z-index: 3;' +
+          'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.13em;' +
+          'padding: 0.14em 0.11em; border-radius: 999px; pointer-events: none;' +
+          'background: rgba(10, 14, 24, 0.88); border: 1px solid rgba(255, 255, 255, 0.16);' +
+          'box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);' +
         '}' +
         '.ru-tl-led {' +
-          'display: inline-block; width: 0.46em; height: 0.46em; border-radius: 50%; flex-shrink: 0;' +
+          'display: block; width: 0.27em; height: 0.27em; border-radius: 50%; flex-shrink: 0;' +
           'background: rgba(255, 255, 255, 0.22); transition: background 0.22s ease, box-shadow 0.22s ease;' +
         '}' +
-        '.ru-tl-led--ok { background: #22c55e; box-shadow: 0 0 6px rgba(34, 197, 94, 0.78); }' +
-        '.ru-tl-led--slow { background: #facc15; box-shadow: 0 0 6px rgba(250, 204, 21, 0.78); }' +
-        '.ru-tl-led--err { background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.85); }' +
+        '.ru-tl-led--ok { background: #22c55e; box-shadow: 0 0 4px rgba(34, 197, 94, 0.85); }' +
+        '.ru-tl-led--slow { background: #facc15; box-shadow: 0 0 4px rgba(250, 204, 21, 0.85); }' +
+        '.ru-tl-led--err { background: #ef4444; box-shadow: 0 0 4px rgba(239, 68, 68, 0.9); }' +
         '.ru-tl-led--checking { background: #38bdf8; animation: ruSyncPulse 1s infinite ease-in-out; }' +
         '.ru-tl-led--unconfigured { background: rgba(255, 255, 255, 0.22); box-shadow: none; }' +
         'body.torsher-lite-mode .ru-tl-led { box-shadow: none !important; }' +
@@ -17041,7 +17041,14 @@
           action: 'manage_profiles'
         });
 
-        // 7. Настройки Торшера
+        // 7. Светофор системы (диагностика узлов)
+        items.push({
+          title: '🚦 Светофор системы',
+          subtitle: 'Статус NAS · TorrServer · Парсер · TMDB',
+          action: 'open_traffic_light'
+        });
+
+        // 8. Настройки Торшера
         items.push({
           title: '⚙ Настройки Торшера',
           subtitle: 'Все разделы настроек плагина',
@@ -17064,6 +17071,8 @@
             openIssueTvCodeModal(getActiveAccount());
           } else if (a.action === 'devices_server') {
             openDevicesAndServerSubmenu(getActiveAccount());
+          } else if (a.action === 'open_traffic_light' && typeof openSystemTrafficLightModal === 'function') {
+            openSystemTrafficLightModal(function () { backToController('content'); });
           } else if (a.action === 'open_settings') {
             openTorsherSettingsPanel(PLUGIN_ID);
           } else if (a.action === 'manage_profiles') {
@@ -17365,40 +17374,23 @@
   function injectHeaderTrafficLightButton($actions) {
     try {
       if (typeof window.$ !== 'function' || !$actions || !$actions.length) return;
-      if ($actions.find('.ru-head-traffic').length) {
+      // Удаляем старую отдельную кнопку светофора, если осталась рядом в .head__actions
+      $actions.children('.ru-head-traffic').remove();
+      var $accBtn = $actions.find('.ru-head-account').first();
+      if (!$accBtn.length) return;
+      if ($accBtn.find('.ru-head-traffic').length) {
         if (typeof updateHeaderTrafficLightUI === 'function') updateHeaderTrafficLightUI();
         return;
       }
       var $tl = $(
-        '<div class="head__action selector ru-head-traffic" title="Светофор системы (NAS · TorrServer · Парсер · TMDB)">' +
+        '<span class="ru-head-traffic" title="Светофор системы (NAS · TorrServer · Парсер · TMDB)">' +
           '<span class="ru-tl-led ru-tl-led--unconfigured" data-node="sync"></span>' +
           '<span class="ru-tl-led ru-tl-led--unconfigured" data-node="torr"></span>' +
           '<span class="ru-tl-led ru-tl-led--unconfigured" data-node="parser"></span>' +
           '<span class="ru-tl-led ru-tl-led--unconfigured" data-node="tmdb"></span>' +
-        '</div>'
+        '</span>'
       );
-      var lastTlClickAt = 0;
-      $tl.on('hover:enter click', function (ev) {
-        if (ev) {
-          if (typeof ev.preventDefault === 'function') ev.preventDefault();
-          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        }
-        var t = Date.now();
-        if (t - lastTlClickAt < 320) return;
-        lastTlClickAt = t;
-        if (typeof openSystemTrafficLightModal === 'function') {
-          openSystemTrafficLightModal(function () {
-            try {
-              if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
-                Lampa.Controller.toggle('content');
-              }
-            } catch (eBack) {}
-          });
-        }
-      });
-      var $accBtn = $actions.find('.ru-head-account').first();
-      if ($accBtn.length) $accBtn.after($tl);
-      else $actions.append($tl);
+      $accBtn.append($tl);
       if (typeof updateHeaderTrafficLightUI === 'function') updateHeaderTrafficLightUI();
       if (!headerTrafficBootScheduled) {
         headerTrafficBootScheduled = true;
@@ -24748,9 +24740,12 @@
   function updateHeaderTrafficLightUI() {
     try {
       if (typeof window.$ !== 'function') return;
-      var $tl = $('.head__actions .ru-head-traffic');
+      var $acc = $('.head__actions .ru-head-account');
+      var $tl = $acc.find('.ru-head-traffic');
+      if (!$tl.length) $tl = $('.head__actions .ru-head-traffic');
       if (!$tl.length) return;
       var kidsMode = typeof isActiveProfileKids === 'function' && isActiveProfileKids();
+      if ($acc.length) $acc.toggleClass('ru-head-account--kids', !!kidsMode);
       if (kidsMode) {
         $tl.css('display', 'none');
         return;
@@ -30112,8 +30107,7 @@
         lastTap = now;
         openTorsherHelpOverlay();
       });
-      var $anchor = $actions.find('.ru-head-traffic').first();
-      if (!$anchor.length) $anchor = $actions.find('.ru-head-account').first();
+      var $anchor = $actions.find('.ru-head-account').first();
       if ($anchor.length) $anchor.after($btn);
       else $actions.append($btn);
     } catch (e) {
