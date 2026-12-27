@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.149';
-  var PLUGIN_VER_NUM = 10035;
+  var PLUGIN_VER = 'v0.99.150';
+  var PLUGIN_VER_NUM = 10036;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -2677,6 +2677,7 @@
     list.unshift(clean);
     if (list.length > 30) list = list.slice(0, 30);
     setWatchingList(list);
+    if (typeof recordPendingInPlaceCard === 'function') recordPendingInPlaceCard(clean);
     if (!wasAlreadyFirst) {
       watchingRowDirty = true;
     }
@@ -4856,6 +4857,11 @@
           selected: true
         });
         items.push({
+          title: '⬇ Скачать торрент',
+          subtitle: 'Подобрать лучший торрент и открыть в торрент-клиенте',
+          action: 'download_torrent'
+        });
+        items.push({
           title: 'Искать торренты',
           subtitle: 'Открыть весь список раздач вручную',
           action: 'search_torrents'
@@ -4905,6 +4911,11 @@
           });
         }
 
+        items.push({
+          title: '⬇ Скачать торрент',
+          subtitle: hasTorrent ? 'Скачать сохранённую раздачу в торрент-клиент' : 'Подобрать лучший торрент и скачать',
+          action: 'download_torrent'
+        });
         items.push({
           title: 'Отметить «Просмотрено»',
           subtitle: 'Убрать из «Смотрю сейчас» и скрыть с главной',
@@ -4965,6 +4976,13 @@
             if (!openSavedTorrent(effTorMenu, card, { autoPlayEpisode: false })) openCardFullForced(card);
           } else if (item.action === 'best_torrent') {
             launchBestTorrentFlow(card, 'watch');
+          } else if (item.action === 'download_torrent') {
+            closeSelectOnly();
+            if (hasTorrent && effTorMenu && typeof downloadTorrentItem === 'function') {
+              downloadTorrentItem(effTorMenu, card, 'app');
+            } else if (typeof launchBestTorrentFlow === 'function') {
+              launchBestTorrentFlow(card, 'download');
+            }
           } else if (item.action === 'search_torrents') {
             openTorrentSearchForCard(card);
           } else if (item.action === 'toggle_watching') {
@@ -5370,7 +5388,8 @@
           ) {
             var card = findFocusedCard(active);
             if (card && card._ru_raw_torrent && typeof openDownloadChoiceMenu === 'function') {
-              openDownloadChoiceMenu(card._ru_raw_torrent, card._ru_tmdb_card || null, false);
+              var fallbackSearchCard = card._ru_tmdb_card || (card._ru_search_query ? { id: 0, title: card._ru_search_query, _ru_search_query: card._ru_search_query } : null);
+              openDownloadChoiceMenu(card._ru_raw_torrent, fallbackSearchCard, false);
               return;
             }
             if (card) {
@@ -5385,6 +5404,11 @@
               extraItems.push({
                 title: 'Искать торренты',
                 _ru_grid_action: 'search_torrents',
+                _ru_card: card
+              });
+              extraItems.push({
+                title: '⬇ Скачать торрент',
+                _ru_grid_action: 'download_torrent',
                 _ru_card: card
               });
 
@@ -5448,6 +5472,9 @@
                   if (item && item._ru_grid_action) {
                     if (item._ru_grid_action === 'open_card') {
                       openCardFullForced(item._ru_card);
+                    } else if (item._ru_grid_action === 'download_torrent') {
+                      closeSelectOnly();
+                      if (typeof launchBestTorrentFlow === 'function') launchBestTorrentFlow(item._ru_card, 'download');
                     } else if (item._ru_grid_action === 'search_torrents') {
                       openTorrentSearchForCard(item._ru_card);
                     } else if (item._ru_grid_action === 'toggle_watched') {
@@ -8764,19 +8791,22 @@
       var isKidsNow = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
       var sm = isKidsNow ? 'kids_home' : getStartMode();
       if (!isKidsNow && (sm === 'ask' || sm === 'standard')) return;
-      if (lastRenderedMode === sm) return;
 
       var active = getActiveAct();
-
-      if (!isKidsNow && active && active.ru_mode) return;
-      if (!isKidsNow && lastRenderedMode && lastRenderedMode !== 'standard') return;
+      var isForeignMain = !!(active && active.component === 'main' && !active.ru_mode);
+      if (!isForeignMain) {
+        if (lastRenderedMode === sm) return;
+        if (!isKidsNow && active && active.ru_mode) return;
+        if (!isKidsNow && lastRenderedMode && lastRenderedMode !== 'standard') return;
+      }
 
       var now = Date.now();
       if (now - lastAutoReloadAt < 2500 || now - lastReloadMainAt < 2500) return;
 
       if (!isBlockingOverlayActive() && (!active || active.component === 'main')) {
         lastAutoReloadAt = now;
-        reloadMain(sm, false);
+        var targetRestoreMode = (isForeignMain && !isKidsNow && isValidConcreteMode(currentMode) && currentMode !== 'standard') ? currentMode : sm;
+        reloadMain(targetRestoreMode, false);
       }
     } catch (e) {
       logWarn('ensureCustomMainIfNeeded', e);
@@ -8787,7 +8817,23 @@
     try {
       if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb) return;
       var tmdb = Lampa.Api.sources.tmdb;
-      if (tmdb._ruMainPatchedVer && tmdb._ruMainPatchedVer >= PLUGIN_VER_NUM) return;
+      if (tmdb._ruMainPatchedVer && tmdb._ruMainPatchedVer >= PLUGIN_VER_NUM) {
+        if (Lampa.Api.sources.cub && (!Lampa.Api.sources.cub._ruMainPatchedVer || Lampa.Api.sources.cub._ruMainPatchedVer < PLUGIN_VER_NUM)) {
+          var cubOrigLate = Lampa.Api.sources.cub._ruMainOriginal || Lampa.Api.sources.cub.main;
+          Lampa.Api.sources.cub._ruMainOriginal = cubOrigLate;
+          Lampa.Api.sources.cub._ruMainPatched = true;
+          Lampa.Api.sources.cub._ruMainPatchedVer = PLUGIN_VER_NUM;
+          Lampa.Api.sources.cub.main = function (params, oncomplite, onerror) {
+            var isKidsLate = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
+            var smLate = isKidsLate ? 'kids_home' : getStartMode();
+            if (!isKidsLate && smLate === 'standard' && (!params || !params.ru_mode || params.ru_mode === 'standard')) {
+              return cubOrigLate.call(this, params, oncomplite, onerror);
+            }
+            return tmdb.main.call(tmdb, params, oncomplite, onerror);
+          };
+        }
+        return;
+      }
       if (!tmdb._ruMainOriginal) tmdb._ruMainOriginal = tmdb.main;
       tmdb._ruMainPatched = true;
       tmdb._ruMainPatchedVer = PLUGIN_VER_NUM;
@@ -8908,6 +8954,22 @@
         }
         Lampa.Api.partNext(parts, parts.length, wrappedComplite, onerror);
       };
+      // Страхуем cub.main (источник по умолчанию в Lampa), чтобы возврат на Главную никогда не сбрасывал витрину Торшера
+      if (Lampa.Api.sources.cub && typeof Lampa.Api.sources.cub.main === 'function') {
+        var cubSrc = Lampa.Api.sources.cub;
+        if (!cubSrc._ruMainOriginal) cubSrc._ruMainOriginal = cubSrc.main;
+        cubSrc._ruMainPatched = true;
+        cubSrc._ruMainPatchedVer = PLUGIN_VER_NUM;
+        var cubOrig = cubSrc._ruMainOriginal;
+        cubSrc.main = function (params, oncomplite, onerror) {
+          var isKidsCub = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
+          var smCub = isKidsCub ? 'kids_home' : getStartMode();
+          if (!isKidsCub && smCub === 'standard' && (!params || !params.ru_mode || params.ru_mode === 'standard')) {
+            return cubOrig.call(this, params, oncomplite, onerror);
+          }
+          return tmdb.main.call(tmdb, params, oncomplite, onerror);
+        };
+      }
     } catch (e) {
       logWarn('patchMainScreen', e);
     }
@@ -22223,9 +22285,36 @@
           return;
         }
         try {
-          var watchCard = (card && card.id) ? card : ((typeof lastOpenedCard !== 'undefined' && lastOpenedCard && lastOpenedCard.id && card && getCardTitle(lastOpenedCard) === getCardTitle(card)) ? lastOpenedCard : null);
-          if (watchCard && watchCard.id && typeof addToWatching === 'function') {
-            addToWatching(watchCard, torrentItem || finalInfo);
+          var rawCardId = Number(card && card.id) || 0;
+          var isRealCard = rawCardId > 0 && rawCardId < 900000000;
+          var watchCard = isRealCard ? card : ((typeof lastOpenedCard !== 'undefined' && lastOpenedCard && Number(lastOpenedCard.id) > 0 && Number(lastOpenedCard.id) < 900000000 && card && getCardTitle(lastOpenedCard) === getCardTitle(card)) ? lastOpenedCard : null);
+          var applyWatchingNow = function (resolvedCard) {
+            if (!resolvedCard || !resolvedCard.id || typeof addToWatching !== 'function') return;
+            addToWatching(resolvedCard, torrentItem || finalInfo);
+            if (typeof refreshTopPersonalRowsInPlace === 'function') {
+              var actW = getActiveAct();
+              if (actW && actW.component === 'main') refreshTopPersonalRowsInPlace();
+            }
+          };
+          if (watchCard) {
+            applyWatchingNow(watchCard);
+          } else if (window.Lampa && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb && typeof Lampa.Api.sources.tmdb.get === 'function') {
+            var qGuess = String((card && (card._ru_search_query || card.title || card.name)) || (torrentItem && (torrentItem.Title || torrentItem.title)) || (finalInfo && finalInfo.title) || '').trim();
+            var cleanQ = qGuess.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\b(19\d{2}|20\d{2}|2160p|1080p|720p|480p|4k|uhd|hdr|dv|bdrip|web-dl|webdl|webrip|hdtv|remux|hevc|x265|x264|avc|rus|eng|sub|dub|mvo|avo|season|сезон|серии).*$/i, '').replace(/[\/|_]+/g, ' ').replace(/\s+/g, ' ').trim();
+            if (cleanQ && cleanQ.length >= 2) {
+              Lampa.Api.sources.tmdb.get('search/multi', { query: cleanQ, page: 1 }, function (res) {
+                try {
+                  var arr = (res && Array.isArray(res.results)) ? res.results : [];
+                  for (var ri = 0; ri < arr.length; ri++) {
+                    var cand = arr[ri];
+                    if (cand && cand.id && (cand.media_type === 'movie' || cand.media_type === 'tv')) {
+                      applyWatchingNow(cand);
+                      break;
+                    }
+                  }
+                } catch (eRes) {}
+              }, function () {});
+            }
           }
         } catch (eWatch) {}
         sendToLocalTorrentClient(finalInfo, card);
@@ -22614,6 +22703,8 @@
         downloadTorrentItem(torrentItem, card, kind === 'copy' ? 'copy' : 'app');
       }
 
+      var prevCtrlObj = (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') ? Lampa.Controller.enabled() : null;
+      var prevCtrlName = (prevCtrlObj && prevCtrlObj.name && prevCtrlObj.name !== 'select') ? prevCtrlObj.name : 'content';
       Lampa.Select.show({
         title: baseTitle,
         items: items,
@@ -22621,6 +22712,11 @@
         onSelect: function (item) {
           if (item && item._ru_dl6a) {
             closeSelectOnly();
+            try {
+              if (prevCtrlName && prevCtrlName !== 'content' && window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
+                Lampa.Controller.toggle(prevCtrlName);
+              }
+            } catch (eCtrl) {}
             executeAction(item._ru_dl6a);
             return;
           }
@@ -22629,7 +22725,7 @@
           }
         },
         onBack: function () {
-          backToController('content');
+          backToController(prevCtrlName);
         }
       });
     } catch (e) {
@@ -30418,7 +30514,8 @@
             onFocus: function () { applyTorrentSearchBgPostersInDom(); },
             onMenu: function (e, item) {
               if (item && item._ru_raw_torrent) {
-                openDownloadChoiceMenu(item._ru_raw_torrent, item._ru_tmdb_card || null, false);
+                var fbCard = item._ru_tmdb_card || (item._ru_search_query ? { id: 0, title: item._ru_search_query, _ru_search_query: item._ru_search_query } : null);
+                openDownloadChoiceMenu(item._ru_raw_torrent, fbCard, false);
                 return false;
               }
             }
