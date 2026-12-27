@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.145';
-  var PLUGIN_VER_NUM = 10031;
+  var PLUGIN_VER = 'v0.99.146';
+  var PLUGIN_VER_NUM = 10032;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -1718,7 +1718,8 @@
         '.ru-help-btn { padding: 0.45em 0.9em; border-radius: 0.65em; background: rgba(255,255,255,0.09); border: 2px solid transparent; color: #f8fafc; font-size: 0.9em; font-weight: 700; cursor: pointer; white-space: nowrap; }' +
         '.ru-help-btn--close { background: rgba(239,68,68,0.2); color: #fecaca; }' +
         '.ru-help-btn.focus, .ru-help-btn:hover { background: #facc15 !important; color: #0f172a !important; border-color: #fef08a !important; }' +
-        '.ru-help-iframe { flex: 1 1 auto; width: 100%; height: 100%; border: 0; background: #0b0f19; }' +
+        '.ru-help-unified-body { flex: 1 1 auto; min-height: 0; display: flex; overflow: hidden; background: #0b0f19; }' +
+        '.ru-help-iframe { flex: 1 1 auto; min-width: 0; width: 100%; height: 100%; border: 0; background: #0b0f19; }' +
         '.ru-help-tabs { flex: 0 0 auto; display: flex; gap: 0.45em; padding: 0.6em 1.1em; overflow-x: auto; background: #0f1523; border-bottom: 1px solid rgba(148,163,184,0.16); scrollbar-width: none; }' +
         '.ru-help-tabs::-webkit-scrollbar { display: none; }' +
         '.ru-help-tab { flex: 0 0 auto; padding: 0.45em 0.9em; border-radius: 999px; background: rgba(255,255,255,0.07); border: 2px solid transparent; color: #cbd5e1; font-size: 0.9em; font-weight: 700; cursor: pointer; }' +
@@ -1731,7 +1732,7 @@
         '.ru-help-card.focus, .ru-help-card:hover { border-color: #facc15; background: #1a243b; }' +
         '.ru-help-card__title { font-size: 1.06em; font-weight: 800; color: #ffffff; margin-bottom: 0.35em; }' +
         '.ru-help-card__text { font-size: 0.94em; color: #cbd5e1; line-height: 1.48; white-space: pre-line; }' +
-        '.ru-help-tv-qr { flex: 0 0 16.5em; background: #121a2c; border: 1px solid rgba(148,163,184,0.22); border-radius: 1em; padding: 1em; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.65em; }' +
+        '.ru-help-tv-qr { flex: 0 0 16.5em; background: #121a2c; border-left: 1px solid rgba(148,163,184,0.22); padding: 1em; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7em; text-align: center; box-sizing: border-box; }' +
         '.ru-help-qr-title { font-size: 0.95em; font-weight: 800; color: #facc15; }' +
         '.ru-help-qr-box { width: 11.5em; height: 11.5em; background: #ffffff; border-radius: 0.7em; padding: 0.35em; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }' +
         '.ru-help-qr-box svg { width: 100%; height: 100%; display: block; }' +
@@ -28568,410 +28569,8 @@
   }
 
   // =========================================================================
-  // СПРАВКА ПОЛЬЗОВАТЕЛЯ (I.html) + ЛОКАЛЬНЫЙ SVG QR-КОД ДЛЯ ANDROID TV
+  // ЕДИНАЯ ПОЛНАЯ СПРАВКА ПОЛЬЗОВАТЕЛЯ (I.html) + ЛОКАЛЬНЫЙ SVG QR-КОД
   // =========================================================================
-
-  // Полная встроенная база справки (все 11 разделов + синонимы) — работает сразу из коробки без урезаний;
-  // при подключённом server.js может дополнительно обновляться с /api/help/tv.
-  var HELP_SYNONYMS = {
-    "тормоз": [
-      "тормозит",
-      "лагает",
-      "буферизация",
-      "зависает",
-      "сиды",
-      "дороге"
-    ],
-    "лаг": [
-      "тормозит",
-      "лагает",
-      "буферизация",
-      "сиды"
-    ],
-    "буфер": [
-      "тормозит",
-      "буферизация",
-      "зависает",
-      "сиды",
-      "мёртвый"
-    ],
-    "завис": [
-      "тормозит",
-      "зависает",
-      "мёртвый",
-      "автозамена",
-      "светофор"
-    ],
-    "перевод": [
-      "озвучка",
-      "перевод",
-      "студия",
-      "дубляж",
-      "субтитры",
-      "lostfilm",
-      "hdrezka"
-    ],
-    "озвуч": [
-      "озвучка",
-      "перевод",
-      "студия",
-      "дубляж",
-      "lostfilm",
-      "hdrezka"
-    ],
-    "ребен": [
-      "ребёнок",
-      "дети",
-      "детский",
-      "мультики",
-      "пин"
-    ],
-    "ребён": [
-      "ребёнок",
-      "дети",
-      "детский",
-      "мультики",
-      "пин"
-    ],
-    "дет": [
-      "дети",
-      "детский",
-      "ребёнок",
-      "мультики",
-      "пин"
-    ],
-    "дорог": [
-      "дороге",
-      "самолёт",
-      "мобильный",
-      "трафик",
-      "720p"
-    ],
-    "скач": [
-      "скачать",
-      "magnet",
-      "магнет"
-    ],
-    "магнет": [
-      "magnet",
-      "магнет",
-      "скачать"
-    ],
-    "пульт": [
-      "пульт",
-      "долгое нажатие",
-      "ok",
-      "кнопки"
-    ],
-    "профил": [
-      "профиль",
-      "семья",
-      "кто смотрит",
-      "дети",
-      "синхронизация"
-    ],
-    "синхрон": [
-      "синхронизация",
-      "прогресс",
-      "продолжить"
-    ],
-    "сери": [
-      "серия",
-      "сериалы",
-      "новая серия",
-      "онгоинг",
-      "автозапуск",
-      "озвучка"
-    ],
-    "светофор": [
-      "светофор",
-      "статус",
-      "не работает"
-    ],
-    "just": [
-      "just",
-      "jasp",
-      "плеер",
-      "интро",
-      "introdb"
-    ],
-    "jasp": [
-      "just",
-      "jasp",
-      "плеер",
-      "интро",
-      "introdb"
-    ],
-    "интро": [
-      "интро",
-      "introdb",
-      "just",
-      "jasp",
-      "ключ"
-    ],
-    "introdb": [
-      "introdb",
-      "интро",
-      "ключ",
-      "just"
-    ],
-    "torrserv": [
-      "torrserver",
-      "торрсервер",
-      "таймкод",
-      "8090"
-    ],
-    "торрсерв": [
-      "torrserver",
-      "торрсервер",
-      "таймкод",
-      "8090"
-    ],
-    "таймкод": [
-      "таймкод",
-      "таймкоды",
-      "позиция",
-      "torrserver",
-      "just"
-    ],
-    "flud": [
-      "flud",
-      "libretorrent",
-      "скачать"
-    ],
-    "ошибк": [
-      "не работает",
-      "светофор",
-      "статус"
-    ]
-  };
-
-  var TV_HELP_SECTIONS = [
-    {
-      "id": "start",
-      "label": "🚀 Старт",
-      "cards": [
-        {
-          "title": "1) Вход на Android TV по 6-значному коду (без ввода длинного ключа)",
-          "text": "На телефоне или ПК откройте: Шапка → 👤 Профиль → 📲 Код для входа на ТВ. Появится 6-значный код (действует 5 минут).\nНа телевизоре: Настройки Торшера → Профили и синхронизация → Ввести код с телефона. После входа профиль, списки, таймкоды и настройки подтянутся автоматически.\nОстальные профили семьи можно сразу добавить через «Связанные профили».",
-          "tags": "старт вход код 6-значный тв телефон синхронизация связанные профили"
-        },
-        {
-          "title": "2) Мастер первоначальной настройки и локальный пресет качества",
-          "text": "При первом запуске открывается 3-шаговый мастер (выбор профиля, стартового экрана и качества торрентов). Перезапустить его в любой момент: Настройки Торшера → Списки и просмотры → 🔄 Запустить мастер.\nПресет качества (4K / 1080p / 720p / SD) хранится локально для каждого устройства — на ТВ можно поставить 4K, а на телефоне SD или 1080p Эконом.",
-          "tags": "мастер настройки старт пресет качество локально 4k 1080p sd"
-        },
-        {
-          "title": "3) Рекомендуемая связка приложений на Android TV",
-          "text": "• Плеер: Just Player (JASP v1.2) — стабильно воспроизводит 4K/HDR/DV и умеет пропускать заставки через introdb.app.\n• Стриминг торрентов: TorrServe MatriX (порт 8090, кэш в ОЗУ без автоочистки базы).\n• Скачивание в память (на телефон/планшет): LibreTorrent или Flud.\nСправа всегда есть QR-код для открытия этой инструкции на смартфоне, а сверху — кнопка «🌐 Полная I.html».",
-          "tags": "just player jasp torrserver libretorrent flud qr справка приложения"
-        }
-      ]
-    },
-    {
-      "id": "quick",
-      "label": "⚡ Быстрые решения",
-      "cards": [
-        {
-          "title": "🐌 Фильм тормозит, долго буферизуется или не стартует",
-          "text": "1) В списке торрентов нажмите зелёную карточку «🔥 МАКС. СИДОВ» (или 1080p / 720p / SD).\n2) В поездке или при слабом интернете нажмите кнопку 🚗 «В дороге» прямо в верхней панели Lampa — на 24 часа включится лёгкий пресет (по умолчанию SD/480p с максимумом сидов).\n3) Если раздача не начинает играть 12 секунд — Торшер сам покажет окно быстрой замены на живую раздачу с максимумом сидов.",
-          "tags": "тормозит лагает буферизация зависает сиды 12 сек в дороге sd"
-        },
-        {
-          "title": "🟣 Фиолетовые или зелёные цвета экрана (Dolby Vision)",
-          "text": "Такое бывает, если ТВ не поддерживает профиль Dolby Vision в конкретной раздаче.\nБыстрое лечение: удерживайте OK на карточке в «Смотрю сейчас» → «⚠ Неверные цвета (DV) — заменить раздачу» (Торшер запомнит битый хеш и подберёт SDR/HDR).\nНавсегда для этого ТВ: Настройки Торшера → Торренты и парсеры → Автоподбор → Dolby Vision → Исключить.",
-          "tags": "фиолетовый зеленый экран dv dolby vision цвета заменить раздачу"
-        },
-        {
-          "title": "↩️ Случайно скрыл фильм или отметил «Просмотрено»",
-          "text": "Сразу после действия появляется окно «Отменить» (Undo) с возвратом в 1 клик.\nЕсли уже закрыли — откройте в левом меню раздел «Скрытые» или «Просмотрено», выберите фильм и снимите отметку. Прокрутка главной страницы при этом не сбрасывается.",
-          "tags": "отменить undo скрыл случайно просмотрено вернуть"
-        },
-        {
-          "title": "🔐 Забыл PIN-код взрослого профиля · 🎙 Озвучка · ⬇ Magnet",
-          "text": "• PIN-код: на экране ввода PIN нажмите «Забыли PIN?» — откроется сброс через ключ сервера или подтверждение.\n• Озвучка: переключается кнопкой OK во время просмотра; для сериалов Торшер запоминает выбранную студию (LostFilm, HDRezka, Кубик и др.).\n• Скачать / Magnet: короткий OK на ⬇ — скачивание; долгий OK на ⬇ или любом торренте — копировать magnet-ссылку.",
-          "tags": "забыл pin пин сброс озвучка студия скачать magnet магнет"
-        }
-      ]
-    },
-    {
-      "id": "main",
-      "label": "🧭 Шапка и меню",
-      "cards": [
-        {
-          "title": "Кнопки в верхней панели Lampa (слева направо)",
-          "text": "• 👍 Лучшее за 12 месяцев — быстрый вход в свежие хиты с высоким рейтингом.\n• 🚗 В дороге — 1 клик включает/выключает мобильный режим на 24 ч (по умолчанию SD/480p + макс. сидов; светится жёлтым, когда активен).\n• 👤 Профиль — цветная точка синхронизации, быстрая смена профиля, друзья/группы, 6-значный код ТВ и 🚦 Светофор.\n• ❓ Справка — эта инструкция с поиском и QR-кодом.\n• 🎚 Моя комбинация — мгновенная настройка полок на главной.",
-          "tags": "шапка верхняя панель иконки лучшее в дороге профиль справка комбинация"
-        },
-        {
-          "title": "Левое меню и раздел «Прочее»",
-          "text": "Основные пункты: Главная, Моя комбинация, Все фильмы, Все сериалы, Мультфильмы, Наше кино (и СССР), Мир (и классика), ТВ-шоу (РФ), Восток и Азия (Турция, Корея, Индия, Аниме — можно разделить на 4 отдельных пункта в настройках), 5 личных списков (Смотрю сейчас, Друзья рекомендуют, Избранное, Просмотрено, Скрытые), Настройки и «Прочее» (куда убраны редко используемые штатные пункты Lampa).",
-          "tags": "левое меню разделы восток азия прочее списки"
-        },
-        {
-          "title": "6 готовых пресетов «Моей комбинации» и экран выхода",
-          "text": "В «Моей комбинации» доступны 6 пресетов (Романтика, Фантастика и приключения, Триллеры/детективы/драмы, Комедии, Семейное и детское, Золотой фонд) + точечное включение/отключение отдельных рядов. Состав синхронизируется между устройствами.\nПри нажатии «Назад» для выхода из Lampa в окне выхода добавлена кнопка быстрой смены профиля.",
-          "tags": "моя комбинация пресеты ряды выход смена профиля"
-        }
-      ]
-    },
-    {
-      "id": "gestures",
-      "label": "👆 Пульт и таймеры",
-      "cards": [
-        {
-          "title": "Короткое и долгое нажатие OK на карточках",
-          "text": "• В «Смотрю сейчас»: короткий OK — сразу открывает сохранённый торрент / нужную серию; долгий OK — меню с таймером 5 сек (Продолжить, Список серий, Просмотрено, Убрать из «Смотрю», Заменить битый DV, Открыть карточку).\n• В «Избранном»: короткий OK — карточка фильма; долгий OK — меню 5 сек с быстрым запуском ▶ Лучшего торрента.\n• На обычных полках: долгий OK — быстрое меню списков без перезагрузки страницы и без сброса прокрутки.",
-          "tags": "пульт ok короткий долгий тап смотрю сейчас избранное меню"
-        },
-        {
-          "title": "Все таймеры Торшера (отключены по умолчанию)",
-          "text": "• 5 сек — автопереход в меню долгого нажатия («Смотрю сейчас» / «Избранное»), отменяется любой стрелкой пульта.\n• 5 / 8 / 12 сек — стартовое окно выбора главной (если включён режим «Спрашивать»).\n• 3 / 5 сек — опциональное превью выбранного торрента перед Play.\n• 12 сек — автоматическое предложение замены «мёртвого» торрента (0 пиров / ошибка).\n• 24 часа — автоматическое выключение режима «В дороге».\n• 5 минут — срок жизни 6-значного кода входа на ТВ.",
-          "tags": "таймер таймеры 5 сек 8 сек 12 сек 24 часа 5 мин превью"
-        }
-      ]
-    },
-    {
-      "id": "card",
-      "label": "🎬 Карточка и серии",
-      "cards": [
-        {
-          "title": "Кнопки в карточке фильма и «Вся серия фильмов»",
-          "text": "В одном ряду собраны: ▶ Play (автоподбор лучшего торрента) · ☰ Торренты (все раздачи) · ⬇ Скачать / Magnet · ★ Избранное · ✈ Посоветовать другу · 👁 Смотрю · ✓ Просмотрено · 🗑 Скрыть · ••• Ещё.\nНа узких экранах часть кнопок компактно убирается в «••• Ещё», там же доступен пункт «Вся серия фильмов» (все части франшизы в хронологическом порядке).",
-          "tags": "карточка кнопки play торренты скачать избранное скрыть еще франшиза"
-        },
-        {
-          "title": "Значки на постерах и жёлтая подсветка следующей серии",
-          "text": "• ★ Избранное · ● Смотрю сейчас + полоса прогресса + плашка качества (4K/DV/1080p) · ✨ Новая серия онгоинга · ✓ Просмотрено · 👤 Совет от друга.\n• Если серия сериала досмотрена (≥ 90%), внизу карточки загорается жёлтое «Далее: S01E05 · Название», а в списке серий торрента и попапе карточки жёлтым подсвечивается именно следующая серия (с пропуском Sample/трейлеров и поддержкой обратной сортировки).",
-          "tags": "значки постеры прогресс далее следующая серия желтый подсветка онгоинг"
-        }
-      ]
-    },
-    {
-      "id": "search",
-      "label": "🔍 Поиск и клавиатура",
-      "cards": [
-        {
-          "title": "Вкладка «Торренты» прямо внутри поиска Lampa",
-          "text": "В поиске Lampa есть вкладка «Торренты» от Торшера:\n1) Первыми идут аккуратные карточки-пресеты «Быстрого выбора» (Лучший, Макс. сидов, 4K, 1080p, 720p, SD).\n2) Карточка «🔍 Все торренты» открывает полный список с фильтрами.\n3) Карточка «⚡ Выбор парсера» позволяет переключить парсер в 1 клик, если текущий не отвечает.",
-          "tags": "поиск торренты вкладка парсер пресеты все торренты"
-        },
-        {
-          "title": "Экранная клавиатура Lampa на Android TV, LG WebOS (MSX) и Tizen",
-          "text": "На всех телевизорах (Android TV, LG WebOS / MediaStation X, Tizen) Торшер автоматически включает штатную экранную клавиатуру Lampa во всех полях ввода: поиск, ввод адреса сервера, ключа, кода входа и имени профиля — чтобы всё удобно набиралось стрелками пульта.\nНа смартфонах и планшетах в Настройках Торшера → Главная и интерфейс можно переключиться между экранной клавиатурой Lampa и системной клавиатурой ОС.",
-          "tags": "клавиатура android tv webos lg msx tizen пульт ввод поиск"
-        }
-      ]
-    },
-    {
-      "id": "torrents",
-      "label": "🧲 Торренты и «В дороге»",
-      "cards": [
-        {
-          "title": "7 готовых профилей устройства (хранятся локально)",
-          "text": "1) Оптимальный 1080p (по умолчанию) — 1080p, макс. битрейт, рус. звук, без DV и экранок.\n2) Мобильный / Эконом — 1080p до 6 Мбит/с, без HDR/DV.\n3) Кинотеатр 4K (SDR + HDR, без DV) — 2160p, строго без Dolby Vision.\n4) Кинотеатр 4K (Dolby Vision) — 2160p с приоритетом DV + HDR.\n5) Быстрый старт 720p — до 5 Мбит/с для слабого интернета.\n6) Супер-эконом SD / 480p — до 2.5 Мбит/с (~1.4 ГБ).\n7) Максимум сидов — самая быстрая раздача с русской дорожкой.",
-          "tags": "пресет профиль качество 4к 1080p 720p sd dv hdr битрейт локально"
-        },
-        {
-          "title": "🚗 Режим «В дороге» (кнопка в шапке на 24 часа)",
-          "text": "Нажмите иконку автомобиля 🚗 в верхней панели Lampa — временно включится мобильный профиль на 24 часа без сброса ваших домашних настроек.\nПо умолчанию выбран SD / 480p (минимальный размер ГБ + максимум сидов). Пресет для режима «В дороге» можно сменить в Настройки Торшера → Торренты и парсеры → Пресет режима «В дороге» (SD, 720p, 1080p Эконом или Макс. сидов).",
-          "tags": "в дороге машина шапка 24 часа sd 480p 720p мобильный трафик пресет"
-        },
-        {
-          "title": "Цвета рамок «Быстрого выбора» и умные диалоги",
-          "text": "🟡 Лучший по профилю · 🟢 Макс. сидов · 🟣 4K SDR · 🔴 4K HDR/DV · 🔵 1080p · 🩵 720p · 🟠 SD · 🟩 Все сезоны.\nЕсли начали смотреть 4K на телевизоре, а продолжили на телефоне — появится диалог переподбора качества под экран. Если TorrServer недоступен — откроется окно проверки соединения.",
-          "tags": "рамки цвета быстрый выбор все сезоны несовпадение качества torrserver"
-        }
-      ]
-    },
-    {
-      "id": "settings",
-      "label": "⚙️ Все настройки",
-      "cards": [
-        {
-          "title": "5 разделов «Настроек Торшера» в правом меню",
-          "text": "1) Главная и интерфейс — стартовый экран, таймеры, тема, заставка, лаконичная карточка фильма, клавиатура Lampa.\n2) Торренты и парсеры — быстрый выбор, публичные парсеры, автоподбор Play, пресет «В дороге», скачивание, автозапуск серий.\n3) Списки и просмотры — полки на главной, онгоинги, скрытие просмотренного, упрощение меню, мастер настройки, очистка списков.\n4) Профили и синхронизация — адрес сервера, вход по ключу/коду, детские профили и PIN.\n5) Обслуживание — очистка кэша, JSON-бэкап, Светофор, лог ошибок, сброс.",
-          "tags": "настройки разделы главная торренты списки профили обслуживание бэкап"
-        },
-        {
-          "title": "Что синхронизируется с сервером, а что остаётся локально",
-          "text": "Синхронизируются между устройствами: «Смотрю сейчас», «Избранное», «Просмотрено», «Скрытые», таймкоды просмотра, друзья и группы, выбранные студии озвучки, состав «Моей комбинации».\nЛокальные (индивидуальны для каждого ТВ/телефона): пресет качества торрентов, режим «В дороге», чёрный список DV, режим скачивания, лайт-режим, заставка, клавиатуры, «Спрашивать профиль при запуске».",
-          "tags": "синхронизация локально сервер настройки устройство"
-        },
-        {
-          "title": "Встроенный плеер Lampa и пропуск заставок (IntroDB)",
-          "tags": "introdb заставки титры встроенный плеер внешний плеер android webos",
-          "text": "По умолчанию на Android используется внешний плеер (для видео и торрентов), а на LG WebOS/MSX и Tizen — встроенный. В «Настройки → Торшер → Торренты» можно принудительно включить «Встроенный плеер Lampa (для IntroDB)» (локально для устройства) и выбрать режим пропуска заставок/титров (Кнопка / Автопропуск / Выкл). Ключ IntroDB задаётся один раз в веб-админке сервера."
-        }
-      ]
-    },
-    {
-      "id": "profiles",
-      "label": "👥 Профили и друзья",
-      "cards": [
-        {
-          "title": "Семейные профили, @логин, детский режим и PIN",
-          "text": "У каждого члена семьи свои списки, таймкоды и рекомендации. Можно задать имя, цвет, аватар и самостоятельно сменить @логин.\nДетские профили (0–6 лет или 7–12 лет) строго фильтруют контент по возрастному рейтингу, скрывают взрослые разделы и торрент-настройки. Выход из детского профиля защищён PIN-кодом (с восстановлением «Забыли PIN?»).",
-          "tags": "профили семья логин детский 0-6 7-12 пин pin защита"
-        },
-        {
-          "title": "✈ Друзья, семейные группы и советы фильмов",
-          "text": "Добавляйте друзей по @логину или объединяйте близких в Группы для отправки советов в 1 клик прямо из карточки фильма (кнопка ✈).\nВходящие советы появляются в полке «Друзья рекомендуют» (и опционально в окне при запуске). Совет можно открыть, перенести в «Избранное» или отклонить — удаление синхронизируется. Есть фильтр по конкретному другу и история «Отправленные советы».",
-          "tags": "друзья группы рекомендации посоветовать входящие отправленные фильтр"
-        }
-      ]
-    },
-    {
-      "id": "apps",
-      "label": "📱 Just и TorrServer",
-      "cards": [
-        {
-          "title": "🎬 Плеер Just (JASP v1.2) и автопропуск интро (introdb.app)",
-          "text": "1) Скачайте Just-Player.apk: github.com/Cxsmo-ai/Just-Another-Skip-Player/releases/tag/v1.2.\n2) В Lampa → Настройки → Плеер выберите внешний плеер Just Player и включите «Запоминать позицию».\n3) Для пропуска заставок: зарегистрируйтесь на introdb.app → Account → Generate key (idb_...) → вставьте ключ в Just Player → Settings → Intro Skip → IntroDB API Key.",
-          "tags": "just player jasp apk github интро introdb ключ api плеер"
-        },
-        {
-          "title": "📥 TorrServer (основная и доп. ссылка), таймкоды и скачивание",
-          "text": "• TorrServer: github.com/YouROK/TorrServer/releases (TorrServe MatriX, порт 8090). В настройках TorrServer включите кэш в ОЗУ и отключите автоочистку базы — тогда таймкоды не пропадут.\n• В Lampa можно указать основную и дополнительную ссылки TorrServer (например, локальную дома и Tailscale/внешнюю в дороге) — Светофор Торшера автоматически проверяет именно выбранную активной ссылку.\n• Для скачивания торрентов на Android рекомендуются LibreTorrent или Flud.",
-          "tags": "torrserver торрсервер основная дополнительная ссылка таймкод 8090 libretorrent flud"
-        },
-        {
-          "title": "⚙️ Транскодирование в TorrServer и выбор плеера",
-          "text": "На Android TV и Android-устройствах по умолчанию используется внешний плеер (Just Player / Vimu) — он напрямую играет AC3/DTS/EAC3, MKV и HDR без транскодирования.\nЕсли вы используете встроенный плеер Lampa (на LG WebOS/MSX, Tizen или включили «Встроенный плеер Lampa (для IntroDB)» на Android) и нет звука или плеер просит транскодирование — откройте веб-интерфейс TorrServer (порт 8090) → Настройки → включите «Транскодирование» (если сервер достаточно мощный) либо выбирайте раздачи с аудиодорожкой AAC/MP3 в контейнере MP4/MKV.",
-          "tags": "torrserver транскодирование встроенный плеер внешний android webos звук ac3 dts"
-        }
-      ]
-    },
-    {
-      "id": "troubleshoot",
-      "label": "🚦 Светофор и ошибки",
-      "cards": [
-        {
-          "title": "🚦 Светофор (проверка всех узлов за 3 секунды)",
-          "text": "Откройте: Шапка → 👤 Профиль → Устройства, вход и сервер → 🚦 Статус системы (светофор).\nПроверяются 4 узла: Сервер синхронизации (NAS), активная ссылка TorrServer (основная или дополнительная), Парсер торрентов (Jackett/Torznab) и TMDB API (через прокси Lampa).\n🟢 ≤ 800 мс (отлично) · 🟡 > 800 мс (медленно) · 🔴 нет ответа / таймаут · ⚪ не настроен.",
-          "tags": "светофор статус диагностика torrserver tmdb прокси nas парсер"
-        },
-        {
-          "title": "Пустой поиск торрентов, лог ошибок и JSON-бэкап",
-          "text": "• Если торренты не ищутся — нажмите «⚡ Выбор парсера» прямо на экране поиска или в Настройках → Торренты → Публичные парсеры (доступна проверка и авто-переключение на резервный).\n• В разделе «Обслуживание» доступны просмотр лога ошибок (удобно прислать при разборе проблемы), очистка кэша и экспорт/импорт резервной копии всех списков в JSON.",
-          "tags": "пустой поиск парсер лог ошибок обслуживание бэкап json кэш"
-        }
-      ]
-    }
-  ];
-
-  function hydrateTvHelpFromServerCache() {
-    try {
-      if (typeof getCachedServerModule !== 'function') return false;
-      var mod = getCachedServerModule('help_tv');
-      if (mod && mod.data && Array.isArray(mod.data.sections) && mod.data.sections.length) {
-        TV_HELP_SECTIONS = mod.data.sections;
-        if (mod.data.synonyms && typeof mod.data.synonyms === 'object') HELP_SYNONYMS = mod.data.synonyms;
-        return true;
-      }
-    } catch (e) {}
-    return false;
-  }
 
   function buildLocalQrSvg(text) {
     try {
@@ -29238,46 +28837,6 @@
 
   var HELP_STOP_WORDS = { 'и': 1, 'в': 1, 'во': 1, 'на': 1, 'с': 1, 'со': 1, 'к': 1, 'о': 1, 'об': 1, 'по': 1, 'из': 1, 'для': 1, 'как': 1, 'что': 1, 'где': 1, 'не': 1, 'или': 1 };
 
-  function buildHelpWordGroups(raw) {
-    var q = String(raw || '').toLowerCase().replace(/ё/g, 'е').trim();
-    if (!q) return [];
-    var rawWords = q.split(/[\s,.;:!?/\\-]+/).filter(Boolean);
-    var words = rawWords.filter(function (w) { return w.length >= 2 && !HELP_STOP_WORDS[w]; });
-    if (!words.length) words = rawWords;
-    var keys = Object.keys(HELP_SYNONYMS);
-    var groups = [];
-    for (var i = 0; i < words.length; i++) {
-      var w = words[i];
-      var grp = [w];
-      if (w.length >= 3) {
-        for (var k = 0; k < keys.length; k++) {
-          var kn = keys[k].replace(/ё/g, 'е');
-          if (w.indexOf(kn) === 0 || kn.indexOf(w) === 0) {
-            var arr = HELP_SYNONYMS[keys[k]];
-            for (var j = 0; j < arr.length; j++) {
-              var sn = arr[j].replace(/ё/g, 'е');
-              if (grp.indexOf(sn) === -1) grp.push(sn);
-            }
-          }
-        }
-      }
-      groups.push(grp);
-    }
-    return groups;
-  }
-
-  function matchesAllHelpGroups(hay, groups) {
-    for (var gi = 0; gi < groups.length; gi++) {
-      var grp = groups[gi];
-      var ok = false;
-      for (var ti = 0; ti < grp.length; ti++) {
-        if (hay.indexOf(grp[ti]) !== -1) { ok = true; break; }
-      }
-      if (!ok) return false;
-    }
-    return true;
-  }
-
   function openExternalBrowserUrl(url) {
     var target = String(url || '').trim();
     if (!/^https?:\/\//i.test(target)) return false;
@@ -29311,11 +28870,9 @@
     return false;
   }
 
-  function openTorsherHelpOverlay(explicitSection, opts) {
+  function openTorsherHelpOverlay(explicitSection) {
     try {
       if (typeof window.$ !== 'function') return;
-      opts = (opts && typeof opts === 'object') ? opts : {};
-      hydrateTvHelpFromServerCache();
       var baseUrl = getConfiguredHelpBaseUrl();
       if (!baseUrl) {
         noty('Справка доступна при подключённом сервере синхронизации');
@@ -29329,39 +28886,12 @@
         if (cur && cur.name && cur.name !== 'ru_help_overlay') prevCtrl = cur.name;
       } catch (eC) {}
 
-      var isNarrowOrPortrait = (typeof window !== 'undefined' && ((window.innerWidth && window.innerWidth < 820) || (window.innerHeight && window.innerWidth && window.innerHeight > window.innerWidth)));
-      var hasTouchScreen = (typeof window !== 'undefined' && ('ontouchstart' in window || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)));
-      var isExplicitSmartTv = false;
-      try {
-        if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function') {
-          if (Lampa.Platform.is('android_tv') || Lampa.Platform.is('tizen') || Lampa.Platform.is('webos') || Lampa.Platform.is('orsay') || Lampa.Platform.is('netcast') || Lampa.Platform.is('msx') || Lampa.Platform.is('apple_tv') || Lampa.Platform.is('smart_tv') || Lampa.Platform.is('vidaa')) {
-            isExplicitSmartTv = true;
-          }
-        }
-        if (!isExplicitSmartTv && typeof window !== 'undefined' && (window.msx || window.webOS || window.tizen || window.PalmSystem)) {
-          isExplicitSmartTv = true;
-        }
-        if (!isExplicitSmartTv && typeof document !== 'undefined' && document.body && document.body.classList) {
-          if (document.body.classList.contains('platform--webos') || document.body.classList.contains('platform--tizen') || document.body.classList.contains('platform--msx')) {
-            isExplicitSmartTv = true;
-          }
-        }
-        if (!isExplicitSmartTv && typeof navigator !== 'undefined' && navigator.userAgent) {
-          if (/(Android\s*TV|AFT[A-Z0-9]|BRAVIA|MIBOX|MiBox|SHIELD|GoogleTV|Leanback|SMART-TV|SmartTV|Tizen|Web0S|WebOS|LG\s*Browser|NetCast|MediaStationX|\bMSX\b|HbbTV|Opera\s*TV|Vidaa|Viera|AppleTV)/i.test(String(navigator.userAgent))) {
-            isExplicitSmartTv = true;
-          }
-        }
-      } catch (eTvDet) {}
-      var isTouchPhoneOrTablet = !isExplicitSmartTv && (isNarrowOrPortrait || hasTouchScreen || (window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function' && !!Lampa.Storage.get('is_true_mobile', false)));
       var activeSec = explicitSection || resolveHelpContextSection();
-      var isTv = (explicitSection === '__force_tv__' || opts.forceTv)
-        ? true
-        : ((explicitSection === '__force_touch__' || opts.forceTouch)
-          ? false
-          : (isExplicitSmartTv || (!isTouchPhoneOrTablet && typeof isAndroidTvDevice === 'function' && isAndroidTvDevice())));
       if (activeSec === '__force_tv__' || activeSec === '__force_touch__') activeSec = resolveHelpContextSection();
-      var desiredContextSec = activeSec;
-      var fullUrl = getHelpGuideUrl(activeSec, isTv ? 'tv' : 'touch');
+      var isTvDev = (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice());
+      var fullUrl = getHelpGuideUrl(activeSec, isTvDev ? 'tv' : 'touch');
+      var iframeUrl = fullUrl + (fullUrl.indexOf('?') === -1 ? '?' : '&') + 'embed=1';
+      var hideServerUrl = typeof isSyncServerViaCode === 'function' && isSyncServerViaCode();
 
       var onHelpMessage = null;
       function closeHelp() {
@@ -29376,68 +28906,20 @@
         } catch (eBc) {}
       }
 
-      var hideServerUrl = typeof isSyncServerViaCode === 'function' && isSyncServerViaCode();
-
-      if (!isTv) {
-        var iframeUrl = fullUrl + (fullUrl.indexOf('?') === -1 ? '?' : '&') + 'embed=1';
-        var $ovTouch = $(
-          '<div id="ru-help-overlay" class="ru-help-overlay">' +
-            '<div class="ru-help-topbar">' +
-              '<div class="ru-help-title">❓ Справка по Торшеру</div>' +
-              '<div class="ru-help-actions">' +
-                '<div class="ru-help-btn selector" data-act="tv_mode">' + (hideServerUrl ? '📺 Встроенная справка' : '📺 Режим пульта + QR') + '</div>' +
-                (hideServerUrl ? '' : '<div class="ru-help-btn selector" data-act="ext">↗ В браузере</div>') +
-                '<div class="ru-help-btn ru-help-btn--close selector" data-act="close">✕ Закрыть</div>' +
-              '</div>' +
-            '</div>' +
-            '<iframe class="ru-help-iframe" src="' + iframeUrl.replace(/"/g, '&quot;') + '" allowfullscreen></iframe>' +
-          '</div>'
-        );
-        onHelpMessage = function (ev) {
-          try {
-            var d = ev && ev.data;
-            if (d && d.type === 'torsher_open_ext' && d.url) {
-              openExternalBrowserUrl(d.url);
-            }
-          } catch (ePm) {}
-        };
-        try { window.addEventListener('message', onHelpMessage); } catch (ePmAdd) {}
-        $ovTouch.find('[data-act="close"]').on('click hover:enter', closeHelp);
-        $ovTouch.find('[data-act="tv_mode"]').on('click hover:enter', function () {
-          openTorsherHelpOverlay('__force_tv__');
-        });
-        $ovTouch.find('[data-act="ext"]').on('click hover:enter', function () {
-          openExternalBrowserUrl(fullUrl);
-        });
-        $('body').append($ovTouch);
-        if (window.Lampa && Lampa.Controller) {
-          Lampa.Controller.add('ru_help_overlay', {
-            toggle: function () {
-              Lampa.Controller.collectionSet($ovTouch);
-              Lampa.Controller.collectionFocus($ovTouch.find('[data-act="close"]')[0], $ovTouch[0]);
-            },
-            back: closeHelp
-          });
-          Lampa.Controller.toggle('ru_help_overlay');
-        }
-        return;
-      }
-
-      // Android TV: нативный полноэкранный ридер под пульт + локальный SVG QR-код
-      var searchQuery = '';
-      var $ovTv = $(
-        '<div id="ru-help-overlay" class="ru-help-overlay ru-help-overlay--tv">' +
+      // Единая полная справка I.html на всех устройствах.
+      // Справа — панель с QR-кодом (видна на Android TV / Smart TV / ПК и планшете в горизонтальной развёртке;
+      // скрывается CSS-правилом на узких/портретных экранах смартфонов).
+      var $ov = $(
+        '<div id="ru-help-overlay" class="ru-help-overlay">' +
           '<div class="ru-help-topbar">' +
             '<div class="ru-help-title">❓ Справка по Торшеру</div>' +
             '<div class="ru-help-actions">' +
-              '<div class="ru-help-btn selector" data-act="search">🔍 Поиск</div>' +
-              (hideServerUrl ? '' : '<div class="ru-help-btn selector" data-act="fullhtml">🌐 Полная I.html</div>') +
+              (hideServerUrl ? '' : '<div class="ru-help-btn selector" data-act="ext">↗ В браузере</div>') +
               '<div class="ru-help-btn ru-help-btn--close selector" data-act="close">✕ Закрыть</div>' +
             '</div>' +
           '</div>' +
-          '<div class="ru-help-tabs"></div>' +
-          '<div class="ru-help-tv-body">' +
-            '<div class="ru-help-tv-main"></div>' +
+          '<div class="ru-help-unified-body">' +
+            '<iframe class="ru-help-iframe" src="' + iframeUrl.replace(/"/g, '&quot;') + '" allowfullscreen></iframe>' +
             (hideServerUrl ? '' : (
               '<div class="ru-help-tv-qr">' +
                 '<div class="ru-help-qr-title">📱 Удобнее читать на телефоне?</div>' +
@@ -29450,14 +28932,13 @@
         '</div>'
       );
 
-      var $tabs = $ovTv.find('.ru-help-tabs');
-      var $main = $ovTv.find('.ru-help-tv-main');
-      var $qrBox = $ovTv.find('.ru-help-qr-box');
-      var $qrUrl = $ovTv.find('.ru-help-qr-url');
+      var $iframe = $ov.find('.ru-help-iframe');
+      var $qrBox = $ov.find('.ru-help-qr-box');
+      var $qrUrl = $ov.find('.ru-help-qr-url');
 
       function updateQrPanel() {
         if (hideServerUrl || !$qrBox.length) return;
-        var qrLink = getHelpGuideUrl(activeSec, 'tv');
+        var qrLink = getHelpGuideUrl(activeSec, 'touch');
         var svgHtml = buildLocalQrSvg(qrLink);
         if (svgHtml) {
           $qrBox.html(svgHtml);
@@ -29466,122 +28947,46 @@
         }
         $qrUrl.text((typeof isSyncServerViaCode === 'function' && isSyncServerViaCode()) ? 'Торшер Sync · Справка' : baseUrl.replace(/^https?:\/\//i, ''));
       }
+      updateQrPanel();
 
-      function renderTvContent(focusEl) {
-        $tabs.empty();
-        for (var i = 0; i < TV_HELP_SECTIONS.length; i++) {
-          (function (sec) {
-            var isAct = !searchQuery && sec.id === activeSec;
-            var $t = $('<div class="ru-help-tab selector' + (isAct ? ' ru-help-tab--active' : '') + '"></div>').text(sec.label);
-            $t.on('hover:enter click', function () {
-              searchQuery = '';
-              activeSec = sec.id;
-              renderTvContent($t[0]);
-            });
-            $tabs.append($t);
-          })(TV_HELP_SECTIONS[i]);
-        }
-
-        $main.empty();
-        var cardsToShow = [];
-        if (searchQuery) {
-          var groups = buildHelpWordGroups(searchQuery);
-          for (var si = 0; si < TV_HELP_SECTIONS.length; si++) {
-            var sc = TV_HELP_SECTIONS[si].cards;
-            for (var ci = 0; ci < sc.length; ci++) {
-              var hay = (sc[ci].title + ' ' + sc[ci].text + ' ' + sc[ci].tags).toLowerCase().replace(/ё/g, 'е');
-              if (matchesAllHelpGroups(hay, groups)) cardsToShow.push(sc[ci]);
-            }
+      function scrollHelpIframe(deltaY) {
+        try {
+          var fr = $iframe[0];
+          if (fr && fr.contentWindow) {
+            fr.contentWindow.postMessage({ type: 'torsher_scroll', delta: deltaY }, '*');
           }
-          $main.append($('<div class="ru-help-search-banner"></div>').text('Поиск: «' + searchQuery + '» · найдено: ' + cardsToShow.length));
-        } else {
-          var matchedSec = null;
-          for (var s2 = 0; s2 < TV_HELP_SECTIONS.length; s2++) {
-            if (TV_HELP_SECTIONS[s2].id === activeSec) {
-              matchedSec = TV_HELP_SECTIONS[s2];
-              break;
-            }
-          }
-          if (!matchedSec && TV_HELP_SECTIONS.length) {
-            matchedSec = TV_HELP_SECTIONS[0];
-            activeSec = matchedSec.id;
-            $tabs.find('.ru-help-tab').removeClass('ru-help-tab--active').first().addClass('ru-help-tab--active');
-          }
-          cardsToShow = (matchedSec && Array.isArray(matchedSec.cards)) ? matchedSec.cards : [];
-        }
-
-        if (!cardsToShow.length) {
-          $main.append('<div class="ru-help-card selector"><div class="ru-help-card__title">Ничего не нашлось</div><div class="ru-help-card__text">Попробуйте другое слово: «тормозит», «озвучка», «дети», «скачать», «светофор».</div></div>');
-        } else {
-          for (var k = 0; k < cardsToShow.length; k++) {
-            var c = cardsToShow[k];
-            var $card = $('<div class="ru-help-card selector"></div>');
-            $card.append($('<div class="ru-help-card__title"></div>').text(c.title));
-            $card.append($('<div class="ru-help-card__text"></div>').text(c.text));
-            $card.on('hover:focus', function () {
-              try {
-                if (typeof this.scrollIntoView === 'function') {
-                  this.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-                }
-              } catch (eSc) {}
-            });
-            $main.append($card);
-          }
-        }
-
-        updateQrPanel();
-
-        if (window.Lampa && Lampa.Controller) {
-          Lampa.Controller.collectionSet($ovTv);
-          var fTarget = focusEl && $ovTv[0].contains(focusEl)
-            ? focusEl
-            : ($tabs.find('.ru-help-tab--active')[0] || $main.find('.ru-help-card')[0] || $ovTv.find('[data-act="close"]')[0]);
-          if (fTarget) Lampa.Controller.collectionFocus(fTarget, $ovTv[0]);
-        }
+        } catch (eSc) {}
       }
 
-      $ovTv.find('[data-act="close"]').on('hover:enter click', closeHelp);
-      $ovTv.find('[data-act="fullhtml"]').on('hover:enter click', function () {
-        var fullUrl = getHelpGuideUrl(activeSec, 'touch');
-        closeHelp();
-        setTimeout(function () { openTorsherHelpOverlay(activeSec, { forceTouch: true }); }, 120);
-      });
-      $ovTv.find('[data-act="search"]').on('hover:enter click', function () {
-        if (typeof openNativeLampaInput === 'function') {
-          openNativeLampaInput('Поиск по справке Торшера', searchQuery, function (val) {
-            searchQuery = String(val || '').trim();
-            if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('ru_help_overlay');
-            renderTvContent(null);
-          });
-        }
-      });
-
-      if (baseUrl && typeof fetchAndCacheServerModule === 'function' && (!getCachedServerModule || !getCachedServerModule('help_tv') || TV_HELP_SECTIONS.length <= 2)) {
-        fetchAndCacheServerModule('help_tv', '', function (ok) {
-          if (!ok) return;
-          hydrateTvHelpFromServerCache();
-          if ($('#ru-help-overlay').length) {
-            if (desiredContextSec) activeSec = desiredContextSec;
-            renderTvContent(null);
+      onHelpMessage = function (ev) {
+        try {
+          var d = ev && ev.data;
+          if (d && d.type === 'torsher_open_ext' && d.url) {
+            openExternalBrowserUrl(d.url);
           }
-        });
-      }
+        } catch (ePm) {}
+      };
+      try { window.addEventListener('message', onHelpMessage); } catch (ePmAdd) {}
 
-      $('body').append($ovTv);
+      $ov.find('[data-act="close"]').on('click hover:enter', closeHelp);
+      $ov.find('[data-act="ext"]').on('click hover:enter', function () {
+        openExternalBrowserUrl(fullUrl);
+      });
+
+      $('body').append($ov);
       if (window.Lampa && Lampa.Controller) {
         Lampa.Controller.add('ru_help_overlay', {
           toggle: function () {
-            renderTvContent(null);
+            Lampa.Controller.collectionSet($ov);
+            Lampa.Controller.collectionFocus($ov.find('[data-act="close"]')[0], $ov[0]);
           },
-          up: function () { Navigator.move('up'); },
-          down: function () { Navigator.move('down'); },
-          left: function () { Navigator.move('left'); },
-          right: function () { Navigator.move('right'); },
+          up: function () { scrollHelpIframe(-280); },
+          down: function () { scrollHelpIframe(280); },
+          left: function () { if (window.Navigator && Navigator.move) Navigator.move('left'); },
+          right: function () { if (window.Navigator && Navigator.move) Navigator.move('right'); },
           back: closeHelp
         });
         Lampa.Controller.toggle('ru_help_overlay');
-      } else {
-        renderTvContent(null);
       }
     } catch (e) {
       logWarn('openTorsherHelpOverlay', e);
