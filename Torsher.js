@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.147';
-  var PLUGIN_VER_NUM = 10033;
+  var PLUGIN_VER = 'v0.99.149';
+  var PLUGIN_VER_NUM = 10035;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -1369,6 +1369,7 @@
         'body.ru-gold-theme .ru-card-progress__fill { background: linear-gradient(90deg, #eab308, #facc15) !important; }' +
         'body.ru-gold-theme .ru-head-account { color: #facc15; }' +
         'body.ru-gold-theme .ru-head-account.focus, body.ru-gold-theme .ru-head-account:hover { box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.72); }' +
+        'body.ru-gold-theme .ru-head-traffic.focus, body.ru-gold-theme .ru-head-traffic:hover { box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.78); border-color: rgba(250, 204, 21, 0.8); }' +
         '@keyframes ruIconGlowPulse {' +
           '0% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(250,204,21,0)); }' +
           '45% { transform: scale(1.22); filter: drop-shadow(0 0 10px rgba(250,204,21,0.95)); }' +
@@ -1441,15 +1442,26 @@
         '.menu__item.focus .ru-cat-svg, .menu__item.hover .ru-cat-svg { transform: scale(1.1); }' +
         '.ru-head-account { position: relative; }' +
         '.ru-head-account svg { width: 1.45em; height: 1.45em; display: block; }' +
-        '.ru-head-dot {' +
-          'position: absolute; right: 0.18em; bottom: 0.18em; width: 0.44em; height: 0.44em;' +
-          'border-radius: 50%; border: 1.5px solid #14171f; pointer-events: none; transition: background 0.2s ease;' +
+        '.ru-head-dot { display: none !important; }' +
+        '.head__action.ru-head-traffic {' +
+          'width: auto !important; min-width: 0; padding: 0.28em 0.5em !important; border-radius: 999px !important;' +
+          'display: inline-flex; align-items: center; justify-content: center; gap: 0.3em;' +
+          'background: rgba(15, 20, 32, 0.72); border: 1px solid rgba(255, 255, 255, 0.16);' +
+          'transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, transform 0.14s ease;' +
         '}' +
-        '.ru-head-dot--ok { background: #34c759; }' +
-        '.ru-head-dot--syncing { background: #38bdf8; animation: ruSyncPulse 1s infinite ease-in-out; }' +
-        '.ru-head-dot--offline { background: #f59e0b; }' +
-        '.ru-head-dot--auth_error { background: #ef4444; }' +
-        '.ru-head-dot--local { display: none; }' +
+        '.head__action.ru-head-traffic.focus, .head__action.ru-head-traffic:hover {' +
+          'background: rgba(30, 38, 58, 0.92); border-color: rgba(255, 255, 255, 0.55);' +
+        '}' +
+        '.ru-tl-led {' +
+          'display: inline-block; width: 0.46em; height: 0.46em; border-radius: 50%; flex-shrink: 0;' +
+          'background: rgba(255, 255, 255, 0.22); transition: background 0.22s ease, box-shadow 0.22s ease;' +
+        '}' +
+        '.ru-tl-led--ok { background: #22c55e; box-shadow: 0 0 6px rgba(34, 197, 94, 0.78); }' +
+        '.ru-tl-led--slow { background: #facc15; box-shadow: 0 0 6px rgba(250, 204, 21, 0.78); }' +
+        '.ru-tl-led--err { background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.85); }' +
+        '.ru-tl-led--checking { background: #38bdf8; animation: ruSyncPulse 1s infinite ease-in-out; }' +
+        '.ru-tl-led--unconfigured { background: rgba(255, 255, 255, 0.22); box-shadow: none; }' +
+        'body.torsher-lite-mode .ru-tl-led { box-shadow: none !important; }' +
         '@keyframes ruSyncPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }' +
         '.ru-menu-badge {' +
           'margin-left: auto; padding: 0.08em 0.45em; border-radius: 999px;' +
@@ -1782,7 +1794,7 @@
         '.ru-vault-progress__fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #eab308, #facc15, #fde047); transition: width 0.14s linear; }' +
         'body.ru-kids-profile:not(.ru-kids-allow-torrents) .full-start__button.view--torrent, body.ru-kids-profile:not(.ru-kids-allow-torrents) .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
       style.textContent += '\n.ru-introdb-skip-btn { position: fixed; right: 3.2em; bottom: 6.2em; z-index: 999999 !important; display: inline-flex; align-items: center; gap: 0.6em; padding: 0.78em 1.35em; border-radius: 0.75em; background: rgba(16, 20, 30, 0.92); border: 2px solid #f5c518; color: #ffffff; font-size: 1.15em; font-weight: 700; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65); cursor: pointer; transition: transform 0.16s ease, background 0.16s ease; }\n.ru-introdb-skip-btn.focus, .ru-introdb-skip-btn:hover { background: #f5c518; color: #11131a; transform: scale(1.05); }\n.ru-introdb-skip-hint { font-size: 0.76em; opacity: 0.85; padding: 0.14em 0.48em; border-radius: 0.35em; background: rgba(255, 255, 255, 0.16); }\n.ru-introdb-skip-btn.focus .ru-introdb-skip-hint { background: rgba(0, 0, 0, 0.18); }';
-      style.textContent += '\n.items-line { contain: layout style; }\n.items-line .card { contain: layout style; }\nbody.ru-scrolling .head__action.ru-head-best12m.is-active, body.ru-scrolling .ru-head-dot--syncing { animation-play-state: paused !important; }\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
+      style.textContent += '\n.items-line { contain: layout style; }\n.items-line .card { contain: layout style; }\nbody.ru-scrolling .head__action.ru-head-best12m.is-active, body.ru-scrolling .ru-tl-led--checking { animation-play-state: paused !important; }\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
       if (!existing) (document.head || document.documentElement).appendChild(style);
       applyLiteModeClass();
       if (typeof applyCinemaCardClass === 'function') applyCinemaCardClass();
@@ -5150,7 +5162,7 @@
           lastTouchedCardEl = this;
           lastTouchedAt = Date.now();
         });
-        $(document).on('hover:focus hover:long click mousedown', '.torrent-item', function () {
+        $(document).on('hover:focus hover:long click mousedown pointerdown contextmenu', '.torrent-item', function () {
           lastFocusedTorrentEl = this;
         });
       }
@@ -5357,6 +5369,10 @@
             (isCardMenu || isPersonalGrid)
           ) {
             var card = findFocusedCard(active);
+            if (card && card._ru_raw_torrent && typeof openDownloadChoiceMenu === 'function') {
+              openDownloadChoiceMenu(card._ru_raw_torrent, card._ru_tmdb_card || null, false);
+              return;
+            }
             if (card) {
               var extraItems = [];
               if (card._ru_watching_row || card._ru_favorite_row || isCardWatching(card)) {
@@ -16620,6 +16636,7 @@
       var $dot = $btn.find('.ru-head-dot');
       $dot.removeClass('ru-head-dot--ok ru-head-dot--syncing ru-head-dot--offline ru-head-dot--auth_error ru-head-dot--local');
       $dot.addClass('ru-head-dot--' + st);
+      if (typeof syncHeaderTrafficLightFromSyncStatus === 'function') syncHeaderTrafficLightFromSyncStatus(st);
     } catch (e) {}
   }
 
@@ -16874,6 +16891,57 @@
     }
   }
 
+  var headerTrafficBootScheduled = false;
+
+  function injectHeaderTrafficLightButton($actions) {
+    try {
+      if (typeof window.$ !== 'function' || !$actions || !$actions.length) return;
+      if ($actions.find('.ru-head-traffic').length) {
+        if (typeof updateHeaderTrafficLightUI === 'function') updateHeaderTrafficLightUI();
+        return;
+      }
+      var $tl = $(
+        '<div class="head__action selector ru-head-traffic" title="Светофор системы (NAS · TorrServer · Парсер · TMDB)">' +
+          '<span class="ru-tl-led ru-tl-led--unconfigured" data-node="sync"></span>' +
+          '<span class="ru-tl-led ru-tl-led--unconfigured" data-node="torr"></span>' +
+          '<span class="ru-tl-led ru-tl-led--unconfigured" data-node="parser"></span>' +
+          '<span class="ru-tl-led ru-tl-led--unconfigured" data-node="tmdb"></span>' +
+        '</div>'
+      );
+      var lastTlClickAt = 0;
+      $tl.on('hover:enter click', function (ev) {
+        if (ev) {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        }
+        var t = Date.now();
+        if (t - lastTlClickAt < 320) return;
+        lastTlClickAt = t;
+        if (typeof openSystemTrafficLightModal === 'function') {
+          openSystemTrafficLightModal(function () {
+            try {
+              if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
+                Lampa.Controller.toggle('content');
+              }
+            } catch (eBack) {}
+          });
+        }
+      });
+      var $accBtn = $actions.find('.ru-head-account').first();
+      if ($accBtn.length) $accBtn.after($tl);
+      else $actions.append($tl);
+      if (typeof updateHeaderTrafficLightUI === 'function') updateHeaderTrafficLightUI();
+      if (!headerTrafficBootScheduled) {
+        headerTrafficBootScheduled = true;
+        setTimeout(function () {
+          if (typeof refreshHeaderTrafficLight === 'function') refreshHeaderTrafficLight(false);
+        }, 3500);
+      }
+    } catch (e) {
+      logWarn('injectHeaderTrafficLightButton', e);
+    }
+  }
+
   function injectHeaderAccountButton() {
     try {
       if (typeof window.$ !== 'function') return;
@@ -16886,7 +16954,7 @@
       // Скрываем кнопку «Добавить друга» / «Совместный просмотр» независимо от сборки Lampa
       $actions.find('.head__action').each(function () {
         var $el = $(this);
-        if ($el.hasClass('ru-head-account') || $el.hasClass('ru-head-help') || $el.hasClass('ru-head-travel') || $el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('full--screen')) return;
+        if ($el.hasClass('ru-head-account') || $el.hasClass('ru-head-traffic') || $el.hasClass('ru-head-help') || $el.hasClass('ru-head-travel') || $el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('full--screen')) return;
         var meta = (($el.attr('class') || '') + ' ' + ($el.attr('data-action') || '') + ' ' + ($el.attr('title') || '') + ' ' + ($el.attr('aria-label') || '')).toLowerCase();
         if (/friend|invite|broadcast|друг/.test(meta)) {
           $el.css('display', 'none');
@@ -16898,6 +16966,7 @@
 
       var $existing = $actions.find('.ru-head-account');
       if ($existing.length) {
+        injectHeaderTrafficLightButton($actions);
         updateHeaderAccountIcon();
         if (typeof injectHeaderHelpButton === 'function') injectHeaderHelpButton($actions);
         return;
@@ -16926,6 +16995,7 @@
       if ($profile.length) $profile.after($btn);
       else $actions.append($btn);
 
+      injectHeaderTrafficLightButton($actions);
       updateHeaderAccountIcon();
       if (typeof injectHeaderHelpButton === 'function') injectHeaderHelpButton($actions);
     } catch (e) {
@@ -21938,7 +22008,7 @@
         : $('.torrent-item.focus:not(.hide)').first();
       if (!$el.length) $el = $('.torrent-item.focus').first();
       if (!$el.length) return null;
-      var raw = $el[0].torrent_data || $el.data('item') || $el.data('torrent') || null;
+      var raw = $el[0]._ru_tor_item || $el[0].torrent_data || $el.data('item') || $el.data('torrent') || $el.data('data') || null;
       if (raw && typeof raw === 'object' && (raw.MagnetUri || raw.Link || raw.Hash || raw.magnet || raw.link)) {
         return raw;
       }
@@ -22152,6 +22222,12 @@
           }
           return;
         }
+        try {
+          var watchCard = (card && card.id) ? card : ((typeof lastOpenedCard !== 'undefined' && lastOpenedCard && lastOpenedCard.id && card && getCardTitle(lastOpenedCard) === getCardTitle(card)) ? lastOpenedCard : null);
+          if (watchCard && watchCard.id && typeof addToWatching === 'function') {
+            addToWatching(watchCard, torrentItem || finalInfo);
+          }
+        } catch (eWatch) {}
         sendToLocalTorrentClient(finalInfo, card);
       }
       if (!info.magnet && info.fileUrl) {
@@ -22278,10 +22354,10 @@
     try {
       if (typeof window.$ !== 'function') return;
       $('.head__markers, .head__marker, .head__status').addClass('ru-head-three-dots');
-      $('.ru-head-cfg, .ru-head-account, .ru-head-best12m, .ru-head-friends, .ru-head-help').removeClass('ru-head-three-dots');
+      $('.ru-head-cfg, .ru-head-account, .ru-head-traffic, .ru-head-best12m, .ru-head-friends, .ru-head-help').removeClass('ru-head-three-dots');
       $('.head .head__action, .head__body > div').each(function () {
         var $el = $(this);
-        if ($el.hasClass('ru-head-cfg') || $el.hasClass('ru-head-account') || $el.hasClass('ru-head-best12m') || $el.hasClass('ru-head-friends') || $el.hasClass('ru-head-help')) return;
+        if ($el.hasClass('ru-head-cfg') || $el.hasClass('ru-head-account') || $el.hasClass('ru-head-traffic') || $el.hasClass('ru-head-best12m') || $el.hasClass('ru-head-friends') || $el.hasClass('ru-head-help')) return;
         if ($el.hasClass('head__logo') || $el.hasClass('head__title') || $el.hasClass('head__time') || $el.hasClass('head__actions') || $el.hasClass('head__menu-icon')) return;
         if ($el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('open--profile') || $el.hasClass('full--screen') || $el.hasClass('open--feed')) return;
         var cls = String(this.className || '');
@@ -23538,24 +23614,99 @@
 
   function injectQuickPickRowIntoTorrentsScreen() {
     try {
-      if (!getBool('torrents_quick_picks', true)) return;
       if (typeof window.$ !== 'function') return;
       var active = getActiveAct();
       if (!active || active.component !== 'torrents') return;
       var $render = active.activity && typeof active.activity.render === 'function' ? active.activity.render() : $('.activity--active');
       if (!$render || !$render.length) return;
 
-      // Приглушаем экранки в стандартном списке ниже
-      $render.find('.torrent-item').each(function () {
-        var $it = $(this);
+      // Приглушаем экранки в стандартном списке ниже и привязываем исходные данные раздачи + долгий тап
+      var movieForList = active.movie || lastOpenedCard || null;
+      $render.find('.torrent-item').each(function (domIdx) {
+        var el = this;
+        var $it = $(el);
+        if (!el._ru_tor_item && lastParserTorrentResults && lastParserTorrentResults.length) {
+          var dTitle = normalizeTorrentTitleForMatch($it.find('.torrent-item__title').text() || '');
+          var matchedTor = null;
+          if (dTitle) {
+            for (var ti = 0; ti < lastParserTorrentResults.length; ti++) {
+              var cand = lastParserTorrentResults[ti];
+              var cTitle = normalizeTorrentTitleForMatch(cand && (cand.Title || cand.title));
+              if (cTitle && (cTitle === dTitle || dTitle.indexOf(cTitle) !== -1 || cTitle.indexOf(dTitle) !== -1)) {
+                matchedTor = cand;
+                break;
+              }
+            }
+          }
+          if (!matchedTor && domIdx >= 0 && domIdx < lastParserTorrentResults.length) {
+            matchedTor = lastParserTorrentResults[domIdx];
+          }
+          if (matchedTor) el._ru_tor_item = matchedTor;
+        }
         if ($it.attr('data-ru-styled')) return;
         $it.attr('data-ru-styled', '1');
         var txt = $it.find('.torrent-item__title').text() || '';
         if (/\b(camrip|cam|ts|hdts|telesync|screener|dvdscr|экранка|камрип)\b/i.test(txt)) {
           $it.addClass('ru-tor-cam-dim');
         }
+        var torLongTimer = null;
+        var torTouchX = 0;
+        var torTouchY = 0;
+        var torSuppressClickUntil = 0;
+        var openTorItemDownloadMenu = function (ev) {
+          if (ev) {
+            if (typeof ev.preventDefault === 'function') ev.preventDefault();
+            if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          }
+          lastFocusedTorrentEl = el;
+          var itemObj = el._ru_tor_item || findFocusedTorrentItem();
+          if (!itemObj) return;
+          torSuppressClickUntil = Date.now() + 750;
+          openDownloadChoiceMenu(itemObj, movieForList, false);
+        };
+        $it.on('contextmenu', function (ev) {
+          openTorItemDownloadMenu(ev);
+        });
+        $it.on('touchstart', function (ev) {
+          try {
+            lastFocusedTorrentEl = el;
+            var orig = ev && ev.originalEvent;
+            var pt = orig && orig.touches && orig.touches[0];
+            if (!pt) return;
+            torTouchX = pt.clientX || 0;
+            torTouchY = pt.clientY || 0;
+            if (torLongTimer) clearTimeout(torLongTimer);
+            torLongTimer = setTimeout(function () {
+              torLongTimer = null;
+              if ($('.selectbox').length) return;
+              openTorItemDownloadMenu(null);
+            }, 520);
+          } catch (eTs) {}
+        });
+        $it.on('touchmove', function (ev) {
+          if (!torLongTimer) return;
+          try {
+            var orig = ev && ev.originalEvent;
+            var pt = orig && orig.touches && orig.touches[0];
+            if (pt && (Math.abs((pt.clientX || 0) - torTouchX) > 12 || Math.abs((pt.clientY || 0) - torTouchY) > 12)) {
+              clearTimeout(torLongTimer);
+              torLongTimer = null;
+            }
+          } catch (eTm) {}
+        });
+        $it.on('touchend touchcancel', function () {
+          if (torLongTimer) { clearTimeout(torLongTimer); torLongTimer = null; }
+        });
+        $it.on('click', function (ev) {
+          if (Date.now() < torSuppressClickUntil) {
+            if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            return false;
+          }
+        });
       });
 
+      if (!getBool('torrents_quick_picks', true)) return;
       if (!lastParserTorrentResults || !lastParserTorrentResults.length) return;
       var movie = active.movie || lastOpenedCard || { id: 0, title: active.search || '' };
       var sig = String((movie && movie.id) || active.search || '') + '|' + lastParserTorrentResults.length + '|' + getTorrentIdentityKey(lastParserTorrentResults[0]);
@@ -23628,7 +23779,20 @@
         $card.css('background-image', 'url("' + bgPosterUrl + '")');
       }
       var launchBusy = false;
+      var suppressQuickClickUntil = 0;
+      var quickLongTimer = null;
+      var quickTouchX = 0;
+      var quickTouchY = 0;
+      if ($card[0]) {
+        $card[0]._ru_tor_item = pr.item;
+        $card[0]._ru_tor_card = movie;
+      }
       $card.on('hover:enter click', function (ev) {
+        if (Date.now() < suppressQuickClickUntil) {
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          return false;
+        }
         if (ev && ev.stopPropagation) ev.stopPropagation();
         if (launchBusy) return;
         launchBusy = true;
@@ -23670,8 +23834,44 @@
           }
         } catch (eFoc) {}
       });
-      $card.on('hover:long', function () {
+      var openQuickDownloadMenu = function (ev) {
+        if (ev) {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        }
+        suppressQuickClickUntil = Date.now() + 750;
         openDownloadChoiceMenu(pr.item, movie, false);
+      };
+      $card.on('hover:long contextmenu', function (ev) {
+        openQuickDownloadMenu(ev);
+      });
+      $card.on('touchstart', function (ev) {
+        try {
+          var orig = ev && ev.originalEvent;
+          var pt = orig && orig.touches && orig.touches[0];
+          if (!pt) return;
+          quickTouchX = pt.clientX || 0;
+          quickTouchY = pt.clientY || 0;
+          if (quickLongTimer) clearTimeout(quickLongTimer);
+          quickLongTimer = setTimeout(function () {
+            quickLongTimer = null;
+            openQuickDownloadMenu(null);
+          }, 500);
+        } catch (eQts) {}
+      });
+      $card.on('touchmove', function (ev) {
+        if (!quickLongTimer) return;
+        try {
+          var orig = ev && ev.originalEvent;
+          var pt = orig && orig.touches && orig.touches[0];
+          if (pt && (Math.abs((pt.clientX || 0) - quickTouchX) > 12 || Math.abs((pt.clientY || 0) - quickTouchY) > 12)) {
+            clearTimeout(quickLongTimer);
+            quickLongTimer = null;
+          }
+        } catch (eQtm) {}
+      });
+      $card.on('touchend touchcancel', function () {
+        if (quickLongTimer) { clearTimeout(quickLongTimer); quickLongTimer = null; }
       });
       $row.append($card);
     });
@@ -23838,32 +24038,215 @@
     }
   }
 
-  function openSystemTrafficLightModal(onBack) {
-    if (!window.Lampa || !Lampa.Select) return;
+  var headerTrafficLightState = {
+    nodes: {
+      sync: { status: 'unconfigured', ms: 0, shortLabel: 'NAS' },
+      torr: { status: 'unconfigured', ms: 0, shortLabel: 'TorrServer' },
+      parser: { status: 'unconfigured', ms: 0, shortLabel: 'Парсер' },
+      tmdb: { status: 'unconfigured', ms: 0, shortLabel: 'TMDB' }
+    },
+    inFlight: false,
+    lastCheckAt: 0
+  };
+
+  function buildTrafficLightChecks() {
     var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
     var syncUrl = acc && typeof getEffectiveServerUrl === 'function' ? getEffectiveServerUrl(acc) : '';
-    var torrUseTwo = String(Lampa.Storage.get('torrserver_use_link', 'one') || 'one') === 'two';
+    var torrUseTwo = String((window.Lampa && Lampa.Storage) ? (Lampa.Storage.get('torrserver_use_link', 'one') || 'one') : 'one') === 'two';
     var torrUrlRaw = torrUseTwo
-      ? String(Lampa.Storage.get('torrserver_url_two', '') || '').trim()
-      : String(Lampa.Storage.get('torrserver_url', '') || '').trim();
-    if (!torrUrlRaw && torrUseTwo) torrUrlRaw = String(Lampa.Storage.get('torrserver_url', '') || '').trim();
+      ? String((window.Lampa && Lampa.Storage) ? (Lampa.Storage.get('torrserver_url_two', '') || '') : '').trim()
+      : String((window.Lampa && Lampa.Storage) ? (Lampa.Storage.get('torrserver_url', '') || '') : '').trim();
+    if (!torrUrlRaw && torrUseTwo && window.Lampa && Lampa.Storage) torrUrlRaw = String(Lampa.Storage.get('torrserver_url', '') || '').trim();
     var torrUrl = torrUrlRaw.replace(/\/+$/, '');
     if (torrUrl && !/^https?:\/\//i.test(torrUrl)) torrUrl = 'http://' + torrUrl;
     var torrLabel = torrUseTwo ? 'TorrServer (доп. ссылка)' : 'TorrServer (осн. ссылка)';
-    var jackUrl = String(Lampa.Storage.get('jackett_url', '') || '').replace(/\/+$/, '');
+    var jackUrl = String((window.Lampa && Lampa.Storage) ? (Lampa.Storage.get('jackett_url', '') || '') : '').replace(/\/+$/, '');
     if (jackUrl && !/^https?:\/\//i.test(jackUrl)) jackUrl = 'http://' + jackUrl;
     var hasLampaTmdbSource = !!(window.Lampa && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb && typeof Lampa.Api.sources.tmdb.get === 'function');
     var tmdbCheckLabel = hasLampaTmdbSource ? 'Lampa.Api.sources.tmdb (movie/550)' : 'https://api.themoviedb.org/3/configuration';
 
-    var checks = [
-      { id: 'sync', label: 'Сервер синхронизации (NAS)', url: syncUrl ? (syncUrl + '/api/health') : '' },
-      { id: 'torr', label: torrLabel, url: torrUrl ? (torrUrl + '/echo') : '' },
-      { id: 'parser', label: 'Парсер торрентов (Jackett / Torznab)', url: jackUrl ? (jackUrl + '/api/v2.0/indexers/all/results/torznab?t=caps') : '' },
-      { id: 'tmdb', label: 'TMDB API (источник Lampa)', url: tmdbCheckLabel, viaTmdbApi: hasLampaTmdbSource }
-    ];
+    return {
+      acc: acc,
+      syncUrl: syncUrl,
+      checks: [
+        { id: 'sync', shortLabel: 'NAS', label: 'Сервер синхронизации (NAS)', url: syncUrl ? (syncUrl + '/api/health') : '' },
+        { id: 'torr', shortLabel: 'TorrServer', label: torrLabel, url: torrUrl ? (torrUrl + '/echo') : '' },
+        { id: 'parser', shortLabel: 'Парсер', label: 'Парсер торрентов (Jackett / Torznab)', url: jackUrl ? (jackUrl + '/api/v2.0/indexers/all/results/torznab?t=caps') : '' },
+        { id: 'tmdb', shortLabel: 'TMDB', label: 'TMDB API (источник Lampa)', url: tmdbCheckLabel, viaTmdbApi: hasLampaTmdbSource }
+      ]
+    };
+  }
+
+  function pingTmdbViaLampaApi(timeoutMs, cb) {
+    if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb || typeof Lampa.Api.sources.tmdb.get !== 'function') {
+      pingUrlLatency('https://api.themoviedb.org/3/configuration', timeoutMs, cb);
+      return;
+    }
+    var t0 = Date.now();
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      cb({ ok: false, status: 0, ms: Date.now() - t0, data: null, reason: 'timeout' });
+    }, timeoutMs || 5000);
+    var finish = function (res) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cb(res);
+    };
+    try {
+      // Используем тот же живой TMDB-источник, что и карточки/подборки Lampa (без Cube-прокси с пустым email)
+      Lampa.Api.sources.tmdb.get('movie/550', {}, function (data) {
+        var ok = !!(data && (data.id || data.title || data.original_title));
+        finish({ ok: ok, status: ok ? 200 : 0, ms: Math.max(1, Date.now() - t0), data: data || null, reason: ok ? 'ok' : 'empty' });
+      }, function (a, b) {
+        var st = (a && a.status) || (b && b.status) || 0;
+        finish({ ok: false, status: st, ms: Math.max(1, Date.now() - t0), data: null, reason: st ? ('http_' + st) : 'network' });
+      });
+    } catch (eApi) {
+      finish({ ok: false, status: 0, ms: Math.max(1, Date.now() - t0), data: null, reason: 'error' });
+    }
+  }
+
+  function trafficLightStatusFromResult(chk, res) {
+    if (!chk || !chk.url) return 'unconfigured';
+    if (!res) return 'checking';
+    if (!res.ok) return 'err';
+    return res.ms <= 800 ? 'ok' : 'slow';
+  }
+
+  function updateHeaderTrafficLightUI() {
+    try {
+      if (typeof window.$ !== 'function') return;
+      var $tl = $('.head__actions .ru-head-traffic');
+      if (!$tl.length) return;
+      var kidsMode = typeof isActiveProfileKids === 'function' && isActiveProfileKids();
+      if (kidsMode) {
+        $tl.css('display', 'none');
+        return;
+      }
+      $tl.css('display', '');
+      var order = ['sync', 'torr', 'parser', 'tmdb'];
+      var statusTextMap = {
+        ok: 'OK',
+        slow: 'медленно',
+        err: 'ошибка',
+        checking: 'проверка...',
+        unconfigured: 'не настроен'
+      };
+      var parts = [];
+      for (var i = 0; i < order.length; i++) {
+        var id = order[i];
+        var node = headerTrafficLightState.nodes[id] || { status: 'unconfigured', ms: 0, shortLabel: id };
+        var st = node.status || 'unconfigured';
+        var $led = $tl.find('.ru-tl-led[data-node="' + id + '"]');
+        if ($led.length) {
+          $led.removeClass('ru-tl-led--ok ru-tl-led--slow ru-tl-led--err ru-tl-led--checking ru-tl-led--unconfigured');
+          $led.addClass('ru-tl-led--' + st);
+        }
+        var labelTxt = node.shortLabel || id;
+        var stTxt = statusTextMap[st] || st;
+        if ((st === 'ok' || st === 'slow') && node.ms > 0) stTxt += ' ' + node.ms + ' мс';
+        parts.push(labelTxt + ': ' + stTxt);
+      }
+      $tl.attr('title', 'Светофор системы — ' + parts.join(' · ') + ' (нажмите для диагностики)');
+    } catch (e) {}
+  }
+
+  function syncHeaderTrafficLightFromSyncStatus(syncStatus) {
+    try {
+      var node = headerTrafficLightState.nodes.sync;
+      if (!node) return;
+      if (syncStatus === 'syncing') {
+        node.status = 'checking';
+      } else if (syncStatus === 'local') {
+        node.status = 'unconfigured';
+        node.ms = 0;
+      } else if (syncStatus === 'offline' || syncStatus === 'auth_error') {
+        node.status = 'err';
+      } else if (syncStatus === 'ok') {
+        if (node.status !== 'slow') node.status = 'ok';
+      }
+      updateHeaderTrafficLightUI();
+    } catch (e) {}
+  }
+
+  function refreshHeaderTrafficLight(force) {
+    try {
+      if (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) {
+        updateHeaderTrafficLightUI();
+        return;
+      }
+      var now = Date.now();
+      if (!force) {
+        if (headerTrafficLightState.inFlight) return;
+        if (headerTrafficLightState.lastCheckAt && (now - headerTrafficLightState.lastCheckAt) < 180000) {
+          updateHeaderTrafficLightUI();
+          return;
+        }
+        if (typeof getBool === 'function' && getBool('lite_mode', false)) {
+          updateHeaderTrafficLightUI();
+          return;
+        }
+      }
+      var ctx = buildTrafficLightChecks();
+      var checks = ctx.checks;
+      headerTrafficLightState.inFlight = true;
+      headerTrafficLightState.lastCheckAt = now;
+
+      var remaining = 0;
+      for (var i = 0; i < checks.length; i++) {
+        var c = checks[i];
+        if (!c.url) {
+          headerTrafficLightState.nodes[c.id] = { status: 'unconfigured', ms: 0, shortLabel: c.shortLabel };
+        } else {
+          headerTrafficLightState.nodes[c.id] = { status: 'checking', ms: 0, shortLabel: c.shortLabel };
+          remaining++;
+        }
+      }
+      updateHeaderTrafficLightUI();
+      if (remaining === 0) {
+        headerTrafficLightState.inFlight = false;
+        return;
+      }
+
+      var onOneDone = function (chk, res) {
+        headerTrafficLightState.nodes[chk.id] = {
+          status: trafficLightStatusFromResult(chk, res),
+          ms: (res && res.ms) ? res.ms : 0,
+          shortLabel: chk.shortLabel
+        };
+        remaining--;
+        if (remaining <= 0) headerTrafficLightState.inFlight = false;
+        updateHeaderTrafficLightUI();
+      };
+
+      for (var j = 0; j < checks.length; j++) {
+        (function (chk) {
+          if (!chk.url) return;
+          if (chk.viaTmdbApi) {
+            pingTmdbViaLampaApi(5000, function (res) { onOneDone(chk, res); });
+          } else {
+            pingUrlLatency(chk.url, 3500, function (res) { onOneDone(chk, res); });
+          }
+        })(checks[j]);
+      }
+    } catch (e) {
+      headerTrafficLightState.inFlight = false;
+    }
+  }
+
+  function openSystemTrafficLightModal(onBack) {
+    if (!window.Lampa || !Lampa.Select) return;
+    var ctx = buildTrafficLightChecks();
+    var acc = ctx.acc;
+    var syncUrl = ctx.syncUrl;
+    var checks = ctx.checks;
 
     var results = {};
     var doneCount = 0;
+    headerTrafficLightState.lastCheckAt = Date.now();
 
     function formatRow(c, r) {
       var maskSyncUrl = c.id === 'sync' && typeof isSyncServerViaCode === 'function' && isSyncServerViaCode();
@@ -23924,51 +24307,38 @@
     }
 
     noty('Торшер: проверяем связь со всеми узлами...');
-    function pingTmdbViaLampaApi(timeoutMs, cb) {
-      if (!window.Lampa || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb || typeof Lampa.Api.sources.tmdb.get !== 'function') {
-        pingUrlLatency('https://api.themoviedb.org/3/configuration', timeoutMs, cb);
-        return;
-      }
-      var t0 = Date.now();
-      var settled = false;
-      var timer = setTimeout(function () {
-        if (settled) return;
-        settled = true;
-        cb({ ok: false, status: 0, ms: Date.now() - t0, data: null, reason: 'timeout' });
-      }, timeoutMs || 5000);
-      var finish = function (res) {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        cb(res);
+    for (var k = 0; k < checks.length; k++) {
+      headerTrafficLightState.nodes[checks[k].id] = {
+        status: checks[k].url ? 'checking' : 'unconfigured',
+        ms: 0,
+        shortLabel: checks[k].shortLabel
       };
-      try {
-        // Используем тот же живой TMDB-источник, что и карточки/подборки Lampa (без Cube-прокси с пустым email)
-        Lampa.Api.sources.tmdb.get('movie/550', {}, function (data) {
-          var ok = !!(data && (data.id || data.title || data.original_title));
-          finish({ ok: ok, status: ok ? 200 : 0, ms: Math.max(1, Date.now() - t0), data: data || null, reason: ok ? 'ok' : 'empty' });
-        }, function (a, b) {
-          var st = (a && a.status) || (b && b.status) || 0;
-          finish({ ok: false, status: st, ms: Math.max(1, Date.now() - t0), data: null, reason: st ? ('http_' + st) : 'network' });
-        });
-      } catch (eApi) {
-        finish({ ok: false, status: 0, ms: Math.max(1, Date.now() - t0), data: null, reason: 'error' });
-      }
     }
+    updateHeaderTrafficLightUI();
+
     for (var i = 0; i < checks.length; i++) {
       (function (chk) {
+        if (!chk.url) {
+          results[chk.id] = { ok: false, status: 0, ms: 0, data: null, reason: 'unconfigured' };
+          doneCount++;
+          if (doneCount === checks.length) renderModal();
+          return;
+        }
+        var onRes = function (res) {
+          results[chk.id] = res;
+          headerTrafficLightState.nodes[chk.id] = {
+            status: trafficLightStatusFromResult(chk, res),
+            ms: (res && res.ms) ? res.ms : 0,
+            shortLabel: chk.shortLabel
+          };
+          updateHeaderTrafficLightUI();
+          doneCount++;
+          if (doneCount === checks.length) renderModal();
+        };
         if (chk.viaTmdbApi) {
-          pingTmdbViaLampaApi(5000, function (res) {
-            results[chk.id] = res;
-            doneCount++;
-            if (doneCount === checks.length) renderModal();
-          });
+          pingTmdbViaLampaApi(5000, onRes);
         } else {
-          pingUrlLatency(chk.url, 3500, function (res) {
-            results[chk.id] = res;
-            doneCount++;
-            if (doneCount === checks.length) renderModal();
-          });
+          pingUrlLatency(chk.url, 3500, onRes);
         }
       })(checks[i]);
     }
@@ -29122,8 +29492,9 @@
         lastTap = now;
         openTorsherHelpOverlay();
       });
-      var $accBtn = $actions.find('.ru-head-account').first();
-      if ($accBtn.length) $accBtn.after($btn);
+      var $anchor = $actions.find('.ru-head-traffic').first();
+      if (!$anchor.length) $anchor = $actions.find('.ru-head-account').first();
+      if ($anchor.length) $anchor.after($btn);
       else $actions.append($btn);
     } catch (e) {
       logWarn('injectHeaderHelpButton', e);
@@ -30048,6 +30419,7 @@
             onMenu: function (e, item) {
               if (item && item._ru_raw_torrent) {
                 openDownloadChoiceMenu(item._ru_raw_torrent, item._ru_tmdb_card || null, false);
+                return false;
               }
             }
           }
