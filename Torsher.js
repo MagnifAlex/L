@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.141';
-  var PLUGIN_VER_NUM = 10027;
+  var PLUGIN_VER = 'v0.99.142';
+  var PLUGIN_VER_NUM = 10028;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -4527,12 +4527,60 @@
     }
   }
 
+  function bindLiveRowFocusScroll($card, $line) {
+    try {
+      if (!$card || !$card.length || !$line || !$line.length) return;
+      if ($card.attr && $card.attr('data-ru-focus-scroll') === '1') return;
+      if ($card.attr) $card.attr('data-ru-focus-scroll', '1');
+      if (typeof $card.on !== 'function') return;
+      $card.on('hover:focus', function () {
+        try {
+          var $allCards = $line.find('.card');
+          var isFirst = $allCards.length > 0 && $allCards[0] === $card[0];
+          var $scrollBody = $line.find('.scroll__body').first();
+          var $scrollContent = $line.find('.scroll__content').first();
+          var $scrollWrap = $line.find('.scroll').first();
+          if (isFirst) {
+            if ($scrollContent.length && $scrollContent[0]) $scrollContent[0].scrollLeft = 0;
+            if ($scrollWrap.length && $scrollWrap[0]) $scrollWrap[0].scrollLeft = 0;
+            if ($scrollBody.length && $scrollBody[0] && $scrollBody[0].style) {
+              $scrollBody[0].style.transform = 'translate3d(0px, 0px, 0px)';
+              $scrollBody[0].style.webkitTransform = 'translate3d(0px, 0px, 0px)';
+            }
+            return;
+          }
+          // Для остальных вставленных карточек: если левый край уехал за видимую область, подтягиваем скролл
+          if ($card[0] && typeof $card[0].getBoundingClientRect === 'function') {
+            var cRect = $card[0].getBoundingClientRect();
+            var hostEl = ($scrollWrap.length && $scrollWrap[0]) || ($line[0] || null);
+            if (hostEl && typeof hostEl.getBoundingClientRect === 'function') {
+              var hRect = hostEl.getBoundingClientRect();
+              if (cRect.left < hRect.left - 4) {
+                var targetLeft = Math.max(0, ($card[0].offsetLeft || 0) - 24);
+                if ($scrollContent.length && $scrollContent[0]) $scrollContent[0].scrollLeft = targetLeft;
+                if ($scrollBody.length && $scrollBody[0] && $scrollBody[0].style && $scrollBody[0].style.transform && $scrollBody[0].style.transform !== 'none') {
+                  $scrollBody[0].style.transform = 'translate3d(-' + targetLeft + 'px, 0px, 0px)';
+                  $scrollBody[0].style.webkitTransform = 'translate3d(-' + targetLeft + 'px, 0px, 0px)';
+                }
+              }
+            }
+          }
+        } catch (eFs) {}
+      });
+    } catch (eBfs) {}
+  }
+
   function syncPersonalRowDom($line, freshList, rowFlagProp) {
     try {
       if (!$line || !$line.length) return;
-      var $body = $line.find('.scroll__body').first();
-      if (!$body.length) $body = $line.find('.items-line__body').first();
-      if (!$body.length) return;
+      var $existingCards = $line.find('.card');
+      // Определяем реальный родительский контейнер карточек (в Lampa это часто .items-cards внутри .scroll__body),
+      // чтобы никогда не выдёргивать карточки из их родной flex-обёртки.
+      var $container = ($existingCards.length && typeof $existingCards.first === 'function') ? $existingCards.first().parent() : null;
+      if (!$container || !$container.length) $container = $line.find('.items-cards').first();
+      if (!$container || !$container.length) $container = $line.find('.scroll__body').first();
+      if (!$container || !$container.length) $container = $line.find('.items-line__body').first();
+      if (!$container || !$container.length) return;
 
       var freshByKey = {};
       var freshKeys = [];
@@ -4544,12 +4592,15 @@
       }
 
       var existingByKey = {};
-      $body.find('.card').each(function () {
+      var existingOrder = [];
+      var removedAny = false;
+      $container.find('.card').each(function () {
         var el = this;
         var data = el.card_data || $(el).data('item');
         var k = data ? getCardKey(data) : '';
         if (!k || !freshByKey[k]) {
           $(el).remove();
+          removedAny = true;
         } else {
           // Обновляем данные существующей карточки (актуальный торрент/прогресс после синхронизации)
           var updatedCopy = compactCard(freshByKey[k], freshByKey[k]._ru_torrent || null, false);
@@ -4559,25 +4610,37 @@
             if (typeof $(el).data === 'function') $(el).data('item', updatedCopy);
           }
           existingByKey[k] = $(el);
+          existingOrder.push(k);
         }
       });
 
-      // Перестраиваем порядок ВСЕХ карточек в ряду (и новых, и уже существующих) строго по свежему списку freshKeys,
-      // чтобы последний просмотренный фильм всегда перемещался на 1-е место в «Смотрю сейчас».
-      var mutatedAny = false;
-      for (var j = freshKeys.length - 1; j >= 0; j--) {
-        var key = freshKeys[j];
-        if (existingByKey[key]) {
-          $body.prepend(existingByKey[key]);
-          mutatedAny = true;
-        } else {
-          var copy = compactCard(freshByKey[key], freshByKey[key]._ru_torrent || null, false);
-          if (copy) {
-            if (rowFlagProp) copy[rowFlagProp] = true;
-            var $newCard = buildLiveRowCardElement(copy);
-            if ($newCard && $newCard.length) {
-              $body.prepend($newCard);
-              mutatedAny = true;
+      // Если состав и порядок карточек полностью совпадают — не трогаем DOM и не сбиваем горизонтальный Scroll Lampa
+      var orderIdentical = !removedAny && existingOrder.length === freshKeys.length;
+      if (orderIdentical) {
+        for (var c = 0; c < freshKeys.length; c++) {
+          if (existingOrder[c] !== freshKeys[c]) { orderIdentical = false; break; }
+        }
+      }
+
+      var mutatedAny = removedAny;
+      if (!orderIdentical) {
+        // Перестраиваем порядок карточек внутри родного контейнера $container строго по freshKeys
+        for (var j = freshKeys.length - 1; j >= 0; j--) {
+          var key = freshKeys[j];
+          if (existingByKey[key]) {
+            $container.prepend(existingByKey[key]);
+            bindLiveRowFocusScroll(existingByKey[key], $line);
+            mutatedAny = true;
+          } else {
+            var copy = compactCard(freshByKey[key], freshByKey[key]._ru_torrent || null, false);
+            if (copy) {
+              if (rowFlagProp) copy[rowFlagProp] = true;
+              var $newCard = buildLiveRowCardElement(copy);
+              if ($newCard && $newCard.length) {
+                $container.prepend($newCard);
+                bindLiveRowFocusScroll($newCard, $line);
+                mutatedAny = true;
+              }
             }
           }
         }
@@ -14523,13 +14586,13 @@
             applySnapshotToLive(mergedSrv);
             saveActiveProfileLocalSnapshot();
             if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
-            var dTopRes = (typeof refreshTopPersonalRowsInPlace === 'function') ? refreshTopPersonalRowsInPlace() : null;
-            if (typeof patchVisibleTimelineBadges === 'function') setTimeout(patchVisibleTimelineBadges, 100);
-            if (dTopRes && !dTopRes.foundWatching && getWatchingList().length > 0 && (opts.reason === 'startup' || opts.reason === 'resume') && !isBlockingOverlayActive()) {
-              var dAct = getActiveAct();
-              if ((!dAct || dAct.component === 'main') && typeof reloadMain === 'function') {
-                reloadMain((dAct && dAct.ru_mode) || currentMode, false);
-              }
+            var dAct = getActiveAct();
+            var dScrolled = typeof isMainScrolledDown === 'function' ? isMainScrolledDown() : false;
+            if ((opts.reason === 'startup' || opts.reason === 'resume') && !dScrolled && !isBlockingOverlayActive() && (!dAct || dAct.component === 'main') && typeof reloadMain === 'function') {
+              reloadMain((dAct && dAct.ru_mode) || currentMode, false);
+            } else {
+              if (typeof refreshTopPersonalRowsInPlace === 'function') refreshTopPersonalRowsInPlace();
+              if (typeof patchVisibleTimelineBadges === 'function') setTimeout(patchVisibleTimelineBadges, 100);
             }
           }
           updateAccountRecord(acc.id, { dirty: false, lastSyncAt: Date.now(), lastSyncStatus: 'ok' });
@@ -14634,7 +14697,16 @@
                 }
               } catch (eSc) {}
 
-              if (onlyListsChanged || userHasScrolledMain) {
+              var isTopStartupRefresh = (opts.reason === 'startup' || opts.reason === 'resume') && !userHasScrolledMain;
+              if (isTopStartupRefresh) {
+                settingsDirty = false;
+                startModeDirty = false;
+                watchingRowDirty = false;
+                if (typeof stopDirtyHomeWatcher === 'function') stopDirtyHomeWatcher();
+                var targetStartupMode = (settingsChangedRemotely && !isLocalHomePerDevice() && !(typeof isActiveProfileKids === 'function' && isActiveProfileKids()) && currentMode) ? currentMode : ((activeAct && activeAct.ru_mode) || currentMode);
+                reloadMain(targetStartupMode, false);
+                if (settingsChangedRemotely) setTimeout(addLeftMenuButtons, 250);
+              } else if (onlyListsChanged || userHasScrolledMain) {
                 // v0.99.59: Не сбрасываем скролл главной страницы при фоновой синхронизации списков:
                 // обновляем верхние персональные ряды и значки прямо в DOM.
                 watchingRowDirty = false;
@@ -14684,10 +14756,12 @@
                   }
                   var actNow = getActiveAct();
                   if (!actNow || actNow.component === 'main') {
-                    var resTop = typeof refreshTopPersonalRowsInPlace === 'function' ? refreshTopPersonalRowsInPlace() : null;
-                    if (typeof patchVisibleTimelineBadges === 'function') patchVisibleTimelineBadges();
-                    if (resTop && !resTop.foundWatching && getWatchingList().length > 0 && typeof reloadMain === 'function') {
+                    var scrolledWait = typeof isMainScrolledDown === 'function' ? isMainScrolledDown() : false;
+                    if (!scrolledWait && typeof reloadMain === 'function') {
                       reloadMain((actNow && actNow.ru_mode) || currentMode, false);
+                    } else {
+                      if (typeof refreshTopPersonalRowsInPlace === 'function') refreshTopPersonalRowsInPlace();
+                      if (typeof patchVisibleTimelineBadges === 'function') patchVisibleTimelineBadges();
                     }
                     watchingRowDirty = false;
                   }
