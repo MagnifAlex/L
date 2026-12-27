@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.142';
-  var PLUGIN_VER_NUM = 10028;
+  var PLUGIN_VER = 'v0.99.143';
+  var PLUGIN_VER_NUM = 10029;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -5138,7 +5138,7 @@
           lastTouchedCardEl = this;
           lastTouchedAt = Date.now();
         });
-        $(document).on('hover:focus hover:long click', '.torrent-item', function () {
+        $(document).on('hover:focus hover:long click mousedown', '.torrent-item', function () {
           lastFocusedTorrentEl = this;
         });
       }
@@ -10980,12 +10980,7 @@
       hookCardTouchTracking();
       patchSelectForGridContextMenu();
       try {
-        if (typeof window.$ === 'function' && !document._ruTorItemTrackBound) {
-          document._ruTorItemTrackBound = true;
-          $(document).on('mousedown hover:focus', '.torrent-item', function () {
-            lastFocusedTorrentEl = this;
-          });
-        }
+        // Делегированный трекер .torrent-item объединён в hookCardTouchTracking (02_storage_lists.js)
       } catch (eTr) {}
     } catch (e) {
       logWarn('hookPlaybackAndCardEvents', e);
@@ -10996,12 +10991,14 @@
     try {
       document.addEventListener('pause', function () {
         lastHiddenAt = Date.now();
+        if (typeof flushPendingTimelineTsMap === 'function') flushPendingTimelineTsMap();
         if (typeof flushDirtyAccountsKeepalive === 'function') flushDirtyAccountsKeepalive();
       }, false);
       document.addEventListener('resume', handleAppResume, false);
       document.addEventListener('visibilitychange', function () {
         if (document.hidden) {
           lastHiddenAt = Date.now();
+          if (typeof flushPendingTimelineTsMap === 'function') flushPendingTimelineTsMap();
           if (typeof flushDirtyAccountsKeepalive === 'function') flushDirtyAccountsKeepalive();
         } else {
           handleAppResume();
@@ -11009,6 +11006,7 @@
       });
       window.addEventListener('pagehide', function () {
         lastHiddenAt = Date.now();
+        if (typeof flushPendingTimelineTsMap === 'function') flushPendingTimelineTsMap();
         if (typeof flushDirtyAccountsKeepalive === 'function') flushDirtyAccountsKeepalive();
       });
       window.addEventListener('pageshow', function (e) {
@@ -12313,6 +12311,7 @@
         account_color: (typeof getActiveAccount === 'function' && getActiveAccount() && getActiveAccount().color) ? String(getActiveAccount().color) : '',
         account_avatar: (typeof getActiveAccount === 'function' && getActiveAccount() && getActiveAccount().avatar) ? String(getActiveAccount().avatar) : '',
         kids_show_quick_torrents: getBool('kids_show_quick_torrents', false),
+        cinema_movie_card: getBool('cinema_movie_card', true),
         card_buttons_scroll: getBool('card_buttons_scroll', true),
         auto_mark_watched: getBool('auto_mark_watched', true),
         auto_unfav_on_watched: getBool('auto_unfav_on_watched', false),
@@ -12397,6 +12396,9 @@
         Lampa.Storage.set(PLUGIN_ID + '_best_position', bp);
       }
     }
+    if (typeof s.introdb_skip_mode === 'string' && /^(auto|button|off)$/.test(s.introdb_skip_mode)) {
+      Lampa.Storage.set(PLUGIN_ID + '_introdb_skip_mode', s.introdb_skip_mode);
+    }
     if (typeof s.best_12m_mode === 'boolean') setBest12mEnabled(s.best_12m_mode);
     if (typeof s.world_first === 'boolean') setBool('world_first', s.world_first);
     if (typeof s.series_first === 'boolean') setBool('series_first', s.series_first);
@@ -12425,6 +12427,10 @@
       }
     }
     if (typeof s.kids_show_quick_torrents === 'boolean') { setBool('kids_show_quick_torrents', s.kids_show_quick_torrents); try { $('body').toggleClass('ru-kids-allow-torrents', !!s.kids_show_quick_torrents); } catch (eKt) {} }
+    if (typeof s.cinema_movie_card === 'boolean') {
+      setBool('cinema_movie_card', s.cinema_movie_card);
+      if (typeof applyCinemaCardClass === 'function') applyCinemaCardClass();
+    }
     if (typeof s.card_buttons_scroll === 'boolean') setBool('card_buttons_scroll', s.card_buttons_scroll);
     if (typeof s.auto_mark_watched === 'boolean') setBool('auto_mark_watched', s.auto_mark_watched);
     if (typeof s.auto_unfav_on_watched === 'boolean') setBool('auto_unfav_on_watched', s.auto_unfav_on_watched);
@@ -17942,6 +17948,30 @@
             });
           }
         } catch (eInit) {}
+        var pendingTsMapToSave = null;
+        var pendingTsMapTimer = null;
+        var pendingTlHashToSave = '';
+
+        function flushPendingTimelineTsMapImpl() {
+          try {
+            if (pendingTsMapTimer) {
+              clearTimeout(pendingTsMapTimer);
+              pendingTsMapTimer = null;
+            }
+            if (pendingTsMapToSave) {
+              var toSave = pendingTsMapToSave;
+              pendingTsMapToSave = null;
+              saveTimelineTsMap(toSave);
+            }
+            if (pendingTlHashToSave) {
+              var hSave = pendingTlHashToSave;
+              pendingTlHashToSave = '';
+              try { Lampa.Storage.set(PLUGIN_ID + '_last_tl_hash', hSave); } catch (eS) {}
+            }
+          } catch (eFl) {}
+        }
+        window.__ru_flush_timeline_ts_map = flushPendingTimelineTsMapImpl;
+
         Lampa.Storage.listener.follow('change', function (e) {
           try {
             if (!e || e.name !== 'file_view') return;
@@ -17949,7 +17979,7 @@
             var curFv = readLampaFileView(true);
             if (!curFv || typeof curFv !== 'object') return;
             var nowTs = Date.now();
-            var tsMap = null;
+            var tsMap = pendingTsMapToSave;
             var changedAny = false;
             var keys = Object.keys(curFv);
             for (var i = 0; i < keys.length; i++) {
@@ -17968,8 +17998,11 @@
               }
             }
             if (changedAny && tsMap) {
-              saveTimelineTsMap(tsMap);
-              try { Lampa.Storage.set(PLUGIN_ID + '_last_tl_hash', lastPlayedTimelineHash); } catch (eS) {}
+              pendingTsMapToSave = tsMap;
+              pendingTlHashToSave = lastPlayedTimelineHash;
+              if (!pendingTsMapTimer) {
+                pendingTsMapTimer = setTimeout(flushPendingTimelineTsMapImpl, 15000);
+              }
             }
           } catch (errDiff) {}
         });
@@ -17977,6 +18010,14 @@
     } catch (e) {
       logWarn('hookTimelineGoldenHighlight', e);
     }
+  }
+
+  function flushPendingTimelineTsMap() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.__ru_flush_timeline_ts_map === 'function') {
+        window.__ru_flush_timeline_ts_map();
+      }
+    } catch (e) {}
   }
 
   // --- Публичные парсеры (без сервера): меню, проверка доступности, авто-резерв, Play → торренты ---
@@ -30669,6 +30710,8 @@
     local_home_per_device: true,
     splash_mode: true,
     dl_action_mode: true,
+    force_builtin_player: true,
+    travel_mode_preset: true,
     sync_ask_account: true,
     sync_hide_lampa_profile: true
   };
@@ -31007,24 +31050,38 @@
       addSettingsTrigger(COMP_UI, 'disable_all_timers', '⏱ Выключить все таймеры', 'Отключает все таймеры обратного отсчёта и автопереходы (стартовое окно, «Кто смотрит?», меню долгого нажатия, советы друзей, Undo, превью Play). По умолчанию включено — выключите, чтобы вернуть таймеры', true);
       addSettingsSelect(COMP_UI, 'start_timer_sec', 'Таймер стартового окна', 'Через сколько секунд автоматически открыть последний режим (работает, если выключена опция «Выключить все таймеры»)', { '0': 'Выкл (без автозапуска)', '5': '5 секунд', '8': '8 секунд', '12': '12 секунд' }, '8');
       addSettingsSelect(COMP_UI, 'splash_mode', 'Анимация Торшера при запуске', 'Золотая заставка с версией ' + PLUGIN_VER + ' (автоотключение в лайт-режиме)', { splash: 'Заставка (абажур + цепочка)', icon: 'Только свечение иконки', off: 'Выкл' }, 'splash');
-      addSettingsButton(COMP_UI, 'lampa_keyboard_type_btn', 'Тип штатной клавиатуры Lampa (пульт / Android)', 'Переключить встроенную экранную клавиатуру Lampa для пульта (lampa) или системную Android (integrate)', function () {
-        var curKt = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('keyboard_type', 'lampa')) || 'lampa');
-        Lampa.Select.show({
-          title: 'Штатная клавиатура Lampa',
-          items: [
-            { title: (curKt === 'lampa' ? '✓ ' : '') + 'Встроенная Lampa (удобна с пульта)', subtitle: 'Стандартная экранная клавиатура Lampa с управлением стрелками', val: 'lampa', selected: curKt === 'lampa' },
-            { title: (curKt === 'integrate' ? '✓ ' : '') + 'Системная Android / ТВ', subtitle: 'Стандартная клавиатура операционной системы', val: 'integrate', selected: curKt === 'integrate' }
-          ],
-          onSelect: function (a) {
-            if (a && a.val && window.Lampa && Lampa.Storage) {
-              Lampa.Storage.set('keyboard_type', a.val);
-              noty(a.val === 'lampa' ? 'Включена встроенная клавиатура Lampa (для пульта)' : 'Включена системная клавиатура');
-            }
+      var isTvKbLocked = (typeof isTrueTvPlatformForKeyboard === 'function' && isTrueTvPlatformForKeyboard());
+      addSettingsButton(
+        COMP_UI,
+        'lampa_keyboard_type_btn',
+        isTvKbLocked ? 'Клавиатура Lampa (ТВ — всегда для пульта)' : 'Тип штатной клавиатуры Lampa (пульт / Android)',
+        isTvKbLocked ? 'На Android TV, LG WebOS/MSX и Tizen Торшер всегда использует экранную клавиатуру Lampa во всех полях ввода' : 'Переключить встроенную экранную клавиатуру Lampa для пульта (lampa) или системную Android (integrate)',
+        function () {
+          var tvNow = (typeof isTrueTvPlatformForKeyboard === 'function' && isTrueTvPlatformForKeyboard());
+          if (tvNow) {
+            if (typeof enforceTvLampaKeyboardType === 'function') enforceTvLampaKeyboardType();
+            noty('На ТВ всегда активна экранная клавиатура Lampa (удобна с пульта)');
             backToController('settings_component');
-          },
-          onBack: function () { backToController('settings_component'); }
-        });
-      });
+            return;
+          }
+          var curKt = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('keyboard_type', 'lampa')) || 'lampa');
+          Lampa.Select.show({
+            title: 'Штатная клавиатура Lampa',
+            items: [
+              { title: (curKt === 'lampa' ? '✓ ' : '') + 'Встроенная Lampa (удобна с пульта)', subtitle: 'Стандартная экранная клавиатура Lampa с управлением стрелками', val: 'lampa', selected: curKt === 'lampa' },
+              { title: (curKt === 'integrate' ? '✓ ' : '') + 'Системная Android / ОС', subtitle: 'Стандартная клавиатура операционной системы (для сенсорного экрана)', val: 'integrate', selected: curKt === 'integrate' }
+            ],
+            onSelect: function (a) {
+              if (a && a.val && window.Lampa && Lampa.Storage) {
+                Lampa.Storage.set('keyboard_type', a.val);
+                noty(a.val === 'lampa' ? 'Включена встроенная клавиатура Lampa (для пульта)' : 'Включена системная клавиатура');
+              }
+              backToController('settings_component');
+            },
+            onBack: function () { backToController('settings_component'); }
+          });
+        }
+      );
       addSettingsTrigger(COMP_UI, 'gold_accent', 'Золотой стиль Торшера', 'Золотистые акценты иконки, прогресс-баров и активных элементов', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'hide_head_dots', 'Скрыть 3-точечный индикатор в шапке', 'Убирает узкую вертикальную иконку из 3 точек рядом с иконкой Торшера', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'lite_mode', 'Режим слабого устройства (Android TV)', 'Отключает заставку, фоновый опрос и облегчает ряды (локально для устройства)', false, markDirty);
