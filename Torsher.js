@@ -4,9 +4,9 @@
 
   var CORE_API_VERSION = 1;
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.169';
-  var PLUGIN_VER_STR = '0.99.169';
-  var PLUGIN_VER_NUM = 10055;
+  var PLUGIN_VER = 'v0.99.170';
+  var PLUGIN_VER_STR = '0.99.170';
+  var PLUGIN_VER_NUM = 10056;
 
   // --- Pure date helpers (ES5/ES2020, zero Intl) ---
   function pad2(n) {
@@ -2949,8 +2949,8 @@
   var _TCI = (_TC && _TC._internal) ? _TC._internal : {};
 
   var PLUGIN_ID = _TCI.PLUGIN_ID || 'ru_only_main';
-  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.169';
-  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10055;
+  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.170';
+  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10056;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -7177,23 +7177,59 @@
         }
       }
 
-      function invokeTorrentLaunch(fnName) {
-        ensureTorrserverReadyThen(function () {
-          tryDirectTorrserverMoviePlay(function () {
-            armAutoPlayEpisodeIfNeeded();
-            var fnRef = Lampa.Torrent[fnName];
-            if (!fnRef._ruWrapped) {
-              singleFileAutoPlayGen += 1;
-              if (pendingAutoPlayEpisodeArmed) {
-                pendingAutoPlayEpisodeGen = singleFileAutoPlayGen;
-                pendingAutoPlayEpisodeArmed = false;
-              }
-              if (pendingAutoPlayMovieArmed) {
-                pendingAutoPlayMovieGen = singleFileAutoPlayGen;
-                pendingAutoPlayMovieArmed = false;
-              }
+      function pullFreshTimelineBeforePlayThen(proceed) {
+        var called = false;
+        function go() {
+          if (called) return;
+          called = true;
+          try {
+            if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
+            if (typeof applyCardProgressBridgeBeforePlay === 'function') {
+              applyCardProgressBridgeBeforePlay(safeCard || card, tObj, explicitSeason, explicitEp);
             }
-            fnRef.call(Lampa.Torrent, tObj, safeCard);
+          } catch (ePreApp) {}
+          proceed();
+        }
+        try {
+          if (typeof syncActiveAccount === 'function' && typeof getActiveAccount === 'function') {
+            var accNow = getActiveAccount();
+            var hasSrv = !!(accNow && (accNow.token || accNow.key) && typeof getEffectiveServerUrl === 'function' && getEffectiveServerUrl(accNow));
+            if (hasSrv) {
+              var preTimer = setTimeout(go, 1200);
+              syncActiveAccount({
+                manual: false,
+                reason: 'pre_play',
+                _onDone: function () {
+                  clearTimeout(preTimer);
+                  go();
+                }
+              });
+              return;
+            }
+          }
+        } catch (ePreSync) {}
+        go();
+      }
+
+      function invokeTorrentLaunch(fnName) {
+        pullFreshTimelineBeforePlayThen(function () {
+          ensureTorrserverReadyThen(function () {
+            tryDirectTorrserverMoviePlay(function () {
+              armAutoPlayEpisodeIfNeeded();
+              var fnRef = Lampa.Torrent[fnName];
+              if (!fnRef._ruWrapped) {
+                singleFileAutoPlayGen += 1;
+                if (pendingAutoPlayEpisodeArmed) {
+                  pendingAutoPlayEpisodeGen = singleFileAutoPlayGen;
+                  pendingAutoPlayEpisodeArmed = false;
+                }
+                if (pendingAutoPlayMovieArmed) {
+                  pendingAutoPlayMovieGen = singleFileAutoPlayGen;
+                  pendingAutoPlayMovieArmed = false;
+                }
+              }
+              fnRef.call(Lampa.Torrent, tObj, safeCard);
+            });
           });
         });
       }
@@ -13096,19 +13132,13 @@
             if (!$modal || !$modal.length) return false;
             if (isTvFlag) return false;
             if (pCard && typeof isCardTv === 'function' && isCardTv(pCard)) return false;
-            var titleText = String($modal.find('.modal__title').text() || '').trim().toLowerCase();
-            var filesTitleLang = (window.Lampa && Lampa.Lang && typeof Lampa.Lang.translate === 'function')
-              ? String(Lampa.Lang.translate('torrent_files') || '').trim().toLowerCase()
-              : '';
-            var isFilesModal = !titleText ||
-              titleText.indexOf('файл') !== -1 ||
-              titleText.indexOf('file') !== -1 ||
-              (filesTitleLang && titleText.indexOf(filesTitleLang) !== -1);
-            if (!isFilesModal) return false;
+            // Наличие .torrent-file / .torrent-serial внутри модалки — 100% уникальная сигнатура окна состава торрента
+            // (в Lampa .modal__title часто содержит название фильма/раздачи, а не слово «Файлы»)
+            var $rows = $modal.find('.torrent-file:not(.hide), .torrent-serial:not(.hide)');
+            if (!$rows.length) $rows = $modal.find('.torrent-file, .torrent-serial');
+            if (!$rows.length) return false;
             var mText = String($modal.text() || '').toLowerCase();
             if (mText.indexOf('время ожидания истекло') !== -1 || mText.indexOf('timeout') !== -1) return false;
-            var $rows = $modal.find('.torrent-file, .torrent-serial');
-            if (!$rows.length) return false;
             if ($rows.length === 1) return true;
             // Если в раздаче фильма кроме основного файла есть только сэмпл / трейлер / бонус — считаем его 1-файловым фильмом
             var mainVideoCount = 0;
@@ -13187,9 +13217,8 @@
 
         if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !window.__ru_single_movie_vis_guard) {
           window.__ru_single_movie_vis_guard = true;
-          document.addEventListener('visibilitychange', function () {
+          var onReturnFromExternalMoviePlayer = function () {
             try {
-              if (document.visibilityState !== 'visible') return;
               if (!pendingExternalMovieModalClose) return;
               if (Date.now() - pendingExternalMovieModalClose.at > 6 * 3600 * 1000) {
                 pendingExternalMovieModalClose = null;
@@ -13200,8 +13229,18 @@
                 evaluateCurrentPlaybackAutoWatchedNow();
                 closeSingleFileMovieFilesModalIfNeeded({ card: snap.card, fromVisibility: true });
               }, 180);
+              setTimeout(function () {
+                closeSingleFileMovieFilesModalIfNeeded({ card: snap.card, fromVisibility: true });
+              }, 480);
             } catch (eVisM) {}
+          };
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') onReturnFromExternalMoviePlayer();
           });
+          document.addEventListener('resume', onReturnFromExternalMoviePlayer, false);
+          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('focus', onReturnFromExternalMoviePlayer, false);
+          }
         }
 
         Lampa.Player.listener.follow('destroy', function () {
@@ -13215,14 +13254,26 @@
               if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
               if (typeof recordCardProgressBridge === 'function') {
                 try {
-                  var pCard = activeTorrentSessionCard || lastOpenedCard;
+                  var pCard = (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.card) || activeTorrentSessionCard || lastOpenedCard;
                   if (pCard && window.Lampa && Lampa.Storage) {
                     var fvNow = Lampa.Storage.get('file_view', {}) || {};
-                    var effT = (typeof getEffectiveTorrentForCard === 'function') ? getEffectiveTorrentForCard(pCard) : pCard._ru_torrent;
-                    var tTitle = (effT && effT.Title) || pCard.title || pCard.name || '';
-                    var hKey = (Lampa.Utils && typeof Lampa.Utils.hash === 'function' && tTitle) ? Lampa.Utils.hash(tTitle) : '';
-                    if (hKey && fvNow[hKey] && Number(fvNow[hKey].time || 0) > 5) {
-                      recordCardProgressBridge(pCard, fvNow[hKey].time, fvNow[hKey].duration, 0, 0);
+                    var bRec = null;
+                    if (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.timelineHash && fvNow[activePlaybackMeta.timelineHash]) {
+                      bRec = fvNow[activePlaybackMeta.timelineHash];
+                    }
+                    if (!bRec) {
+                      var lastH2 = (typeof getLastPlayedTimelineHash === 'function') ? getLastPlayedTimelineHash() : '';
+                      if (lastH2 && fvNow[lastH2]) bRec = fvNow[lastH2];
+                    }
+                    if (!bRec && Lampa.Utils && typeof Lampa.Utils.hash === 'function') {
+                      var origT = pCard.original_title || pCard.title || pCard.name || '';
+                      var hOrig = origT ? String(Lampa.Utils.hash(origT)) : '';
+                      if (hOrig && fvNow[hOrig]) bRec = fvNow[hOrig];
+                    }
+                    if (bRec && Number(bRec.time || 0) > 5) {
+                      var bS = (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.isTv) ? (Number(activePlaybackMeta.season) || 0) : 0;
+                      var bE = (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.isTv) ? (Number(activePlaybackMeta.episode) || 0) : 0;
+                      recordCardProgressBridge(pCard, bRec.time, bRec.duration, bS, bE);
                     }
                   }
                 } catch (eBridge) {}
@@ -13283,17 +13334,17 @@
             }
             isUserTouching = false;
             lastScrollAt = 0;
-            scheduleUiTask('player_destroy_movie_return', function () {
-              if (!recoveredThisDestroy) {
-                if (closeSingleFileMovieFilesModalIfNeeded()) {
-                  if (settingsDirty || startModeDirty || watchingRowDirty) {
-                    applyDirtySettings(true);
-                  } else if (typeof patchVisibleTimelineBadges === 'function') {
-                    patchVisibleTimelineBadges();
-                  }
+            var tryAutoCloseSingleMovieModal = function () {
+              if (!recoveredThisDestroy && closeSingleFileMovieFilesModalIfNeeded()) {
+                if (settingsDirty || startModeDirty || watchingRowDirty) {
+                  applyDirtySettings(true);
+                } else if (typeof patchVisibleTimelineBadges === 'function') {
+                  patchVisibleTimelineBadges();
                 }
               }
-            }, 90);
+            };
+            scheduleUiTask('player_destroy_movie_return', tryAutoCloseSingleMovieModal, 90);
+            scheduleUiTask('player_destroy_movie_return_2', tryAutoCloseSingleMovieModal, 360);
             scheduleUiTask('player_destroy_850', function () {
               if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
               if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop', true);
@@ -21051,10 +21102,20 @@
         var h1 = mTitle ? String(Lampa.Utils.hash(mTitle)) : '';
         var h2 = (card.title && card.title !== mTitle) ? String(Lampa.Utils.hash(card.title)) : '';
         var entry = (h1 && fv[h1]) || (h2 && fv[h2]) || null;
-        if (!entry || typeof entry !== 'object') { cardProgressCache[cacheKey] = null; return null; }
-        var time = Number(entry.time) || 0;
-        var dur = Number(entry.duration) || 0;
-        var pct = Math.max(0, Math.min(100, Number(entry.percent) || (dur > 0 ? (time / dur) * 100 : 0)));
+        var time = (entry && typeof entry === 'object') ? (Number(entry.time) || 0) : 0;
+        var dur = (entry && typeof entry === 'object') ? (Number(entry.duration) || 0) : 0;
+        var pct = (entry && typeof entry === 'object') ? Math.max(0, Math.min(100, Number(entry.percent) || (dur > 0 ? (time / dur) * 100 : 0))) : 0;
+        // Учитываем межраздаточный мост card_progress (если другое устройство смотрело другую раздачу 4K/1080p/480p и ушло дальше)
+        if (typeof getCardProgressMap === 'function' && typeof makeCardProgressKey === 'function') {
+          var cpKey = makeCardProgressKey(card, 0, 0);
+          var cpMap = getCardProgressMap();
+          var cpRec = cpKey && cpMap ? cpMap[cpKey] : null;
+          if (cpRec && typeof cpRec === 'object' && Number(cpRec.time || 0) > time) {
+            time = Number(cpRec.time) || 0;
+            dur = Number(cpRec.duration) || dur;
+            pct = Math.max(0, Math.min(100, Number(cpRec.percent) || (dur > 0 ? (time / dur) * 100 : pct)));
+          }
+        }
         if (time <= 0 && pct <= 0) { cardProgressCache[cacheKey] = null; return null; }
         var label = formatSecondsClock(time) + (dur > 0 ? (' / ' + formatSecondsClock(dur)) : '');
         var mRes = { isTv: false, isNext: false, percent: pct, label: label };
@@ -21239,6 +21300,16 @@
           try {
             if (data && data.hash && ((Number(data.time) || 0) > 0 || (Number(data.percent) || 0) > 0)) {
               setLastPlayedTimelineHash(data.hash);
+              if (typeof recordCardProgressBridge === 'function') {
+                var tlCard = (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.card)
+                  || (typeof activeTorrentSessionCard !== 'undefined' ? activeTorrentSessionCard : null)
+                  || (typeof lastOpenedCard !== 'undefined' ? lastOpenedCard : null);
+                if (tlCard && tlCard.id && (!activePlaybackMeta || !activePlaybackMeta.timelineHash || activePlaybackMeta.timelineHash === data.hash)) {
+                  var tlS = (activePlaybackMeta && activePlaybackMeta.isTv) ? (Number(activePlaybackMeta.season) || 0) : 0;
+                  var tlE = (activePlaybackMeta && activePlaybackMeta.isTv) ? (Number(activePlaybackMeta.episode) || 0) : 0;
+                  recordCardProgressBridge(tlCard, data.time, data.duration, tlS, tlE);
+                }
+              }
               if (typeof evaluateAutoMarkWatched === 'function') {
                 if (!activePlaybackMeta || !activePlaybackMeta.timelineHash || activePlaybackMeta.timelineHash === data.hash) {
                   evaluateAutoMarkWatched(data);
@@ -21335,6 +21406,40 @@
             normalizePlayerTitleForExternal(obj);
             var tlH = obj && obj.timeline && obj.timeline.hash ? String(obj.timeline.hash) : '';
             if (tlH) setLastPlayedTimelineHash(tlH);
+            // Подставляем более свежее/дальнее время с другого устройства (card_progress) прямо в реальный obj.timeline.hash перед стартом плеера
+            if (obj && typeof getCardProgressMap === 'function' && typeof makeCardProgressKey === 'function') {
+              var pCardObj = resolveCardForPlayerObj(obj);
+              if (pCardObj && pCardObj.id) {
+                var pIsTv = (typeof isCardTv === 'function') ? isCardTv(pCardObj) : !!(pCardObj.first_air_date || pCardObj.number_of_seasons);
+                var pS = pIsTv ? (Number(obj.season || obj.season_number || (obj.episode_data && obj.episode_data.season_number) || 0) || 0) : 0;
+                var pE = pIsTv ? (Number(obj.episode || obj.episode_number || (obj.episode_data && obj.episode_data.episode_number) || 0) || 0) : 0;
+                var cpK = makeCardProgressKey(pCardObj, pS, pE);
+                var cpM = getCardProgressMap();
+                var cpV = cpK && cpM ? cpM[cpK] : null;
+                if (cpV && Number(cpV.time || 0) >= 10) {
+                  var curObjTime = (obj.timeline && Number(obj.timeline.time)) || 0;
+                  var fvCur = (window.Lampa && Lampa.Storage) ? (Lampa.Storage.get('file_view', {}) || {}) : {};
+                  var curFvTime = (tlH && fvCur[tlH] && Number(fvCur[tlH].time)) || 0;
+                  var bestLocal = Math.max(curObjTime, curFvTime);
+                  if (Number(cpV.time) > bestLocal + 5) {
+                    if (obj.timeline && typeof obj.timeline === 'object') {
+                      obj.timeline.time = Number(cpV.time);
+                      if (cpV.duration) obj.timeline.duration = Number(cpV.duration);
+                      if (cpV.percent) obj.timeline.percent = Number(cpV.percent);
+                    }
+                    if (tlH && window.Lampa && Lampa.Storage) {
+                      fvCur[tlH] = {
+                        time: Number(cpV.time),
+                        duration: Number(cpV.duration || (fvCur[tlH] && fvCur[tlH].duration) || 0),
+                        percent: Number(cpV.percent || 0)
+                      };
+                      Lampa.Storage.set('file_view', fvCur);
+                      if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
+                    }
+                  }
+                }
+              }
+            }
           } catch (eP) {}
           return origPlayerPlay.apply(this, arguments);
         };
@@ -30462,20 +30567,36 @@
       var map = getCardProgressMap();
       var rec = map[key];
       if (!rec || rec.time < 10) return false;
-      var title = torrent.Title || card.title || card.name || '';
-      var hashStr = (typeof Lampa.Utils === 'object' && typeof Lampa.Utils.hash === 'function')
-        ? Lampa.Utils.hash(title)
-        : '';
-      if (!hashStr) return false;
+      if (typeof Lampa.Utils !== 'object' || typeof Lampa.Utils.hash !== 'function') return false;
+      var hashesToSync = [];
+      var isTvC = !!(card.first_air_date || card.number_of_seasons || (card.name && !card.title));
+      if (!isTvC) {
+        var origM = card.original_title || card.title || card.name || '';
+        if (origM) hashesToSync.push(String(Lampa.Utils.hash(origM)));
+        if (card.title && card.title !== origM) hashesToSync.push(String(Lampa.Utils.hash(card.title)));
+      } else if (Number(season) > 0 && Number(episode) > 0) {
+        var origTv = card.original_name || card.original_title || card.name || card.title || '';
+        if (origTv) hashesToSync.push(String(Lampa.Utils.hash([Number(season), Number(episode), origTv].join(''))));
+      }
+      if (torrent && torrent.Title) hashesToSync.push(String(Lampa.Utils.hash(torrent.Title)));
       var fv = Lampa.Storage.get('file_view', {}) || {};
-      var cur = fv[hashStr];
-      if (!cur || Number(cur.time || 0) < rec.time - 15) {
-        fv[hashStr] = {
-          time: rec.time,
-          duration: rec.duration || (cur && cur.duration) || 0,
-          percent: rec.percent || 0
-        };
+      var changed = false;
+      for (var hi = 0; hi < hashesToSync.length; hi++) {
+        var hKey = hashesToSync[hi];
+        if (!hKey) continue;
+        var cur = fv[hKey];
+        if (!cur || Number(cur.time || 0) < rec.time - 5) {
+          fv[hKey] = {
+            time: rec.time,
+            duration: rec.duration || (cur && cur.duration) || 0,
+            percent: rec.percent || 0
+          };
+          changed = true;
+        }
+      }
+      if (changed) {
         Lampa.Storage.set('file_view', fv);
+        if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
         return true;
       }
     } catch (e) {}
