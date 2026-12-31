@@ -4,9 +4,9 @@
 
   var CORE_API_VERSION = 1;
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.160';
-  var PLUGIN_VER_STR = '0.99.160';
-  var PLUGIN_VER_NUM = 10046;
+  var PLUGIN_VER = 'v0.99.161';
+  var PLUGIN_VER_STR = '0.99.161';
+  var PLUGIN_VER_NUM = 10047;
 
   // --- Pure date helpers (ES5/ES2020, zero Intl) ---
   function pad2(n) {
@@ -167,13 +167,9 @@
       id: 'scifi_action',
       mode: 'combo_scifi_action',
       title: '2. Фантастика, боевики, триллеры и криминал',
-      subtitlePrefix: 'Новинки → Фантастика/Фэнтези → Боевики → Триллеры, криминал и детективы',
-      subtitlePrefixWorldFirst: 'Мир → Наше: Новинки, Фантастика, Боевики, Триллеры и криминал',
+      subtitlePrefix: 'Фантастика/Фэнтези → Боевики → Триллеры, криминал и детективы',
+      subtitlePrefixWorldFirst: 'Мир → Наше: Фантастика, Боевики, Триллеры и криминал',
       rows: [
-        'w_new_movies',
-        'w_new_series',
-        'ru_new_movies',
-        'ru_new_series',
         'w_m_scifi',
         'w_m_scifi_best',
         'w_m_fantasy',
@@ -2257,7 +2253,7 @@
         row_ids: [
           'ru_new_cartoons_m', 'ru_best_cartoons_m',
           'ru_new_cartoons_tv', 'ru_best_cartoons_tv',
-          'soviet_cartoons_movie', 'soviet_cartoons_tv', 'soviet_kids',
+          'soviet_cartoons_movie', 'soviet_cartoons_tv',
           'w_new_cartoons_m', 'w_best_cartoons_m',
           'w_new_cartoons_tv', 'w_best_cartoons_tv',
           'w_classic_cartoons', 'w_classic_cartoons_tv'
@@ -2953,8 +2949,8 @@
   var _TCI = (_TC && _TC._internal) ? _TC._internal : {};
 
   var PLUGIN_ID = _TCI.PLUGIN_ID || 'ru_only_main';
-  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.160';
-  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10046;
+  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.161';
+  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10047;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -8906,7 +8902,7 @@
       ids = [
         'ru_new_cartoons_m', 'ru_best_cartoons_m',
         'ru_new_cartoons_tv', 'ru_best_cartoons_tv',
-        'soviet_cartoons_movie', 'soviet_cartoons_tv', 'soviet_kids',
+        'soviet_cartoons_movie', 'soviet_cartoons_tv',
         'w_new_cartoons_m', 'w_best_cartoons_m',
         'w_new_cartoons_tv', 'w_best_cartoons_tv',
         'w_classic_cartoons', 'w_classic_cartoons_tv'
@@ -10384,7 +10380,7 @@
     var titles = {
       'combo': 'Моя комбинация',
       'combo_romance': 'Комбинация: Романтика',
-      'combo_scifi_action': 'Комбинация: Фантастика, триллеры и приключения',
+      'combo_scifi_action': 'Комбинация: Фантастика, боевики, триллеры и криминал',
       'combo_thriller_drama': 'Комбинация: Триллеры, детективы и драмы',
       'combo_comedy': 'Комбинация: Комедии и лёгкое кино',
       'combo_family': 'Комбинация: Семейное и детское',
@@ -13903,7 +13899,7 @@
   function openAllCartoonsMenuSelect() {
     var orderLabel = getBool('world_first', false) ? 'Мир → Наше → СССР' : 'Наше → СССР → Мир';
     openSectionMenu('Мультфильмы и детское', [
-      { title: 'Все мультфильмы (Наше + СССР + Мир)', subtitle: orderLabel + ' (13 рядов)', mode: 'all_cartoons', selected: true },
+      { title: 'Все мультфильмы (Наше + СССР + Мир)', subtitle: orderLabel + ' (12 рядов)', mode: 'all_cartoons', selected: true },
       { title: 'Полнометражные мультфильмы', subtitle: 'Новые, лучшие и советские', mode: 'all_cartoons_movie' },
       { title: 'Мультсериалы', subtitle: 'Новые, лучшие и классика', mode: 'all_cartoons_tv' },
       { title: 'Советские мультфильмы и детское (СССР)', subtitle: 'Мультфильмы, мультсериалы и детские фильмы', mode: 'ru_soviet_kids' },
@@ -14010,7 +14006,7 @@
 
   function openRuMenuSelect() {
     openSectionMenu('Наше кино — выберите раздел', [
-      { title: 'Наше кино (главная)', subtitle: 'Новые и лучшие с 1992 г., советское (13 рядов)', mode: 'ru', selected: true },
+      { title: 'Наше кино (главная)', subtitle: 'Новые и лучшие с 1992 г., советское (12 рядов)', mode: 'ru', selected: true },
       { title: 'Наше кино: Фильмы (жанры)', subtitle: '12 жанров — новые и лучшие с 1992 г.', mode: 'ru_movies' },
       { title: 'Наше кино: Сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 1992 г.', mode: 'ru_tv' },
       { title: 'Наше кино: Мультфильмы', subtitle: 'Новые, лучшие и советские (6 рядов)', mode: 'ru_cartoons' },
@@ -14066,7 +14062,7 @@
   function openShowsMenuSelect() {
     openSectionMenu('ТВ-шоу (РФ) — выберите раздел', [
       { title: 'ТВ-шоу (РФ) — главная', subtitle: 'Новинки, юмор, танцы/музыка, телеигры, реалити (10 рядов)', mode: 'shows', selected: true },
-      { title: 'ТВ-шоу (РФ) по направлениям', subtitle: 'Юмор, музыка, викторины, реалити, ток-шоу, док и классика (13 рядов)', mode: 'shows_genres' }
+      { title: 'ТВ-шоу (РФ) по направлениям', subtitle: 'Юмор, музыка, викторины, реалити, ток-шоу, док и классика (12 рядов)', mode: 'shows_genres' }
     ], 'shows');
   }
 
@@ -33421,7 +33417,7 @@
         }
         if (groupKey === 'all_cartoons') {
           return [
-            { title: 'Все мультфильмы (Наше + СССР + Мир)', subtitle: cartOrder + ' (13 рядов)', mode: 'all_cartoons' },
+            { title: 'Все мультфильмы (Наше + СССР + Мир)', subtitle: cartOrder + ' (12 рядов)', mode: 'all_cartoons' },
             { title: 'Полнометражные мультфильмы', subtitle: 'Новые, лучшие и советские', mode: 'all_cartoons_movie' },
             { title: 'Мультсериалы', subtitle: 'Новые, лучшие и классика', mode: 'all_cartoons_tv' },
             { title: 'Советские мультфильмы и детское (СССР)', subtitle: 'Мультфильмы, мультсериалы и детские фильмы', mode: 'ru_soviet_kids' },
@@ -33430,7 +33426,7 @@
         }
         if (groupKey === 'ru') {
           return [
-            { title: 'Наше кино (главная)', subtitle: 'Новые и лучшие с 1992 г., советское (13 рядов)', mode: 'ru' },
+            { title: 'Наше кино (главная)', subtitle: 'Новые и лучшие с 1992 г., советское (12 рядов)', mode: 'ru' },
             { title: 'Наше кино: Фильмы (жанры)', subtitle: '12 жанров — новые и лучшие с 1992 г.', mode: 'ru_movies' },
             { title: 'Наше кино: Сериалы (жанры)', subtitle: '9 жанров — новые и лучшие с 1992 г.', mode: 'ru_tv' },
             { title: 'Наше кино: Мультфильмы', subtitle: 'Новые, лучшие и советские (6 рядов)', mode: 'ru_cartoons' },
@@ -33480,7 +33476,7 @@
         if (groupKey === 'shows') {
           return [
             { title: 'ТВ-шоу (РФ) — главная', subtitle: 'Новинки, юмор, танцы/музыка, телеигры, реалити (10 рядов)', mode: 'shows' },
-            { title: 'ТВ-шоу (РФ) по направлениям', subtitle: 'Юмор, музыка, викторины, реалити, ток-шоу, док и классика (13 рядов)', mode: 'shows_genres' }
+            { title: 'ТВ-шоу (РФ) по направлениям', subtitle: 'Юмор, музыка, викторины, реалити, ток-шоу, док и классика (12 рядов)', mode: 'shows_genres' }
           ];
         }
         return [];
