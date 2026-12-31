@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.156';
-  var PLUGIN_VER_NUM = 10042;
+  var PLUGIN_VER = 'v0.99.157';
+  var PLUGIN_VER_NUM = 10043;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -775,10 +775,278 @@
     }
   } catch (ePoInit) {}
 
+
+  // === OPT-IN DEBUG LOGGING (v0.99.157: выключено по умолчанию, автоотключение через 24ч, строгий серверный гейт) ===
+  var DEBUG_TRACE_ENABLED_KEY = PLUGIN_ID + '_debug_trace_on';
+  var DEBUG_TRACE_UNTIL_KEY = PLUGIN_ID + '_debug_trace_until';
+  var DEBUG_TRACE_TAIL_KEY = PLUGIN_ID + '_debug_trace_tail';
+  var DEBUG_TRACE_TTL_MS = 24 * 60 * 60 * 1000;
+  var DEBUG_TRACE_MAX_RAM = 1500;
+  var DEBUG_TRACE_MAX_TAIL = 150;
+  var torsherDebugTrace = [];
+  var torsherDebugUnsentIdx = 0;
+  var torsherDebugTailTimer = null;
+  var torsherDebugAutoFlushTimer = null;
+  var serverDebugLoggingEnabled = false;
+  var serverDebugLoggingExpiresAt = 0;
+
+  function sanitizeDebugStr(val) {
+    var s = String(val == null ? '' : val);
+    if (!s) return '';
+    s = s.replace(/(Bearer\s+)[A-Za-z0-9._\-~+/=]+/gi, '$1[MASKED]');
+    s = s.replace(/((?:token|api_?key|password|secret|x-sync-key|sync_?key)["'\s:=]+)([A-Za-z0-9._\-~+/]{6,})/gi, '$1[MASKED]');
+    s = s.replace(/\bidb_[A-Za-z0-9_\-]{6,}\b/gi, 'idb_[MASKED]');
+    return s.length > 800 ? s.slice(0, 800) + '…' : s;
+  }
+
+  function isDebugTraceEnabled() {
+    try {
+      var raw = storageGetRaw(DEBUG_TRACE_ENABLED_KEY, '0');
+      if (raw !== '1' && raw !== 'true' && raw !== true) return false;
+      var until = Number(storageGetRaw(DEBUG_TRACE_UNTIL_KEY, 0)) || 0;
+      if (until > 0 && Date.now() >= until) {
+        storageSetRaw(DEBUG_TRACE_ENABLED_KEY, '0');
+        storageSetRaw(DEBUG_TRACE_UNTIL_KEY, '0');
+        stopDebugAutoFlushTimer();
+        return false;
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getDebugTraceRemainingMs() {
+    if (!isDebugTraceEnabled()) return 0;
+    var until = Number(storageGetRaw(DEBUG_TRACE_UNTIL_KEY, 0)) || 0;
+    return until > 0 ? Math.max(0, until - Date.now()) : 0;
+  }
+
+  function fmtDebugRemaining(ms) {
+    var mins = Math.max(0, Math.floor((Number(ms) || 0) / 60000));
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return h + 'ч ' + m + 'м';
+  }
+
+  function setServerDebugGateState(enabled, expiresAt) {
+    serverDebugLoggingEnabled = !!enabled;
+    serverDebugLoggingExpiresAt = serverDebugLoggingEnabled ? (Number(expiresAt) || 0) : 0;
+    if (serverDebugLoggingEnabled && isDebugTraceEnabled()) {
+      startDebugAutoFlushTimer();
+    } else if (!serverDebugLoggingEnabled) {
+      stopDebugAutoFlushTimer();
+    }
+  }
+
+  function getDebugSessionPassport() {
+    var ua = '';
+    var scr = '';
+    try { ua = String(navigator && navigator.userAgent || '').slice(0, 180); } catch (eU) {}
+    try { scr = (window.innerWidth || 0) + 'x' + (window.innerHeight || 0); } catch (eS) {}
+    var plat = 'Browser';
+    try {
+      if (typeof isWebOsDevice === 'function' && isWebOsDevice()) plat = 'LG WebOS';
+      else if (typeof isTizenDevice === 'function' && isTizenDevice()) plat = 'Samsung Tizen';
+      else if (typeof isAndroidTvDevice === 'function' && isAndroidTvDevice()) plat = 'Android TV';
+      else if (/Android/i.test(ua)) plat = 'Android';
+    } catch (eP) {}
+    return {
+      pluginVer: PLUGIN_VER,
+      verNum: PLUGIN_VER_NUM,
+      platform: plat,
+      screen: scr,
+      ua: sanitizeDebugStr(ua),
+      settings: {
+        hide_watched: storageGetRaw(PLUGIN_ID + '_hide_watched', 'true'),
+        hide_watching: storageGetRaw(PLUGIN_ID + '_hide_watching', 'true'),
+        hide_favorites: storageGetRaw(PLUGIN_ID + '_hide_favorites', 'true'),
+        watching_click_mode: storageGetRaw(PLUGIN_ID + '_watching_click_mode', 'instant'),
+        disable_all_timers: storageGetRaw(PLUGIN_ID + '_disable_all_timers', 'true'),
+        force_builtin_player: storageGetRaw(PLUGIN_ID + '_force_builtin_player', 'false')
+      }
+    };
+  }
+
+  function saveDebugTailDebounced() {
+    if (torsherDebugTailTimer) return;
+    torsherDebugTailTimer = setTimeout(function () {
+      torsherDebugTailTimer = null;
+      try {
+        var tail = torsherDebugTrace.slice(-DEBUG_TRACE_MAX_TAIL);
+        safeStorageSet(DEBUG_TRACE_TAIL_KEY, JSON.stringify(tail));
+      } catch (e) {}
+    }, 5000);
+  }
+
+  function debugTrace(cat, msg, data) {
+    if (!isDebugTraceEnabled()) return;
+    try {
+      var now = Date.now();
+      var dataClean = '';
+      if (data !== undefined && data !== null && data !== '') {
+        try {
+          dataClean = sanitizeDebugStr(typeof data === 'string' ? data : JSON.stringify(data));
+        } catch (eD) {
+          dataClean = '';
+        }
+      }
+      torsherDebugTrace.push({
+        ts: now,
+        iso: new Date(now).toISOString(),
+        cat: String(cat || 'LOG').slice(0, 20),
+        msg: sanitizeDebugStr(msg || ''),
+        data: dataClean
+      });
+      if (torsherDebugTrace.length > DEBUG_TRACE_MAX_RAM) {
+        var drop = torsherDebugTrace.length - DEBUG_TRACE_MAX_RAM;
+        torsherDebugTrace.splice(0, drop);
+        torsherDebugUnsentIdx = Math.max(0, torsherDebugUnsentIdx - drop);
+      }
+      saveDebugTailDebounced();
+    } catch (e) {}
+  }
+
+  function installDebugGlobalErrorHooks() {
+    try {
+      if (typeof window === 'undefined' || window.__ru_debug_err_hooks_installed) return;
+      window.__ru_debug_err_hooks_installed = true;
+      window.addEventListener('error', function (ev) {
+        if (!isDebugTraceEnabled()) return;
+        debugTrace('JS_ERR', (ev && ev.message) || 'window.error', {
+          file: ev && ev.filename ? String(ev.filename).slice(-60) : '',
+          line: ev && ev.lineno || 0
+        });
+      });
+      window.addEventListener('unhandledrejection', function (ev) {
+        if (!isDebugTraceEnabled()) return;
+        var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'unhandledrejection';
+        debugTrace('PROMISE_ERR', reason);
+      });
+    } catch (e) {}
+  }
+
+  function startDebugAutoFlushTimer() {
+    if (torsherDebugAutoFlushTimer) return;
+    torsherDebugAutoFlushTimer = setInterval(function () {
+      if (!isDebugTraceEnabled() || !serverDebugLoggingEnabled) {
+        stopDebugAutoFlushTimer();
+        return;
+      }
+      if (torsherDebugTrace.length > torsherDebugUnsentIdx && typeof sendDebugTraceBatchToServer === 'function') {
+        sendDebugTraceBatchToServer(false);
+      }
+    }, 30000);
+  }
+
+  function stopDebugAutoFlushTimer() {
+    if (torsherDebugAutoFlushTimer) {
+      clearInterval(torsherDebugAutoFlushTimer);
+      torsherDebugAutoFlushTimer = null;
+    }
+  }
+
+  function setDebugTraceEnabled(on) {
+    try {
+      if (on) {
+        var until = Date.now() + DEBUG_TRACE_TTL_MS;
+        storageSetRaw(DEBUG_TRACE_ENABLED_KEY, '1');
+        storageSetRaw(DEBUG_TRACE_UNTIL_KEY, String(until));
+        installDebugGlobalErrorHooks();
+        debugTrace('SYS', 'debug_trace_enabled_24h', getDebugSessionPassport());
+        if (serverDebugLoggingEnabled) startDebugAutoFlushTimer();
+      } else {
+        if (isDebugTraceEnabled()) debugTrace('SYS', 'debug_trace_disabled');
+        storageSetRaw(DEBUG_TRACE_ENABLED_KEY, '0');
+        storageSetRaw(DEBUG_TRACE_UNTIL_KEY, '0');
+        stopDebugAutoFlushTimer();
+      }
+    } catch (e) {}
+  }
+
+  function formatDebugTraceText() {
+    var p = getDebugSessionPassport();
+    var lines = [
+      '=== TORSHER CLIENT DEBUG LOG (' + PLUGIN_VER + ') ===',
+      'Generated: ' + new Date().toISOString(),
+      'Passport: ' + JSON.stringify(p),
+      'Trace Entries: ' + torsherDebugTrace.length + ' | Diag Errors: ' + torsherDiagLog.length,
+      ''
+    ];
+    for (var i = 0; i < torsherDebugTrace.length; i++) {
+      var e = torsherDebugTrace[i];
+      lines.push('[' + (e.iso || e.ts) + '] [' + e.cat + '] ' + e.msg + (e.data ? (' ' + e.data) : ''));
+    }
+    if (torsherDiagLog.length) {
+      lines.push('', '--- DIAG ERRORS (' + torsherDiagLog.length + ') ---');
+      for (var j = 0; j < torsherDiagLog.length; j++) {
+        var d = torsherDiagLog[j];
+        lines.push('[' + d.ts + '] [' + d.level + '] ' + d.ctx + ': ' + d.msg);
+      }
+    }
+    return lines.join('\n');
+  }
+
+  function downloadOrCopyDebugTraceFile() {
+    var txt = formatDebugTraceText();
+    try {
+      if (typeof Blob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof document !== 'undefined' && !(typeof isAndroidTvDevice === 'function' && isAndroidTvDevice()) && !(typeof isWebOsDevice === 'function' && isWebOsDevice())) {
+        var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'torsher_debug_' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.txt';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () {
+          try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (eR) {}
+        }, 500);
+        noty('Файл отладочного лога сохранён (.txt)');
+        return;
+      }
+    } catch (eDl) {}
+    if (typeof copyTextToClipboardSafe === 'function') copyTextToClipboardSafe(txt);
+    noty('Подробный лог скопирован в буфер обмена');
+  }
+
+  // Restore emergency tail on startup if debug trace was already enabled before reload
+  try {
+    if (isDebugTraceEnabled()) {
+      var rawTail = storageGetRaw(DEBUG_TRACE_TAIL_KEY, '');
+      if (rawTail && typeof rawTail === 'string') {
+        var parsedTail = JSON.parse(rawTail);
+        if (Array.isArray(parsedTail)) {
+          torsherDebugTrace = parsedTail.slice(-DEBUG_TRACE_MAX_TAIL);
+          torsherDebugUnsentIdx = torsherDebugTrace.length;
+        }
+      }
+      installDebugGlobalErrorHooks();
+      debugTrace('SYS', 'plugin_boot', getDebugSessionPassport());
+    }
+  } catch (eDbgBoot) {}
+
   function openDiagnosticsMenu() {
     try {
       if (!window.Lampa || !Lampa.Select) return;
+      var dbgOn = isDebugTraceEnabled();
+      var dbgRem = dbgOn ? fmtDebugRemaining(getDebugTraceRemainingMs()) : '';
+      var srvGateLabel = serverDebugLoggingEnabled ? 'Сервер: приём ВКЛ' : 'Сервер: приём ВЫКЛ (включите в админке)';
       var items = [
+        {
+          title: dbgOn ? ('🪲 Подробное логирование: ВКЛ (' + dbgRem + ')') : '🪲 Подробное логирование: ВЫКЛ',
+          subtitle: dbgOn ? (srvGateLabel + ' · автовыключение через 24ч') : ('По умолчанию выключено · ' + srvGateLabel),
+          action: 'toggle_debug_trace'
+        },
+        {
+          title: '📤 Отправить лог на сервер (' + torsherDebugTrace.length + ')',
+          subtitle: serverDebugLoggingEnabled ? 'Сохранить подробный лог на Sync-сервер (Synology)' : 'Заблокировано: сначала включите логирование в админке сервера',
+          action: 'upload_debug_trace'
+        },
+        {
+          title: '💾 Сохранить / скопировать подробный лог (' + torsherDebugTrace.length + ')',
+          subtitle: 'Скачать .txt на Android или скопировать в буфер обмена',
+          action: 'export_debug_trace'
+        },
         {
           title: '🚦 Статус системы (светофор)',
           subtitle: 'Проверить пинг Sync-сервера, TorrServer и парсера',
@@ -823,7 +1091,33 @@
         items: items,
         onSelect: function (a) {
           if (!a) return;
-          if (a.action === 'freeze_profiler') {
+          if (a.action === 'toggle_debug_trace') {
+            var nextOn = !isDebugTraceEnabled();
+            setDebugTraceEnabled(nextOn);
+            noty(nextOn ? 'Подробное логирование включено на 24 часа' : 'Подробное логирование выключено');
+            openDiagnosticsMenu();
+            return;
+          } else if (a.action === 'upload_debug_trace') {
+            if (!serverDebugLoggingEnabled) {
+              noty('Логирование на сервере выключено — включите его в веб-админке');
+              openDiagnosticsMenu();
+              return;
+            }
+            if (typeof sendDebugTraceBatchToServer === 'function') {
+              sendDebugTraceBatchToServer(true, function (ok, reason, count) {
+                if (ok) noty('Отправлено на сервер событий: ' + (count || 0));
+                else if (reason === 'server_disabled') noty('Логирование на сервере выключено — включите его в веб-админке');
+                else noty('Не удалось отправить лог на сервер');
+                openDiagnosticsMenu();
+              });
+            } else {
+              noty('Сервер синхронизации не подключён');
+            }
+            return;
+          } else if (a.action === 'export_debug_trace') {
+            downloadOrCopyDebugTraceFile();
+            return;
+          } else if (a.action === 'freeze_profiler') {
             openFreezeProfilerModal(openDiagnosticsMenu);
             return;
           } else if (a.action === 'traffic_light') {
@@ -836,8 +1130,11 @@
             noty('Лог диагностики скопирован');
           } else if (a.action === 'clear') {
             torsherDiagLog = [];
+            torsherDebugTrace = [];
+            torsherDebugUnsentIdx = 0;
             saveDiagLogToStorage();
-            noty('Лог диагностики очищен');
+            try { storageSetRaw(DEBUG_TRACE_TAIL_KEY, '[]'); } catch (eClr) {}
+            noty('Логи диагностики и отладки очищены');
             openDiagnosticsMenu();
             return;
           }
@@ -855,6 +1152,7 @@
   function logWarn(ctx, err) {
     try {
       pushDiagEntry('WARN', ctx, err);
+      if (isDebugTraceEnabled()) debugTrace('WARN', String(ctx || ''), err && err.message ? err.message : String(err || ''));
       if (window.console && typeof console.warn === 'function') {
         console.warn('[torsher ' + PLUGIN_VER + '] ' + ctx + ':', err);
       }
@@ -888,7 +1186,8 @@
       PLUGIN_ID + '_srv_mod_config_presets',
       PLUGIN_ID + '_tv_next_ep',
       PLUGIN_ID + '_tv_updates',
-      PLUGIN_ID + '_diag_log'
+      PLUGIN_ID + '_diag_log',
+      PLUGIN_ID + '_debug_trace_tail'
     ];
     for (var i = 0; i < nonCriticalKeys.length; i++) {
       try {
@@ -4836,6 +5135,7 @@
   }
 
   function openWatchingCardMenu(card, listType) {
+    if (typeof debugTrace === 'function') debugTrace('MENU', 'openWatchingCardMenu', { listType: listType, id: card && card.id, title: card && (card.title || card.name || '') });
     try {
       var isFavMode = listType === 'favorites';
       if (!window.Lampa || !Lampa.Select) {
@@ -7571,6 +7871,7 @@
   }
 
   function fetchRowPages(task, page, collected, seenKeys, onComplete) {
+    if (page === 1 && typeof debugTrace === 'function') debugTrace('CATALOG', 'fetchRowPages start', { title: task && task.title, url: task && task.url });
     if (task.gen !== screenGen) {
       onComplete(collected, 1, true);
       return;
@@ -14038,6 +14339,14 @@
             })(modNames[mi], mi);
           }
         }
+        // 3. Синхронизируем серверный гейт отладочного логирования (v0.99.157 / server v8.31)
+        try {
+          if (typeof setServerDebugGateState === 'function') {
+            var srvDbgOn = !!(data.debugLogging ? data.debugLogging.enabled : (data.features && data.features.debugLogging));
+            var srvDbgExp = (data.debugLogging && data.debugLogging.expiresAt) ? Number(data.debugLogging.expiresAt) : 0;
+            setServerDebugGateState(srvDbgOn, srvDbgExp);
+          }
+        } catch (eDbgGate) {}
         if (typeof cb === 'function') cb(true, data);
       });
     } catch (e) {
@@ -14073,6 +14382,7 @@
         baseRev: Number(syncLastRevByAcc[acc.id] || 0) || 0,
         delta: localSnap
       };
+      if (typeof debugTrace === 'function') debugTrace('SYNC', 'pushDeltaMergeToServer start', { baseRev: payload.baseRev });
       httpJsonRequest('POST', server + '/api/sync/merge', key, payload, 5000, function (err, status, data, respEtag) {
         if (status === 404 || status === 405) {
           serverNoDeltaMergeMap[server] = true;
@@ -14132,6 +14442,62 @@
       });
     } catch (e) {
       if (typeof cb === 'function') cb(false);
+    }
+  }
+
+  function sendDebugTraceBatchToServer(manual, cb) {
+    try {
+      if (!serverDebugLoggingEnabled) {
+        if (typeof cb === 'function') cb(false, 'server_disabled', 0);
+        return;
+      }
+      var acc = typeof getActiveAccount === 'function' ? getActiveAccount() : null;
+      var srv = getEffectiveServerUrl(acc);
+      var tok = String((acc && (acc.token || acc.key)) || '').trim();
+      if (!srv || !tok || typeof httpJsonRequest !== 'function') {
+        if (typeof cb === 'function') cb(false, 'no_server', 0);
+        return;
+      }
+      var startIdx = manual ? 0 : Math.max(0, torsherDebugUnsentIdx);
+      var slice = torsherDebugTrace.slice(startIdx);
+      if (!slice.length && !manual) {
+        if (typeof cb === 'function') cb(true, 'empty', 0);
+        return;
+      }
+      var devName = '';
+      var devType = '';
+      try {
+        if (typeof getCurrentDeviceRecord === 'function') {
+          var d = getCurrentDeviceRecord();
+          if (d) { devName = d.name || ''; devType = d.type || ''; }
+        }
+      } catch (eD) {}
+      var payload = {
+        deviceName: devName || (isAndroidTvDevice() ? 'Android TV' : (typeof isWebOsDevice === 'function' && isWebOsDevice() ? 'LG WebOS' : 'Android/Browser')),
+        deviceType: devType || (isAndroidTvDevice() ? 'tv_box' : 'mobile'),
+        pluginVersion: PLUGIN_VER,
+        passport: (manual || startIdx === 0) ? getDebugSessionPassport() : null,
+        entries: slice
+      };
+      var sentUpTo = torsherDebugTrace.length;
+      httpJsonRequest('POST', srv + '/api/debug/logs', tok, payload, 8000, function (err, status, data) {
+        if (status === 403 && data && data.error === 'debug_logging_disabled') {
+          if (typeof setServerDebugGateState === 'function') setServerDebugGateState(false, 0);
+          if (typeof cb === 'function') cb(false, 'server_disabled', 0);
+          return;
+        }
+        if (!err && status === 200 && data && data.ok) {
+          torsherDebugUnsentIdx = Math.max(torsherDebugUnsentIdx, sentUpTo);
+          if (data.expiresAt && typeof setServerDebugGateState === 'function') {
+            setServerDebugGateState(true, data.expiresAt);
+          }
+          if (typeof cb === 'function') cb(true, 'ok', Number(data.entriesAdded || slice.length));
+          return;
+        }
+        if (typeof cb === 'function') cb(false, 'http_error', 0);
+      });
+    } catch (e) {
+      if (typeof cb === 'function') cb(false, 'exception', 0);
     }
   }
 
@@ -22116,6 +22482,7 @@
   }
 
   function runBestTorrentSearch(card, targetSeason, actionMode, searchOpts) {
+    if (typeof debugTrace === 'function') debugTrace('TORRENT', 'runBestTorrentSearch', { id: card && card.id, title: card && (card.title || card.name || ''), season: targetSeason || 0, mode: actionMode || 'watch' });
     pauseWatchingQualityPrefetch();
     var isDownload = actionMode === 'download' || actionMode === 'copy_magnet';
     var minEpReq = Number(searchOpts && searchOpts.minEpisode) || 0;
