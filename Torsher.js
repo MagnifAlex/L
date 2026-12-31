@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.157';
-  var PLUGIN_VER_NUM = 10043;
+  var PLUGIN_VER = 'v0.99.158';
+  var PLUGIN_VER_NUM = 10044;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -790,6 +790,33 @@
   var serverDebugLoggingEnabled = false;
   var serverDebugLoggingExpiresAt = 0;
 
+  function debugStorageGet(key, defVal) {
+    try {
+      if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function') {
+        var v = Lampa.Storage.get(key, '__RU_UNSET__');
+        if (v !== '__RU_UNSET__' && v !== undefined && v !== null && v !== '') return v;
+      }
+    } catch (e1) {}
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function') {
+        var lv = localStorage.getItem(key);
+        if (lv !== null && lv !== undefined && lv !== '') return lv;
+      }
+    } catch (e2) {}
+    return defVal;
+  }
+
+  function debugStorageSet(key, val) {
+    try {
+      safeStorageSet(key, val);
+    } catch (e1) {}
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.setItem === 'function') {
+        localStorage.setItem(key, String(val));
+      }
+    } catch (e2) {}
+  }
+
   function sanitizeDebugStr(val) {
     var s = String(val == null ? '' : val);
     if (!s) return '';
@@ -801,12 +828,12 @@
 
   function isDebugTraceEnabled() {
     try {
-      var raw = storageGetRaw(DEBUG_TRACE_ENABLED_KEY, '0');
+      var raw = debugStorageGet(DEBUG_TRACE_ENABLED_KEY, '0');
       if (raw !== '1' && raw !== 'true' && raw !== true) return false;
-      var until = Number(storageGetRaw(DEBUG_TRACE_UNTIL_KEY, 0)) || 0;
+      var until = Number(debugStorageGet(DEBUG_TRACE_UNTIL_KEY, 0)) || 0;
       if (until > 0 && Date.now() >= until) {
-        storageSetRaw(DEBUG_TRACE_ENABLED_KEY, '0');
-        storageSetRaw(DEBUG_TRACE_UNTIL_KEY, '0');
+        debugStorageSet(DEBUG_TRACE_ENABLED_KEY, '0');
+        debugStorageSet(DEBUG_TRACE_UNTIL_KEY, '0');
         stopDebugAutoFlushTimer();
         return false;
       }
@@ -818,7 +845,7 @@
 
   function getDebugTraceRemainingMs() {
     if (!isDebugTraceEnabled()) return 0;
-    var until = Number(storageGetRaw(DEBUG_TRACE_UNTIL_KEY, 0)) || 0;
+    var until = Number(debugStorageGet(DEBUG_TRACE_UNTIL_KEY, 0)) || 0;
     return until > 0 ? Math.max(0, until - Date.now()) : 0;
   }
 
@@ -858,12 +885,12 @@
       screen: scr,
       ua: sanitizeDebugStr(ua),
       settings: {
-        hide_watched: storageGetRaw(PLUGIN_ID + '_hide_watched', 'true'),
-        hide_watching: storageGetRaw(PLUGIN_ID + '_hide_watching', 'true'),
-        hide_favorites: storageGetRaw(PLUGIN_ID + '_hide_favorites', 'true'),
-        watching_click_mode: storageGetRaw(PLUGIN_ID + '_watching_click_mode', 'instant'),
-        disable_all_timers: storageGetRaw(PLUGIN_ID + '_disable_all_timers', 'true'),
-        force_builtin_player: storageGetRaw(PLUGIN_ID + '_force_builtin_player', 'false')
+        hide_watched: debugStorageGet(PLUGIN_ID + '_hide_watched', 'true'),
+        hide_watching: debugStorageGet(PLUGIN_ID + '_hide_watching', 'true'),
+        hide_favorites: debugStorageGet(PLUGIN_ID + '_hide_favorites', 'true'),
+        watching_click_mode: debugStorageGet(PLUGIN_ID + '_watching_click_mode', 'instant'),
+        disable_all_timers: debugStorageGet(PLUGIN_ID + '_disable_all_timers', 'true'),
+        force_builtin_player: debugStorageGet(PLUGIN_ID + '_force_builtin_player', 'false')
       }
     };
   }
@@ -950,15 +977,19 @@
     try {
       if (on) {
         var until = Date.now() + DEBUG_TRACE_TTL_MS;
-        storageSetRaw(DEBUG_TRACE_ENABLED_KEY, '1');
-        storageSetRaw(DEBUG_TRACE_UNTIL_KEY, String(until));
+        debugStorageSet(DEBUG_TRACE_ENABLED_KEY, '1');
+        debugStorageSet(DEBUG_TRACE_UNTIL_KEY, String(until));
         installDebugGlobalErrorHooks();
         debugTrace('SYS', 'debug_trace_enabled_24h', getDebugSessionPassport());
-        if (serverDebugLoggingEnabled) startDebugAutoFlushTimer();
+        if (serverDebugLoggingEnabled) {
+          startDebugAutoFlushTimer();
+        } else if (typeof runServerBootstrap === 'function') {
+          try { runServerBootstrap(); } catch (eBs) {}
+        }
       } else {
         if (isDebugTraceEnabled()) debugTrace('SYS', 'debug_trace_disabled');
-        storageSetRaw(DEBUG_TRACE_ENABLED_KEY, '0');
-        storageSetRaw(DEBUG_TRACE_UNTIL_KEY, '0');
+        debugStorageSet(DEBUG_TRACE_ENABLED_KEY, '0');
+        debugStorageSet(DEBUG_TRACE_UNTIL_KEY, '0');
         stopDebugAutoFlushTimer();
       }
     } catch (e) {}
@@ -1012,7 +1043,7 @@
   // Restore emergency tail on startup if debug trace was already enabled before reload
   try {
     if (isDebugTraceEnabled()) {
-      var rawTail = storageGetRaw(DEBUG_TRACE_TAIL_KEY, '');
+      var rawTail = debugStorageGet(DEBUG_TRACE_TAIL_KEY, '');
       if (rawTail && typeof rawTail === 'string') {
         var parsedTail = JSON.parse(rawTail);
         if (Array.isArray(parsedTail)) {
@@ -1025,9 +1056,14 @@
     }
   } catch (eDbgBoot) {}
 
+  var _lastDiagBootstrapAt = 0;
   function openDiagnosticsMenu() {
     try {
       if (!window.Lampa || !Lampa.Select) return;
+      if (typeof runServerBootstrap === 'function' && (Date.now() - _lastDiagBootstrapAt) > 5000) {
+        _lastDiagBootstrapAt = Date.now();
+        try { runServerBootstrap(); } catch (eDb) {}
+      }
       var dbgOn = isDebugTraceEnabled();
       var dbgRem = dbgOn ? fmtDebugRemaining(getDebugTraceRemainingMs()) : '';
       var srvGateLabel = serverDebugLoggingEnabled ? 'Сервер: приём ВКЛ' : 'Сервер: приём ВЫКЛ (включите в админке)';
@@ -1039,7 +1075,7 @@
         },
         {
           title: '📤 Отправить лог на сервер (' + torsherDebugTrace.length + ')',
-          subtitle: serverDebugLoggingEnabled ? 'Сохранить подробный лог на Sync-сервер (Synology)' : 'Заблокировано: сначала включите логирование в админке сервера',
+          subtitle: serverDebugLoggingEnabled ? 'Сохранить подробный лог на Sync-сервер (Synology)' : 'Проверить статус сервера и отправить лог (если включено в админке)',
           action: 'upload_debug_trace'
         },
         {
@@ -1098,11 +1134,6 @@
             openDiagnosticsMenu();
             return;
           } else if (a.action === 'upload_debug_trace') {
-            if (!serverDebugLoggingEnabled) {
-              noty('Логирование на сервере выключено — включите его в веб-админке');
-              openDiagnosticsMenu();
-              return;
-            }
             if (typeof sendDebugTraceBatchToServer === 'function') {
               sendDebugTraceBatchToServer(true, function (ok, reason, count) {
                 if (ok) noty('Отправлено на сервер событий: ' + (count || 0));
@@ -1133,7 +1164,7 @@
             torsherDebugTrace = [];
             torsherDebugUnsentIdx = 0;
             saveDiagLogToStorage();
-            try { storageSetRaw(DEBUG_TRACE_TAIL_KEY, '[]'); } catch (eClr) {}
+            try { debugStorageSet(DEBUG_TRACE_TAIL_KEY, '[]'); } catch (eClr) {}
             noty('Логи диагностики и отладки очищены');
             openDiagnosticsMenu();
             return;
@@ -14447,7 +14478,7 @@
 
   function sendDebugTraceBatchToServer(manual, cb) {
     try {
-      if (!serverDebugLoggingEnabled) {
+      if (!manual && !serverDebugLoggingEnabled) {
         if (typeof cb === 'function') cb(false, 'server_disabled', 0);
         return;
       }
@@ -14488,8 +14519,8 @@
         }
         if (!err && status === 200 && data && data.ok) {
           torsherDebugUnsentIdx = Math.max(torsherDebugUnsentIdx, sentUpTo);
-          if (data.expiresAt && typeof setServerDebugGateState === 'function') {
-            setServerDebugGateState(true, data.expiresAt);
+          if (typeof setServerDebugGateState === 'function') {
+            setServerDebugGateState(true, data.expiresAt || (Date.now() + 24 * 60 * 60 * 1000));
           }
           if (typeof cb === 'function') cb(true, 'ok', Number(data.entriesAdded || slice.length));
           return;
