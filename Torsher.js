@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.155';
-  var PLUGIN_VER_NUM = 10041;
+  var PLUGIN_VER = 'v0.99.156';
+  var PLUGIN_VER_NUM = 10042;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -4226,7 +4226,7 @@
     var collected = [];
     var seenKeys = {};
     var attempts = 0;
-    var maxAttempts = meta.subFilter ? 4 : 3;
+    var maxAttempts = meta.subFilter ? 12 : 10;
     var lastTotalPages = requestedPage;
     var lastFetchedPage = startPage;
     var finishedAll = false;
@@ -4261,7 +4261,7 @@
       }
 
       try {
-        Lampa.Api.sources.tmdb.get(
+        fetchTmdbEndpoint(
           cleanEndpoint,
           { page: p },
           function (json) {
@@ -4289,7 +4289,7 @@
 
               gridPageCursor[endpoint] = p;
 
-              if (collected.length < 12 && p < lastTotalPages && attempts < maxAttempts) {
+              if (collected.length < 18 && p < lastTotalPages && attempts < maxAttempts) {
                 step(p + 1);
               } else {
                 var hasMore = lastFetchedPage < lastTotalPages;
@@ -5625,7 +5625,7 @@
     if (opts.votes) q.push('vote_count.gte=' + opts.votes);
     if (opts.extra) q.push(opts.extra);
     if (opts.subFilter) q.push('_ru_sf=' + opts.subFilter);
-    var endpoint = 'discover/' + media + '?' + q.join('&');
+    var endpoint = 'discover/' + media + '?' + q.join('&').replace(/\|/g, '%7C');
     var row = {
       id: id,
       title: title,
@@ -5665,6 +5665,20 @@
     return today;
   }
 
+  function getAnimeActionRows() {
+    var today = ensureDayCache();
+    var recentFrom3Y = (new Date().getFullYear() - 3) + '-01-01';
+    var y2000 = '2000-01-01';
+    var jp = 'with_origin_country=JP&with_original_language=ja';
+    return [
+      makeRow('anime_act_new_tv', 'Новые экшен-аниме сериалы', 'tv', { country: jp, genres: '16,10759', dateGte: recentFrom3Y, dateLte: today, votes: 5, requireRuLoc: true }),
+      makeRow('anime_act_best_tv', 'Лучшие экшен-аниме сериалы', 'tv', { country: jp, genres: '16,10759', dateGte: y2000, dateLte: today, best: true, votes: 40, requireRuLoc: true }),
+      makeRow('anime_act_scifi_tv', 'Аниме: Фантастика и киберпанк', 'tv', { country: jp, genres: '16,10765', dateGte: y2000, dateLte: today, best: true, votes: 30, requireRuLoc: true }),
+      makeRow('anime_act_mystery_tv', 'Аниме: Триллеры и детективы', 'tv', { country: jp, genres: '16,9648', dateGte: y2000, dateLte: today, best: true, votes: 25, requireRuLoc: true }),
+      makeRow('anime_act_movies', 'Аниме-фильмы: Экшен и фантастика', 'movie', { country: jp, genres: '16,28', dateGte: y2000, dateLte: today, best: true, votes: 30, requireRuLoc: true })
+    ];
+  }
+
   function ensureBlocksLoadedForMeta() {
     getRuBlocksConfig();
     getWorldBlocksConfig();
@@ -5672,6 +5686,7 @@
     getKrBlocksConfig();
     getInBlocksConfig();
     getAnimeBlocksConfig();
+    getAnimeActionRows();
     getShowsBlocksConfig();
   }
 
@@ -5682,6 +5697,7 @@
     var tvJunk = '99,10763,10764,10767,' + GENRE.ANIMATION;
     var movieJunk = '99,' + GENRE.ANIMATION;
     var mNarrowVotesNew = cfg.mNarrowVotesNew !== undefined ? cfg.mNarrowVotesNew : cfg.mVotesNew;
+    var mNarrowVotesBest = cfg.mNarrowVotesBest !== undefined ? cfg.mNarrowVotesBest : cfg.mVotesBest;
     var tvNarrowVotesNew = cfg.tvNarrowVotesNew !== undefined ? cfg.tvNarrowVotesNew : cfg.tvVotesNew;
 
     function mPair(id, label, genres, votesNew, votesBest) {
@@ -5717,17 +5733,17 @@
     }
 
     var movieRows = []
-      .concat(mPair('scifi', 'Научная фантастика', GENRE.SCIFI, mNarrowVotesNew))
-      .concat(mPair('fantasy', 'Фэнтези', GENRE.FANTASY, mNarrowVotesNew))
+      .concat(mPair('scifi', 'Научная фантастика', GENRE.SCIFI, mNarrowVotesNew, mNarrowVotesBest))
+      .concat(mPair('fantasy', 'Фэнтези', GENRE.FANTASY, mNarrowVotesNew, mNarrowVotesBest))
       .concat(mPair('thriller', 'Триллеры', GENRE.THRILLER))
-      .concat(mPair('detective', 'Детективы', GENRE.MYSTERY))
+      .concat(mPair('detective', 'Детективы', GENRE.MYSTERY, undefined, mNarrowVotesBest))
       .concat(mPair('crime', 'Криминал', GENRE.CRIME))
       .concat(mPair('action', 'Боевики и приключения', GENRE.ACTION + '%7C' + GENRE.ADVENTURE))
       .concat(mPair('comedy', 'Комедии', GENRE.COMEDY))
       .concat(mPair('melo', 'Мелодрамы', GENRE.MELODRAMA, mNarrowVotesNew))
       .concat(mPair('drama', 'Драмы и мелодрамы', GENRE.DRAMA + '%7C' + GENRE.MELODRAMA))
-      .concat(mPair('horror', 'Ужасы', GENRE.HORROR))
-      .concat(mPair('history', 'Исторические и военные', GENRE.HISTORY + '%7C' + GENRE.WAR))
+      .concat(mPair('horror', 'Ужасы', GENRE.HORROR, undefined, mNarrowVotesBest))
+      .concat(mPair('history', 'Исторические и военные', GENRE.HISTORY + '%7C' + GENRE.WAR, undefined, mNarrowVotesBest))
       .concat(mPair('family', 'Семейные и детские', GENRE.FAMILY))
       .concat([
         makeRow(cfg.prefix + '_m_doc', 'Новые фильмы: Документальное', 'movie', {
@@ -5863,6 +5879,7 @@
       mVotesNew: 40,
       mNarrowVotesNew: 25,
       mVotesBest: 250,
+      mNarrowVotesBest: 150,
       tvVotesNew: 20,
       tvNarrowVotesNew: 15,
       tvVotesBest: 100
@@ -6108,12 +6125,12 @@
     var movieGenreDefs = [
       { key: 'action', name: 'Боевики и масала-экшен', genres: String(GENRE.ACTION) },
       { key: 'romance', name: 'Мелодрамы и романтика', genres: String(GENRE.MELODRAMA) },
-      { key: 'thriller', name: 'Триллеры и детективы', genres: GENRE.THRILLER + '|' + GENRE.MYSTERY },
+      { key: 'thriller', name: 'Триллеры и детективы', genres: GENRE.THRILLER + '%7C' + GENRE.MYSTERY },
       { key: 'crime', name: 'Криминальные драмы', genres: String(GENRE.CRIME) },
-      { key: 'comedy', name: 'Комедии и семейное кино', genres: GENRE.COMEDY + '|' + GENRE.FAMILY },
-      { key: 'history', name: 'Исторические эпосы и военные драмы', genres: GENRE.HISTORY + '|' + GENRE.WAR },
+      { key: 'comedy', name: 'Комедии и семейное кино', genres: GENRE.COMEDY + '%7C' + GENRE.FAMILY },
+      { key: 'history', name: 'Исторические эпосы и военные драмы', genres: GENRE.HISTORY + '%7C' + GENRE.WAR },
       { key: 'music', name: 'Музыкальные фильмы', genres: String(GENRE.MUSIC) },
-      { key: 'scifi', name: 'Фантастика, фэнтези и мистика', genres: GENRE.SCIFI + '|' + GENRE.FANTASY + '|' + GENRE.HORROR }
+      { key: 'scifi', name: 'Фантастика, фэнтези и мистика', genres: GENRE.SCIFI + '%7C' + GENRE.FANTASY + '%7C' + GENRE.HORROR }
     ];
 
     var movieGenreRows = [];
@@ -6135,8 +6152,8 @@
         rows: [
           inRow('in_new_movies', 'Новые индийские фильмы', 'movie', { dateGte: recentFrom3Y, dateLte: today, without: movieJunk, votes: 5 }),
           inRow('in_best_movies', 'Лучшие индийские фильмы', 'movie', { dateGte: y2000, dateLte: today, without: movieJunk, best: true, votes: 35 }),
-          inRow('in_south_blockbusters', 'Южноиндийские блокбастеры', 'movie', { country: inSouth, dateGte: y2010, dateLte: today, genres: GENRE.ACTION + '|' + GENRE.ADVENTURE + '|' + GENRE.THRILLER, without: movieJunk, best: true, votes: 18 }),
-          inRow('in_main_thrillers', 'Индийские триллеры и детективы', 'movie', { dateGte: y2005, dateLte: today, genres: GENRE.THRILLER + '|' + GENRE.MYSTERY, without: movieJunk, best: true, votes: 18 }),
+          inRow('in_south_blockbusters', 'Южноиндийские блокбастеры', 'movie', { country: inSouth, dateGte: y2010, dateLte: today, genres: GENRE.ACTION + '%7C' + GENRE.ADVENTURE + '%7C' + GENRE.THRILLER, without: movieJunk, best: true, votes: 18 }),
+          inRow('in_main_thrillers', 'Индийские триллеры и детективы', 'movie', { dateGte: y2005, dateLte: today, genres: GENRE.THRILLER + '%7C' + GENRE.MYSTERY, without: movieJunk, best: true, votes: 18 }),
           inRow('in_classic_movies', 'Классика индийского кино (до 2000 г.)', 'movie', { dateGte: '1950-01-01', dateLte: '1999-12-31', without: movieJunk, best: true, votes: 12 })
         ]
       },
@@ -6174,7 +6191,7 @@
         rows: [
           inRow('in_new_series', 'Новые индийские сериалы', 'tv', { dateGte: recentFrom3Y, dateLte: today, without: tvJunk, votes: 2 }),
           inRow('in_tv_best_all', 'Лучшие индийские сериалы', 'tv', { dateGte: y2015, dateLte: today, without: tvJunk, best: true, votes: 10 }),
-          inRow('in_tv_crime', 'Криминал и триллеры (индийские сериалы)', 'tv', { dateGte: y2015, dateLte: today, genres: GENRE.CRIME + '|' + GENRE.MYSTERY, without: tvJunk, best: true, votes: 5 }),
+          inRow('in_tv_crime', 'Криминал и триллеры (индийские сериалы)', 'tv', { dateGte: y2015, dateLte: today, genres: GENRE.CRIME + '%7C' + GENRE.MYSTERY, without: tvJunk, best: true, votes: 5 }),
           inRow('in_tv_drama', 'Драмы и мелодрамы (индийские сериалы)', 'tv', { dateGte: y2015, dateLte: today, genres: String(GENRE.DRAMA), without: tvJunk, best: true, votes: 5 }),
           inRow('in_tv_comedy', 'Комедии (индийские сериалы)', 'tv', { dateGte: y2015, dateLte: today, genres: String(GENRE.COMEDY), without: tvJunk, best: true, votes: 5 })
         ]
@@ -6720,22 +6737,12 @@
   }
 
   function buildPartsForAnimeAction(gen) {
-    var today = ensureDayCache();
-    var recentFrom3Y = (new Date().getFullYear() - 3) + '-01-01';
-    var y2000 = '2000-01-01';
-    var jp = 'with_origin_country=JP&with_original_language=ja';
     var batch = createScreenBatch(gen);
     var parts = [];
     if (shouldShowWatchingRow()) parts.push(makeWatchingNowPart());
     if (typeof shouldShowFriendsRecsRow === 'function' && shouldShowFriendsRecsRow()) parts.push(makeFriendsRecsPart());
     if (shouldShowFavoritesRow()) parts.push(makeFavoritesPart());
-    var rows = [
-      makeRow('anime_act_new_tv', 'Новые экшен-аниме сериалы', 'tv', { country: jp, genres: '16,10759', dateGte: recentFrom3Y, dateLte: today, votes: 5, requireRuLoc: true }),
-      makeRow('anime_act_best_tv', 'Лучшие экшен-аниме сериалы', 'tv', { country: jp, genres: '16,10759', dateGte: y2000, dateLte: today, best: true, votes: 40, requireRuLoc: true }),
-      makeRow('anime_act_scifi_tv', 'Аниме: Фантастика и киберпанк', 'tv', { country: jp, genres: '16,10765', dateGte: y2000, dateLte: today, best: true, votes: 30, requireRuLoc: true }),
-      makeRow('anime_act_mystery_tv', 'Аниме: Триллеры и детективы', 'tv', { country: jp, genres: '16,9648', dateGte: y2000, dateLte: today, best: true, votes: 25, requireRuLoc: true }),
-      makeRow('anime_act_movies', 'Аниме-фильмы: Экшен и фантастика', 'movie', { country: jp, genres: '16,28', dateGte: y2000, dateLte: today, best: true, votes: 30, requireRuLoc: true })
-    ];
+    var rows = getAnimeActionRows();
     rows = prepareRowsForScreen(rows);
     for (var i = 0; i < rows.length; i++) {
       parts.push(makeTmdbPart(rows[i], batch));
@@ -7343,6 +7350,14 @@
       });
     }
 
+    if (getBool('hide_favorites', true)) {
+      var favoritesMap = getFavoritesMap();
+      out = out.filter(function (item) {
+        var key = getCardKey(item);
+        return !key || !favoritesMap[key];
+      });
+    }
+
     if (screenSeen && getBool('hide_duplicates', false)) {
       var unique = [];
       var skipped = [];
@@ -7368,13 +7383,19 @@
   function countVisibleAfterWatched(items) {
     if (!Array.isArray(items) || !items.length) return 0;
     var hideWatched = getBool('hide_watched', true);
+    var hideWatching = getBool('hide_watching', true);
+    var hideFavorites = getBool('hide_favorites', true);
     var watchedMap = hideWatched ? getWatchedMap() : null;
+    var watchingMap = hideWatching ? getWatchingMap() : null;
+    var favoritesMap = hideFavorites ? getFavoritesMap() : null;
     var hiddenMap = getHiddenMap();
     var count = 0;
     for (var i = 0; i < items.length; i++) {
       var k = getCardKey(items[i]);
       if (k && hiddenMap && hiddenMap[k]) continue;
       if (k && watchedMap && watchedMap[k]) continue;
+      if (k && watchingMap && watchingMap[k]) continue;
+      if (k && favoritesMap && favoritesMap[k]) continue;
       count += 1;
     }
     return count;
@@ -7602,14 +7623,11 @@
             }
 
             var visibleCount = countVisibleAfterWatched(collected);
-            var maxPages = task.row.subFilter ? 5 : 4;
+            var maxPages = task.row.subFilter ? 10 : 8;
             var needMore =
               page < totalPages &&
               page < maxPages &&
-              ((page === 1 && visibleCount < 10) ||
-               (page === 2 && visibleCount < 8) ||
-               (page === 3 && visibleCount < 6) ||
-               (page === 4 && visibleCount < 4));
+              visibleCount < 10;
 
             if (needMore) {
               fetchRowPages(task, page + 1, collected, seenKeys, onComplete);
@@ -8097,9 +8115,16 @@
       }
     }
 
+    var bestEp = pathPart + '?' + outPairs.join('&');
+    endpointMetaMap[bestEp] = {
+      excludeOwn: !!row.excludeOwn,
+      requireRuLoc: !!row.requireRuLoc,
+      isWorldAnimation: !!row.isWorldAnimation,
+      subFilter: row.subFilter || ''
+    };
     return Object.assign({}, row, {
       title: formatBest12mTitle(row.title),
-      endpoint: pathPart + '?' + outPairs.join('&')
+      endpoint: bestEp
     });
   }
 
@@ -12816,6 +12841,7 @@
         auto_watch_new_sequels: getBool('auto_watch_new_sequels', true),
         hide_watched: getBool('hide_watched', true),
         hide_watching: getBool('hide_watching', true),
+        hide_favorites: getBool('hide_favorites', true),
         simplify_lampa_menus: getBool('simplify_lampa_menus', true),
         split_east_asia_menu: getBool('split_east_asia_menu', false),
         gold_accent: getBool('gold_accent', true),
@@ -12935,6 +12961,7 @@
     if (typeof s.auto_watch_new_sequels === 'boolean') setBool('auto_watch_new_sequels', s.auto_watch_new_sequels);
     if (typeof s.hide_watched === 'boolean') setBool('hide_watched', s.hide_watched);
     if (typeof s.hide_watching === 'boolean') setBool('hide_watching', s.hide_watching);
+    if (typeof s.hide_favorites === 'boolean') setBool('hide_favorites', s.hide_favorites);
     if (typeof s.simplify_lampa_menus === 'boolean') setBool('simplify_lampa_menus', s.simplify_lampa_menus);
     if (typeof s.split_east_asia_menu === 'boolean') setBool('split_east_asia_menu', s.split_east_asia_menu);
     if (typeof s.gold_accent === 'boolean') {
@@ -32054,6 +32081,7 @@
       addSettingsTrigger(COMP_LISTS, 'auto_watch_new_sequels', 'Новые фильмы в серии → в «Смотрю сейчас»', 'Автоматически добавлять вышедшие продолжения просмотренных кинофраншиз на верхнюю полку', true, function (on) { if (on) checkWatchedMovieSequelsForUpdates(true); });
       addSettingsTrigger(COMP_LISTS, 'hide_watched', 'Скрывать просмотренное с главной', 'Убирать отмеченные как просмотренные фильмы и сериалы из подборок', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'hide_watching', 'Скрывать «Смотрю сейчас» из подборок', 'Не дублировать фильмы и сериалы из «Смотрю сейчас» в остальных рядах главной', true, markDirty);
+      addSettingsTrigger(COMP_LISTS, 'hide_favorites', 'Скрывать «Избранное» из подборок', 'Не дублировать фильмы и сериалы из «Избранного» в остальных рядах главной', true, markDirty);
       addSettingsTrigger(COMP_LISTS, 'auto_mark_watched', 'Автоматически отмечать просмотренным (≥90%)', 'Переносит фильм в «Просмотрено» при досмотре ≥90%, а сериал — после последней серии последнего сезона', true);
       addSettingsTrigger(COMP_LISTS, 'auto_unfav_on_watched', 'Убирать из «Избранного» при отметке «Просмотрено»', 'Автоматически удалять фильм/сериал из избранного после просмотра', false);
       addSettingsTrigger(COMP_LISTS, 'simplify_lampa_menus', 'Упрощать меню Lampa (убирать лишнее в «Прочее»)', 'Скрывает лишние пункты левого и правого меню Lampa в компактный раздел «Прочее»', true, function () { if (typeof addLeftMenuButtons === 'function') addLeftMenuButtons(); if (typeof applyRightSettingsMenuSimplifier === 'function') applyRightSettingsMenuSimplifier(); });
