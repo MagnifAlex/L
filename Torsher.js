@@ -4,9 +4,9 @@
 
   var CORE_API_VERSION = 1;
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.163';
-  var PLUGIN_VER_STR = '0.99.163';
-  var PLUGIN_VER_NUM = 10049;
+  var PLUGIN_VER = 'v0.99.164';
+  var PLUGIN_VER_STR = '0.99.164';
+  var PLUGIN_VER_NUM = 10050;
 
   // --- Pure date helpers (ES5/ES2020, zero Intl) ---
   function pad2(n) {
@@ -2949,8 +2949,8 @@
   var _TCI = (_TC && _TC._internal) ? _TC._internal : {};
 
   var PLUGIN_ID = _TCI.PLUGIN_ID || 'ru_only_main';
-  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.163';
-  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10049;
+  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.164';
+  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10050;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -4657,11 +4657,11 @@
         '.ru-tor-quick-row::-webkit-scrollbar { display: none; }' +
         '.ru-tor-quick-card { flex: 0 0 auto; width: 8.6em; height: 12.9em; aspect-ratio: 2 / 3; border-radius: 0.68em; overflow: hidden !important; position: relative; background-color: #151922; background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; background-clip: padding-box !important; border: 0; box-sizing: border-box; transition: transform 0.14s ease, box-shadow 0.14s ease; cursor: pointer; }' +
         '.ru-tor-quick-card img { display: block !important; width: 100% !important; height: 100% !important; max-width: 100% !important; max-height: 100% !important; object-fit: fill !important; border-radius: inherit !important; background: transparent !important; }' +
-        '.head__action.ru-head-travel { position: relative; width: auto !important; min-width: 2.55em; padding: 0 0.46em !important; border-radius: 0.48em; display: flex; align-items: center; justify-content: center; color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.22); box-sizing: border-box; }' +
+        '.head__action.ru-head-travel { position: relative; width: auto !important; min-width: 2.55em; padding: 0 0.46em !important; border-radius: 0.48em; display: flex; align-items: center; justify-content: center; color: #e2e8f0; border: none !important; background: transparent; box-shadow: none; box-sizing: border-box; }' +
         '.ru-head-travel__label { display: inline-block; font-size: 0.72em; font-weight: 800; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; }' +
-        '.head__action.ru-head-travel.focus, .head__action.ru-head-travel:hover { border-color: rgba(255, 255, 255, 0.65); }' +
-        '.head__action.ru-head-travel.is-active { color: #facc15 !important; background: rgba(250, 204, 21, 0.18) !important; border-color: rgba(250, 204, 21, 0.72) !important; box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.45); }' +
-        '.head__action.ru-head-travel.is-active.focus, .head__action.ru-head-travel.is-active:hover { background: #facc15 !important; color: #111827 !important; border-color: #facc15 !important; }' +
+        '.head__action.ru-head-travel.focus, .head__action.ru-head-travel:hover { background: #ffffff !important; color: #111827 !important; }' +
+        '.head__action.ru-head-travel.is-active { color: #facc15 !important; background: rgba(250, 204, 21, 0.24) !important; box-shadow: none; }' +
+        '.head__action.ru-head-travel.is-active.focus, .head__action.ru-head-travel.is-active:hover { background: #facc15 !important; color: #111827 !important; }' +
         '.ru-head-travel__dot { position: absolute; right: 0.18em; top: 0.18em; width: 0.36em; height: 0.36em; border-radius: 50%; background: #facc15; box-shadow: 0 0 6px rgba(250, 204, 21, 0.9); display: none; }' +
         '.head__action.ru-head-travel.is-active .ru-head-travel__dot { display: block; }' +
         '.head__action.ru-head-exit { position: relative; display: flex; align-items: center; justify-content: center; color: #e2e8f0; }' +
@@ -23537,11 +23537,13 @@
       if (cfg.dvMode === 'exclude' && (meta.isDV || meta.isSuspectDV)) return false;
       if (cfg.hdrMode === 'exclude' && (meta.isHDR || meta.isDV)) return false;
       if (cfg.resolution === '2160') {
-        if (meta.res > 0 && meta.res < 2160) return false;
+        if (meta.res !== 2160) return false;
       } else if (cfg.resolution === '1080') {
-        if (meta.res >= 2160) return false;
+        if (meta.res !== 1080) return false;
       } else if (cfg.resolution === '720') {
-        if (meta.res >= 1080) return false;
+        if (meta.res !== 720) return false;
+      } else if (cfg.resolution === '480') {
+        if (meta.res >= 720) return false;
       }
       return true;
     } catch (e) {
@@ -29695,8 +29697,10 @@
       var meta = typeof parseTorrentMeta === 'function' ? parseTorrentMeta(torrent) : null;
       if (!meta) return true;
       var wantRes = Number(cfg.resolution || 1080) || 1080;
-      if (wantRes === 720 && meta.res >= 1080) return false;
-      if (wantRes === 1080 && meta.res >= 2160) return false;
+      if (wantRes === 2160 && meta.res !== 2160) return false;
+      if (wantRes === 1080 && meta.res !== 1080) return false;
+      if (wantRes === 720 && meta.res !== 720) return false;
+      if (wantRes === 480 && meta.res >= 720) return false;
       if (cfg.dvMode === 'exclude' && meta.isDV) return false;
       if (isBadDvHash(extractTorrentInfoHash(torrent.Hash || torrent.MagnetUri || torrent.Link || ''))) return false;
       return true;
@@ -29710,12 +29714,13 @@
     var ck = typeof getCardKey === 'function' ? getCardKey(card) : '';
     var tier = getDeviceQualityTierKey();
 
-    // 1. Локальная раздача именно этого устройства
+    // 1. Локальная раздача именно этого устройства (только если тир и качество совпадают с текущим пресетом)
     if (ck) {
       var devMap = getLocalDeviceTorrentsMap();
       if (devMap[ck] && devMap[ck].torrent) {
         var dt = devMap[ck].torrent;
-        if (!isBadDvHash(extractTorrentInfoHash(dt.Hash || dt.MagnetUri || dt.Link || ''))) {
+        var dtMatches = (!devMap[ck].tier || devMap[ck].tier === tier) && torrentMatchesDeviceTier(dt);
+        if (dtMatches && !isBadDvHash(extractTorrentInfoHash(dt.Hash || dt.MagnetUri || dt.Link || ''))) {
           return dt;
         }
       }
@@ -29724,7 +29729,7 @@
     // 2. Облачная раздача для нашего тира качества (например, 2160_nodv для двух 4K ТВ)
     if (card._ru_torrents_by_tier && typeof card._ru_torrents_by_tier === 'object' && card._ru_torrents_by_tier[tier]) {
       var tt = card._ru_torrents_by_tier[tier];
-      if (!isBadDvHash(extractTorrentInfoHash(tt.Hash || tt.MagnetUri || tt.Link || ''))) {
+      if (torrentMatchesDeviceTier(tt) && !isBadDvHash(extractTorrentInfoHash(tt.Hash || tt.MagnetUri || tt.Link || ''))) {
         return tt;
       }
     }
