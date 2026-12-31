@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.158';
-  var PLUGIN_VER_NUM = 10044;
+  var PLUGIN_VER = 'v0.99.159';
+  var PLUGIN_VER_NUM = 10045;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -789,6 +789,7 @@
   var torsherDebugAutoFlushTimer = null;
   var serverDebugLoggingEnabled = false;
   var serverDebugLoggingExpiresAt = 0;
+  var debugTraceMemState = null; // in-memory authoritative state synced with Lampa.Storage/localStorage
 
   function debugStorageGet(key, defVal) {
     try {
@@ -828,10 +829,20 @@
 
   function isDebugTraceEnabled() {
     try {
-      var raw = debugStorageGet(DEBUG_TRACE_ENABLED_KEY, '0');
-      if (raw !== '1' && raw !== 'true' && raw !== true) return false;
-      var until = Number(debugStorageGet(DEBUG_TRACE_UNTIL_KEY, 0)) || 0;
+      var isOn = false;
+      var until = 0;
+      if (debugTraceMemState !== null) {
+        isOn = !!debugTraceMemState.on;
+        until = Number(debugTraceMemState.until) || 0;
+      } else {
+        var raw = debugStorageGet(DEBUG_TRACE_ENABLED_KEY, '0');
+        var rawStr = String(raw == null ? '' : raw).toLowerCase();
+        isOn = (raw === true || raw === 1 || rawStr === '1' || rawStr === 'true');
+        until = Number(debugStorageGet(DEBUG_TRACE_UNTIL_KEY, 0)) || 0;
+      }
+      if (!isOn) return false;
       if (until > 0 && Date.now() >= until) {
+        debugTraceMemState = { on: false, until: 0 };
         debugStorageSet(DEBUG_TRACE_ENABLED_KEY, '0');
         debugStorageSet(DEBUG_TRACE_UNTIL_KEY, '0');
         stopDebugAutoFlushTimer();
@@ -845,7 +856,7 @@
 
   function getDebugTraceRemainingMs() {
     if (!isDebugTraceEnabled()) return 0;
-    var until = Number(debugStorageGet(DEBUG_TRACE_UNTIL_KEY, 0)) || 0;
+    var until = (debugTraceMemState && debugTraceMemState.until) ? Number(debugTraceMemState.until) : (Number(debugStorageGet(DEBUG_TRACE_UNTIL_KEY, 0)) || 0);
     return until > 0 ? Math.max(0, until - Date.now()) : 0;
   }
 
@@ -977,6 +988,7 @@
     try {
       if (on) {
         var until = Date.now() + DEBUG_TRACE_TTL_MS;
+        debugTraceMemState = { on: true, until: until };
         debugStorageSet(DEBUG_TRACE_ENABLED_KEY, '1');
         debugStorageSet(DEBUG_TRACE_UNTIL_KEY, String(until));
         installDebugGlobalErrorHooks();
@@ -988,6 +1000,7 @@
         }
       } else {
         if (isDebugTraceEnabled()) debugTrace('SYS', 'debug_trace_disabled');
+        debugTraceMemState = { on: false, until: 0 };
         debugStorageSet(DEBUG_TRACE_ENABLED_KEY, '0');
         debugStorageSet(DEBUG_TRACE_UNTIL_KEY, '0');
         stopDebugAutoFlushTimer();
