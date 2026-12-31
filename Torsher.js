@@ -4,9 +4,9 @@
 
   var CORE_API_VERSION = 1;
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.165';
-  var PLUGIN_VER_STR = '0.99.165';
-  var PLUGIN_VER_NUM = 10051;
+  var PLUGIN_VER = 'v0.99.166';
+  var PLUGIN_VER_STR = '0.99.166';
+  var PLUGIN_VER_NUM = 10052;
 
   // --- Pure date helpers (ES5/ES2020, zero Intl) ---
   function pad2(n) {
@@ -2949,8 +2949,8 @@
   var _TCI = (_TC && _TC._internal) ? _TC._internal : {};
 
   var PLUGIN_ID = _TCI.PLUGIN_ID || 'ru_only_main';
-  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.165';
-  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10051;
+  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.166';
+  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10052;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -8093,8 +8093,15 @@
                   autoPlayEpisodeNum: ongT.nextEp,
                   autoPlaySeason: ongT.season
                 });
-              } else if (!openSavedTorrent(card._ru_torrent, card, { autoPlayEpisode: true })) {
-                openCardFullForced(card);
+              } else {
+                var effAutoTor = (typeof getEffectiveTorrentForCard === 'function') ? getEffectiveTorrentForCard(card) : card._ru_torrent;
+                if (effAutoTor && (typeof doesTorrentMatchDevicePreset !== 'function' || doesTorrentMatchDevicePreset(effAutoTor, card))) {
+                  if (!openSavedTorrent(effAutoTor, card, { autoPlayEpisode: true, autoMatched: true })) {
+                    openCardFullForced(card);
+                  }
+                } else {
+                  launchBestTorrentFlow(card, 'watch');
+                }
               }
             } else {
               openCardFullForced(card);
@@ -17027,10 +17034,13 @@
     }
   }
 
-  function saveActiveProfileLocalSnapshot() {
+  var accountSwitchGen = 0;
+
+  function saveActiveProfileLocalSnapshot(expectedAccId) {
     try {
       var acc = getActiveAccount();
       if (!acc) return;
+      if (expectedAccId && acc.id !== expectedAccId) return;
       var snap = buildSyncSnapshot();
       Lampa.Storage.set(PLUGIN_ID + '_snap_' + acc.id, snap);
     } catch (e) {}
@@ -17068,32 +17078,42 @@
       return true;
     }
 
-    // 1. Сохраняем текущее состояние прежнего аккаунта
-    if (prev) saveActiveProfileLocalSnapshot();
+    // 0. Отменяем отложенные пуши и инвалидируем все in-flight синхронизации прежнего аккаунта
+    accountSwitchGen += 1;
+    if (syncPushTimer) {
+      clearTimeout(syncPushTimer);
+      syncPushTimer = null;
+      syncPushTimerTargetAt = 0;
+    }
+    syncInProgress = false;
+    if (typeof resetWatchingPrefetchQueue === 'function') resetWatchingPrefetchQueue();
+
+    // 1. Сохраняем текущее состояние прежнего аккаунта (строго в его собственный слот)
+    if (prev) saveActiveProfileLocalSnapshot(prev.id);
 
     // 2. Переключаем активный ID
     try { Lampa.Storage.set(PLUGIN_ID + '_active_account', target.id); } catch (e) {}
 
-    // 3. Изолируем локальный file_view и загружаем снэпшот нового аккаунта
+    // 3. ВСЕГДА полностью очищаем live-списки и file_view перед загрузкой снэпшота нового профиля,
+    // чтобы ни один фильм/сериал прежнего профиля не мог просочиться в новый (взрослый <-> детский).
     try { Lampa.Storage.set('file_view', {}); } catch (eFvClr) {}
+    suppressSyncHooks = true;
+    try {
+      setWatchingList([]);
+      setFavoritesList([]);
+      setWatchedList([]);
+      setHiddenList([]);
+      saveTombstones({ watching_list: {}, favorites_list: {}, watched_list: {}, hidden_list: {} });
+      watchedStore.invalidate();
+      watchingStore.invalidate();
+      favoritesStore.invalidate();
+      hiddenStore.invalidate();
+    } finally {
+      suppressSyncHooks = false;
+    }
     var snap = loadProfileLocalSnapshot(target.id);
     if (snap) {
       applySnapshotToLive(snap);
-    } else {
-      suppressSyncHooks = true;
-      try {
-        setWatchingList([]);
-        setFavoritesList([]);
-        setWatchedList([]);
-        setHiddenList([]);
-        saveTombstones({ watching_list: {}, favorites_list: {}, watched_list: {}, hidden_list: {} });
-        watchedStore.invalidate();
-        watchingStore.invalidate();
-        favoritesStore.invalidate();
-        hiddenStore.invalidate();
-      } finally {
-        suppressSyncHooks = false;
-      }
     }
 
     responseCache = {};
@@ -17250,6 +17270,13 @@
     syncInProgress = true;
     setSyncVisualStatus('syncing');
 
+    var mySyncGen = accountSwitchGen;
+    var mySyncAccId = acc.id;
+    function isStaleAccountSync() {
+      var curA = getActiveAccount();
+      return (mySyncGen !== accountSwitchGen) || !curA || (curA.id !== mySyncAccId);
+    }
+
     var endpoint = server + '/api/sync';
     var localSnap = buildSyncSnapshot();
     var localDig = snapshotDigest(localSnap);
@@ -17257,13 +17284,17 @@
     // Вариант В: при наличии локальных изменений отправляем 1 запрос POST /api/sync/merge — сервер атомарно склеит списки и таймлайны
     if (acc.dirty && !opts.forcePullOnly && typeof pushDeltaMergeToServer === 'function' && !serverNoDeltaMergeMap[server]) {
       pushDeltaMergeToServer(acc, localSnap, opts, function (mRes) {
+        if (isStaleAccountSync()) {
+          if (typeof opts._onDone === 'function') opts._onDone('stale');
+          return;
+        }
         if (mRes && mRes.ok && mRes.snapshot) {
           lastSyncPullAt = Date.now();
           var mergedSrv = mRes.snapshot;
           var mergedSrvDig = snapshotDigest(mergedSrv);
           if (mergedSrvDig !== localDig) {
             applySnapshotToLive(mergedSrv);
-            saveActiveProfileLocalSnapshot();
+            saveActiveProfileLocalSnapshot(mySyncAccId);
             if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
             var dAct = getActiveAct();
             var dScrolled = typeof isMainScrolledDown === 'function' ? isMainScrolledDown() : false;
@@ -17306,6 +17337,10 @@
     var getHeaders = cachedEtag ? { 'If-None-Match': cachedEtag } : null;
 
     httpJsonRequest('GET', endpoint, key, null, 4000, function (err, status, remoteData, respEtag) {
+      if (isStaleAccountSync()) {
+        if (typeof opts._onDone === 'function') opts._onDone('stale');
+        return;
+      }
       if (err || status === 0 || status >= 500) {
         syncInProgress = false;
         setSyncVisualStatus('offline');
@@ -17356,7 +17391,7 @@
       var timelineChangedRemotely = timelineDigest(merged) !== timelineDigest(localSnap);
       if (mergedDig !== localDig) {
         applySnapshotToLive(merged);
-        saveActiveProfileLocalSnapshot();
+        saveActiveProfileLocalSnapshot(mySyncAccId);
         if (typeof scheduleMenuBadgeUpdate === 'function') scheduleMenuBadgeUpdate();
         if (settingsChangedRemotely || listsChangedRemotely) {
           listDataRev += 1;
@@ -17674,9 +17709,13 @@
       }
       if (syncPushTimer) clearTimeout(syncPushTimer);
       syncPushTimerTargetAt = targetAt;
+      var schedAccId = acc.id;
+      var schedGen = accountSwitchGen;
       syncPushTimer = setTimeout(function () {
         syncPushTimer = null;
         syncPushTimerTargetAt = 0;
+        var curNow = getActiveAccount();
+        if (schedGen !== accountSwitchGen || !curNow || curNow.id !== schedAccId) return;
         syncActiveAccount({ reason: reason || 'auto', manual: false });
       }, delay);
     } catch (e) {}
@@ -23534,11 +23573,29 @@
     return parts.join(' · ');
   }
 
-  // --- v0.99.37: Локальный кэш качества торрентов устройства и тихий предподбор для «Смотрю сейчас» ---
-  var DEVICE_WATCHING_TORRENTS_KEY = PLUGIN_ID + '_device_watching_torrents_v2';
+  // --- v0.99.37 / v0.99.166: Локальный кэш качества торрентов устройства (изолирован по профилю, v3) ---
+  var DEVICE_WATCHING_TORRENTS_KEY = PLUGIN_ID + '_device_watching_torrents_v3';
   var watchingPrefetchQueue = [];
   var watchingPrefetchActive = false;
   var watchingPrefetchTimer = null;
+
+  function resetWatchingPrefetchQueue() {
+    watchingPrefetchQueue = [];
+    watchingPrefetchActive = false;
+    if (watchingPrefetchTimer) {
+      clearTimeout(watchingPrefetchTimer);
+      watchingPrefetchTimer = null;
+    }
+  }
+
+  function getDeviceWatchingTorrentsStorageKey() {
+    try {
+      var acc = (typeof getActiveAccount === 'function') ? getActiveAccount() : null;
+      return DEVICE_WATCHING_TORRENTS_KEY + '_' + (acc && acc.id ? acc.id : 'default');
+    } catch (e) {
+      return DEVICE_WATCHING_TORRENTS_KEY + '_default';
+    }
+  }
 
   function getCurrentTorrentPresetSig() {
     try {
@@ -23551,7 +23608,7 @@
 
   function loadDeviceWatchingTorrentsMap() {
     try {
-      var raw = Lampa.Storage.get(DEVICE_WATCHING_TORRENTS_KEY, {});
+      var raw = Lampa.Storage.get(getDeviceWatchingTorrentsStorageKey(), {});
       return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
     } catch (e) {
       return {};
@@ -23565,7 +23622,7 @@
         keys.sort(function (a, b) { return ((map[a] && map[a].ts) || 0) - ((map[b] && map[b].ts) || 0); });
         for (var i = 0; i < keys.length - 40; i++) delete map[keys[i]];
       }
-      Lampa.Storage.set(DEVICE_WATCHING_TORRENTS_KEY, map);
+      Lampa.Storage.set(getDeviceWatchingTorrentsStorageKey(), map);
     } catch (e) {}
   }
 
@@ -23675,8 +23732,9 @@
       if (!card) return null;
       var entry = getDeviceLocalTorrentForCard(card);
       if (entry && entry.badge && entry.badge.text) return entry.badge;
-      if (card._ru_torrent && doesTorrentMatchDevicePreset(card._ru_torrent, card)) {
-        return extractQualityBadgeFromTorrent(card._ru_torrent, card);
+      var eff = (typeof getEffectiveTorrentForCard === 'function') ? getEffectiveTorrentForCard(card) : card._ru_torrent;
+      if (eff && doesTorrentMatchDevicePreset(eff, card)) {
+        return extractQualityBadgeFromTorrent(eff, card);
       }
       return null;
     } catch (e) {
