@@ -4,9 +4,9 @@
 
   var CORE_API_VERSION = 1;
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.161';
-  var PLUGIN_VER_STR = '0.99.161';
-  var PLUGIN_VER_NUM = 10047;
+  var PLUGIN_VER = 'v0.99.162';
+  var PLUGIN_VER_STR = '0.99.162';
+  var PLUGIN_VER_NUM = 10048;
 
   // --- Pure date helpers (ES5/ES2020, zero Intl) ---
   function pad2(n) {
@@ -2949,8 +2949,8 @@
   var _TCI = (_TC && _TC._internal) ? _TC._internal : {};
 
   var PLUGIN_ID = _TCI.PLUGIN_ID || 'ru_only_main';
-  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.161';
-  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10047;
+  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.162';
+  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10048;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -10597,18 +10597,20 @@
     return false;
   }
 
-  function isBlockingOverlayActive() {
+  function isBlockingOverlayActive(opts) {
     try {
+      var allowLoading = !!(opts && opts.allowLoading);
       if (window.Lampa && Lampa.Player && typeof Lampa.Player.opened === 'function' && Lampa.Player.opened()) {
         return true;
       }
-      // v0.99.60: Всегда учитываем активные оверлеи Торшера («Кто смотрит?», PIN, справка, заставка),
+      // v0.99.60 / v0.99.162: Всегда учитываем активные оверлеи Торшера («Кто смотрит?», PIN, справка, заставка),
       // чтобы фоновые задачи и перезагрузки главной не воровали фокус контроллера на Android TV.
+      // Затухающую заставку (#ru-torsher-splash.is-hiding) не считаем блокирующей, чтобы не срывать стартовое обновление главной.
       if (typeof profilePickerOpen !== 'undefined' && profilePickerOpen) return true;
       if (typeof pinModalOpen !== 'undefined' && pinModalOpen) return true;
       if (typeof onboardingWizardOpen !== 'undefined' && onboardingWizardOpen) return true;
       if (typeof document !== 'undefined' && document.querySelector) {
-        if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, .ru-av-overlay, #ru-torsher-splash, #ru-onboarding-overlay, .ru-onb-overlay, #ru-help-overlay')) {
+        if (document.querySelector('.ru-picker-overlay, .ru-pin-overlay, .ru-av-overlay, #ru-torsher-splash:not(.is-hiding), #ru-onboarding-overlay, .ru-onb-overlay, #ru-help-overlay')) {
           return true;
         }
         var extNode = document.querySelector('.extensions:not(.hide)');
@@ -10636,7 +10638,7 @@
         cname === 'torrent' ||
         cname === 'torrents' ||
         cname === 'files' ||
-        cname === 'loading' ||
+        (!allowLoading && cname === 'loading') ||
         cname === 'settings' ||
         cname === 'settings_component' ||
         cname === 'settings_main' ||
@@ -10842,30 +10844,69 @@
     }
   }
 
-  function ensureCustomMainIfNeeded() {
+  var ensureMainRetryTimer = null;
+
+  function ensureCustomMainIfNeeded(opts) {
     try {
       var isKidsNow = (typeof isActiveProfileKids === 'function' && isActiveProfileKids());
       var sm = isKidsNow ? 'kids_home' : getStartMode();
-      if (!isKidsNow && (sm === 'ask' || sm === 'standard')) return;
+      var forceProfileRefresh = !!(opts && opts.forceProfileRefresh);
+      if (!isKidsNow && (sm === 'ask' || (sm === 'standard' && !forceProfileRefresh))) return true;
 
       var active = getActiveAct();
+      if (active && active.component && active.component !== 'main') return true;
+
       var isForeignMain = !!(active && active.component === 'main' && !active.ru_mode);
-      if (!isForeignMain) {
-        if (lastRenderedMode === sm) return;
-        if (!isKidsNow && active && active.ru_mode) return;
-        if (!isKidsNow && lastRenderedMode && lastRenderedMode !== 'standard') return;
+      if (!isForeignMain && !forceProfileRefresh) {
+        if (lastRenderedMode === sm) return true;
+        if (!isKidsNow && active && active.ru_mode) return true;
+        if (!isKidsNow && lastRenderedMode && lastRenderedMode !== 'standard') return true;
       }
 
       var now = Date.now();
-      if (now - lastAutoReloadAt < 2500 || now - lastReloadMainAt < 2500) return;
-
-      if (!isBlockingOverlayActive() && (!active || active.component === 'main')) {
-        lastAutoReloadAt = now;
-        var targetRestoreMode = (isForeignMain && !isKidsNow && isValidConcreteMode(currentMode) && currentMode !== 'standard') ? currentMode : sm;
-        reloadMain(targetRestoreMode, false);
+      if (!forceProfileRefresh && (now - lastAutoReloadAt < 2500 || now - lastReloadMainAt < 2500)) {
+        return (lastReloadMainMode === sm && !isForeignMain);
       }
+
+      if (!isBlockingOverlayActive({ allowLoading: true }) && (!active || active.component === 'main')) {
+        lastAutoReloadAt = now;
+        var targetRestoreMode = (isForeignMain && !forceProfileRefresh && !isKidsNow && isValidConcreteMode(currentMode) && currentMode !== 'standard')
+          ? currentMode
+          : sm;
+        reloadMain(targetRestoreMode, false);
+        return true;
+      }
+      return false;
     } catch (e) {
       logWarn('ensureCustomMainIfNeeded', e);
+      return true;
+    }
+  }
+
+  function scheduleEnsureCustomMainRetries(opts) {
+    try {
+      if (ensureMainRetryTimer) {
+        clearTimeout(ensureMainRetryTimer);
+        ensureMainRetryTimer = null;
+      }
+      var o = opts || {};
+      var initialDelay = (typeof o.initialDelayMs === 'number' && o.initialDelayMs >= 0) ? o.initialDelayMs : 180;
+      var maxAttempts = (typeof o.maxAttempts === 'number' && o.maxAttempts > 0) ? o.maxAttempts : 12;
+      var stepMs = (typeof o.stepMs === 'number' && o.stepMs >= 100) ? o.stepMs : 500;
+      var attempt = 0;
+
+      function runAttempt() {
+        ensureMainRetryTimer = null;
+        attempt += 1;
+        var done = ensureCustomMainIfNeeded(o);
+        if (!done && attempt < maxAttempts) {
+          ensureMainRetryTimer = setTimeout(runAttempt, stepMs);
+        }
+      }
+
+      ensureMainRetryTimer = setTimeout(runAttempt, initialDelay);
+    } catch (e) {
+      logWarn('scheduleEnsureCustomMainRetries', e);
     }
   }
 
@@ -17278,6 +17319,9 @@
         syncInProgress = false;
         setSyncVisualStatus('ok');
         if (opts.manual && Lampa.Noty) Lampa.Noty.show('Торшер: данные актуальны');
+        if (opts.reason === 'startup' && typeof ensureCustomMainIfNeeded === 'function') {
+          setTimeout(function () { ensureCustomMainIfNeeded(); }, 120);
+        }
         if (typeof opts._onDone === 'function') opts._onDone('ok');
         return;
       }
@@ -19629,8 +19673,9 @@
         closed = true;
         stopAll();
         backToController('content');
-        switchAccount(acc.id, { force: acc.id !== active.id, skipReload: true, skipSync: getStartMode() === 'ask' });
-        if (typeof onDone === 'function') onDone();
+        var isDiff = !!(acc && active && acc.id !== active.id);
+        switchAccount(acc.id, { force: isDiff, skipReload: true, skipSync: getStartMode() === 'ask' });
+        if (typeof onDone === 'function') onDone(isDiff);
       }
 
       var items = list.map(function (acc) {
@@ -29343,7 +29388,7 @@
                 skipSync: !!onDone && getStartMode() === 'ask'
               });
             }
-            if (typeof onDone === 'function') onDone();
+            if (typeof onDone === 'function') onDone(isDifferent);
           });
         };
 
@@ -29363,7 +29408,7 @@
                     skipSync: !!onDone && getStartMode() === 'ask'
                   });
                 }
-                if (typeof onDone === 'function') onDone();
+                if (typeof onDone === 'function') onDone(isDifferent);
               });
             }, 520);
           } else {
@@ -33851,10 +33896,10 @@
         }, 4 * 60 * 1000);
       }
 
-      function continueAfterAccountPick() {
+      function continueAfterAccountPick(profileChanged) {
         if (typeof isActiveProfileKids === 'function' && isActiveProfileKids()) {
           currentMode = 'kids_home';
-          setTimeout(ensureCustomMainIfNeeded, 300);
+          scheduleEnsureCustomMainRetries({ initialDelayMs: 180, forceProfileRefresh: !!profileChanged });
           if (startupSyncPending) {
             startupSyncPending = false;
             setTimeout(function () { syncAllAccounts({ reason: 'startup', manual: false }); }, 450);
@@ -33866,7 +33911,9 @@
           startupSyncPending = true;
           scheduleStartupModeModal(550);
         } else {
-          if (sm !== 'standard') setTimeout(ensureCustomMainIfNeeded, 350);
+          if (sm !== 'standard' || profileChanged) {
+            scheduleEnsureCustomMainRetries({ initialDelayMs: 180, forceProfileRefresh: !!profileChanged });
+          }
           if (startupSyncPending) {
             startupSyncPending = false;
             setTimeout(function () { syncAllAccounts({ reason: 'startup', manual: false }); }, 450);
@@ -33908,10 +33955,9 @@
           } else {
             if (isKidsBoot) currentMode = 'kids_home';
             if (isKidsBoot || sm !== 'standard') {
-              // Запускаем проверку ПОСЛЕ закрытия заставки #ru-torsher-splash (иначе isBlockingOverlayActive её отменяет)
+              // Запускаем серию проверок ПОСЛЕ начала закрытия заставки #ru-torsher-splash
               runAfterSplash(function () {
-                setTimeout(ensureCustomMainIfNeeded, 180);
-                setTimeout(ensureCustomMainIfNeeded, 1400);
+                scheduleEnsureCustomMainRetries({ initialDelayMs: 180 });
               });
             }
             runAfterSplash(function () {
