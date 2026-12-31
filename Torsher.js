@@ -2,8 +2,8 @@
   'use strict';
 
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.154';
-  var PLUGIN_VER_NUM = 10040;
+  var PLUGIN_VER = 'v0.99.155';
+  var PLUGIN_VER_NUM = 10041;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -6647,11 +6647,11 @@
         ]
       : [
           'ru_best_cartoons_m', 'ru_new_cartoons_m',
-          'ru_g_family', 'soviet_kids',
+          'ru_m_family_best', 'soviet_kids',
           'ru_best_cartoons_tv',
           'w_best_cartoons_m', 'w_new_cartoons_m',
-          'w_g_family', 'w_best_cartoons_tv',
-          'a_best_movies', 'w_classic_cartoons'
+          'w_m_family_best', 'w_best_cartoons_tv',
+          'anime_best_movies', 'w_classic_cartoons'
         ];
     var rows = collectLabeledRowsByIds(ids, index, false);
     for (var i = 0; i < rows.length; i++) {
@@ -6706,10 +6706,10 @@
     if (shouldShowFavoritesRow()) parts.push(makeFavoritesPart());
 
     var ids = [
-      'tr_new_tv', 'tr_best_tv', 'tr_best_movies',
-      'kr_new_tv', 'kr_best_tv', 'kr_best_movies',
+      'tr_new_series', 'tr_best_series', 'tr_best_movies',
+      'kr_new_series', 'kr_best_series', 'kr_best_movies',
       'in_new_movies', 'in_best_movies',
-      'a_new_tv', 'a_best_tv', 'a_best_movies'
+      'anime_new_rom_series', 'anime_best_rom_series', 'anime_best_movies'
     ];
     var rows = collectLabeledRowsByIds(ids, index, false);
     rows = prepareRowsForScreen(rows);
