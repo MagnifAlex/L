@@ -4,9 +4,9 @@
 
   var CORE_API_VERSION = 1;
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.164';
-  var PLUGIN_VER_STR = '0.99.164';
-  var PLUGIN_VER_NUM = 10050;
+  var PLUGIN_VER = 'v0.99.165';
+  var PLUGIN_VER_STR = '0.99.165';
+  var PLUGIN_VER_NUM = 10051;
 
   // --- Pure date helpers (ES5/ES2020, zero Intl) ---
   function pad2(n) {
@@ -2949,8 +2949,8 @@
   var _TCI = (_TC && _TC._internal) ? _TC._internal : {};
 
   var PLUGIN_ID = _TCI.PLUGIN_ID || 'ru_only_main';
-  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.164';
-  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10050;
+  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.165';
+  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10051;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -4386,8 +4386,10 @@
           'transition: background 0.15s ease, color 0.15s ease;' +
         '}' +
         '.ru-combo-cfg-banner.focus, .ru-combo-cfg-banner:hover { background: #facc15; color: #111318; border-color: #facc15; }' +
-        '.ru-head-cfg { position: relative; color: #facc15 !important; flex-shrink: 0 !important; display: flex; align-items: center; justify-content: center; }' +
-        '.ru-head-cfg svg { width: 1.48em !important; height: 1.48em !important; min-width: 1.48em; min-height: 1.48em; display: block !important; color: #facc15 !important; }' +
+        '.ru-head-cfg { position: relative; color: #e2e8f0; flex-shrink: 0 !important; display: flex; align-items: center; justify-content: center; }' +
+        '.ru-head-cfg svg { width: 1.48em !important; height: 1.48em !important; min-width: 1.48em; min-height: 1.48em; display: block !important; color: inherit; }' +
+        '.ru-head-cfg.focus, .ru-head-cfg:hover { color: #111827 !important; }' +
+        'body.ru-clean-header .head__actions > *:not(.open--search):not(.open--settings):not(.ru-head-best12m):not(.ru-head-travel):not(.ru-head-friends):not(.ru-head-cfg):not(.ru-head-help):not(.ru-head-account):not(.ru-head-exit):not(.head__split) { display: none !important; pointer-events: none !important; }' +
         '.card.ru-card-dimmed .card__view, .card.ru-card-dimmed .card__title, .card.ru-card-dimmed .card__age { opacity: 0.34 !important; transition: opacity 0.2s ease; }' +
         '.ru-card-status-ribbon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; padding: 0.32em 0.72em; border-radius: 999px; font-size: 0.78em; font-weight: 800; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,0.7); }' +
         '.ru-card-status-ribbon--watched { background: rgba(22, 163, 74, 0.94); color: #ffffff; border: 1px solid rgba(134, 239, 172, 0.75); }' +
@@ -14923,6 +14925,7 @@
         split_east_asia_menu: getBool('split_east_asia_menu', false),
         gold_accent: getBool('gold_accent', true),
         hide_head_dots: getBool('hide_head_dots', true),
+        strict_clean_header: getBool('strict_clean_header', true),
         torrents_quick_picks: getBool('torrents_quick_picks', true),
         auto_play_single_file: getBool('auto_play_single_file', true),
         auto_play_watching_episode: getBool('auto_play_watching_episode', true),
@@ -15047,6 +15050,10 @@
     }
     if (typeof s.hide_head_dots === 'boolean') {
       setBool('hide_head_dots', s.hide_head_dots);
+      if (typeof applyTorsherVisualPrefs === 'function') applyTorsherVisualPrefs();
+    }
+    if (typeof s.strict_clean_header === 'boolean') {
+      setBool('strict_clean_header', s.strict_clean_header);
       if (typeof applyTorsherVisualPrefs === 'function') applyTorsherVisualPrefs();
     }
     if (typeof s.torrents_quick_picks === 'boolean') setBool('torrents_quick_picks', s.torrents_quick_picks);
@@ -19372,13 +19379,13 @@
         return;
       }
       var gearSvg =
-        '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#facc15" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+        '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
         '<line x1="4" y1="6" x2="20" y2="6"></line>' +
         '<line x1="4" y1="12" x2="20" y2="12"></line>' +
         '<line x1="4" y1="18" x2="20" y2="18"></line>' +
-        '<circle cx="9" cy="6" r="2.4" fill="#facc15" stroke="#facc15"></circle>' +
-        '<circle cx="15" cy="12" r="2.4" fill="#facc15" stroke="#facc15"></circle>' +
-        '<circle cx="10" cy="18" r="2.4" fill="#facc15" stroke="#facc15"></circle>' +
+        '<circle cx="9" cy="6" r="2.4" fill="currentColor" stroke="currentColor"></circle>' +
+        '<circle cx="15" cy="12" r="2.4" fill="currentColor" stroke="currentColor"></circle>' +
+        '<circle cx="10" cy="18" r="2.4" fill="currentColor" stroke="currentColor"></circle>' +
         '</svg>';
       var $btn = $('<div class="head__action selector ru-head-cfg">' + gearSvg + '</div>');
       var lastTap = 0;
@@ -19600,11 +19607,62 @@
     '.ru-head-exit'
   ];
 
+  var headerReorderBusy = false;
+  var headerCleanObserver = null;
+  var headerCleanObservedEl = null;
+
+  function isWhitelistedHeaderElement($el) {
+    if (!$el || !$el.length) return true;
+    if ($el.hasClass('head__split')) return true;
+    for (var i = 0; i < HEADER_ACTION_ORDER.length; i++) {
+      var cls = HEADER_ACTION_ORDER[i].replace(/^\./, '');
+      if ($el.hasClass(cls)) return true;
+    }
+    return false;
+  }
+
+  function enforceCleanHeaderActions($actions) {
+    try {
+      if (typeof window.$ !== 'function') return;
+      $actions = $actions || $('.head__actions');
+      if (!$actions.length) return;
+      var cleanOn = getBool('strict_clean_header', true);
+      $('body').toggleClass('ru-clean-header', cleanOn);
+      $actions.children().each(function () {
+        var $el = $(this);
+        if (isWhitelistedHeaderElement($el)) return;
+        if (cleanOn) {
+          if ($el.hasClass('selector')) {
+            $el.removeClass('selector').attr('data-ru-clean-hidden', '1');
+          }
+        } else {
+          if ($el.attr('data-ru-clean-hidden') === '1') {
+            $el.addClass('selector').removeAttr('data-ru-clean-hidden');
+          }
+        }
+      });
+      var rawEl = $actions[0];
+      if (rawEl && headerCleanObservedEl !== rawEl && typeof MutationObserver === 'function') {
+        if (headerCleanObserver) {
+          try { headerCleanObserver.disconnect(); } catch (eDis) {}
+        }
+        headerCleanObservedEl = rawEl;
+        headerCleanObserver = new MutationObserver(function () {
+          if (headerReorderBusy) return;
+          enforceCleanHeaderActions($actions);
+          reorderHeaderActions($actions);
+        });
+        headerCleanObserver.observe(rawEl, { childList: true });
+      }
+    } catch (e) {}
+  }
+
   function reorderHeaderActions($actions) {
     try {
       if (typeof window.$ !== 'function') return;
       $actions = $actions || $('.head__actions');
       if (!$actions.length) return;
+      enforceCleanHeaderActions($actions);
       var ordered = [];
       for (var i = 0; i < HEADER_ACTION_ORDER.length; i++) {
         var $el = $actions.children(HEADER_ACTION_ORDER[i]).first();
@@ -19623,10 +19681,17 @@
         prevIdx = curIdx;
       }
       if (alreadyOrdered) return;
-      for (var j = 0; j < ordered.length; j++) {
-        $actions.append(ordered[j]);
+      headerReorderBusy = true;
+      try {
+        for (var j = 0; j < ordered.length; j++) {
+          $actions.append(ordered[j]);
+        }
+      } finally {
+        headerReorderBusy = false;
       }
-    } catch (e) {}
+    } catch (e) {
+      headerReorderBusy = false;
+    }
   }
 
   var headerTrafficBootScheduled = false;
@@ -24787,7 +24852,9 @@
       if (typeof window.$ !== 'function') return;
       $('body').toggleClass('ru-gold-theme', getBool('gold_accent', true));
       $('body').toggleClass('ru-hide-head-dots', getBool('hide_head_dots', true));
+      $('body').toggleClass('ru-clean-header', getBool('strict_clean_header', true));
       tagThreeDotHeaderIndicator();
+      if (typeof enforceCleanHeaderActions === 'function') enforceCleanHeaderActions();
     } catch (e) {}
   }
 
@@ -33752,6 +33819,7 @@
       );
       addSettingsTrigger(COMP_UI, 'gold_accent', 'Золотой стиль Торшера', 'Золотистые акценты иконки, прогресс-баров и активных элементов', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'hide_head_dots', 'Скрыть 3-точечный индикатор в шапке', 'Убирает узкую вертикальную иконку из 3 точек рядом с иконкой Торшера', true, applyTorsherVisualPrefs);
+      addSettingsTrigger(COMP_UI, 'strict_clean_header', 'Чистая верхняя панель (скрывать чужие кнопки)', 'Скрывает рекламные, праздничные и сторонние кнопки Lampa в шапке, оставляя только Поиск, Настройки и кнопки Торшера', true, applyTorsherVisualPrefs);
       addSettingsTrigger(COMP_UI, 'lite_mode', 'Режим слабого устройства (Android TV)', 'Отключает заставку, фоновый опрос и облегчает ряды (локально для устройства)', false, markDirty);
       addSettingsButton(COMP_UI, 'combo_hub_btn', '🧩 Конструктор: Моя комбинация', 'Пресеты, выбор рядов, порядок и сброс — всё в одном меню', openComboHubMenu);
 
