@@ -4,9 +4,9 @@
 
   var CORE_API_VERSION = 1;
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.162';
-  var PLUGIN_VER_STR = '0.99.162';
-  var PLUGIN_VER_NUM = 10048;
+  var PLUGIN_VER = 'v0.99.163';
+  var PLUGIN_VER_STR = '0.99.163';
+  var PLUGIN_VER_NUM = 10049;
 
   // --- Pure date helpers (ES5/ES2020, zero Intl) ---
   function pad2(n) {
@@ -2949,8 +2949,8 @@
   var _TCI = (_TC && _TC._internal) ? _TC._internal : {};
 
   var PLUGIN_ID = _TCI.PLUGIN_ID || 'ru_only_main';
-  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.162';
-  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10048;
+  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.163';
+  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10049;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -4657,11 +4657,16 @@
         '.ru-tor-quick-row::-webkit-scrollbar { display: none; }' +
         '.ru-tor-quick-card { flex: 0 0 auto; width: 8.6em; height: 12.9em; aspect-ratio: 2 / 3; border-radius: 0.68em; overflow: hidden !important; position: relative; background-color: #151922; background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; background-clip: padding-box !important; border: 0; box-sizing: border-box; transition: transform 0.14s ease, box-shadow 0.14s ease; cursor: pointer; }' +
         '.ru-tor-quick-card img { display: block !important; width: 100% !important; height: 100% !important; max-width: 100% !important; max-height: 100% !important; object-fit: fill !important; border-radius: inherit !important; background: transparent !important; }' +
-        '.head__action.ru-head-travel { position: relative; }' +
-        '.head__action.ru-head-travel.is-active { color: #facc15 !important; background: rgba(250, 204, 21, 0.18) !important; box-shadow: inset 0 0 0 1.5px rgba(250, 204, 21, 0.65); }' +
-        '.head__action.ru-head-travel.is-active.focus, .head__action.ru-head-travel.is-active:hover { background: #facc15 !important; color: #111827 !important; }' +
-        '.ru-head-travel__dot { position: absolute; right: 0.22em; top: 0.22em; width: 0.42em; height: 0.42em; border-radius: 50%; background: #facc15; box-shadow: 0 0 6px rgba(250, 204, 21, 0.9); display: none; }' +
+        '.head__action.ru-head-travel { position: relative; width: auto !important; min-width: 2.55em; padding: 0 0.46em !important; border-radius: 0.48em; display: flex; align-items: center; justify-content: center; color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.22); box-sizing: border-box; }' +
+        '.ru-head-travel__label { display: inline-block; font-size: 0.72em; font-weight: 800; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; }' +
+        '.head__action.ru-head-travel.focus, .head__action.ru-head-travel:hover { border-color: rgba(255, 255, 255, 0.65); }' +
+        '.head__action.ru-head-travel.is-active { color: #facc15 !important; background: rgba(250, 204, 21, 0.18) !important; border-color: rgba(250, 204, 21, 0.72) !important; box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.45); }' +
+        '.head__action.ru-head-travel.is-active.focus, .head__action.ru-head-travel.is-active:hover { background: #facc15 !important; color: #111827 !important; border-color: #facc15 !important; }' +
+        '.ru-head-travel__dot { position: absolute; right: 0.18em; top: 0.18em; width: 0.36em; height: 0.36em; border-radius: 50%; background: #facc15; box-shadow: 0 0 6px rgba(250, 204, 21, 0.9); display: none; }' +
         '.head__action.ru-head-travel.is-active .ru-head-travel__dot { display: block; }' +
+        '.head__action.ru-head-exit { position: relative; display: flex; align-items: center; justify-content: center; color: #e2e8f0; }' +
+        '.head__action.ru-head-exit svg { width: 1.38em; height: 1.38em; display: block; }' +
+        '.head__action.ru-head-exit.focus, .head__action.ru-head-exit:hover { color: #f87171 !important; }' +
         '.ru-tor-quick-card.focus, .ru-tor-quick-card:hover { transform: scale(1.04); box-shadow: 0 0 0 2.5px #facc15, 0 8px 20px rgba(0,0,0,0.55); z-index: 2; }' +
         '.torrent-item.ru-tor-cam-dim { opacity: 0.62; }' +
         '.ru-card-quick-torrents { margin: 1.05em 0 0.35em 0; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box; clear: both; }' +
@@ -19390,12 +19395,9 @@
           openCategoryManageMenu(m);
         }
       });
-      var $best = $actions.find('.ru-head-best12m').first();
-      var $accBtn = $actions.find('.ru-head-account').first();
-      if ($best.length) $best.before($btn);
-      else if ($accBtn.length) $accBtn.before($btn);
-      else $actions.append($btn);
+      $actions.append($btn);
       updateHeaderCategoryGearIcon();
+      reorderHeaderActions($actions);
     } catch (e) {}
   }
 
@@ -19460,15 +19462,26 @@
         } catch (err) {}
       });
 
-      var $accBtn = $actions.find('.ru-head-account').first();
-      var $profile = $actions.find('.open--profile').first();
-      if ($accBtn.length) $accBtn.before($btn);
-      else if ($profile.length) $profile.before($btn);
-      else $actions.append($btn);
-
+      $actions.append($btn);
       updateHeaderBest12mIcon();
+      reorderHeaderActions($actions);
     } catch (e) {
       logWarn('injectHeaderBest12mButton', e);
+    }
+  }
+
+  function getTravelModeQualityBadgeText() {
+    try {
+      var pid = typeof getTravelModePresetId === 'function' ? getTravelModePresetId() : 'lite_sd';
+      if (pid === 'fast_720') return '720p';
+      if (pid === 'mobile_eco') return '1080p';
+      if (pid === 'max_seeders') return 'MAX';
+      var pInfo = typeof getTravelModePresetInfo === 'function' ? getTravelModePresetInfo() : null;
+      var res = pInfo && pInfo.cfg && pInfo.cfg.resolution ? String(pInfo.cfg.resolution) : '';
+      if (res && /^\d{3,4}$/.test(res)) return res + 'p';
+      return '480p';
+    } catch (e) {
+      return '480p';
     }
   }
 
@@ -19479,9 +19492,12 @@
       if (!$btn.length) return;
       var active = typeof isTravelModeActive === 'function' && isTravelModeActive();
       $btn.toggleClass('is-active', active);
+      var qLabel = getTravelModeQualityBadgeText();
+      var $lbl = $btn.find('.ru-head-travel__label');
+      if ($lbl.length) $lbl.text(qLabel);
       var pInfo = typeof getTravelModePresetInfo === 'function' ? getTravelModePresetInfo() : { shortName: 'SD / 480p' };
       var rem = (active && typeof getTravelModeRemainingText === 'function') ? (' (' + getTravelModeRemainingText() + ')') : '';
-      $btn.attr('title', active ? ('В дороге: ВКЛ · ' + pInfo.shortName + rem) : ('Режим «В дороге» (' + pInfo.shortName + ')'));
+      $btn.attr('title', active ? ('В дороге: ВКЛ · ' + qLabel + ' · ' + pInfo.shortName + rem) : ('Режим «В дороге» (' + qLabel + ')'));
     } catch (e) {}
   }
 
@@ -19493,16 +19509,13 @@
       var $existing = $actions.find('.ru-head-travel');
       if ($existing.length) {
         updateHeaderTravelButton();
+        reorderHeaderActions($actions);
         return;
       }
+      var qLabel = getTravelModeQualityBadgeText();
       var $btn = $(
         '<div class="head__action selector ru-head-travel" title="Режим «В дороге»">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-            '<path d="M5 17h14v-5l-2-5H7l-2 5v5z"></path>' +
-            '<circle cx="7.5" cy="17" r="1.5" fill="currentColor"></circle>' +
-            '<circle cx="16.5" cy="17" r="1.5" fill="currentColor"></circle>' +
-            '<path d="M5 12h14"></path>' +
-          '</svg>' +
+          '<span class="ru-head-travel__label">' + qLabel + '</span>' +
           '<span class="ru-head-travel__dot"></span>' +
         '</div>'
       );
@@ -19521,19 +19534,99 @@
           var pInfo = typeof getTravelModePresetInfo === 'function' ? getTravelModePresetInfo() : { shortName: 'SD / 480p' };
           if (typeof noty === 'function') {
             noty(nextOn
-              ? ('🚗 Режим «В дороге» включён на 24 ч (' + pInfo.shortName + ')')
-              : '🏠 Режим «В дороге» выключен (возвращён домашний профиль)');
+              ? ('Режим «В дороге» включён на 24 ч (' + pInfo.shortName + ')')
+              : 'Режим «В дороге» выключен (возвращён домашний профиль)');
           }
           updateHeaderTravelButton();
         }
       });
-      var $bestBtn = $actions.find('.ru-head-best12m').first();
-      if ($bestBtn.length) $bestBtn.after($btn);
-      else $actions.prepend($btn);
+      $actions.append($btn);
       updateHeaderTravelButton();
+      reorderHeaderActions($actions);
     } catch (e) {
       logWarn('injectHeaderTravelButton', e);
     }
+  }
+
+  function injectHeaderExitButton($actions) {
+    try {
+      if (typeof window.$ !== 'function') return;
+      $actions = $actions || $('.head__actions');
+      if (!$actions.length) return;
+      if ($actions.find('.ru-head-exit').length) {
+        reorderHeaderActions($actions);
+        return;
+      }
+      var exitSvg =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>' +
+          '<polyline points="16 17 21 12 16 7"></polyline>' +
+          '<line x1="21" y1="12" x2="9" y2="12"></line>' +
+        '</svg>';
+      var $btn = $('<div class="head__action selector ru-head-exit" title="Выход из Lampa">' + exitSvg + '</div>');
+      var lastTap = 0;
+      $btn.on('hover:enter click', function (ev) {
+        if (ev) {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        }
+        var now = Date.now();
+        if (now - lastTap < 320) return;
+        lastTap = now;
+        if (typeof openTorsherExitModal === 'function') {
+          openTorsherExitModal('head');
+        } else if (typeof exitLampaAppSafe === 'function') {
+          exitLampaAppSafe();
+        }
+      });
+      $actions.append($btn);
+      reorderHeaderActions($actions);
+    } catch (e) {
+      logWarn('injectHeaderExitButton', e);
+    }
+  }
+
+  // Единый порядок кнопок верхней панели (Вариант 2):
+  // Поиск · 12 мес · 480p/720p/1080p · (Друзья) · Витрина · Настройки · Справка · Профиль+Светофор · Выход
+  var HEADER_ACTION_ORDER = [
+    '.open--search',
+    '.ru-head-best12m',
+    '.ru-head-travel',
+    '.ru-head-friends',
+    '.ru-head-cfg',
+    '.open--settings',
+    '.ru-head-help',
+    '.ru-head-account',
+    '.ru-head-exit'
+  ];
+
+  function reorderHeaderActions($actions) {
+    try {
+      if (typeof window.$ !== 'function') return;
+      $actions = $actions || $('.head__actions');
+      if (!$actions.length) return;
+      var ordered = [];
+      for (var i = 0; i < HEADER_ACTION_ORDER.length; i++) {
+        var $el = $actions.children(HEADER_ACTION_ORDER[i]).first();
+        if ($el.length) ordered.push($el[0]);
+      }
+      if (ordered.length < 2) return;
+      var domKids = $actions.children().toArray();
+      var prevIdx = -1;
+      var alreadyOrdered = true;
+      for (var k = 0; k < ordered.length; k++) {
+        var curIdx = domKids.indexOf(ordered[k]);
+        if (curIdx <= prevIdx) {
+          alreadyOrdered = false;
+          break;
+        }
+        prevIdx = curIdx;
+      }
+      if (alreadyOrdered) return;
+      for (var j = 0; j < ordered.length; j++) {
+        $actions.append(ordered[j]);
+      }
+    } catch (e) {}
   }
 
   var headerTrafficBootScheduled = false;
@@ -19582,7 +19675,7 @@
       // Скрываем кнопку «Добавить друга» / «Совместный просмотр» независимо от сборки Lampa
       $actions.find('.head__action').each(function () {
         var $el = $(this);
-        if ($el.hasClass('ru-head-account') || $el.hasClass('ru-head-traffic') || $el.hasClass('ru-head-help') || $el.hasClass('ru-head-travel') || $el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('full--screen')) return;
+        if ($el.hasClass('ru-head-account') || $el.hasClass('ru-head-traffic') || $el.hasClass('ru-head-help') || $el.hasClass('ru-head-travel') || $el.hasClass('ru-head-exit') || $el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('full--screen')) return;
         var meta = (($el.attr('class') || '') + ' ' + ($el.attr('data-action') || '') + ' ' + ($el.attr('title') || '') + ' ' + ($el.attr('aria-label') || '')).toLowerCase();
         if (/friend|invite|broadcast|друг/.test(meta)) {
           $el.css('display', 'none');
@@ -19597,35 +19690,72 @@
         injectHeaderTrafficLightButton($actions);
         updateHeaderAccountIcon();
         if (typeof injectHeaderHelpButton === 'function') injectHeaderHelpButton($actions);
+        injectHeaderExitButton($actions);
+        reorderHeaderActions($actions);
         return;
       }
 
       var $btn = $(
-        '<div class="head__action selector ru-head-account">' +
+        '<div class="head__action selector ru-head-account" title="Профиль Торшера (долгое нажатие — светофор)">' +
           '<span class="ru-head-account__ico"></span>' +
           '<span class="ru-head-dot ru-head-dot--local"></span>' +
         '</div>'
       );
 
       var lastClickAt = 0;
+      var lastLongAt = 0;
+      var holdTimer = null;
+
+      function triggerTrafficLightLongPress(ev) {
+        if (ev) {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        }
+        lastLongAt = Date.now();
+        if (typeof openSystemTrafficLightModal === 'function') {
+          openSystemTrafficLightModal(function () { backToController('content'); });
+        }
+      }
+
+      $btn.on('hover:long', function (ev) {
+        triggerTrafficLightLongPress(ev);
+      });
+
+      $btn.on('pointerdown touchstart mousedown', function (ev) {
+        if (ev && ev.type === 'mousedown' && ev.button && ev.button !== 0) return;
+        if (holdTimer) clearTimeout(holdTimer);
+        holdTimer = setTimeout(function () {
+          holdTimer = null;
+          triggerTrafficLightLongPress(ev);
+        }, 500);
+      });
+
+      $btn.on('pointerup pointercancel pointerleave touchend touchcancel mouseup mouseleave', function () {
+        if (holdTimer) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+      });
+
       $btn.on('hover:enter click', function (ev) {
         if (ev) {
           if (typeof ev.preventDefault === 'function') ev.preventDefault();
           if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
         }
         var t = Date.now();
+        if (t - lastLongAt < 500) return;
         if (t - lastClickAt < 320) return;
         lastClickAt = t;
         openAccountQuickMenu();
       });
 
-      var $profile = $actions.find('.open--profile').first();
-      if ($profile.length) $profile.after($btn);
-      else $actions.append($btn);
+      $actions.append($btn);
 
       injectHeaderTrafficLightButton($actions);
       updateHeaderAccountIcon();
       if (typeof injectHeaderHelpButton === 'function') injectHeaderHelpButton($actions);
+      injectHeaderExitButton($actions);
+      reorderHeaderActions($actions);
     } catch (e) {
       logWarn('injectHeaderAccountButton', e);
     }
@@ -24632,10 +24762,10 @@
     try {
       if (typeof window.$ !== 'function') return;
       $('.head__markers, .head__marker, .head__status').addClass('ru-head-three-dots');
-      $('.ru-head-cfg, .ru-head-account, .ru-head-traffic, .ru-head-best12m, .ru-head-friends, .ru-head-help').removeClass('ru-head-three-dots');
+      $('.ru-head-cfg, .ru-head-account, .ru-head-traffic, .ru-head-best12m, .ru-head-friends, .ru-head-help, .ru-head-travel, .ru-head-exit').removeClass('ru-head-three-dots');
       $('.head .head__action, .head__body > div').each(function () {
         var $el = $(this);
-        if ($el.hasClass('ru-head-cfg') || $el.hasClass('ru-head-account') || $el.hasClass('ru-head-traffic') || $el.hasClass('ru-head-best12m') || $el.hasClass('ru-head-friends') || $el.hasClass('ru-head-help')) return;
+        if ($el.hasClass('ru-head-cfg') || $el.hasClass('ru-head-account') || $el.hasClass('ru-head-traffic') || $el.hasClass('ru-head-best12m') || $el.hasClass('ru-head-friends') || $el.hasClass('ru-head-help') || $el.hasClass('ru-head-travel') || $el.hasClass('ru-head-exit')) return;
         if ($el.hasClass('head__logo') || $el.hasClass('head__title') || $el.hasClass('head__time') || $el.hasClass('head__actions') || $el.hasClass('head__menu-icon')) return;
         if ($el.hasClass('open--search') || $el.hasClass('open--settings') || $el.hasClass('open--profile') || $el.hasClass('full--screen') || $el.hasClass('open--feed')) return;
         var cls = String(this.className || '');
@@ -27490,10 +27620,9 @@
       $btn.on('hover:enter', function () {
         openFriendsMainMenu();
       });
-      var $acc = $actions.find('.ru-head-account').first();
-      if ($acc.length) $acc.before($btn);
-      else $actions.append($btn);
+      $actions.append($btn);
       updateHeaderFriendsBadge();
+      if (typeof reorderHeaderActions === 'function') reorderHeaderActions($actions);
     } catch (e) {
       logWarn('injectHeaderFriendsButton', e);
     }
@@ -31757,9 +31886,8 @@
         lastTap = now;
         openTorsherHelpOverlay();
       });
-      var $anchor = $actions.find('.ru-head-account').first();
-      if ($anchor.length) $anchor.after($btn);
-      else $actions.append($btn);
+      $actions.append($btn);
+      if (typeof reorderHeaderActions === 'function') reorderHeaderActions($actions);
     } catch (e) {
       logWarn('injectHeaderHelpButton', e);
     }
@@ -33668,7 +33796,7 @@
         { id: 'public_parsers_btn', name: 'Публичные парсеры', desc: 'Выбор активного парсера, проверка доступности и авто-резерв без сервера', onChange: openPublicParsersMenu },
         { id: 'best_torrent_btn', name: 'Автоподбор лучшего торрента (Play)', desc: 'Пресеты качества, битрейт, русская дорожка, DV/HDR (локально для этого устройства)', onChange: openBestTorrentSettingsMenu }
       ]);
-      addSettingsSelect(COMP_TORRENTS, 'travel_mode_preset', 'Пресет режима «В дороге» (кнопка 🚗 в шапке)', 'Качество, которое включается на 24 ч при нажатии кнопки «В дороге» (по умолчанию SD для минимума ГБ и максимума сидов)', {
+      addSettingsSelect(COMP_TORRENTS, 'travel_mode_preset', 'Пресет режима «В дороге» (кнопка качества в шапке)', 'Качество, которое включается на 24 ч при нажатии кнопки «В дороге» (по умолчанию SD для минимума ГБ и максимума сидов)', {
         lite_sd: 'SD / 480p (минимум ГБ + макс. сидов)',
         fast_720: '720p (до 5 Мбит/с + макс. сидов)',
         mobile_eco: '1080p Эконом (до 6 Мбит/с)',
