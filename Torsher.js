@@ -4,9 +4,9 @@
 
   var CORE_API_VERSION = 1;
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.170';
-  var PLUGIN_VER_STR = '0.99.170';
-  var PLUGIN_VER_NUM = 10056;
+  var PLUGIN_VER = 'v0.99.171';
+  var PLUGIN_VER_STR = '0.99.171';
+  var PLUGIN_VER_NUM = 10057;
 
   // --- Pure date helpers (ES5/ES2020, zero Intl) ---
   function pad2(n) {
@@ -2949,8 +2949,8 @@
   var _TCI = (_TC && _TC._internal) ? _TC._internal : {};
 
   var PLUGIN_ID = _TCI.PLUGIN_ID || 'ru_only_main';
-  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.170';
-  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10056;
+  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.171';
+  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10057;
 
   // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
   // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
@@ -13033,8 +13033,6 @@
       if (window.Lampa && Lampa.Player && Lampa.Player.listener) {
         // Событийная модель синхронизации таймкодов плеера (Этап 3, v0.99.136 — без фонового setInterval)
         var playerActiveForTimeline = false;
-        var playerEndedNaturally = false;
-        var pendingExternalMovieModalClose = null;
         var lastProgressSyncAt = 0;
         var onPlayerTimeUpdate = function (eTuPayload) {
           try {
@@ -13067,15 +13065,7 @@
               markCardAsWatching(pCard, pTor || null);
             }, 0);
             playerActiveForTimeline = true;
-            playerEndedNaturally = false;
             lastProgressSyncAt = Date.now();
-            try {
-              var startCardRef = pCard || activeTorrentSessionCard || lastOpenedCard || null;
-              var startIsTv = !!(startCardRef && typeof isCardTv === 'function' && isCardTv(startCardRef));
-              pendingExternalMovieModalClose = (!startIsTv && startCardRef)
-                ? { card: startCardRef, at: Date.now() }
-                : null;
-            } catch (eExtM) {}
             startIntroDbForPlayerEvent(e, pCard);
           } catch (err) {
             logWarn('playerStart', err);
@@ -13087,7 +13077,6 @@
         }
         Lampa.Player.listener.follow('ended', function () {
           try {
-            playerEndedNaturally = true;
             cleanupIntroDbOverlay(true);
             if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
             if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_ended', true);
@@ -13108,140 +13097,6 @@
           }
         });
         var lastFilesModalRecoveryAt = 0;
-        var lastSingleMovieModalCloseAt = 0;
-
-        function evaluateCurrentPlaybackAutoWatchedNow() {
-          try {
-            if (typeof evaluateAutoMarkWatched !== 'function' || !window.Lampa || !Lampa.Storage) return false;
-            var fvEnd = Lampa.Storage.get('file_view', {}) || {};
-            var endRec = null;
-            if (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.timelineHash && fvEnd[activePlaybackMeta.timelineHash]) {
-              endRec = fvEnd[activePlaybackMeta.timelineHash];
-            }
-            if (!endRec) {
-              var lastH = (typeof getLastPlayedTimelineHash === 'function') ? getLastPlayedTimelineHash() : '';
-              if (lastH && fvEnd[lastH]) endRec = fvEnd[lastH];
-            }
-            if (endRec) return !!evaluateAutoMarkWatched(endRec);
-          } catch (eAwNow) {}
-          return false;
-        }
-
-        function isSingleFileMovieModal($modal, pCard, isTvFlag) {
-          try {
-            if (!$modal || !$modal.length) return false;
-            if (isTvFlag) return false;
-            if (pCard && typeof isCardTv === 'function' && isCardTv(pCard)) return false;
-            // Наличие .torrent-file / .torrent-serial внутри модалки — 100% уникальная сигнатура окна состава торрента
-            // (в Lampa .modal__title часто содержит название фильма/раздачи, а не слово «Файлы»)
-            var $rows = $modal.find('.torrent-file:not(.hide), .torrent-serial:not(.hide)');
-            if (!$rows.length) $rows = $modal.find('.torrent-file, .torrent-serial');
-            if (!$rows.length) return false;
-            var mText = String($modal.text() || '').toLowerCase();
-            if (mText.indexOf('время ожидания истекло') !== -1 || mText.indexOf('timeout') !== -1) return false;
-            if ($rows.length === 1) return true;
-            // Если в раздаче фильма кроме основного файла есть только сэмпл / трейлер / бонус — считаем его 1-файловым фильмом
-            var mainVideoCount = 0;
-            $rows.each(function () {
-              var txt = String($(this).text() || '').toLowerCase();
-              if (!/\b(sample|trailer|featurette|extras?)\b|трейлер|бонус/i.test(txt)) {
-                mainVideoCount += 1;
-              }
-            });
-            return mainVideoCount === 1;
-          } catch (eSm) {
-            return false;
-          }
-        }
-
-        function closeSingleFileMovieFilesModalIfNeeded(opts) {
-          try {
-            if (Date.now() - lastSingleMovieModalCloseAt < 600) return false;
-            if (typeof isAutoPlaySingleFileEnabled === 'function' && !isAutoPlaySingleFileEnabled()) return false;
-            if (typeof window.$ !== 'function') return false;
-            if (window.Lampa && Lampa.Player && typeof Lampa.Player.opened === 'function' && Lampa.Player.opened()) return false;
-            var act = getActiveAct();
-            var pCard = (opts && opts.card) ||
-              (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.card) ||
-              activeTorrentSessionCard ||
-              lastOpenedCard ||
-              (act && (act.movie || act.card)) ||
-              null;
-            var isTvFlag = !!(
-              (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.isTv) ||
-              (pCard && typeof isCardTv === 'function' && isCardTv(pCard))
-            );
-            if (isTvFlag) return false;
-            var $modal = $('.modal:not(.hide)').last();
-            if (!isSingleFileMovieModal($modal, pCard, isTvFlag)) return false;
-
-            lastSingleMovieModalCloseAt = Date.now();
-            pendingExternalMovieModalClose = null;
-            if (typeof singleFileAutoPlayGen !== 'undefined' && typeof singleFileAutoPlayedGen !== 'undefined') {
-              singleFileAutoPlayedGen = singleFileAutoPlayGen;
-            }
-            var movieFinished = !!(
-              playerEndedNaturally ||
-              (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.autoMarked) ||
-              (pCard && typeof isCardWatched === 'function' && isCardWatched(pCard))
-            );
-            try {
-              if (window.Lampa && Lampa.Modal && typeof Lampa.Modal.close === 'function') {
-                Lampa.Modal.close();
-              }
-            } catch (eMcClose) {}
-
-            // Вариант 2: если фильм запускали вручную из списка торрентов и он досмотрен — сразу возвращаемся на карточку/назад
-            if (act && act.component === 'torrents' && movieFinished && window.Lampa && Lampa.Activity && typeof Lampa.Activity.backward === 'function') {
-              setTimeout(function () {
-                try {
-                  var curAct = getActiveAct();
-                  if (curAct && curAct.component === 'torrents') {
-                    Lampa.Activity.backward();
-                  }
-                } catch (eBw) {}
-              }, 110);
-            } else {
-              setTimeout(function () {
-                if (typeof restoreSafeLampaController === 'function') {
-                  restoreSafeLampaController('content');
-                }
-              }, 70);
-            }
-            return true;
-          } catch (eCloseSm) {
-            logWarn('closeSingleFileMovieFilesModalIfNeeded', eCloseSm);
-            return false;
-          }
-        }
-
-        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !window.__ru_single_movie_vis_guard) {
-          window.__ru_single_movie_vis_guard = true;
-          var onReturnFromExternalMoviePlayer = function () {
-            try {
-              if (!pendingExternalMovieModalClose) return;
-              if (Date.now() - pendingExternalMovieModalClose.at > 6 * 3600 * 1000) {
-                pendingExternalMovieModalClose = null;
-                return;
-              }
-              var snap = pendingExternalMovieModalClose;
-              setTimeout(function () {
-                evaluateCurrentPlaybackAutoWatchedNow();
-                closeSingleFileMovieFilesModalIfNeeded({ card: snap.card, fromVisibility: true });
-              }, 180);
-              setTimeout(function () {
-                closeSingleFileMovieFilesModalIfNeeded({ card: snap.card, fromVisibility: true });
-              }, 480);
-            } catch (eVisM) {}
-          };
-          document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'visible') onReturnFromExternalMoviePlayer();
-          });
-          document.addEventListener('resume', onReturnFromExternalMoviePlayer, false);
-          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-            window.addEventListener('focus', onReturnFromExternalMoviePlayer, false);
-          }
-        }
 
         Lampa.Player.listener.follow('destroy', function () {
           try {
@@ -13249,7 +13104,6 @@
             playerActiveForTimeline = false;
             timelineDataRev += 1;
             if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
-            evaluateCurrentPlaybackAutoWatchedNow();
             scheduleUiTask('player_destroy_sync', function () {
               if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
               if (typeof recordCardProgressBridge === 'function') {
@@ -13273,7 +13127,7 @@
                     if (bRec && Number(bRec.time || 0) > 5) {
                       var bS = (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.isTv) ? (Number(activePlaybackMeta.season) || 0) : 0;
                       var bE = (typeof activePlaybackMeta !== 'undefined' && activePlaybackMeta && activePlaybackMeta.isTv) ? (Number(activePlaybackMeta.episode) || 0) : 0;
-                      recordCardProgressBridge(pCard, bRec.time, bRec.duration, bS, bE);
+                      recordCardProgressBridge(pCard, bRec.time, bRec.duration, bS, bE, true);
                     }
                   }
                 } catch (eBridge) {}
@@ -13334,17 +13188,6 @@
             }
             isUserTouching = false;
             lastScrollAt = 0;
-            var tryAutoCloseSingleMovieModal = function () {
-              if (!recoveredThisDestroy && closeSingleFileMovieFilesModalIfNeeded()) {
-                if (settingsDirty || startModeDirty || watchingRowDirty) {
-                  applyDirtySettings(true);
-                } else if (typeof patchVisibleTimelineBadges === 'function') {
-                  patchVisibleTimelineBadges();
-                }
-              }
-            };
-            scheduleUiTask('player_destroy_movie_return', tryAutoCloseSingleMovieModal, 90);
-            scheduleUiTask('player_destroy_movie_return_2', tryAutoCloseSingleMovieModal, 360);
             scheduleUiTask('player_destroy_850', function () {
               if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
               if (typeof syncTimelineIfChanged === 'function') syncTimelineIfChanged('player_stop', true);
@@ -17169,6 +17012,14 @@
         var tv = tlObj[tk];
         if (tv) tlDig.push(tk + ':' + (Number(tv.time) || 0) + ':' + (Number(tv.percent) || 0));
       }
+      var cpObj = snap.card_progress && typeof snap.card_progress === 'object' ? snap.card_progress : {};
+      var cpKeys = Object.keys(cpObj).sort();
+      var cpDig = [];
+      for (var ci = 0; ci < cpKeys.length; ci++) {
+        var ck = cpKeys[ci];
+        var cv = cpObj[ck];
+        if (cv) cpDig.push(ck + ':' + (Number(cv.time) || 0) + ':' + (Number(cv.percent) || 0));
+      }
       return JSON.stringify({
         s: sCopy,
         w: (snap.watching_list || []).map(function (c) {
@@ -17178,7 +17029,8 @@
         f: (snap.favorites_list || []).map(getCardKey),
         d: (snap.watched_list || []).map(getCardKey),
         h: (snap.hidden_list || []).map(getCardKey),
-        t: tlDig
+        t: tlDig,
+        cp: cpDig
       });
     } catch (e) {
       return '';
@@ -17208,6 +17060,13 @@
         var tk = tlKeys[i];
         var tv = tlObj[tk];
         if (tv) out.push(tk + ':' + (Number(tv.time) || 0) + ':' + (Number(tv.percent) || 0));
+      }
+      var cpObj = snap && snap.card_progress && typeof snap.card_progress === 'object' ? snap.card_progress : {};
+      var cpKeys = Object.keys(cpObj).sort();
+      for (var ci = 0; ci < cpKeys.length; ci++) {
+        var ck = cpKeys[ci];
+        var cv = cpObj[ck];
+        if (cv) out.push('cp:' + ck + ':' + (Number(cv.time) || 0) + ':' + (Number(cv.percent) || 0));
       }
       return out.join('|');
     } catch (e) {
@@ -17459,7 +17318,10 @@
   function syncActiveAccount(opts) {
     opts = opts || {};
     var acc = getActiveAccount();
-    if (!acc) return;
+    if (!acc) {
+      if (typeof opts._onDone === 'function') opts._onDone('no_account');
+      return;
+    }
 
     var server = getEffectiveServerUrl(acc);
     var key = String(acc.token || acc.key || '').trim();
@@ -17713,6 +17575,10 @@
 
       if (!hasRemote || mergedDig !== remoteDig || acc.dirty) {
         sendSyncPut(endpoint, key, merged, hasRemote, remoteData, function (resSt, putEtag) {
+          if (isStaleAccountSync()) {
+            if (typeof opts._onDone === 'function') opts._onDone('stale');
+            return;
+          }
           if (resSt === 'ok' && putEtag) syncLastEtagByAcc[acc.id] = putEtag;
           syncInProgress = false;
           setSyncVisualStatus(resSt);
@@ -21429,6 +21295,7 @@
                     }
                     if (tlH && window.Lampa && Lampa.Storage) {
                       fvCur[tlH] = {
+                        hash: tlH,
                         time: Number(cpV.time),
                         duration: Number(cpV.duration || (fvCur[tlH] && fvCur[tlH].duration) || 0),
                         percent: Number(cpV.percent || 0)
@@ -30496,9 +30363,14 @@
     }
   }
 
+  var CARD_PROGRESS_RECENT_WINDOW_MS = 72 * 60 * 60 * 1000;
+  var MAX_CARD_PROGRESS_ITEMS = 400;
+  var lastCardProgressWriteAt = 0;
+
   function saveCardProgressMap(map) {
     try {
       Lampa.Storage.set(getCardProgressStorageKey(), map || {});
+      if (typeof invalidateFileViewCache === 'function') invalidateFileViewCache();
     } catch (e) {}
   }
 
@@ -30510,23 +30382,71 @@
         if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
         var v = src[k];
         if (!v || typeof v !== 'object') continue;
-        var ts = Number(v.updatedAt || 0) || 0;
-        var pct = Number(v.percent || 0) || 0;
-        if (!out[k] || ts > Number(out[k].updatedAt || 0) || (ts === Number(out[k].updatedAt || 0) && pct > Number(out[k].percent || 0))) {
+        var t = Math.max(0, Math.round(Number(v.time) || 0));
+        var d = Math.max(0, Math.round(Number(v.duration) || 0));
+        var pct = Math.max(0, Math.min(100, Number(v.percent || 0) || 0));
+        var ts = Math.max(0, Number(v.updatedAt || 0) || 0);
+        if (t <= 0 && pct <= 0) continue;
+        var prev = out[k];
+        if (!prev) {
           out[k] = {
-            time: Math.max(0, Number(v.time) || 0),
-            duration: Math.max(0, Number(v.duration) || 0),
-            percent: Math.max(0, Math.min(100, pct)),
+            time: t,
+            duration: d,
+            percent: pct,
             season: Number(v.season || 0) || 0,
             episode: Number(v.episode || 0) || 0,
             updatedAt: ts || Date.now()
           };
+        } else {
+          var curAhead = (t > prev.time + 2) || (Math.abs(t - prev.time) <= 2 && pct > prev.percent);
+          var prevAhead = (prev.time > t + 2) || (Math.abs(t - prev.time) <= 2 && prev.percent > pct);
+          var tsDiff = Math.abs(ts - prev.updatedAt);
+          var maxTs = Math.max(ts, prev.updatedAt);
+          if (curAhead) {
+            if (ts >= prev.updatedAt || tsDiff <= CARD_PROGRESS_RECENT_WINDOW_MS) {
+              out[k] = {
+                time: t,
+                duration: d || prev.duration,
+                percent: pct,
+                season: Number(v.season || 0) || prev.season,
+                episode: Number(v.episode || 0) || prev.episode,
+                updatedAt: maxTs
+              };
+            }
+          } else if (prevAhead) {
+            if (ts > prev.updatedAt && tsDiff > CARD_PROGRESS_RECENT_WINDOW_MS) {
+              out[k] = {
+                time: t,
+                duration: d,
+                percent: pct,
+                season: Number(v.season || 0) || 0,
+                episode: Number(v.episode || 0) || 0,
+                updatedAt: ts
+              };
+            } else {
+              out[k].updatedAt = maxTs;
+            }
+          } else if (ts > prev.updatedAt) {
+            out[k] = {
+              time: t,
+              duration: d || prev.duration,
+              percent: pct,
+              season: Number(v.season || 0) || prev.season,
+              episode: Number(v.episode || 0) || prev.episode,
+              updatedAt: ts
+            };
+          }
         }
       }
     }
     ingest(localMap);
     ingest(remoteMap);
-    return out;
+    var keys = Object.keys(out);
+    if (keys.length <= MAX_CARD_PROGRESS_ITEMS) return out;
+    keys.sort(function (a, b) { return (Number(out[b].updatedAt) || 0) - (Number(out[a].updatedAt) || 0); });
+    var trimmed = {};
+    for (var i = 0; i < MAX_CARD_PROGRESS_ITEMS; i++) trimmed[keys[i]] = out[keys[i]];
+    return trimmed;
   }
 
   function makeCardProgressKey(card, season, episode) {
@@ -30538,22 +30458,33 @@
     return (isTv ? 't:' : 'm:') + card.id;
   }
 
-  function recordCardProgressBridge(card, time, duration, season, episode) {
+  function recordCardProgressBridge(card, time, duration, season, episode, force) {
     try {
       var key = makeCardProgressKey(card, season, episode);
       if (!key) return;
-      var t = Math.max(0, Number(time) || 0);
-      var d = Math.max(0, Number(duration) || 0);
+      var t = Math.max(0, Math.round(Number(time) || 0));
+      var d = Math.max(0, Math.round(Number(duration) || 0));
       var pct = d > 0 ? Math.round((t / d) * 1000) / 10 : 0;
       if (t < 5 && pct < 1) return;
+      var nowTs = Date.now();
       var map = getCardProgressMap();
+      var prev = map[key];
+      if (prev && typeof prev === 'object') {
+        var prevT = Number(prev.time || 0) || 0;
+        var prevTs = Number(prev.updatedAt || 0) || 0;
+        // Не затираем более дальний прогресс ранним тиком старта в пределах 72 часов
+        if (prevT > t + 5 && (nowTs - prevTs) <= CARD_PROGRESS_RECENT_WINDOW_MS) return;
+        // Троттлинг записи на каждом тике Lampa.Timeline.update (раз в 10 сек, кроме force=true)
+        if (!force && Math.abs(t - prevT) < 5 && (nowTs - lastCardProgressWriteAt) < 10000) return;
+      }
+      lastCardProgressWriteAt = nowTs;
       map[key] = {
-        time: Math.round(t),
-        duration: Math.round(d),
+        time: t,
+        duration: d || (prev && Number(prev.duration)) || 0,
         percent: pct,
         season: Number(season || 0) || 0,
         episode: Number(episode || 0) || 0,
-        updatedAt: Date.now()
+        updatedAt: nowTs
       };
       saveCardProgressMap(map);
     } catch (e) {}
@@ -30587,6 +30518,7 @@
         var cur = fv[hKey];
         if (!cur || Number(cur.time || 0) < rec.time - 5) {
           fv[hKey] = {
+            hash: hKey,
             time: rec.time,
             duration: rec.duration || (cur && cur.duration) || 0,
             percent: rec.percent || 0
