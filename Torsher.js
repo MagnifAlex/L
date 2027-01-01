@@ -4,9 +4,9 @@
 
   var CORE_API_VERSION = 1;
   var PLUGIN_ID = 'ru_only_main';
-  var PLUGIN_VER = 'v0.99.171';
+  var PLUGIN_VER = 'v0.99.172';
   var PLUGIN_VER_STR = '0.99.171';
-  var PLUGIN_VER_NUM = 10057;
+  var PLUGIN_VER_NUM = 10058;
 
   // --- Pure date helpers (ES5/ES2020, zero Intl) ---
   function pad2(n) {
@@ -2949,14 +2949,8 @@
   var _TCI = (_TC && _TC._internal) ? _TC._internal : {};
 
   var PLUGIN_ID = _TCI.PLUGIN_ID || 'ru_only_main';
-  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.171';
-  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10057;
-
-  // === ЗАШИФРОВАННЫЕ СЕРВЕРЫ (30-значный код: A-Z, a-z, А-Я, а-я, 0-9, символы) ===
-  // Сгенерируйте строку в админке server.js (кнопка «🔑 Код сервера») и вставьте внутрь массива ниже:
-  var ENCRYPTED_SERVER_VAULT = [
-    'v1:600000:TQiwjbLeb4LcU7Z5zcyB2g==:WlM703bkAnqdMawPqHAcdA==:XtkM1fUFC9GoJ+w3alBdg25HnH2Q1gHUeQ4bpyTbmufyKL7VflrU9a6dE2ohj+fk2IirW+LGZe6bQzYvmyyH1sEZwHR8bN/O8Cez0kBTbLvzoz/pOGx/cIuRm1uigu6pnFhN/YxYsUlFU6JUaWKn98LlYEz+28vGXWWcQjLTMPphnEAvWCvEphJHAZh0rROawXhIH212Y6fhOwdRQ2XFdw==:DqdIv5sCmEhAX9y22Gzs3JLm9Q6JgNtAzCNnK86eFyo=',
-  ];
+  var PLUGIN_VER = _TCI.PLUGIN_VER || 'v0.99.172';
+  var PLUGIN_VER_NUM = _TCI.PLUGIN_VER_NUM || 10058;
 
   function isAndroidTvDevice() {
     try {
@@ -4849,11 +4843,6 @@
         '.full-start-new__buttons.ru-buttons-scroll-row::-webkit-scrollbar, .full-start__buttons.ru-buttons-scroll-row::-webkit-scrollbar { display: none; }' +
         '.full-start-new__buttons.ru-buttons-scroll-row > .full-start__button, .full-start__buttons.ru-buttons-scroll-row > .full-start__button { flex: 0 0 auto !important; }' +
         '.full-start-new__buttons.ru-buttons-scroll-row.ru-scroll-has-more, .full-start__buttons.ru-buttons-scroll-row.ru-scroll-has-more { -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%); mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%); }' +
-        '.ru-vault-progress { position: fixed; left: 50%; bottom: 2.2em; transform: translateX(-50%); z-index: 999999; min-width: 19em; max-width: 90vw; padding: 0.9em 1.25em; border-radius: 0.85em; background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(250, 204, 21, 0.45); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); color: #f8fafc; pointer-events: none; }' +
-        '.ru-vault-progress__row { display: flex; align-items: center; justify-content: space-between; gap: 1em; font-size: 0.95em; font-weight: 700; margin-bottom: 0.55em; }' +
-        '.ru-vault-progress__pct { color: #facc15; font-variant-numeric: tabular-nums; }' +
-        '.ru-vault-progress__bar { width: 100%; height: 0.42em; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }' +
-        '.ru-vault-progress__fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #eab308, #facc15, #fde047); transition: width 0.14s linear; }' +
         'body.ru-kids-profile:not(.ru-kids-allow-torrents) .full-start__button.view--torrent, body.ru-kids-profile:not(.ru-kids-allow-torrents) .ru-card-quick-torrents, body.ru-kids-profile .ru-head-help { display: none !important; }';
       style.textContent += '\n.ru-introdb-skip-btn { position: fixed; right: 3.2em; bottom: 6.2em; z-index: 999999 !important; display: inline-flex; align-items: center; gap: 0.6em; padding: 0.78em 1.35em; border-radius: 0.75em; background: rgba(16, 20, 30, 0.92); border: 2px solid #f5c518; color: #ffffff; font-size: 1.15em; font-weight: 700; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65); cursor: pointer; transition: transform 0.16s ease, background 0.16s ease; }\n.ru-introdb-skip-btn.focus, .ru-introdb-skip-btn:hover { background: #f5c518; color: #11131a; transform: scale(1.05); }\n.ru-introdb-skip-hint { font-size: 0.76em; opacity: 0.85; padding: 0.14em 0.48em; border-radius: 0.35em; background: rgba(255, 255, 255, 0.16); }\n.ru-introdb-skip-btn.focus .ru-introdb-skip-hint { background: rgba(0, 0, 0, 0.18); }';
       style.textContent += '\n.items-line { contain: layout style; }\n.items-line .card { contain: layout style; }\nbody.ru-scrolling .head__action.ru-head-best12m.is-active, body.ru-scrolling .ru-tl-led--checking { animation-play-state: paused !important; }\nbody.torsher-lite-mode .ru-card-badge, body.torsher-lite-mode .ru-menu-badge { box-shadow: none !important; transition: none !important; backdrop-filter: none !important; }\nbody.torsher-lite-mode .selectbox, body.torsher-lite-mode .modal { backdrop-filter: none !important; }';
@@ -18009,7 +17998,7 @@
       if (curName === 'modal' && hasModalDom) return;
       if (/^ru_/.test(curName) && isAnyInteractiveOverlayOpen()) return;
       // Если мастер настройки (онбординг) остался на паузе со скрытым DOM — возвращаем его на экран вместо пустого мёртвого контроллера
-      if (typeof resumePausedOnboardingIfAny === 'function' && !vaultCheckInProgress && !hasKbDom && !hasSelectDom && !hasModalDom) {
+      if (typeof resumePausedOnboardingIfAny === 'function' && !hasKbDom && !hasSelectDom && !hasModalDom) {
         if (resumePausedOnboardingIfAny()) return;
       }
       var target = resolveSafeFallbackController(preferredCtrl);
@@ -18097,7 +18086,7 @@
             } finally {
               // Защита от зависания пульта на Android TV: если после ввода Lampa вернулась в мёртвый 'select'/'input' и новый оверлей не открылся
               setTimeout(function () {
-                if (!vaultCheckInProgress && !isAnyInteractiveOverlayOpen()) {
+                if (!isAnyInteractiveOverlayOpen()) {
                   restoreSafeLampaController(safePrevCtrl);
                 }
               }, 160);
@@ -18388,616 +18377,6 @@
   }
 
   // === Зашифрованный сейф серверов (v1: PBKDF2-HMAC-SHA256 + HMAC-SHA256-CTR + Encrypt-then-MAC) ===
-  function normalizeServerVaultCode(code) {
-    return String(code || '').trim().toLowerCase().replace(/ё/g, 'е').replace(/[\s\-]+/g, '');
-  }
-
-  function looksLikeServerVaultCode(val) {
-    var s = String(val || '').trim();
-    if (!s || s.length < 4 || s.length > 40) return false;
-    if (/^https?:\/\//i.test(s)) return false;
-    if (s.indexOf('/') !== -1 || s.indexOf('.') !== -1 || s.indexOf(':') !== -1) return false;
-    return true;
-  }
-
-  function vaultUtf8ToBytes(str) {
-    var s = String(str || '');
-    if (typeof TextEncoder === 'function') {
-      return new TextEncoder().encode(s);
-    }
-    var bin = unescape(encodeURIComponent(s));
-    var out = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-
-  function vaultBytesToUtf8(bytes) {
-    if (typeof TextDecoder === 'function') {
-      return new TextDecoder('utf-8').decode(bytes);
-    }
-    var bin = '';
-    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return decodeURIComponent(escape(bin));
-  }
-
-  function vaultBase64ToBytes(b64) {
-    var clean = String(b64 || '').replace(/\s+/g, '');
-    if (typeof atob === 'function') {
-      var bin = atob(clean);
-      var out = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-      return out;
-    }
-    if (typeof Buffer === 'function') {
-      return new Uint8Array(Buffer.from(clean, 'base64'));
-    }
-    return new Uint8Array(0);
-  }
-
-  function vaultConcatBytes(parts) {
-    var total = 0;
-    for (var i = 0; i < parts.length; i++) total += parts[i].length;
-    var out = new Uint8Array(total);
-    var off = 0;
-    for (var j = 0; j < parts.length; j++) {
-      out.set(parts[j], off);
-      off += parts[j].length;
-    }
-    return out;
-  }
-
-  function vaultConstTimeEqual(a, b) {
-    if (!a || !b || a.length !== b.length) return false;
-    var diff = 0;
-    for (var i = 0; i < a.length; i++) diff |= (a[i] ^ b[i]);
-    return diff === 0;
-  }
-
-  // Компактный стандартный SHA-256 (FIPS 180-4) для работы на HTTP и старых Android TV WebView без crypto.subtle
-  var VAULT_SHA256_K = [
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
-  ];
-
-  function vaultSha256(msg) {
-    var len = msg.length;
-    var bitLenHi = Math.floor(len / 0x20000000);
-    var bitLenLo = (len << 3) >>> 0;
-    var padLen = ((len + 9 + 63) & ~63);
-    var buf = new Uint8Array(padLen);
-    buf.set(msg, 0);
-    buf[len] = 0x80;
-    buf[padLen - 8] = (bitLenHi >>> 24) & 0xff;
-    buf[padLen - 7] = (bitLenHi >>> 16) & 0xff;
-    buf[padLen - 6] = (bitLenHi >>> 8) & 0xff;
-    buf[padLen - 5] = bitLenHi & 0xff;
-    buf[padLen - 4] = (bitLenLo >>> 24) & 0xff;
-    buf[padLen - 3] = (bitLenLo >>> 16) & 0xff;
-    buf[padLen - 2] = (bitLenLo >>> 8) & 0xff;
-    buf[padLen - 1] = bitLenLo & 0xff;
-
-    var h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
-    var h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
-    var w = new Int32Array(64);
-
-    for (var off = 0; off < padLen; off += 64) {
-      for (var i = 0; i < 16; i++) {
-        var j = off + (i << 2);
-        w[i] = (buf[j] << 24) | (buf[j + 1] << 16) | (buf[j + 2] << 8) | buf[j + 3];
-      }
-      for (var i2 = 16; i2 < 64; i2++) {
-        var x0 = w[i2 - 15];
-        var s0 = ((x0 >>> 7) | (x0 << 25)) ^ ((x0 >>> 18) | (x0 << 14)) ^ (x0 >>> 3);
-        var x1 = w[i2 - 2];
-        var s1 = ((x1 >>> 17) | (x1 << 15)) ^ ((x1 >>> 19) | (x1 << 13)) ^ (x1 >>> 10);
-        w[i2] = (w[i2 - 16] + s0 + w[i2 - 7] + s1) | 0;
-      }
-      var a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
-      for (var r = 0; r < 64; r++) {
-        var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
-        var ch = (e & f) ^ (~e & g);
-        var t1 = (h + S1 + ch + VAULT_SHA256_K[r] + w[r]) | 0;
-        var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
-        var maj = (a & b) ^ (a & c) ^ (b & c);
-        var t2 = (S0 + maj) | 0;
-        h = g; g = f; f = e; e = (d + t1) | 0;
-        d = c; c = b; b = a; a = (t1 + t2) | 0;
-      }
-      h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0;
-      h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
-    }
-    var out = new Uint8Array(32);
-    var hs = [h0, h1, h2, h3, h4, h5, h6, h7];
-    for (var k = 0; k < 8; k++) {
-      out[k * 4] = (hs[k] >>> 24) & 0xff;
-      out[k * 4 + 1] = (hs[k] >>> 16) & 0xff;
-      out[k * 4 + 2] = (hs[k] >>> 8) & 0xff;
-      out[k * 4 + 3] = hs[k] & 0xff;
-    }
-    return out;
-  }
-
-  function vaultHmacSha256(keyBytes, msgBytes) {
-    var k = keyBytes.length > 64 ? vaultSha256(keyBytes) : keyBytes;
-    var ipad = new Uint8Array(64 + msgBytes.length);
-    var opad = new Uint8Array(96);
-    for (var i = 0; i < 64; i++) {
-      var kv = i < k.length ? k[i] : 0;
-      ipad[i] = kv ^ 0x36;
-      opad[i] = kv ^ 0x5c;
-    }
-    ipad.set(msgBytes, 64);
-    var inner = vaultSha256(ipad);
-    opad.set(inner, 64);
-    return vaultSha256(opad);
-  }
-
-  function vaultSha256CompressBlock(st, blk, w) {
-    for (var i = 0; i < 16; i++) {
-      var j = i << 2;
-      w[i] = (blk[j] << 24) | (blk[j + 1] << 16) | (blk[j + 2] << 8) | blk[j + 3];
-    }
-    for (var i2 = 16; i2 < 64; i2++) {
-      var x0 = w[i2 - 15];
-      var s0 = ((x0 >>> 7) | (x0 << 25)) ^ ((x0 >>> 18) | (x0 << 14)) ^ (x0 >>> 3);
-      var x1 = w[i2 - 2];
-      var s1 = ((x1 >>> 17) | (x1 << 15)) ^ ((x1 >>> 19) | (x1 << 13)) ^ (x1 >>> 10);
-      w[i2] = (w[i2 - 16] + s0 + w[i2 - 7] + s1) | 0;
-    }
-    var a = st[0], b = st[1], c = st[2], d = st[3], e = st[4], f = st[5], g = st[6], h = st[7];
-    for (var r = 0; r < 64; r++) {
-      var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
-      var ch = (e & f) ^ (~e & g);
-      var t1 = (h + S1 + ch + VAULT_SHA256_K[r] + w[r]) | 0;
-      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
-      var maj = (a & b) ^ (a & c) ^ (b & c);
-      var t2 = (S0 + maj) | 0;
-      h = g; g = f; f = e; e = (d + t1) | 0;
-      d = c; c = b; b = a; a = (t1 + t2) | 0;
-    }
-    return [
-      (st[0] + a) | 0, (st[1] + b) | 0, (st[2] + c) | 0, (st[3] + d) | 0,
-      (st[4] + e) | 0, (st[5] + f) | 0, (st[6] + g) | 0, (st[7] + h) | 0
-    ];
-  }
-
-  function vaultPbkdf2Sha256WorkerAsync(passBytes, saltBytes, iterations, dkLen, onProgress, cb) {
-    try {
-      if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
-        return false;
-      }
-      var workerCode = [
-        'var K=new Int32Array([' + VAULT_SHA256_K.join(',') + ']);',
-        'function sha256(msg){var len=msg.length,hi=Math.floor(len/0x20000000),lo=(len<<3)>>>0,pl=((len+9+63)&~63),buf=new Uint8Array(pl);buf.set(msg,0);buf[len]=0x80;buf[pl-8]=(hi>>>24)&255;buf[pl-7]=(hi>>>16)&255;buf[pl-6]=(hi>>>8)&255;buf[pl-5]=hi&255;buf[pl-4]=(lo>>>24)&255;buf[pl-3]=(lo>>>16)&255;buf[pl-2]=(lo>>>8)&255;buf[pl-1]=lo&255;var h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19,w=new Int32Array(64);for(var off=0;off<pl;off+=64){for(var i=0;i<16;i++){var j=off+(i<<2);w[i]=(buf[j]<<24)|(buf[j+1]<<16)|(buf[j+2]<<8)|buf[j+3];}for(var i2=16;i2<64;i2++){var x0=w[i2-15],s0=((x0>>>7)|(x0<<25))^((x0>>>18)|(x0<<14))^(x0>>>3),x1=w[i2-2],s1=((x1>>>17)|(x1<<15))^((x1>>>19)|(x1<<13))^(x1>>>10);w[i2]=(w[i2-16]+s0+w[i2-7]+s1)|0;}var a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;for(var r=0;r<64;r++){var S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[r]+w[r])|0,S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)),maj=(a&b)^(a&c)^(b&c),t2=(S0+maj)|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;}h0=(h0+a)|0;h1=(h1+b)|0;h2=(h2+c)|0;h3=(h3+d)|0;h4=(h4+e)|0;h5=(h5+f)|0;h6=(h6+g)|0;h7=(h7+h)|0;}var out=new Uint8Array(32),hs=[h0,h1,h2,h3,h4,h5,h6,h7];for(var k=0;k<8;k++){out[k*4]=(hs[k]>>>24)&255;out[k*4+1]=(hs[k]>>>16)&255;out[k*4+2]=(hs[k]>>>8)&255;out[k*4+3]=hs[k]&255;}return out;}',
-        'function cmp(st,blk,w){for(var i=0;i<16;i++){var j=i<<2;w[i]=(blk[j]<<24)|(blk[j+1]<<16)|(blk[j+2]<<8)|blk[j+3];}for(var i2=16;i2<64;i2++){var x0=w[i2-15],s0=((x0>>>7)|(x0<<25))^((x0>>>18)|(x0<<14))^(x0>>>3),x1=w[i2-2],s1=((x1>>>17)|(x1<<15))^((x1>>>19)|(x1<<13))^(x1>>>10);w[i2]=(w[i2-16]+s0+w[i2-7]+s1)|0;}var a=st[0],b=st[1],c=st[2],d=st[3],e=st[4],f=st[5],g=st[6],h=st[7];for(var r=0;r<64;r++){var S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[r]+w[r])|0,S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)),maj=(a&b)^(a&c)^(b&c),t2=(S0+maj)|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;}return[(st[0]+a)|0,(st[1]+b)|0,(st[2]+c)|0,(st[3]+d)|0,(st[4]+e)|0,(st[5]+f)|0,(st[6]+g)|0,(st[7]+h)|0];}',
-        'function hmac(kb,mb){var k=kb.length>64?sha256(kb):kb,ip=new Uint8Array(64+mb.length),op=new Uint8Array(96);for(var i=0;i<64;i++){var kv=i<k.length?k[i]:0;ip[i]=kv^0x36;op[i]=kv^0x5c;}ip.set(mb,64);op.set(sha256(ip),64);return sha256(op);}',
-        'self.onmessage=function(ev){try{var d=ev.data,pass=new Uint8Array(d.pass),salt=new Uint8Array(d.salt),iters=d.iterations,dkLen=d.dkLen,blocks=Math.ceil(dkLen/32),dk=new Uint8Array(blocks*32),k=pass.length>64?sha256(pass):pass,ip=new Uint8Array(64),op=new Uint8Array(64);for(var i=0;i<64;i++){var kv=i<k.length?k[i]:0;ip[i]=kv^0x36;op[i]=kv^0x5c;}var W=new Int32Array(64),IV=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],inS=cmp(IV,ip,W),outS=cmp(IV,op,W);var in0=inS[0],in1=inS[1],in2=inS[2],in3=inS[3],in4=inS[4],in5=inS[5],in6=inS[6],in7=inS[7],ou0=outS[0],ou1=outS[1],ou2=outS[2],ou3=outS[3],ou4=outS[4],ou5=outS[5],ou6=outS[6],ou7=outS[7];var totalOps=blocks*iters,doneOps=0,lastPct=-1;W[8]=0x80000000|0;W[9]=0;W[10]=0;W[11]=0;W[12]=0;W[13]=0;W[14]=0;W[15]=768;for(var blk=1;blk<=blocks;blk++){var bs=new Uint8Array(salt.length+4);bs.set(salt,0);bs[salt.length]=(blk>>>24)&255;bs[salt.length+1]=(blk>>>16)&255;bs[salt.length+2]=(blk>>>8)&255;bs[salt.length+3]=blk&255;var u1=hmac(pass,bs);var u0=(u1[0]<<24)|(u1[1]<<16)|(u1[2]<<8)|u1[3],u1w=(u1[4]<<24)|(u1[5]<<16)|(u1[6]<<8)|u1[7],u2=(u1[8]<<24)|(u1[9]<<16)|(u1[10]<<8)|u1[11],u3=(u1[12]<<24)|(u1[13]<<16)|(u1[14]<<8)|u1[15],u4=(u1[16]<<24)|(u1[17]<<16)|(u1[18]<<8)|u1[19],u5=(u1[20]<<24)|(u1[21]<<16)|(u1[22]<<8)|u1[23],u6=(u1[24]<<24)|(u1[25]<<16)|(u1[26]<<8)|u1[27],u7=(u1[28]<<24)|(u1[29]<<16)|(u1[30]<<8)|u1[31];var t0=u0,t1w=u1w,t2w=u2,t3=u3,t4=u4,t5=u5,t6=u6,t7=u7;doneOps++;for(var it=1;it<iters;it++){W[0]=u0;W[1]=u1w;W[2]=u2;W[3]=u3;W[4]=u4;W[5]=u5;W[6]=u6;W[7]=u7;W[8]=0x80000000|0;W[9]=0;W[10]=0;W[11]=0;W[12]=0;W[13]=0;W[14]=0;W[15]=768;for(var i2=16;i2<64;i2++){var x0=W[i2-15],s0=((x0>>>7)|(x0<<25))^((x0>>>18)|(x0<<14))^(x0>>>3),x1=W[i2-2],s1=((x1>>>17)|(x1<<15))^((x1>>>19)|(x1<<13))^(x1>>>10);W[i2]=(W[i2-16]+s0+W[i2-7]+s1)|0;}var a=in0,b=in1,c=in2,dd=in3,e=in4,f=in5,g=in6,h=in7;for(var r=0;r<64;r++){var S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)),ch=(e&f)^(~e&g),tt1=(h+S1+ch+K[r]+W[r])|0,S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)),maj=(a&b)^(a&c)^(b&c),tt2=(S0+maj)|0;h=g;g=f;f=e;e=(dd+tt1)|0;dd=c;c=b;b=a;a=(tt1+tt2)|0;}W[0]=(in0+a)|0;W[1]=(in1+b)|0;W[2]=(in2+c)|0;W[3]=(in3+dd)|0;W[4]=(in4+e)|0;W[5]=(in5+f)|0;W[6]=(in6+g)|0;W[7]=(in7+h)|0;W[8]=0x80000000|0;W[9]=0;W[10]=0;W[11]=0;W[12]=0;W[13]=0;W[14]=0;W[15]=768;for(var i3=16;i3<64;i3++){var y0=W[i3-15],q0=((y0>>>7)|(y0<<25))^((y0>>>18)|(y0<<14))^(y0>>>3),y1=W[i3-2],q1=((y1>>>17)|(y1<<15))^((y1>>>19)|(y1<<13))^(y1>>>10);W[i3]=(W[i3-16]+q0+W[i3-7]+q1)|0;}a=ou0;b=ou1;c=ou2;dd=ou3;e=ou4;f=ou5;g=ou6;h=ou7;for(var r2=0;r2<64;r2++){var R1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)),ch2=(e&f)^(~e&g),v1=(h+R1+ch2+K[r2]+W[r2])|0,R0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)),maj2=(a&b)^(a&c)^(b&c),v2=(R0+maj2)|0;h=g;g=f;f=e;e=(dd+v1)|0;dd=c;c=b;b=a;a=(v1+v2)|0;}u0=(ou0+a)|0;u1w=(ou1+b)|0;u2=(ou2+c)|0;u3=(ou3+dd)|0;u4=(ou4+e)|0;u5=(ou5+f)|0;u6=(ou6+g)|0;u7=(ou7+h)|0;t0^=u0;t1w^=u1w;t2w^=u2;t3^=u3;t4^=u4;t5^=u5;t6^=u6;t7^=u7;doneOps++;if((it&16383)===0){var pct=Math.min(99,Math.floor(doneOps*100/totalOps));if(pct!==lastPct){lastPct=pct;self.postMessage({type:"progress",pct:pct});}}}var tw=[t0,t1w,t2w,t3,t4,t5,t6,t7],bo=(blk-1)*32;for(var k2=0;k2<8;k2++){dk[bo+k2*4]=(tw[k2]>>>24)&255;dk[bo+k2*4+1]=(tw[k2]>>>16)&255;dk[bo+k2*4+2]=(tw[k2]>>>8)&255;dk[bo+k2*4+3]=tw[k2]&255;}}var res=dk.slice(0,dkLen);self.postMessage({type:"done",dk:res.buffer},[res.buffer]);}catch(err){self.postMessage({type:"error",message:String(err&&err.message||err)});}};'
-      ].join('');
-      var blob = new Blob([workerCode], { type: 'application/javascript' });
-      var blobUrl = URL.createObjectURL(blob);
-      var worker = new Worker(blobUrl);
-      var settled = false;
-      var gotWorkerActivity = false;
-      var startTimeout = setTimeout(function () {
-        if (settled || gotWorkerActivity) return;
-        settled = true;
-        cleanup();
-        vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb, onProgress);
-      }, 1200);
-      function cleanup() {
-        if (startTimeout) { clearTimeout(startTimeout); startTimeout = null; }
-        try { worker.terminate(); } catch (eT) {}
-        try { URL.revokeObjectURL(blobUrl); } catch (eR) {}
-      }
-      worker.onmessage = function (ev) {
-        gotWorkerActivity = true;
-        if (startTimeout) { clearTimeout(startTimeout); startTimeout = null; }
-        var msg = ev && ev.data;
-        if (!msg) return;
-        if (msg.type === 'progress') {
-          if (typeof onProgress === 'function') onProgress(Number(msg.pct) || 0);
-          return;
-        }
-        if (settled) return;
-        settled = true;
-        cleanup();
-        if (msg.type === 'done' && msg.dk) {
-          if (typeof onProgress === 'function') onProgress(100);
-          cb(null, new Uint8Array(msg.dk));
-        } else {
-          vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb, onProgress);
-        }
-      };
-      worker.onerror = function () {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb, onProgress);
-      };
-      worker.postMessage({
-        pass: Array.prototype.slice.call(passBytes),
-        salt: Array.prototype.slice.call(saltBytes),
-        iterations: iterations,
-        dkLen: dkLen
-      });
-      return true;
-    } catch (eW) {
-      return false;
-    }
-  }
-
-  function vaultPbkdf2Sha256Async(passBytes, saltBytes, iterations, dkLen, cb, onProgress) {
-    // 1. Быстрый нативный путь через Web Crypto API (HTTPS / современный WebView)
-    try {
-      var subtle = (typeof window !== 'undefined' && window.crypto && window.crypto.subtle)
-        ? window.crypto.subtle
-        : (typeof crypto !== 'undefined' && crypto && crypto.subtle ? crypto.subtle : null);
-      if (subtle && typeof subtle.importKey === 'function' && typeof subtle.deriveBits === 'function') {
-        subtle.importKey('raw', passBytes, { name: 'PBKDF2' }, false, ['deriveBits'])
-          .then(function (baseKey) {
-            return subtle.deriveBits(
-              { name: 'PBKDF2', salt: saltBytes, iterations: iterations, hash: 'SHA-256' },
-              baseKey,
-              dkLen * 8
-            );
-          })
-          .then(function (bits) {
-            if (typeof onProgress === 'function') onProgress(100);
-            cb(null, new Uint8Array(bits));
-          })
-          .catch(function () {
-            if (!vaultPbkdf2Sha256WorkerAsync(passBytes, saltBytes, iterations, dkLen, onProgress, cb)) {
-              vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb, onProgress);
-            }
-          });
-        return;
-      }
-    } catch (eSub) {}
-    // 2. Фоновый поток Web Worker (нулевые зависания пульта и UI на Android TV)
-    if (vaultPbkdf2Sha256WorkerAsync(passBytes, saltBytes, iterations, dkLen, onProgress, cb)) return;
-    // 3. Мягкий time-sliced zero-allocation JS-fallback (<= 16 мс на кадр + пауза для пульта)
-    vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb, onProgress);
-  }
-
-  function vaultPbkdf2Sha256PureJsAsync(passBytes, saltBytes, iterations, dkLen, cb, onProgress) {
-    var blocks = Math.ceil(dkLen / 32);
-    var dk = new Uint8Array(blocks * 32);
-    var k = passBytes.length > 64 ? vaultSha256(passBytes) : passBytes;
-    var ipad = new Uint8Array(64);
-    var opad = new Uint8Array(64);
-    for (var ki = 0; ki < 64; ki++) {
-      var kv = ki < k.length ? k[ki] : 0;
-      ipad[ki] = kv ^ 0x36;
-      opad[ki] = kv ^ 0x5c;
-    }
-    var W = new Int32Array(64);
-    var IV = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-    var inS = vaultSha256CompressBlock(IV, ipad, W);
-    var outS = vaultSha256CompressBlock(IV, opad, W);
-    var in0 = inS[0], in1 = inS[1], in2 = inS[2], in3 = inS[3], in4 = inS[4], in5 = inS[5], in6 = inS[6], in7 = inS[7];
-    var ou0 = outS[0], ou1 = outS[1], ou2 = outS[2], ou3 = outS[3], ou4 = outS[4], ou5 = outS[5], ou6 = outS[6], ou7 = outS[7];
-    var K = VAULT_SHA256_K;
-    var curBlock = 1;
-    var totalOps = blocks * iterations;
-    var doneOps = 0;
-    var lastPct = -1;
-
-    function runBlock() {
-      if (curBlock > blocks) {
-        if (typeof onProgress === 'function') onProgress(100);
-        cb(null, dk.subarray(0, dkLen));
-        return;
-      }
-      var blockSalt = new Uint8Array(saltBytes.length + 4);
-      blockSalt.set(saltBytes, 0);
-      blockSalt[saltBytes.length] = (curBlock >>> 24) & 0xff;
-      blockSalt[saltBytes.length + 1] = (curBlock >>> 16) & 0xff;
-      blockSalt[saltBytes.length + 2] = (curBlock >>> 8) & 0xff;
-      blockSalt[saltBytes.length + 3] = curBlock & 0xff;
-
-      var u1 = vaultHmacSha256(passBytes, blockSalt);
-      var u0 = (u1[0] << 24) | (u1[1] << 16) | (u1[2] << 8) | u1[3];
-      var u1w = (u1[4] << 24) | (u1[5] << 16) | (u1[6] << 8) | u1[7];
-      var u2 = (u1[8] << 24) | (u1[9] << 16) | (u1[10] << 8) | u1[11];
-      var u3 = (u1[12] << 24) | (u1[13] << 16) | (u1[14] << 8) | u1[15];
-      var u4 = (u1[16] << 24) | (u1[17] << 16) | (u1[18] << 8) | u1[19];
-      var u5 = (u1[20] << 24) | (u1[21] << 16) | (u1[22] << 8) | u1[23];
-      var u6 = (u1[24] << 24) | (u1[25] << 16) | (u1[26] << 8) | u1[27];
-      var u7 = (u1[28] << 24) | (u1[29] << 16) | (u1[30] << 8) | u1[31];
-      var t0 = u0, t1w = u1w, t2w = u2, t3 = u3, t4 = u4, t5 = u5, t6 = u6, t7 = u7;
-      var iterDone = 1;
-      doneOps += 1;
-
-      function stepChunk() {
-        var tStart = Date.now();
-        var batchEnd = 0;
-        while (iterDone < iterations) {
-          batchEnd = Math.min(iterations, iterDone + 2000);
-          for (; iterDone < batchEnd; iterDone++) {
-            W[0] = u0; W[1] = u1w; W[2] = u2; W[3] = u3;
-            W[4] = u4; W[5] = u5; W[6] = u6; W[7] = u7;
-            W[8] = 0x80000000 | 0; W[9] = 0; W[10] = 0; W[11] = 0;
-            W[12] = 0; W[13] = 0; W[14] = 0; W[15] = 768;
-            for (var i2 = 16; i2 < 64; i2++) {
-              var x0 = W[i2 - 15];
-              var s0 = ((x0 >>> 7) | (x0 << 25)) ^ ((x0 >>> 18) | (x0 << 14)) ^ (x0 >>> 3);
-              var x1 = W[i2 - 2];
-              var s1 = ((x1 >>> 17) | (x1 << 15)) ^ ((x1 >>> 19) | (x1 << 13)) ^ (x1 >>> 10);
-              W[i2] = (W[i2 - 16] + s0 + W[i2 - 7] + s1) | 0;
-            }
-            var a = in0, b = in1, c = in2, dd = in3, e = in4, f = in5, g = in6, h = in7;
-            for (var r = 0; r < 64; r++) {
-              var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
-              var ch = (e & f) ^ (~e & g);
-              var tt1 = (h + S1 + ch + K[r] + W[r]) | 0;
-              var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
-              var maj = (a & b) ^ (a & c) ^ (b & c);
-              var tt2 = (S0 + maj) | 0;
-              h = g; g = f; f = e; e = (dd + tt1) | 0;
-              dd = c; c = b; b = a; a = (tt1 + tt2) | 0;
-            }
-            W[0] = (in0 + a) | 0; W[1] = (in1 + b) | 0; W[2] = (in2 + c) | 0; W[3] = (in3 + dd) | 0;
-            W[4] = (in4 + e) | 0; W[5] = (in5 + f) | 0; W[6] = (in6 + g) | 0; W[7] = (in7 + h) | 0;
-            W[8] = 0x80000000 | 0; W[9] = 0; W[10] = 0; W[11] = 0;
-            W[12] = 0; W[13] = 0; W[14] = 0; W[15] = 768;
-            for (var i3 = 16; i3 < 64; i3++) {
-              var y0 = W[i3 - 15];
-              var q0 = ((y0 >>> 7) | (y0 << 25)) ^ ((y0 >>> 18) | (y0 << 14)) ^ (y0 >>> 3);
-              var y1 = W[i3 - 2];
-              var q1 = ((y1 >>> 17) | (y1 << 15)) ^ ((y1 >>> 19) | (y1 << 13)) ^ (y1 >>> 10);
-              W[i3] = (W[i3 - 16] + q0 + W[i3 - 7] + q1) | 0;
-            }
-            a = ou0; b = ou1; c = ou2; dd = ou3; e = ou4; f = ou5; g = ou6; h = ou7;
-            for (var r2 = 0; r2 < 64; r2++) {
-              var R1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
-              var ch2 = (e & f) ^ (~e & g);
-              var v1 = (h + R1 + ch2 + K[r2] + W[r2]) | 0;
-              var R0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
-              var maj2 = (a & b) ^ (a & c) ^ (b & c);
-              var v2 = (R0 + maj2) | 0;
-              h = g; g = f; f = e; e = (dd + v1) | 0;
-              dd = c; c = b; b = a; a = (v1 + v2) | 0;
-            }
-            u0 = (ou0 + a) | 0; u1w = (ou1 + b) | 0; u2 = (ou2 + c) | 0; u3 = (ou3 + dd) | 0;
-            u4 = (ou4 + e) | 0; u5 = (ou5 + f) | 0; u6 = (ou6 + g) | 0; u7 = (ou7 + h) | 0;
-            t0 ^= u0; t1w ^= u1w; t2w ^= u2; t3 ^= u3;
-            t4 ^= u4; t5 ^= u5; t6 ^= u6; t7 ^= u7;
-            doneOps += 1;
-          }
-          if (Date.now() - tStart >= 16) break;
-        }
-        if (typeof onProgress === 'function') {
-          var pct = Math.min(99, Math.floor((doneOps * 100) / totalOps));
-          if (pct !== lastPct) {
-            lastPct = pct;
-            onProgress(pct);
-          }
-        }
-        if (iterDone < iterations) {
-          setTimeout(stepChunk, 16);
-        } else {
-          var tw = [t0, t1w, t2w, t3, t4, t5, t6, t7];
-          var bo = (curBlock - 1) * 32;
-          for (var k2 = 0; k2 < 8; k2++) {
-            dk[bo + k2 * 4] = (tw[k2] >>> 24) & 0xff;
-            dk[bo + k2 * 4 + 1] = (tw[k2] >>> 16) & 0xff;
-            dk[bo + k2 * 4 + 2] = (tw[k2] >>> 8) & 0xff;
-            dk[bo + k2 * 4 + 3] = tw[k2] & 0xff;
-          }
-          curBlock += 1;
-          setTimeout(runBlock, 16);
-        }
-      }
-      setTimeout(stepChunk, 0);
-    }
-    runBlock();
-  }
-
-  function vaultXorHmacCtr(encKey, iv, inputBytes) {
-    var out = new Uint8Array(inputBytes.length);
-    var ivCtr = new Uint8Array(iv.length + 4);
-    ivCtr.set(iv, 0);
-    var offset = 0;
-    var blockIndex = 0;
-    while (offset < inputBytes.length) {
-      ivCtr[iv.length] = (blockIndex >>> 24) & 0xff;
-      ivCtr[iv.length + 1] = (blockIndex >>> 16) & 0xff;
-      ivCtr[iv.length + 2] = (blockIndex >>> 8) & 0xff;
-      ivCtr[iv.length + 3] = blockIndex & 0xff;
-      var ks = vaultHmacSha256(encKey, ivCtr);
-      var chunkLen = Math.min(32, inputBytes.length - offset);
-      for (var i = 0; i < chunkLen; i++) {
-        out[offset + i] = inputBytes[offset + i] ^ ks[i];
-      }
-      offset += chunkLen;
-      blockIndex += 1;
-    }
-    return out;
-  }
-
-  function decryptServerVaultEntryAsync(entryStr, rawCode, cb, onProgress) {
-    try {
-      var parts = String(entryStr || '').trim().split(':');
-      if (parts.length !== 6 || parts[0] !== 'v1') { cb(null); return; }
-      var iterations = parseInt(parts[1], 10);
-      if (isNaN(iterations) || iterations < 10000 || iterations > 1000000) { cb(null); return; }
-      var normCode = normalizeServerVaultCode(rawCode);
-      if (!normCode) { cb(null); return; }
-      var salt = vaultBase64ToBytes(parts[2]);
-      var iv = vaultBase64ToBytes(parts[3]);
-      var cipher = vaultBase64ToBytes(parts[4]);
-      var mac = vaultBase64ToBytes(parts[5]);
-      if (salt.length !== 16 || iv.length !== 16 || mac.length !== 32 || cipher.length < 4) { cb(null); return; }
-
-      var passBytes = vaultUtf8ToBytes(normCode);
-      vaultPbkdf2Sha256Async(passBytes, salt, iterations, 64, function (err, dk) {
-        try {
-          if (err || !dk || dk.length < 64) { cb(null); return; }
-          var encKey = dk.subarray(0, 32);
-          var macKey = dk.subarray(32, 64);
-          var aad = vaultUtf8ToBytes('torsher-vault-v1|' + iterations + '|');
-          var expectedMac = vaultHmacSha256(macKey, vaultConcatBytes([aad, salt, iv, cipher]));
-          if (!vaultConstTimeEqual(mac, expectedMac)) { cb(null); return; }
-
-          var plain = vaultXorHmacCtr(encKey, iv, cipher);
-          var jsonLen = ((plain[0] << 8) | plain[1]) >>> 0;
-          if (jsonLen < 2 || jsonLen + 2 > plain.length) { cb(null); return; }
-          var jsonText = vaultBytesToUtf8(plain.subarray(2, 2 + jsonLen));
-          var parsed = JSON.parse(jsonText);
-          if (!parsed || typeof parsed.u !== 'string' || !/^https?:\/\//i.test(parsed.u)) { cb(null); return; }
-          cb({ u: parsed.u, n: typeof parsed.n === 'string' ? parsed.n : '' });
-        } catch (eDec) {
-          cb(null);
-        }
-      }, onProgress);
-    } catch (e) {
-      cb(null);
-    }
-  }
-
-  function resolveServerVaultByCode(rawCode, cb, customVault, onProgress) {
-    var list = Array.isArray(customVault)
-      ? customVault
-      : (typeof ENCRYPTED_SERVER_VAULT !== 'undefined' && Array.isArray(ENCRYPTED_SERVER_VAULT) ? ENCRYPTED_SERVER_VAULT : []);
-    if (!list.length) { cb(null); return; }
-    var total = list.length;
-    var idx = 0;
-    function next() {
-      if (idx >= total) { cb(null); return; }
-      var curIdx = idx;
-      var item = list[idx++];
-      if (!item || typeof item !== 'string') { next(); return; }
-      decryptServerVaultEntryAsync(item, rawCode, function (res) {
-        if (res && res.u) cb(res);
-        else next();
-      }, function (entryPct) {
-        if (typeof onProgress === 'function') {
-          var overall = Math.min(100, Math.round(((curIdx + (Number(entryPct) || 0) / 100) / total) * 100));
-          onProgress(overall);
-        }
-      });
-    }
-    next();
-  }
-
-  var vaultCheckInProgress = false;
-
-  function showVaultCheckProgress(pct) {
-    try {
-      if (typeof window.$ !== 'function') return;
-      var p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
-      var $box = $('#ru-vault-progress');
-      if (!$box.length) {
-        $box = $(
-          '<div id="ru-vault-progress" class="ru-vault-progress">' +
-          '<div class="ru-vault-progress__row"><span>🔐 Проверка кода сервера...</span><span class="ru-vault-progress__pct">0%</span></div>' +
-          '<div class="ru-vault-progress__bar"><div class="ru-vault-progress__fill"></div></div>' +
-          '</div>'
-        );
-        $('body').append($box);
-      }
-      $box.find('.ru-vault-progress__pct').text(p + '%');
-      $box.find('.ru-vault-progress__fill').css('width', p + '%');
-    } catch (eVp) {}
-  }
-
-  function hideVaultCheckProgress() {
-    try {
-      if (typeof window.$ === 'function') $('#ru-vault-progress').remove();
-    } catch (eVpH) {}
-  }
-
-  function applyServerVaultCodeValue(val, onSaved, onCancel) {
-    var vaultLen = (typeof ENCRYPTED_SERVER_VAULT !== 'undefined' && Array.isArray(ENCRYPTED_SERVER_VAULT)) ? ENCRYPTED_SERVER_VAULT.length : 0;
-    if (!vaultLen) {
-      noty('В torsher.js ещё не добавлены зашифрованные серверы (ENCRYPTED_SERVER_VAULT пуст)');
-      if (typeof onCancel === 'function') onCancel();
-      restoreSafeLampaController();
-      return;
-    }
-    if (vaultCheckInProgress) {
-      noty('⏳ Проверка кода сервера уже выполняется...');
-      return;
-    }
-    vaultCheckInProgress = true;
-    showVaultCheckProgress(2);
-    var vaultDone = false;
-    var vaultWatchdog = setTimeout(function () {
-      if (!vaultDone) finishVaultCheck(null);
-    }, 25000);
-    var cancelAction = function () {
-      if (typeof onCancel === 'function') {
-        try { onCancel(); } catch (eOcV) {}
-      }
-      restoreSafeLampaController();
-    };
-    var finishVaultCheck = function (res) {
-      if (vaultDone) return;
-      vaultDone = true;
-      if (vaultWatchdog) { clearTimeout(vaultWatchdog); vaultWatchdog = null; }
-      vaultCheckInProgress = false;
-      hideVaultCheckProgress();
-      if (!res || !res.u) {
-        noty('❌ Код сервера не подошёл');
-        // На ТВ сразу даём рабочее меню повтора/отмены с гарантированным возвратом фокуса пульта
-        if (window.Lampa && Lampa.Select && typeof Lampa.Select.show === 'function') {
-          setTimeout(function () {
-            try {
-              Lampa.Select.show({
-                title: 'Код сервера не подошёл',
-                items: [
-                  { title: '✏️ Ввести код сервера ещё раз', action: 'retry_code' },
-                  { title: '🌐 Ввести адрес сервера (https://...)', action: 'retry_url' },
-                  { title: '← Назад', action: 'cancel' }
-                ],
-                onSelect: function (a) {
-                  if (!a || a.action === 'cancel') {
-                    cancelAction();
-                    return;
-                  }
-                  if (a.action === 'retry_code') openSyncServerCodeInput(onSaved, onCancel);
-                  else if (a.action === 'retry_url') openSyncServerInput(onSaved, onCancel);
-                },
-                onBack: function () {
-                  cancelAction();
-                }
-              });
-            } catch (eSelRetry) {
-              cancelAction();
-            }
-          }, 90);
-        } else {
-          cancelAction();
-        }
-        return;
-      }
-      var norm = setSyncDefaultServer(res.u, { viaCode: true });
-      updateHeaderAccountIcon();
-      noty('✅ Сервер «Торшер Sync» подключён!');
-      if (typeof onSaved === 'function') onSaved(norm);
-      else restoreSafeLampaController();
-    };
-    // Запускаем расчёт через 70 мс, чтобы экранная клавиатура Lampa успела полностью закрыться
-    setTimeout(function () {
-      try {
-        resolveServerVaultByCode(val, function (res) {
-          finishVaultCheck(res);
-        }, null, function (pct) {
-          showVaultCheckProgress(pct);
-        });
-      } catch (eVaultRun) {
-        logWarn('applyServerVaultCodeValue', eVaultRun);
-        finishVaultCheck(null);
-      }
-    }, 70);
-  }
-
   // === Облачные профили TorrServer (AES-256-GCM на сервере, локальное применение в Lampa.Storage) ===
   // Все сетевые модули (05b, 06b, 06d, 06e) встроены напрямую в единый torsher.js (v0.99.134, без RU_EXT и eval)
 
@@ -19010,76 +18389,32 @@
     return false;
   }
 
-  function openSyncServerCodeInput(onSaved, onCancel) {
-    promptTextValue('Код сервера (30 симв.: A-z, А-я, 0-9, символы)', '', function (val) {
+  function openSyncServerInput(onSaved, onCancel) {
+    var initialVal = getSyncDefaultServer();
+    var hadExistingServer = !!initialVal;
+    promptTextValue('Сервер синхронизации (https://...)', initialVal, function (val) {
       var clean = String(val || '').trim();
+      if (!clean && hadExistingServer) {
+        setSyncDefaultServer('', { viaCode: false });
+        updateHeaderAccountIcon();
+        noty('Сервер синхронизации очищен');
+        if (typeof onSaved === 'function') onSaved('');
+        return;
+      }
       if (!clean) {
         if (typeof onCancel === 'function') onCancel();
         return;
       }
-      // Принимаем прямой URL/IP/домен только если строка действительно похожа на адрес сервера
-      if (looksLikeDirectServerUrl(clean)) {
-        var normUrl = setSyncDefaultServer(clean, { viaCode: false });
-        updateHeaderAccountIcon();
-        noty(normUrl ? ('✅ Сервер сохранён: ' + normUrl) : 'Сервер синхронизации очищен');
-        if (typeof onSaved === 'function') onSaved(normUrl);
+      if (!looksLikeDirectServerUrl(clean)) {
+        noty('Укажите корректный адрес сервера (например, https://sync.example.com)');
+        if (typeof onCancel === 'function') onCancel();
         return;
       }
-      applyServerVaultCodeValue(clean, onSaved, onCancel);
-    }, { onCancel: onCancel });
-  }
-
-  function openSyncServerInput(onSaved, onCancel) {
-    // Если сервер подключён по секретному коду — не подставляем реальный URL в поле ввода
-    var initialVal = isSyncServerViaCode() ? '' : getSyncDefaultServer();
-    var hadExistingServer = !!getSyncDefaultServer();
-    var runInput = function () {
-      promptTextValue('Сервер синхронизации (https://... или код сервера)', initialVal, function (val) {
-        var clean = String(val || '').trim();
-        // Защита от случайного сброса сервера при пустом вводе / отмене (особенно когда viaCode скрыл URL)
-        if (!clean && hadExistingServer) {
-          if (typeof onSaved === 'function') onSaved(getSyncDefaultServer());
-          return;
-        }
-        if (!clean) {
-          if (typeof onCancel === 'function') onCancel();
-          return;
-        }
-        if (!looksLikeDirectServerUrl(clean) && (looksLikeServerVaultCode(clean) || clean.length >= 6)) {
-          applyServerVaultCodeValue(clean, onSaved, onCancel);
-          return;
-        }
-        var norm = setSyncDefaultServer(clean, { viaCode: false });
-        updateHeaderAccountIcon();
-        noty(norm ? ('✅ Сервер сохранён: ' + norm) : 'Сервер синхронизации очищен');
-        if (typeof onSaved === 'function') onSaved(norm);
-      }, { forceLampaKeyboard: true, onCancel: onCancel });
-    };
-    if (hadExistingServer && isSyncServerViaCode() && window.Lampa && Lampa.Select && typeof Lampa.Select.show === 'function') {
-      Lampa.Select.show({
-        title: 'Сервер: Торшер Sync',
-        items: [
-          { title: '✏️ Ввести новый адрес или код сервера', action: 'edit' },
-          { title: '🗑 Сбросить текущий сервер', action: 'clear' }
-        ],
-        onSelect: function (a) {
-          if (!a) return;
-          if (a.action === 'clear') {
-            setSyncDefaultServer('', { viaCode: false });
-            updateHeaderAccountIcon();
-            noty('Сервер синхронизации очищен');
-            if (typeof onSaved === 'function') onSaved('');
-          } else {
-            runInput();
-          }
-        },
-        onBack: function () {
-          if (typeof onSaved === 'function') onSaved(getSyncDefaultServer());
-        }
-      });
-      return;
-    }
-    runInput();
+      var norm = setSyncDefaultServer(clean, { viaCode: false });
+      updateHeaderAccountIcon();
+      noty(norm ? ('✅ Сервер сохранён: ' + norm) : 'Сервер синхронизации очищен');
+      if (typeof onSaved === 'function') onSaved(norm);
+    }, { forceLampaKeyboard: true, onCancel: onCancel });
   }
 
   function isProfileEmptyLocal(acc, activeId) {
@@ -34563,11 +33898,8 @@
         }
       });
       addSettingsButtons(COMP_SYNC, [
-        { id: 'sync_server_btn', name: 'Сервер синхронизации', desc: 'URL вашего сервера (https://...) или код подключения', onChange: function () {
+        { id: 'sync_server_btn', name: 'Сервер синхронизации', desc: 'URL вашего сервера (https://...)', onChange: function () {
           openSyncServerInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
-        } },
-        { id: 'sync_server_code_btn', name: '🔑 Подключить сервер по коду', desc: '30-значный код (A-z, А-я, 0-9, символы)', onChange: function () {
-          openSyncServerCodeInput(function () { setTimeout(function () { syncAllAccounts({ reason: 'manual', manual: true }); }, 150); });
         } },
         { id: 'sync_login_btn', name: '🔑 Войти по ключу', desc: 'Авторизация по ключу доступа для синхронизации, друзей и рекомендаций', onChange: function () { if (typeof openLoginByKeyFlow === 'function') openLoginByKeyFlow(getActiveAccount()); } },
         { id: 'sync_tv_code_login_btn', name: '📺 Войти по 6-значному коду (ТВ)', desc: 'Быстрый вход на телевизоре по одноразовому коду с телефона или админки', onChange: function () { if (typeof openTvCodeLoginFlow === 'function') openTvCodeLoginFlow(getActiveAccount()); } },
